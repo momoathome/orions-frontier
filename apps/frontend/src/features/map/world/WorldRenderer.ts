@@ -9,7 +9,15 @@ import { RouteLayer } from './RouteLayer.js';
 import { TripLayer, type ActiveMovement } from './TripLayer.js';
 import { StationLayer } from './StationLayer.js';
 import { DebrisLayer } from './DebrisLayer.js';
-import type { DebrisField, StationVisualProfile, VisibleStation } from '@orions-frontier/shared';
+import { SectorLayer } from './SectorLayer.js';
+import type {
+  DebrisField,
+  FrontierTarget,
+  SectorMapResponse,
+  SectorSlot,
+  StationVisualProfile,
+  VisibleStation,
+} from '@orions-frontier/shared';
 import { createStationVisual, type StationVisual } from './StationVisual.js';
 import {
   ZOOM_INITIAL,
@@ -49,6 +57,8 @@ interface Pick {
   ownStation: boolean;
   foreignStation: VisibleStation | null;
   debris: DebrisField | null;
+  slot: SectorSlot | null;
+  frontier: FrontierTarget | null;
 }
 
 export interface StationInfo {
@@ -66,6 +76,7 @@ export class WorldRenderer {
   private asteroidLayer: AsteroidLayer;
   private stationLayer: StationLayer;
   private debrisLayer: DebrisLayer;
+  private sectorLayer = new SectorLayer();
 
   private app!: Application;
   /** Transformed by the camera — everything in world space lives here */
@@ -122,6 +133,10 @@ export class WorldRenderer {
   onForeignStationClick: ((station: VisibleStation) => void) | null = null;
   /** Called when the user clicks salvageable wreckage. */
   onDebrisClick: ((field: DebrisField) => void) | null = null;
+  /** Called when the user clicks a free station slot. */
+  onSlotClick: ((slot: SectorSlot) => void) | null = null;
+  /** Called when the user clicks an unknown sector next to a known one. */
+  onFrontierClick: ((target: FrontierTarget) => void) | null = null;
   /** Called whenever drag state changes (for cursor updates in Vue) */
   onDragStateChange: ((dragging: boolean) => void) | null = null;
   /** Called when hover enters/leaves an asteroid (for cursor updates) */
@@ -204,6 +219,9 @@ export class WorldRenderer {
     // World-space layer (camera transform applied each frame)
     this.worldContainer = new Container();
     this.app.stage.addChild(this.worldContainer);
+
+    // Sector borders, frontier fog and slots — the lowest world layer.
+    this.worldContainer.addChild(this.sectorLayer.container);
 
     // Route lines — drawn BELOW asteroids
     this.routeLayer = new RouteLayer();
@@ -432,6 +450,10 @@ export class WorldRenderer {
     this.stationRingLabel.visible = this._hoveredStation || this._selectedStation;
   }
 
+  setSectorMap(map: SectorMapResponse) {
+    this.sectorLayer.setMap(map);
+  }
+
   destroy() {
     this.destroyed = true;
     this.abortController.abort();
@@ -439,6 +461,7 @@ export class WorldRenderer {
     this.asteroidLayer.clear();
     this.stationLayer.clear();
     this.debrisLayer.clear();
+    this.sectorLayer.clear();
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() kann vor init() laufen, dann ist `app` noch nicht gesetzt; mount() räumt es dann selbst ab.
     if (this.app) {
       this.app.destroy({ removeView: true }, { children: true });
@@ -648,6 +671,8 @@ export class WorldRenderer {
         : false,
       foreignStation: this.stationLayer.hitTest(world.x, world.y, tolerance),
       debris: this.debrisLayer.hitTest(world.x, world.y, tolerance),
+      slot: this.sectorLayer.hitSlot(world.x, world.y, tolerance),
+      frontier: this.sectorLayer.hitFrontier(world.x, world.y),
     };
   }
 
@@ -665,7 +690,12 @@ export class WorldRenderer {
 
     // Unified cursor callback
     const isHovering =
-      hoveredId !== null || pick.ownStation || pick.foreignStation !== null || pick.debris !== null;
+      hoveredId !== null ||
+      pick.ownStation ||
+      pick.foreignStation !== null ||
+      pick.debris !== null ||
+      pick.slot !== null ||
+      pick.frontier !== null;
     if (isHovering !== this._isHoveringEntity) {
       this._isHoveringEntity = isHovering;
       this.onHoverEntityChange?.(isHovering);
@@ -678,6 +708,8 @@ export class WorldRenderer {
     else if (pick.asteroid) this.onAsteroidClick?.(pick.asteroid.id);
     else if (pick.ownStation) this.onStationClick?.();
     else if (pick.foreignStation) this.onForeignStationClick?.(pick.foreignStation);
+    else if (pick.slot) this.onSlotClick?.(pick.slot);
+    else if (pick.frontier) this.onFrontierClick?.(pick.frontier);
     else this.onEmptyClick?.(pick.world.x, pick.world.y);
   }
 }

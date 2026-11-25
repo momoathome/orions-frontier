@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
-import type { FrontierResponse, FrontierTarget, WorldMission } from '@orions-frontier/shared';
+import type { FrontierResponse, WorldMission } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import { formatDuration } from '../../shared/lib/format';
 import { wsClient } from '../../shared/api/ws-client';
 import { loadOlder, mergeById } from '../../shared/lib/paging';
 import LoadMoreButton from '../../shared/ui/LoadMoreButton.vue';
 import { useResearchStore } from '../research/index.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
-const emit = defineEmits<{ launched: [] }>();
 const MISSION_PAGE = 10;
 const research = useResearchStore();
 const frontier = ref<FrontierResponse | null>(null);
 const missions = ref<WorldMission[]>([]);
 const allMissionsLoaded = ref(false);
-const busy = ref(false);
 const error = ref<string | null>(null);
 
 // The server enforces both limits; these only explain a disabled button.
@@ -31,9 +28,6 @@ const colonyLimitReached = computed(() => {
   const colonization = frontier.value?.colonization;
   return colonization ? colonization.stations >= colonization.limit : false;
 });
-
-const travelTime = (hours: number | null) =>
-  hours === null ? 'no ship available' : formatDuration(hours);
 
 async function load() {
   const [frontierResponse, missionResponse] = await Promise.all([
@@ -51,28 +45,6 @@ async function loadOlderMissions() {
   missions.value = list;
   allMissionsLoaded.value = done;
 }
-
-async function run(action: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = null;
-  try {
-    await action();
-    emit('launched');
-    await load();
-  } catch (cause) {
-    error.value = apiErrorMessage(cause, 'Mission could not be started');
-  } finally {
-    busy.value = false;
-  }
-}
-
-const explore = (target: FrontierTarget) =>
-  run(() =>
-    apiClient.post(`/stations/${stationId}/expeditions`, {
-      sectorX: target.sectorX,
-      sectorY: target.sectorY,
-    })
-  );
 
 const reload = () => {
   void load().catch((cause: unknown) => {
@@ -111,32 +83,15 @@ onUnmounted(() => {
         >.
       </p>
       <p v-else-if="exploreBlocker" class="mb-2 text-xs text-ui-amber">{{ exploreBlocker }}</p>
-      <div class="space-y-2">
-        <div
-          v-for="target in frontier?.targets.slice(0, 8) ?? []"
-          :key="`${target.sectorX}:${target.sectorY}`"
-          class="flex items-center justify-between rounded border border-ui-line bg-white/3 p-2"
-        >
-          <div>
-            <div class="text-xs text-ui-text">? {{ target.sectorX }}, {{ target.sectorY }}</div>
-            <div class="text-xs text-ui-muted">{{ travelTime(target.travelHours) }}</div>
-          </div>
-          <button
-            type="button"
-            class="rounded border border-cyan-400/25 px-2 py-1 text-xs text-cyan-200 disabled:opacity-30"
-            :disabled="busy || exploreBlocker !== null || target.travelHours === null"
-            @click="explore(target)"
-          >
-            Explore
-          </button>
-        </div>
-      </div>
+      <p class="text-xs text-ui-muted">
+        Click an unknown sector at the edge of the map to launch a voyager drone.
+      </p>
     </section>
 
     <section>
       <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Colonization</h3>
       <p class="mb-2 text-xs text-ui-muted">
-        Build a settler, then pick a free slot on the map to found a colony.
+        Build a settler, then click a free slot on the map to found a colony.
       </p>
       <p v-if="frontier" class="mb-2 text-xs text-ui-muted">
         Colonies

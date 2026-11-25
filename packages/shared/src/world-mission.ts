@@ -1,3 +1,4 @@
+import type { SlotView } from './world.js';
 import type { ResourceMap } from './resource.js';
 
 export type WorldMissionType = 'expedition' | 'colonization';
@@ -35,6 +36,18 @@ export interface FrontierResponse {
   expeditions: { active: number; limit: number; canExplore: boolean };
   /** `stations` counts own stations plus colonization missions under way. */
   colonization: { stations: number; limit: number };
+}
+
+/** A slot on the sector map with the settler's travel time from the viewing station. */
+export interface SectorSlot extends SlotView {
+  travelHours: number;
+}
+
+/** GET /world/sectors: sectors, their slots and the frontier ring, plus the mission limits. */
+export interface SectorMapResponse extends FrontierResponse {
+  sectorSize: { width: number; height: number };
+  sectors: { sectorX: number; sectorY: number }[];
+  slots: SectorSlot[];
 }
 
 export interface KnownSector extends FrontierTarget {

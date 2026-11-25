@@ -10,6 +10,7 @@ export {
   ensureSector,
   getSlotMap,
   insertGeneratedAsteroids,
+  listSlotViews,
   openSectorNearCenter,
 } from './sector.js';
 
@@ -41,6 +42,7 @@ export {
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
+  listSectorCoordinates,
 } from './repositories/sectors.js';
 export {
   assignSpawnSlot,

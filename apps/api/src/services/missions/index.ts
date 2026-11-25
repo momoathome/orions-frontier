@@ -2,6 +2,7 @@ export {
   completeDueWorldMissions,
   getFrontierTargets,
   getKnownSectors,
+  getSectorMap,
   getUserWorldMissions,
   startColonization,
   startExpedition,

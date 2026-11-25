@@ -1,18 +1,27 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { inArray } from 'drizzle-orm';
-import type { SlotMapResponse } from '@orions-frontier/shared';
+import { SETTLER_KEY } from '@orions-frontier/game-config';
+import type { SectorMapResponse, SlotMapResponse } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
+import { startColonization } from '../../src/services/missions/world-mission.js';
 import { ensureSector } from '../../src/services/map/sector.js';
 import { createStation } from '../../src/services/station/station.js';
-import { createTestUser, deleteTestData } from '../helpers/fixtures.js';
+import {
+  createTestUser,
+  deleteTestData,
+  grantResearch,
+  setTestResources,
+} from '../helpers/fixtures.js';
 import { authHeaders, buildTestApp } from '../helpers/test-app.js';
 
 const app = await buildTestApp();
 const userIds: string[] = [];
 let sectorId = '';
+let colonySectorId = '';
 
 const newUser = async () => {
   const user = await createTestUser();
@@ -29,20 +38,31 @@ const fetchSlots = async (userId: string) => {
   return response.json<SlotMapResponse>();
 };
 
+const fetchSectorMap = async (userId: string, stationId: string) => {
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/world/sectors?stationId=${stationId}`,
+    headers: authHeaders(app, userId),
+  });
+  assert.equal(response.statusCode, 200);
+  return response.json<SectorMapResponse>();
+};
+
 before(async () => {
   await runMigrations();
   await initDb();
   sectorId = await getDb().transaction((tx) => ensureSector(tx, 610, 600));
+  colonySectorId = await getDb().transaction((tx) => ensureSector(tx, 611, 600));
 });
 
 after(async () => {
   const owners = await getDb()
     .select({ userId: stations.userId })
     .from(stations)
-    .where(inArray(stations.sectorId, [sectorId]));
+    .where(inArray(stations.sectorId, [sectorId, colonySectorId]));
   await deleteTestData({
     userIds: [...userIds, ...owners.map((row) => row.userId)],
-    sectorIds: [sectorId],
+    sectorIds: [sectorId, colonySectorId],
   });
   await app.close();
   await closeDb();
@@ -103,4 +123,47 @@ test('founding on a slot taken meanwhile answers with a conflict', async () => {
     response.json<{ error: { details: { reason: string } } }>().error.details.reason,
     'slot_taken'
   );
+});
+
+test('the sector map shows slot states, settler times and the frontier, but no mission details', async () => {
+  const userId = await newUser();
+  const station = await createStation(userId, { name: 'Mapper', sectorId });
+  await grantResearch(userId, { colony_logistics: 1 });
+  await getDb()
+    .insert(stationSpacecrafts)
+    .values({ stationId: station.id, spacecraftKey: SETTLER_KEY, amount: 1 });
+  await setTestResources(station.id, { carbon: 5000, titanium: 5000, hydrogenium: 5000 });
+  const before = await fetchSectorMap(userId, station.id);
+  const target = before.slots.find((slot) => slot.state === 'free' && slot.sectorX === 611)!;
+  await startColonization({
+    userId,
+    stationId: station.id,
+    slotId: target.id,
+    cargo: { carbon: 250, titanium: 300, hydrogenium: 275 },
+    name: 'Reserved',
+  });
+
+  const map = await fetchSectorMap(userId, station.id);
+  const reserved = map.slots.find((slot) => slot.id === target.id)!;
+  assert.deepEqual(Object.keys(reserved).sort(), [
+    'id',
+    'sectorX',
+    'sectorY',
+    'state',
+    'station',
+    'travelHours',
+    'x',
+    'y',
+  ]);
+  assert.equal(reserved.state, 'reserved');
+  assert.equal(reserved.station, null);
+  assert.ok(reserved.travelHours > 0);
+  assert.ok(map.sectors.some((sector) => sector.sectorX === 611 && sector.sectorY === 600));
+  assert.ok(map.targets.length > 0);
+  assert.ok(
+    map.targets.every(
+      (t) => !map.sectors.some((s) => s.sectorX === t.sectorX && s.sectorY === t.sectorY)
+    )
+  );
+  assert.equal(map.colonization.stations, 2);
 });

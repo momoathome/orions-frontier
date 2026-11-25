@@ -4,7 +4,7 @@ import { useAuthStore } from '../auth/index.js';
 import { TargetStationPanel } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { AsteroidPanel } from '../mining/index.js';
-import { DebrisPanel } from '../missions/index.js';
+import { DebrisPanel, MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
@@ -25,6 +25,7 @@ import type { AsteroidHit } from './world/AsteroidLayer.js';
 import type { ActiveMovement } from './world/TripLayer.js';
 import type {
   DebrisField,
+  SectorMapResponse,
   Station,
   VisibleStation,
   VisibleWorldMovement,
@@ -35,6 +36,8 @@ type SelectedEntity =
   | { type: 'station'; station: VisibleStation }
   | { type: 'debris'; field: DebrisField };
 const selectedEntity = ref<SelectedEntity | null>(null);
+const sectorMap = ref<SectorMapResponse | null>(null);
+const missionLaunch = ref<MissionLaunch | null>(null);
 const deselect = () => (selectedEntity.value = null);
 const auth = useAuthStore();
 const canBypassScanner = computed(() => auth.user?.role === 'admin');
@@ -172,6 +175,12 @@ function onMiningChanged() {
   if (stationId.value) void stationStore.refreshStation(stationId.value);
 }
 
+function onMissionLaunched() {
+  onMiningChanged();
+  void loadSectorMap();
+  void loadTrips();
+}
+
 /** Opens a station's panel; another own station becomes active first (reload, as on the map). */
 function openStation(id: string, section: StationSection | null) {
   if (id !== stationId.value) {
@@ -233,8 +242,12 @@ const unsubscribers = [
     scheduleMiningRefresh();
   }),
   wsClient.on('mining_tick_completed', scheduleMiningRefresh),
+  // Charted sectors, founded colonies and new limits change the sector layer.
+  wsClient.on('world_mission_completed', () => void loadSectorMap()),
+  wsClient.on('research_completed', () => void loadSectorMap()),
   // Chunks or trips that failed to load while offline are never retried on their own.
   wsClient.onReconnected(() => {
+    void loadSectorMap();
     scheduleChunkRefresh();
     scheduleMiningRefresh();
   }),
@@ -251,6 +264,16 @@ watch(
     window.location.reload();
   }
 );
+
+async function loadSectorMap() {
+  if (!stationId.value) return;
+  const map = await apiClient
+    .get<SectorMapResponse>('/world/sectors', { params: { stationId: stationId.value } })
+    .catch(() => null);
+  if (!map || isDisposed()) return;
+  sectorMap.value = map;
+  renderer?.setSectorMap(map);
+}
 
 onMounted(async () => {
   await stationStore.stationsLoaded();
@@ -311,6 +334,13 @@ onMounted(async () => {
     selectedEntity.value = { type: 'debris', field };
   };
 
+  world.onSlotClick = (slot) => {
+    missionLaunch.value = { kind: 'colony', slot };
+  };
+  world.onFrontierClick = (target) => {
+    missionLaunch.value = { kind: 'drone', target };
+  };
+
   // Empty space clicked → deselect all
   world.onEmptyClick = () => {
     deselect();
@@ -325,6 +355,8 @@ onMounted(async () => {
   }
   renderer.setStationSelected(stationPanelOpen.value);
   drawAssignments();
+  await loadSectorMap();
+  if (isDisposed()) return;
   await loadTrips();
   if (isDisposed()) return;
   // Time-lapse flights last seconds; poll often enough to see them.
@@ -494,6 +526,14 @@ watch(canBypassScanner, (allowed) => {
       </div>
     </div>
 
+    <MissionLaunchModal
+      v-if="missionLaunch && sectorMap && stationId"
+      :station-id="stationId"
+      :map="sectorMap"
+      :launch="missionLaunch"
+      @close="missionLaunch = null"
+      @launched="onMissionLaunched"
+    />
     <UiModal
       v-if="accountModal === 'logbook' && stationId"
       title="Logbook"

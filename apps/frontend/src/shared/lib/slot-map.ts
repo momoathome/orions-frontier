@@ -36,3 +36,14 @@ export function pickInitialSlot(map: SlotMapResponse, previousId?: string | null
   const previous = map.slots.find((slot) => slot.id === previousId);
   return previous?.state === 'free' ? previous.id : map.preselectedSlotId;
 }
+
+/** The sector whose rectangle holds the point, if any. */
+export function sectorAt<T extends { sectorX: number; sectorY: number }>(
+  sectors: readonly T[],
+  size: SlotMapResponse['sectorSize'],
+  point: { x: number; y: number }
+): T | null {
+  const sectorX = Math.round(point.x / size.width);
+  const sectorY = Math.round(point.y / size.height);
+  return sectors.find((s) => s.sectorX === sectorX && s.sectorY === sectorY) ?? null;
+}

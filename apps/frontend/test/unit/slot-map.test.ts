@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { SlotMapResponse, SlotView } from '@orions-frontier/shared';
-import { mapBounds, pickInitialSlot, sectorBounds } from '../../src/shared/lib/slot-map';
+import { mapBounds, pickInitialSlot, sectorAt, sectorBounds } from '../../src/shared/lib/slot-map';
 
 const slot = (id: string, state: SlotView['state']): SlotView => ({
   id,
@@ -40,4 +40,15 @@ test('sector bounds are centered on the sector coordinate and the map spans all 
     height: 6000,
   });
   expect(mapBounds(map([], null))).toEqual({ x: -3000, y: -9000, width: 12000, height: 12000 });
+});
+
+test('sectorAt finds the sector whose rectangle holds a point, edges round to the nearer one', () => {
+  const size = { width: 6000, height: 6000 };
+  const ring = [
+    { sectorX: 1, sectorY: 0 },
+    { sectorX: 0, sectorY: -1 },
+  ];
+  expect(sectorAt(ring, size, { x: 3100, y: 2900 })).toEqual({ sectorX: 1, sectorY: 0 });
+  expect(sectorAt(ring, size, { x: 100, y: -3100 })).toEqual({ sectorX: 0, sectorY: -1 });
+  expect(sectorAt(ring, size, { x: 100, y: 100 })).toBeNull();
 });

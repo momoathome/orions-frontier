@@ -3,6 +3,7 @@ import {
   type KnownSector,
   ErrorCode,
   type FrontierResponse,
+  type SectorMapResponse,
   type ResourceMap,
   type WorldMission,
 } from '@orions-frontier/shared';
@@ -52,6 +53,8 @@ import {
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
+  listSectorCoordinates,
+  listSlotViews,
 } from '../map/index.js';
 import {
   applyTravelSpeed,
@@ -130,6 +133,30 @@ export async function getFrontierTargets(
         left.sectorX - right.sectorX
     );
   return { targets, ...limits };
+}
+
+/** The map's sector layer: every sector and slot, settler travel times, frontier targets. */
+export async function getSectorMap(userId: string, stationId: string): Promise<SectorMapResponse> {
+  const db = getDb();
+  const station = await findOwnedStationWithSector(db, stationId, userId);
+  if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
+  // known-limit: sends every sector and slot of the world; page by viewport once worlds grow.
+  const [frontier, sectors, slots, modifiers] = await Promise.all([
+    getFrontierTargets(userId, stationId),
+    listSectorCoordinates(db),
+    listSlotViews(db),
+    getStationResearchModifiers(db, stationId),
+  ]);
+  const settlerSpeed = requireSpacecraft(SETTLER_KEY).speed;
+  return {
+    ...frontier,
+    sectorSize: { width: WORLD_CONFIG.SECTOR.WIDTH, height: WORLD_CONFIG.SECTOR.HEIGHT },
+    sectors,
+    slots: slots.map((slot) => ({
+      ...slot,
+      travelHours: calcTravelHours(calcDistance(station, slot), settlerSpeed) / modifiers.speed,
+    })),
+  };
 }
 
 export async function getKnownSectors(userId: string, stationId: string): Promise<KnownSector[]> {

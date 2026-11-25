@@ -1,5 +1,5 @@
-import { required, type SlotMapResponse } from '@orions-frontier/shared';
-import { getDb, type Tx } from '../../lib/db/index.js';
+import { required, type SlotMapResponse, type SlotView } from '@orions-frontier/shared';
+import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import {
   insertAsteroids,
@@ -127,6 +127,23 @@ export async function openSectorNearCenter(
   return ensureSector(tx, next.sectorX, next.sectorY, context);
 }
 
+/** Every slot with its public state; reserved slots name no mission or owner. */
+export async function listSlotViews(db: QueryDb): Promise<SlotView[]> {
+  const rows = await listSlotsWithStations(db);
+  return rows.map((slot) => ({
+    id: slot.id,
+    sectorX: slot.sectorX,
+    sectorY: slot.sectorY,
+    x: slot.x,
+    y: slot.y,
+    state: slot.stationName !== null ? 'occupied' : slot.reserved ? 'reserved' : 'free',
+    station:
+      slot.stationName === null
+        ? null
+        : { name: slot.stationName, ownerType: slot.ownerRole === 'bot' ? 'bot' : 'player' },
+  }));
+}
+
 /**
  * The start view: sectors, slots and asteroid positions anyone can see. With no free slot left it
  * first opens a sector, so a new player always has a choice.
@@ -141,25 +158,14 @@ export async function getSlotMap(
   // known-limit: sends every asteroid position of the world; page by viewport once worlds grow.
   const [sectorRows, slotRows, asteroidRows, [preselected]] = await Promise.all([
     listSectorCoordinates(db),
-    listSlotsWithStations(db),
+    listSlotViews(db),
     listAsteroidPositions(db),
     listFreeSpawnSlots(db).limit(1),
   ]);
   return {
     sectorSize: { width: WORLD_CONFIG.SECTOR.WIDTH, height: WORLD_CONFIG.SECTOR.HEIGHT },
     sectors: sectorRows,
-    slots: slotRows.map((slot) => ({
-      id: slot.id,
-      sectorX: slot.sectorX,
-      sectorY: slot.sectorY,
-      x: slot.x,
-      y: slot.y,
-      state: slot.stationName !== null ? 'occupied' : slot.reserved ? 'reserved' : 'free',
-      station:
-        slot.stationName === null
-          ? null
-          : { name: slot.stationName, ownerType: slot.ownerRole === 'bot' ? 'bot' : 'player' },
-    })),
+    slots: slotRows,
     asteroids: asteroidRows,
     preselectedSlotId: preselected?.slot.id ?? null,
   };
