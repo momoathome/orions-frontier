@@ -110,28 +110,30 @@ hier.
 
 ### Jetzt
 
-1. **Vernichtung und Mehrstationen-Pfad umsetzen** nach der
-   [Spec](./station-destruction.md): gemischte Angriffsflotten, Bomber, Integrität, eingehende
-   Angriffe, Vernichtung, Neustart und steigende Kolonisationskosten.
-2. **Befunde der Baseline vom 2026-10-29 angehen** (`npm run playtest:baseline`, 72 h):
-   - Die dritte Station kommt zu schnell nach der zweiten; der Kostenfaktor 1,5 bremst kaum.
-   - Bots geben das Kolonieziel nach 2–5 Stunden Sparen auf, obwohl die Kosten fast einen Tag
-     Einkommen brauchen. Vor Warehouse Stufe 3 ist es gar kein Kandidat.
-   - Warlords lassen die meisten Gelegenheiten wegen zu kleiner Flotte oder Reserve aus.
-   - Einzelne Bots wechseln 7–8 Mal pro Stunde das Ziel (`goal_churn`); Bots bauen deutlich mehr
-     Merlins als Miner.
+1. **Rückmeldung und UX** nach [UI-Grundsätze](./ui-principles.md): Toasts für abgeschlossene
+   Ereignisse (R9), Ranking mit eigenem Rang und Nachbarn ±3, Karte markiert die Zielstation eines
+   eingehenden Angriffs.
+2. **Kolonie und Expedition überarbeiten** nach der [Spec](./sector-expansion.md): ein Sektortyp
+   mit Stationsplätzen, Startplatzwahl für Neuspieler, Voyager-Drohne und Kolonieschiff.
+3. **Neuer Playtest** (`npm run playtest:baseline`, 72 h), danach die Bot-Befunde angehen. Offen
+   aus der Baseline vom 2026-10-31:
+   - Bots geben das Kolonieziel beim Sparen auf; der Bonus fürs aktive Ziel verfällt nach 30
+     Minuten ohne Fortschritt (`COMMITMENT_FADE_MS`), Sparen dauert fast einen Tag.
+   - Warlords scheitern meist an `insufficient_fleet_or_reserve`.
+   - Einzelne Bots wechseln 7–27 Mal pro Stunde das Ziel (`goal_churn`); ein Bot hing 7,5 h am
+     selben Forschungsziel (`long_blocked_goal`).
+   - Bots bauen keine Bomber, sie nehmen nur vorhandene mit.
 
 ### Danach
 
-3. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
-4. **UI-Überarbeitung** nach [UI-Grundsätze](./ui-principles.md): Lesbarkeit, Lagebild, Panels.
+4. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
+5. **Erster Deploy** nach `deploy/README.md`.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
 - Logistik zwischen eigenen Stationen (DSP-Gefühl), sobald mehrere Stationen Alltag sind.
 - Hydrogenium-Verbrauch für Aufträge oder Entfernung.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
-- Eigenes Expeditionsschiff oder Drohne statt vorhandener Schiffe.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
 - Handel, Betriebskosten, Diplomatie, Asteroiden-Nachschub.
 - Radar: Tarnung, Allianz-Radar, Radarlog (siehe `docs/scanner-visibility.md`).
