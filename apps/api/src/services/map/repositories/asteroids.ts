@@ -288,6 +288,10 @@ export async function deleteStationAssignments(tx: Tx, stationId: string) {
   await tx.delete(asteroidAssignments).where(eq(asteroidAssignments.stationId, stationId));
 }
 
+export function listAsteroidPositions(db: QueryDb) {
+  return db.select({ x: asteroids.x, y: asteroids.y }).from(asteroids);
+}
+
 export function listAsteroidPositionsInSector(db: QueryDb, sectorId: string) {
   return db
     .select({ x: asteroids.x, y: asteroids.y })

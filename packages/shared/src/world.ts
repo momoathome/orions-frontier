@@ -129,3 +129,26 @@ export interface RadarContact {
 }
 
 export type VisibleWorldMovement = OwnWorldTrip | RadarContact;
+
+/** A station slot on the map; reservations show no mission or owner. */
+export interface SlotView {
+  id: string;
+  sectorX: number;
+  sectorY: number;
+  x: number;
+  y: number;
+  state: 'free' | 'reserved' | 'occupied';
+  /** Public station data on an occupied slot. */
+  station: { name: string; ownerType: 'player' | 'bot' } | null;
+}
+
+/** GET /api/world/spawn-slots: what everyone sees, without scanner details. */
+export interface SlotMapResponse {
+  sectorSize: { width: number; height: number };
+  sectors: { sectorX: number; sectorY: number }[];
+  slots: SlotView[];
+  /** Positions only, as outside scanner coverage. */
+  asteroids: { x: number; y: number }[];
+  /** The free slot nearest the world center. */
+  preselectedSlotId: string | null;
+}

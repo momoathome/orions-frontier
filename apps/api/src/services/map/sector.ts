@@ -1,12 +1,21 @@
-import { required } from '@orions-frontier/shared';
-import type { getDb, Tx } from '../../lib/db/index.js';
-import { insertAsteroids, insertAsteroidVeins } from './repositories/asteroids.js';
+import { required, type SlotMapResponse } from '@orions-frontier/shared';
+import { getDb, type Tx } from '../../lib/db/index.js';
+import { WORLD_CONFIG } from '../../lib/world-config.js';
+import {
+  insertAsteroids,
+  insertAsteroidVeins,
+  listAsteroidPositions,
+} from './repositories/asteroids.js';
 import {
   findSectorByCoordinates,
   insertSectorIfAbsent,
   listSectorCoordinates,
 } from './repositories/sectors.js';
-import { insertSpawnSlots } from './repositories/spawn-slots.js';
+import {
+  insertSpawnSlots,
+  listFreeSpawnSlots,
+  listSlotsWithStations,
+} from './repositories/spawn-slots.js';
 import { generateSector } from '../../lib/world-gen/sector-gen.js';
 import type { GeneratedAsteroid } from '../../lib/world-gen/types.js';
 import {
@@ -116,4 +125,42 @@ export async function openSectorNearCenter(
     );
   const next = candidates[0] ?? { sectorX: 0, sectorY: 0 };
   return ensureSector(tx, next.sectorX, next.sectorY, context);
+}
+
+/**
+ * The start view: sectors, slots and asteroid positions anyone can see. With no free slot left it
+ * first opens a sector, so a new player always has a choice.
+ */
+export async function getSlotMap(
+  context: GameExecutionContext = createRealtimeExecutionContext()
+): Promise<SlotMapResponse> {
+  const db = getDb();
+  if ((await listFreeSpawnSlots(db).limit(1)).length === 0) {
+    await db.transaction((tx) => openSectorNearCenter(tx, context));
+  }
+  // known-limit: sends every asteroid position of the world; page by viewport once worlds grow.
+  const [sectorRows, slotRows, asteroidRows, [preselected]] = await Promise.all([
+    listSectorCoordinates(db),
+    listSlotsWithStations(db),
+    listAsteroidPositions(db),
+    listFreeSpawnSlots(db).limit(1),
+  ]);
+  return {
+    sectorSize: { width: WORLD_CONFIG.SECTOR.WIDTH, height: WORLD_CONFIG.SECTOR.HEIGHT },
+    sectors: sectorRows,
+    slots: slotRows.map((slot) => ({
+      id: slot.id,
+      sectorX: slot.sectorX,
+      sectorY: slot.sectorY,
+      x: slot.x,
+      y: slot.y,
+      state: slot.stationName === null ? 'free' : 'occupied',
+      station:
+        slot.stationName === null
+          ? null
+          : { name: slot.stationName, ownerType: slot.ownerRole === 'bot' ? 'bot' : 'player' },
+    })),
+    asteroids: asteroidRows,
+    preselectedSlotId: preselected?.slot.id ?? null,
+  };
 }

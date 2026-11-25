@@ -2,6 +2,8 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
+import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -45,4 +47,23 @@ export async function assignSpawnSlot(tx: Tx, slotId: string, stationId: string)
 /** Frees the station's slots for new stations. */
 export async function releaseSpawnSlots(tx: Tx, stationId: string) {
   await tx.update(spawnSlots).set({ stationId: null }).where(eq(spawnSlots.stationId, stationId));
+}
+
+/** Every slot with its sector and the public data of the station on it. */
+export function listSlotsWithStations(db: QueryDb) {
+  return db
+    .select({
+      id: spawnSlots.id,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+      x: spawnSlots.x,
+      y: spawnSlots.y,
+      stationName: stations.name,
+      ownerRole: users.role,
+    })
+    .from(spawnSlots)
+    .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))
+    .leftJoin(stations, eq(spawnSlots.stationId, stations.id))
+    .leftJoin(users, eq(stations.userId, users.id))
+    .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex));
 }

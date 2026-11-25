@@ -12,7 +12,8 @@ test('a new pilot registers, founds a station, sees the map and logs out', async
 
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole('textbox', { name: 'Station name' }).fill(`${pilot} Station`);
-  await page.getByRole('button', { name: 'Found station' }).click();
+  await expect(page.getByRole('button', { name: 'Start here' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Start here' }).click();
 
   await expect(page.locator('canvas')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: /Logbook/ })).toBeVisible();

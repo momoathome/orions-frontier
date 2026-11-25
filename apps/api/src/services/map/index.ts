@@ -6,7 +6,12 @@ export {
   type VisibilityProjectionStats,
   visibleChunkBounds,
 } from './scanner-visibility.js';
-export { ensureSector, insertGeneratedAsteroids, openSectorNearCenter } from './sector.js';
+export {
+  ensureSector,
+  getSlotMap,
+  insertGeneratedAsteroids,
+  openSectorNearCenter,
+} from './sector.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {

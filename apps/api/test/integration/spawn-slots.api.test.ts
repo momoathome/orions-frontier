@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { inArray } from 'drizzle-orm';
+import type { SlotMapResponse } from '@orions-frontier/shared';
+import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
+import { runMigrations } from '../../src/lib/db/migrate.js';
+import { stations } from '../../src/lib/db/schema/stations.js';
+import { ensureSector } from '../../src/services/map/sector.js';
+import { createStation } from '../../src/services/station/station.js';
+import { createTestUser, deleteTestData } from '../helpers/fixtures.js';
+import { authHeaders, buildTestApp } from '../helpers/test-app.js';
+
+const app = await buildTestApp();
+const userIds: string[] = [];
+let sectorId = '';
+
+const newUser = async () => {
+  const user = await createTestUser();
+  userIds.push(user.id);
+  return user.id;
+};
+const fetchSlots = async (userId: string) => {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/world/spawn-slots',
+    headers: authHeaders(app, userId),
+  });
+  assert.equal(response.statusCode, 200);
+  return response.json<SlotMapResponse>();
+};
+
+before(async () => {
+  await runMigrations();
+  await initDb();
+  sectorId = await getDb().transaction((tx) => ensureSector(tx, 610, 600));
+});
+
+after(async () => {
+  const owners = await getDb()
+    .select({ userId: stations.userId })
+    .from(stations)
+    .where(inArray(stations.sectorId, [sectorId]));
+  await deleteTestData({
+    userIds: [...userIds, ...owners.map((row) => row.userId)],
+    sectorIds: [sectorId],
+  });
+  await app.close();
+  await closeDb();
+});
+
+test('a new player sees every slot, with the free one nearest the center preselected', async () => {
+  const founderId = await newUser();
+  const founded = await createStation(founderId, { name: 'Taken Spot', sectorId });
+  const map = await fetchSlots(await newUser());
+
+  const free = map.slots.filter((slot) => slot.state === 'free');
+  const nearest = free.reduce((best, slot) =>
+    slot.x ** 2 + slot.y ** 2 < best.x ** 2 + best.y ** 2 ? slot : best
+  );
+  assert.equal(map.preselectedSlotId, nearest.id);
+  const taken = map.slots.find((slot) => slot.x === founded.x && slot.y === founded.y);
+  assert.ok(taken);
+  assert.equal(taken.state, 'occupied');
+  assert.deepEqual(taken.station, { name: 'Taken Spot', ownerType: 'player' });
+  assert.ok(map.sectors.some((sector) => sector.sectorX === 610 && sector.sectorY === 600));
+});
+
+test('the start view holds no more than anyone sees outside scanner coverage', async () => {
+  const viewerId = await newUser();
+  const map = await fetchSlots(viewerId);
+  // Asteroids are bare positions: no id to look up, no veins or amounts.
+  assert.ok(map.asteroids.length > 0);
+  assert.ok(map.asteroids.every((rock) => Object.keys(rock).sort().join() === 'x,y'));
+
+  // Without a station there is no coverage, so the chunk view has no details or debris.
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/world/chunks?minChunkX=3657&maxChunkX=3663&minChunkY=3597&maxChunkY=3603',
+    headers: authHeaders(app, viewerId),
+  });
+  assert.equal(response.statusCode, 200);
+  const chunks = response.json<{ asteroids: { scanned: boolean }[]; debris: unknown[] }>();
+  assert.ok(chunks.asteroids.length > 0);
+  assert.ok(chunks.asteroids.every((rock) => !rock.scanned));
+  assert.deepEqual(chunks.debris, []);
+});
+
+test('founding on a slot taken meanwhile answers with a conflict', async () => {
+  const map = await fetchSlots(await newUser());
+  const slot = map.slots.find(
+    (candidate) => candidate.state === 'free' && candidate.sectorX === 610
+  )!;
+  await createStation(await newUser(), { name: 'Faster', slotId: slot.id });
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/stations',
+    headers: authHeaders(app, await newUser()),
+    payload: { name: 'Slower', slotId: slot.id },
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(
+    response.json<{ error: { details: { reason: string } } }>().error.details.reason,
+    'slot_taken'
+  );
+});

@@ -1,31 +1,120 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
+import { computed, onMounted, ref } from 'vue';
+import type { SlotMapResponse, SlotView } from '@orions-frontier/shared';
+import { ApiError, apiClient, apiErrorMessage } from '../../shared/api/api-client';
+import { mapBounds, pickInitialSlot, sectorBounds } from '../../shared/lib/slot-map';
 
 const name = ref('Frontier Station');
 const error = ref<string | null>(null);
 const creating = ref(false);
+const map = ref<SlotMapResponse | null>(null);
+const selectedId = ref<string | null>(null);
+
+const viewBox = computed(() => {
+  if (!map.value) return '0 0 1 1';
+  const { x, y, width, height } = mapBounds(map.value);
+  return `${x} ${y} ${width} ${height}`;
+});
+const selected = computed(() => map.value?.slots.find((slot) => slot.id === selectedId.value));
+const freeCount = computed(
+  () => map.value?.slots.filter((slot) => slot.state === 'free').length ?? 0
+);
+const slotLabel = (slot: SlotView) =>
+  slot.station
+    ? `${slot.station.name} (${slot.station.ownerType})`
+    : `Free slot in sector ${slot.sectorX}, ${slot.sectorY}`;
+
+async function loadMap() {
+  map.value = await apiClient.get<SlotMapResponse>('/world/spawn-slots');
+  selectedId.value = pickInitialSlot(map.value, selectedId.value);
+}
 
 async function create() {
   creating.value = true;
   error.value = null;
   try {
-    await apiClient.post('/stations', { name: name.value });
+    await apiClient.post('/stations', { name: name.value, slotId: selectedId.value ?? undefined });
     // The map boots from the station list; a fresh start is the simplest way in.
     window.location.reload();
   } catch (cause) {
     error.value = apiErrorMessage(cause, 'Station creation failed');
+    // Someone took the slot first: show the current slots again.
+    if (cause instanceof ApiError && cause.status === 409) await loadMap().catch(() => undefined);
   } finally {
     creating.value = false;
   }
 }
+
+onMounted(() =>
+  loadMap().catch((cause: unknown) => {
+    error.value = apiErrorMessage(cause, 'The map could not be loaded');
+  })
+);
 </script>
 
 <template>
-  <div class="absolute inset-0 z-30 flex items-center justify-center bg-ui-bg p-4">
-    <form class="ui-card w-full max-w-sm gap-4 p-6" @submit.prevent="create">
+  <div class="absolute inset-0 z-30 flex items-center justify-center overflow-auto bg-ui-bg p-4">
+    <form class="ui-card w-full max-w-2xl gap-4 p-6" @submit.prevent="create">
       <h1 class="text-xl font-semibold text-ui-bright">Found your first station</h1>
-      <p class="text-ui-soft">Choose a name for your foothold in the frontier.</p>
+      <p class="text-ui-soft">
+        Pick a free slot. The one nearest the center is preselected; your starter asteroids appear
+        once you found.
+      </p>
+      <svg
+        v-if="map"
+        :viewBox="viewBox"
+        class="aspect-square w-full rounded border border-ui-line bg-ui-panel"
+        role="group"
+        aria-label="Station slots"
+      >
+        <rect
+          v-for="sector in map.sectors"
+          :key="`${sector.sectorX},${sector.sectorY}`"
+          v-bind="sectorBounds(sector, map.sectorSize)"
+          class="fill-none stroke-ui-line"
+          stroke-width="20"
+        />
+        <circle
+          v-for="(rock, index) in map.asteroids"
+          :key="index"
+          :cx="rock.x"
+          :cy="rock.y"
+          r="30"
+          class="fill-ui-dim"
+        />
+        <g v-for="slot in map.slots" :key="slot.id">
+          <circle
+            v-if="slot.state === 'free'"
+            :cx="slot.x"
+            :cy="slot.y"
+            :r="slot.id === selectedId ? 260 : 170"
+            :class="slot.id === selectedId ? 'fill-ui-cyan' : 'fill-ui-green'"
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            :aria-label="slotLabel(slot)"
+            :aria-pressed="slot.id === selectedId"
+            @click="selectedId = slot.id"
+            @keydown.enter.prevent="selectedId = slot.id"
+            @keydown.space.prevent="selectedId = slot.id"
+          />
+          <circle
+            v-else
+            :cx="slot.x"
+            :cy="slot.y"
+            r="150"
+            :class="slot.state === 'reserved' ? 'fill-ui-amber' : 'fill-ui-muted'"
+          >
+            <title>{{ slot.state === 'reserved' ? 'Colony on its way' : slotLabel(slot) }}</title>
+          </circle>
+        </g>
+      </svg>
+      <p class="text-sm text-ui-muted">
+        {{ freeCount }} free slots.
+        <span v-if="selected"
+          >Selected: sector {{ selected.sectorX }}, {{ selected.sectorY }}.</span
+        >
+      </p>
       <input
         v-model.trim="name"
         required
@@ -33,9 +122,9 @@ async function create() {
         aria-label="Station name"
         class="ui-input"
       />
-      <p v-if="error" class="text-ui-red">{{ error }}</p>
-      <button type="submit" :disabled="creating" class="ui-btn ui-btn-primary">
-        {{ creating ? 'Founding…' : 'Found station' }}
+      <p v-if="error" class="text-ui-red" role="alert">{{ error }}</p>
+      <button type="submit" :disabled="creating || !selectedId" class="ui-btn ui-btn-primary">
+        {{ creating ? 'Founding…' : 'Start here' }}
       </button>
     </form>
   </div>
