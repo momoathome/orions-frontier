@@ -6,7 +6,7 @@ import { stations } from '../../../lib/db/schema/stations.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
 
 /**
- * Missions under way or returning whose path may cross the bounds, with their origin position and
+ * Missions under way whose path may cross the bounds, with their origin position and
  * bot flag. A mission without a colony position flies to `sector` times its sector coordinates.
  */
 export function listMovingWorldMissionsInBounds(
@@ -38,31 +38,14 @@ export function listMovingWorldMissionsInBounds(
     .leftJoin(botControllers, eq(botControllers.userId, worldMissions.userId))
     .where(
       and(
-        inArray(worldMissions.status, ['traveling', 'returning']),
-        // Out and back share one straight path, so its bounding box must touch the view.
+        eq(worldMissions.status, 'traveling'),
+        // The straight path's bounding box must touch the view.
         sql`least(${stations.x}, ${targetX}) < ${bounds.maxX}`,
         sql`greatest(${stations.x}, ${targetX}) >= ${bounds.minX}`,
         sql`least(${stations.y}, ${targetY}) < ${bounds.maxY}`,
         sql`greatest(${stations.y}, ${targetY}) >= ${bounds.minY}`
       )
     );
-}
-
-/** Locks the missions under way or returning that fly ships of these fleet rows. */
-export function listMovingWorldMissionsBySpacecraftForUpdate(
-  tx: Tx,
-  stationSpacecraftIds: string[]
-) {
-  return tx
-    .select()
-    .from(worldMissions)
-    .where(
-      and(
-        inArray(worldMissions.stationSpacecraftId, stationSpacecraftIds),
-        inArray(worldMissions.status, ['traveling', 'returning'])
-      )
-    )
-    .for('update');
 }
 
 export async function updateWorldMission(
@@ -101,23 +84,6 @@ export async function hasTravelingWorldMission(
   return active !== undefined;
 }
 
-/** Colony positions reserved by colonizations traveling to the sector. */
-export function listReservedColonyPositions(db: QueryDb, sectorX: number, sectorY: number) {
-  return db
-    .select({ x: worldMissions.targetX, y: worldMissions.targetY })
-    .from(worldMissions)
-    .where(
-      and(
-        eq(worldMissions.missionType, 'colonization'),
-        eq(worldMissions.targetSectorX, sectorX),
-        eq(worldMissions.targetSectorY, sectorY),
-        eq(worldMissions.status, 'traveling'),
-        sql`${worldMissions.targetX} is not null`,
-        sql`${worldMissions.targetY} is not null`
-      )
-    );
-}
-
 export async function insertWorldMission(tx: Tx, values: typeof worldMissions.$inferInsert) {
   const [created] = await tx.insert(worldMissions).values(values).returning();
   return required(created, 'created');
@@ -138,14 +104,14 @@ export function listWorldMissionsByUser(
     .offset(page.offset);
 }
 
-/** Missions under way or returning that arrive by `now` and wait for no retry, oldest first. */
+/** Missions under way that arrive by `now` and wait for no retry, oldest first. */
 export function listDueWorldMissionIds(db: QueryDb, now: Date) {
   return db
     .select({ id: worldMissions.id, userId: worldMissions.userId })
     .from(worldMissions)
     .where(
       and(
-        inArray(worldMissions.status, ['traveling', 'returning']),
+        eq(worldMissions.status, 'traveling'),
         lte(worldMissions.arrivesAt, now),
         or(isNull(worldMissions.retryAt), lte(worldMissions.retryAt, now))
       )
@@ -165,7 +131,7 @@ export async function findNextWorldMissionDueAt(db: QueryDb, after: Date | null,
     .from(worldMissions)
     .where(
       and(
-        inArray(worldMissions.status, ['traveling', 'returning']),
+        eq(worldMissions.status, 'traveling'),
         lte(worldMissions.arrivesAt, now),
         or(isNull(worldMissions.retryAt), lte(worldMissions.retryAt, now)),
         after ? or(gt(worldMissions.arrivesAt, after), gt(worldMissions.retryAt, after)) : undefined
@@ -198,7 +164,7 @@ export async function findDueWorldMissionForUpdate(tx: Tx, id: string, now: Date
     .where(
       and(
         eq(worldMissions.id, id),
-        inArray(worldMissions.status, ['traveling', 'returning']),
+        eq(worldMissions.status, 'traveling'),
         lte(worldMissions.arrivesAt, now)
       )
     )
@@ -213,7 +179,7 @@ export function listMovingWorldMissionsByStations(db: QueryDb, originStationIds:
     .where(
       and(
         inArray(worldMissions.originStationId, originStationIds),
-        inArray(worldMissions.status, ['traveling', 'returning'])
+        eq(worldMissions.status, 'traveling')
       )
     );
 }
@@ -232,7 +198,7 @@ export async function countArrivedExpeditionsByUser(db: QueryDb, userId: string)
   return row?.count ?? 0;
 }
 
-/** Missions of that type still under way: traveling out or returning. */
+/** Missions of that type still under way. */
 export async function countMovingWorldMissionsByUser(
   db: QueryDb,
   userId: string,
@@ -245,7 +211,7 @@ export async function countMovingWorldMissionsByUser(
       and(
         eq(worldMissions.userId, userId),
         eq(worldMissions.missionType, missionType),
-        inArray(worldMissions.status, ['traveling', 'returning'])
+        eq(worldMissions.status, 'traveling')
       )
     );
   return row?.count ?? 0;

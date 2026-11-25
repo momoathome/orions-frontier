@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
+import type { getDb, QueryDb } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
@@ -33,11 +33,6 @@ export async function findSectorByCoordinates(db: SelectDb, sectorX: number, sec
 
 export function listSectorCoordinates(db: SelectDb) {
   return db.select({ sectorX: sectors.sectorX, sectorY: sectors.sectorY }).from(sectors);
-}
-
-/** Serializes colonizing and settling one sector for the rest of the transaction. */
-export async function lockSectorColonization(tx: Tx, sectorId: string) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'colony:' + sectorId}))`);
 }
 
 /** Undiscovered coordinates next to known sectors, nearest to `origin` first. */

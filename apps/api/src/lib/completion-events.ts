@@ -70,7 +70,7 @@ export interface WorldMissionCompletedEvent extends CompletionEventBase {
   type: 'world_mission_completed';
   missionId: string;
   missionType: string;
-  stage: 'target_reached' | 'returned' | 'arrived';
+  stage: 'target_reached' | 'arrived';
 }
 
 export interface ColonyEstablishedEvent extends CompletionEventBase {

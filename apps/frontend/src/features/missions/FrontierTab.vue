@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
-import { resources } from '@orions-frontier/game-config';
-import {
-  entriesOf,
-  type FrontierResponse,
-  type FrontierTarget,
-  type KnownSector,
-  type WorldMission,
-} from '@orions-frontier/shared';
+import type { FrontierResponse, FrontierTarget, WorldMission } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { formatDuration } from '../../shared/lib/format';
 import { wsClient } from '../../shared/api/ws-client';
@@ -20,19 +13,11 @@ const emit = defineEmits<{ launched: [] }>();
 const MISSION_PAGE = 10;
 const research = useResearchStore();
 const frontier = ref<FrontierResponse | null>(null);
-const sectors = ref<KnownSector[]>([]);
 const missions = ref<WorldMission[]>([]);
 const allMissionsLoaded = ref(false);
-const colonyName = ref('Frontier Outpost');
 const busy = ref(false);
 const error = ref<string | null>(null);
 
-const colonizable = computed(() => sectors.value.filter((sector) => !sector.hasOwnStation));
-const colonizationCostLabel = computed(() =>
-  entriesOf(frontier.value?.colonization.cost ?? {})
-    .map(([resourceKey, amount]) => `${amount.toLocaleString()} ${resources[resourceKey].name}`)
-    .join(', ')
-);
 // The server enforces both limits; these only explain a disabled button.
 const exploreBlocker = computed(() => {
   const expeditions = frontier.value?.expeditions;
@@ -51,17 +36,13 @@ const travelTime = (hours: number | null) =>
   hours === null ? 'no ship available' : formatDuration(hours);
 
 async function load() {
-  const [frontierResponse, sectorResponse, missionResponse] = await Promise.all([
+  const [frontierResponse, missionResponse] = await Promise.all([
     apiClient.get<FrontierResponse>('/world/frontier', {
-      params: { stationId },
-    }),
-    apiClient.get<KnownSector[]>('/world/sectors', {
       params: { stationId },
     }),
     apiClient.get<WorldMission[]>('/me/world-missions', { params: { limit: MISSION_PAGE } }),
   ]);
   frontier.value = frontierResponse;
-  sectors.value = sectorResponse;
   missions.value = mergeById(missionResponse, missions.value);
 }
 
@@ -90,15 +71,6 @@ const explore = (target: FrontierTarget) =>
     apiClient.post(`/stations/${stationId}/expeditions`, {
       sectorX: target.sectorX,
       sectorY: target.sectorY,
-    })
-  );
-
-const colonize = (target: KnownSector) =>
-  run(() =>
-    apiClient.post(`/stations/${stationId}/colonies`, {
-      sectorX: target.sectorX,
-      sectorY: target.sectorY,
-      name: colonyName.value,
     })
   );
 
@@ -163,12 +135,9 @@ onUnmounted(() => {
 
     <section>
       <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Colonization</h3>
-      <input
-        v-model.trim="colonyName"
-        maxlength="128"
-        class="mb-2 w-full rounded border border-ui-line-strong bg-white/5 px-2 py-1 text-xs"
-      />
-      <p class="mb-2 text-xs text-ui-muted">Cost: {{ colonizationCostLabel }}</p>
+      <p class="mb-2 text-xs text-ui-muted">
+        Build a settler, then pick a free slot on the map to found a colony.
+      </p>
       <p v-if="frontier" class="mb-2 text-xs text-ui-muted">
         Colonies
         <span class="ui-num text-ui-text"
@@ -185,28 +154,6 @@ onUnmounted(() => {
           Colony Logistics</button
         >.
       </p>
-      <div class="space-y-2">
-        <div
-          v-for="sector in colonizable.slice(0, 8)"
-          :key="sector.id"
-          class="flex items-center justify-between rounded border border-ui-line bg-white/3 p-2"
-        >
-          <div>
-            <div class="text-xs text-ui-text">
-              Sector {{ sector.sectorX }}, {{ sector.sectorY }}
-            </div>
-            <div class="text-xs text-ui-muted">{{ travelTime(sector.travelHours) }}</div>
-          </div>
-          <button
-            type="button"
-            class="rounded border border-amber-400/25 px-2 py-1 text-xs text-amber-200 disabled:opacity-30"
-            :disabled="busy || colonyLimitReached || !colonyName || sector.travelHours === null"
-            @click="colonize(sector)"
-          >
-            Colonize
-          </button>
-        </div>
-      </div>
     </section>
 
     <section>

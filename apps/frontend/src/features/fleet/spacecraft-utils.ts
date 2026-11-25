@@ -31,6 +31,13 @@ export const roleThemes: Record<SpacecraftRole, RoleTheme> = {
     statValue: 'text-violet-200',
     amount: 'text-violet-300',
   },
+  colony: {
+    topBar: 'bg-emerald-500',
+    badge: 'bg-emerald-500/15 border-emerald-500/30',
+    badgeText: 'text-emerald-300',
+    statValue: 'text-emerald-200',
+    amount: 'text-emerald-300',
+  },
 };
 
 /** `@error`-Handler für Bilder: blendet ein nicht ladbares Bild aus. */

@@ -15,6 +15,8 @@ import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { userResearch } from '../../src/lib/db/schema/user-research.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
+import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
+import { ensureSector } from '../../src/services/map/sector.js';
 import {
   createTestSector,
   createTestStation,
@@ -502,7 +504,7 @@ test('bot exploration and colonization goal generation', async () => {
   const db = getDb();
   const botUserId = (await createTestUser()).id;
 
-  const baseX = uniqueSectorCoordinate(randomUUID(), -1_000_000_000);
+  const baseX = uniqueSectorCoordinate(randomUUID(), -240_000);
   const baseY = baseX;
 
   // An "explored" sector and a frontier sector adjacent to it
@@ -514,11 +516,16 @@ test('bot exploration and colonization goal generation', async () => {
     await createTestStation({ userId: botUserId, sectorId: knownSectorId, x: 100, y: 100 })
   ).id;
 
-  // Top up resources so a colony can be afforded at the cost for a third station
+  // Enough for the drone and the colony cargo
   await setTestResources(stationId2, { carbon: 12_000, titanium: 12_000, hydrogenium: 12_000 });
 
   // Also create a second station in a frontier sector (already colonized, no mining)
   await createTestStation({ userId: botUserId, sectorId: frontierSectorId, x: 200, y: 100 });
+  // A generated sector with free slots and a docked settler make a colony possible.
+  const colonySectorId = await db.transaction((tx) => ensureSector(tx, baseX, baseY - 1));
+  await db
+    .insert(stationSpacecrafts)
+    .values({ stationId: stationId2, spacecraftKey: 'settler', amount: 1 });
 
   await grantResearch(botUserId, { long_range_survey: 1, colony_logistics: 2 });
   // Set up bot controller with goal_v1
@@ -588,14 +595,14 @@ test('bot exploration and colonization goal generation', async () => {
   assert.ok(exploreCandidates.length > 0, 'generateGoalCandidates should include explore_sector');
   assert.ok(colonyCandidates.length > 0, 'generateGoalCandidates should include establish_colony');
 
-  // A full nearest frontier sector is skipped: its seeded colony positions never change.
+  // A full nearest sector is skipped for the next one with a free slot.
   const isolatedUserId = (await createTestUser()).id;
   const fillerUserId = (await createTestUser()).id;
   const base = uniqueSectorCoordinate(randomUUID(), 240_000);
   const { WIDTH } = WORLD_CONFIG.SECTOR;
   const isolatedHomeId = (await createTestSector({ sectorX: base, sectorY: base })).id;
-  const fullFrontierId = (await createTestSector({ sectorX: base + 1, sectorY: base })).id;
-  const openFrontierId = (await createTestSector({ sectorX: base + 2, sectorY: base })).id;
+  const fullFrontierId = await db.transaction((tx) => ensureSector(tx, base + 1, base));
+  const openFrontierId = await db.transaction((tx) => ensureSector(tx, base + 2, base));
   const isolatedStationId = (
     await createTestStation({
       userId: isolatedUserId,
@@ -610,16 +617,17 @@ test('bot exploration and colonization goal generation', async () => {
     hydrogenium: 12_000,
   });
   await grantResearch(isolatedUserId, { long_range_survey: 1, colony_logistics: 1 });
-  // A 1000-unit grid over the sampling area leaves no point 2 * SAFE_SPAWN_RADIUS clear.
-  for (let dx = -2_000; dx <= 2_000; dx += 1_000) {
-    for (let dy = -2_000; dy <= 2_000; dy += 1_000) {
-      await createTestStation({
-        userId: fillerUserId,
-        sectorId: fullFrontierId,
-        x: (base + 1) * WIDTH + dx,
-        y: base * WIDTH + dy,
-      });
-    }
+  for (const slot of await db
+    .select()
+    .from(spawnSlots)
+    .where(eq(spawnSlots.sectorId, fullFrontierId))) {
+    const filler = await createTestStation({
+      userId: fillerUserId,
+      sectorId: fullFrontierId,
+      x: slot.x,
+      y: slot.y,
+    });
+    await db.update(spawnSlots).set({ stationId: filler.id }).where(eq(spawnSlots.id, slot.id));
   }
   const isolatedState = await loadGoalBotState(isolatedUserId);
   assert.ok(isolatedState);
@@ -630,7 +638,14 @@ test('bot exploration and colonization goal generation', async () => {
 
   await deleteTestData({
     userIds: [botUserId, isolatedUserId, fillerUserId],
-    sectorIds: [knownSectorId, frontierSectorId, isolatedHomeId, fullFrontierId, openFrontierId],
+    sectorIds: [
+      knownSectorId,
+      frontierSectorId,
+      colonySectorId,
+      isolatedHomeId,
+      fullFrontierId,
+      openFrontierId,
+    ],
   });
 });
 

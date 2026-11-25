@@ -26,6 +26,7 @@ test('hangar capacity and spacecraft crew requirements match the balancing contr
     titan: 6,
     collector: 2,
     reclaimer: 8,
+    settler: 10,
   });
 });
 

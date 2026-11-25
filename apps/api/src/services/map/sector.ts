@@ -154,7 +154,7 @@ export async function getSlotMap(
       sectorY: slot.sectorY,
       x: slot.x,
       y: slot.y,
-      state: slot.stationName === null ? 'free' : 'occupied',
+      state: slot.stationName !== null ? 'occupied' : slot.reserved ? 'reserved' : 'free',
       station:
         slot.stationName === null
           ? null

@@ -1,6 +1,5 @@
 import { isOneOf } from '@orions-frontier/shared';
 import type { BotProfile } from '../../lib/db/schema/bot-controllers.js';
-import { getSpacecraft } from '@orions-frontier/game-config';
 import type { GoalBotState, GoalResult, StationSnapshot } from './goal-state.js';
 import { selectGoal } from './goal-driven-v1.js';
 import type { CategoryWeights, GoalCandidate } from './goal-driven-v1.js';
@@ -48,39 +47,10 @@ import {
  * Check for urgent maintenance: reassign an idle miner to a visible asteroid.
  * This is performed before the goal step and does not replace the active goal.
  */
-export async function checkUrgentMaintenance(
-  state: GoalBotState,
-  profile: BotProfile,
-  activeGoal: { goalType: string; targetRef: string } | null = null
-): Promise<GoalResult | null> {
-  const activeExpansionStationId =
-    activeGoal &&
-    (activeGoal.goalType === 'explore_sector' || activeGoal.goalType === 'establish_colony')
-      ? findStationForGoal(state, activeGoal.targetRef, activeGoal.goalType, profile)?.id
-      : null;
-
+export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalResult | null> {
   for (const station of prioritizeStationsForStabilization(state)) {
     const minerKey = pickAvailableMinerKey(station);
     if (!minerKey) continue;
-
-    const activeMiners = station.miningAssignments.reduce(
-      (sum, assignment) => sum + assignment.assignedAmount,
-      0
-    );
-    const totalMiners = station.fleets.reduce((sum, fleet) => {
-      const definition = getSpacecraft(fleet.spacecraftKey);
-      return definition?.role === 'miner' ? sum + fleet.amount : sum;
-    }, 0);
-    const freeMiners = station.fleets.reduce((sum, fleet) => {
-      const definition = getSpacecraft(fleet.spacecraftKey);
-      return definition?.role === 'miner'
-        ? sum + Math.max(0, fleet.amount - fleet.lockedAmount)
-        : sum;
-    }, 0);
-    const hasActiveExpansion = station.id === activeExpansionStationId;
-    const reservesLastMobileSupport =
-      freeMiners <= 1 && (hasActiveExpansion || (activeMiners > 0 && totalMiners >= 3));
-    if (reservesLastMobileSupport) continue;
 
     const asteroid = selectBestAsteroid(state, station, minerKey);
     if (!asteroid) continue;

@@ -62,7 +62,7 @@ function completionEvents(): PlaytestCompletionEvent[] {
       eventId: `world:${sourceId}`,
       missionId: sourceId,
       missionType: 'expedition',
-      stage: 'returned',
+      stage: 'arrived',
     },
     {
       ...base,

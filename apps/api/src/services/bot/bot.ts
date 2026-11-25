@@ -340,13 +340,7 @@ async function handleGoalV1(
   }
 
   // Urgent maintenance uses the regular dispatcher and consumes this interval's action.
-  const maintenance = await checkUrgentMaintenance(
-    state,
-    profile,
-    controller.activeGoalType && controller.activeGoalTarget
-      ? { goalType: controller.activeGoalType, targetRef: controller.activeGoalTarget }
-      : null
-  );
+  const maintenance = await checkUrgentMaintenance(state);
   if (maintenance?.type === 'success') {
     const run = await runStep(userId, maintenance, context);
     return {

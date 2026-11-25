@@ -3,6 +3,7 @@ import {
   type SpacecraftRole,
   type SpacecraftDefinitionCost,
   type Requirements,
+  type ResourceMap,
 } from '@orions-frontier/shared';
 
 export interface SpacecraftSeedDefinition {
@@ -306,13 +307,48 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
       { resourceKey: 'kyber_crystal', amount: 100 },
     ],
   },
+  // Colony
+  {
+    key: 'settler',
+    name: 'Settler',
+    description: 'Slow colony ship; carries the cargo a new station starts with and becomes it.',
+    role: 'colony',
+    image: '/assets/spacecrafts/nomad.webp',
+    attack: 0,
+    defense: 20,
+    cargo: 2000,
+    speed: 60,
+    miningRate: 0,
+    buildTime: 1800,
+    crew: 10,
+    requirements: { research: { colony_logistics: 1 }, buildings: { shipyard: 4 } },
+    costs: [
+      { resourceKey: 'carbon', amount: 8000 },
+      { resourceKey: 'titanium', amount: 8000 },
+      { resourceKey: 'hydrogenium', amount: 3000 },
+    ],
+  },
 ];
+
+/** Launched against resources, never built or docked; flies one way to chart a sector. */
+export const VOYAGER_DRONE = {
+  key: 'voyager',
+  name: 'Voyager Drone',
+  image: '/assets/spacecrafts/probe.webp',
+  role: 'drone',
+  speed: 150,
+  costs: { hydrogenium: 400, carbon: 150, titanium: 150 },
+} as const satisfies { costs: ResourceMap } & Record<string, unknown>;
 
 export const getSpacecraft = (key: string) =>
   spacecrafts.find((spacecraft) => spacecraft.key === key);
 
 /** Für Schlüssel aus der Datenbank, die immer auf eine Definition zeigen. */
 export const requireSpacecraft = (key: string) => required(getSpacecraft(key), `spacecraft ${key}`);
+
+/** Name, image, role and speed of what flies a world mission: the drone or a ship. */
+export const missionCraft = (key: string) =>
+  key === VOYAGER_DRONE.key ? VOYAGER_DRONE : requireSpacecraft(key);
 
 /** Crew places the ships take, docked, away or still in the build queue. */
 export const calculateCrewUsage = (

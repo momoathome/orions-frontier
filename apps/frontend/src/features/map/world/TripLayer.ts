@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import {
   getMiningTripPhase,
   isKeyOf,
-  type SpacecraftRole,
+  type MovementRole,
   type WorldTripPurpose,
 } from '@orions-frontier/shared';
 import { ASTEROID_DEFAULT_RADIUS } from './constants.js';
@@ -38,7 +38,7 @@ export interface ActiveRadarContact {
   observedAt: number;
   velocityX: number;
   velocityY: number;
-  signature: SpacecraftRole | null;
+  signature: MovementRole | null;
 }
 
 export type ActiveMovement = ActiveTrip | ActiveRadarContact;

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  calculateColonizationCost,
   coarseIntegrity,
+  colonyCargoProblem,
   currentIntegrity,
+  defaultColonyCargo,
   integrityWaveDamage,
+  MIN_COLONY_CARGO,
 } from '@orions-frontier/game-config';
 
 test('wave damage grows with surviving bombers and caps at 35', () => {
@@ -23,15 +25,13 @@ test('outsiders see integrity in four coarse tiers', () => {
   assert.deepEqual([0, 1, 25, 26, 51, 76, 100].map(coarseIntegrity), [0, 25, 25, 50, 75, 100, 100]);
 });
 
-test('colonization cost rises by half for every further station', () => {
-  assert.deepEqual(calculateColonizationCost(1), {
-    carbon: 8_000,
-    titanium: 8_000,
-    hydrogenium: 3_000,
-  });
-  assert.deepEqual(calculateColonizationCost(2), {
-    carbon: 12_000,
-    titanium: 12_000,
-    hydrogenium: 4_500,
-  });
+test('colony cargo needs the starting resources, fits the settler and the stock', () => {
+  assert.equal(colonyCargoProblem(defaultColonyCargo()), null);
+  assert.match(colonyCargoProblem({ ...MIN_COLONY_CARGO, carbon: 1 }) ?? '', /at least/);
+  assert.match(colonyCargoProblem({ ...MIN_COLONY_CARGO, kyber_crystal: 5_000 }) ?? '', /at most/);
+  assert.match(colonyCargoProblem({ ...MIN_COLONY_CARGO, carbon: 2.5 }) ?? '', /./);
+  assert.equal(
+    colonyCargoProblem(MIN_COLONY_CARGO, { ...MIN_COLONY_CARGO, carbon: 249 }),
+    'Insufficient carbon'
+  );
 });

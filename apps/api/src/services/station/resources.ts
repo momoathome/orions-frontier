@@ -10,14 +10,13 @@ import { findBuildingLevel } from './repositories/station-buildings.js';
 import { findOwnedStation, findStationForUpdate } from './repositories/stations.js';
 import { listMiningDeliveriesSince } from '../fleet/index.js';
 import { listStationSpacecraftIds } from './repositories/station-spacecrafts.js';
-import { calculateStorageCapacity } from '@orions-frontier/game-config';
+import { calculateStorageCapacity, STARTING_RESOURCES } from '@orions-frontier/game-config';
 import {
   isOneOf,
   AppError,
   ErrorCode,
   entriesOf,
   resourceKeys,
-  type ResourceKey,
   type ResourceMap,
 } from '@orions-frontier/shared';
 import {
@@ -25,15 +24,7 @@ import {
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
 
-// Initial resource amounts for new stations
-
-const INITIAL_RESOURCES: Record<ResourceKey, number> = {
-  carbon: 250,
-  titanium: 300,
-  hydrogenium: 275,
-  kyber_crystal: 0,
-  astatine: 0,
-};
+const INITIAL_RESOURCES: ResourceMap = STARTING_RESOURCES;
 
 type SeedDb = Pick<ReturnType<typeof getDb>, 'insert'>;
 

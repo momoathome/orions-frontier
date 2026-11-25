@@ -87,10 +87,6 @@ export async function queryDatabaseInvariantState(
       .from(salvageMissions)
       .where(ne(salvageMissions.status, 'resolved')),
     db
-      .select(holder(worldMissions.stationSpacecraftId, sql`1`))
-      .from(worldMissions)
-      .where(inArray(worldMissions.status, ['traveling', 'returning'])),
-    db
       .select(holder(spacecraftTrips.stationSpacecraftId, spacecraftTrips.groupSize))
       .from(spacecraftTrips)
       .where(and(eq(spacecraftTrips.purpose, 'relocate'), eq(spacecraftTrips.status, 'traveling')))
@@ -109,7 +105,6 @@ export async function queryDatabaseInvariantState(
     dueResearch,
     dueWorldMissions,
     activeTrips,
-    activeWorldMissions,
     activeCombatMissions,
     activeSalvageMissions,
     stationOwners,
@@ -251,7 +246,7 @@ export async function queryDatabaseInvariantState(
       .where(
         and(
           inArray(worldMissions.userId, controlledUserIds),
-          inArray(worldMissions.status, ['traveling', 'returning']),
+          eq(worldMissions.status, 'traveling'),
           lte(worldMissions.arrivesAt, now)
         )
       ),
@@ -270,23 +265,6 @@ export async function queryDatabaseInvariantState(
         and(
           inArray(stations.userId, controlledUserIds),
           eq(spacecraftTrips.status, 'traveling'),
-          or(lte(stationSpacecrafts.amount, 0), lte(stationSpacecrafts.lockedAmount, 0))
-        )
-      ),
-    db
-      .select({
-        id: worldMissions.id,
-        userId: worldMissions.userId,
-        stationId: worldMissions.originStationId,
-        amount: stationSpacecrafts.amount,
-        lockedAmount: stationSpacecrafts.lockedAmount,
-      })
-      .from(worldMissions)
-      .innerJoin(stationSpacecrafts, eq(stationSpacecrafts.id, worldMissions.stationSpacecraftId))
-      .where(
-        and(
-          inArray(worldMissions.userId, controlledUserIds),
-          inArray(worldMissions.status, ['traveling', 'returning']),
           or(lte(stationSpacecrafts.amount, 0), lte(stationSpacecrafts.lockedAmount, 0))
         )
       ),
@@ -437,7 +415,6 @@ export async function queryDatabaseInvariantState(
 
   for (const [entityKind, rows] of [
     ['trip', activeTrips],
-    ['mission', activeWorldMissions],
     ['mission', activeCombatMissions],
     ['mission', activeSalvageMissions],
   ] as const) {

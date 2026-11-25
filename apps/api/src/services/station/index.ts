@@ -98,5 +98,6 @@ export {
   listOtherActiveStationPositionsByUser,
   listStationIdsByUser,
   listStationsInChunks,
+  lockStationCreation,
   updateStation,
 } from './repositories/stations.js';

@@ -4,6 +4,10 @@ import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
 import { stations } from '../../../lib/db/schema/stations.js';
 import { users } from '../../../lib/db/schema/users.js';
+import { worldMissions } from '../../../lib/db/schema/world-missions.js';
+
+/** A colony ship flying to the slot holds it. */
+const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -12,16 +16,21 @@ export async function insertSpawnSlots(db: InsertDb, rows: (typeof spawnSlots.$i
   await db.insert(spawnSlots).values(rows);
 }
 
-/** Free slots, nearest the world center first, so the first one is the preselection. */
+/** Free slots (no station, no colony on its way), nearest the world center first, so the first one is the preselection. */
 export function listFreeSpawnSlots(
   db: QueryDb,
   filter: { slotId?: string; sectorId?: string } = {}
 ) {
-  const conditions = [isNull(spawnSlots.stationId)];
+  const conditions = [isNull(spawnSlots.stationId), sql`not ${reserved}`];
   if (filter.slotId) conditions.push(eq(spawnSlots.id, filter.slotId));
   if (filter.sectorId) conditions.push(eq(spawnSlots.sectorId, filter.sectorId));
   return db
-    .select({ slot: spawnSlots, sectorSeed: sectors.seed })
+    .select({
+      slot: spawnSlots,
+      sectorSeed: sectors.seed,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+    })
     .from(spawnSlots)
     .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))
     .where(and(...conditions))
@@ -38,6 +47,12 @@ export async function findFreeSpawnSlotForUpdate(
 ) {
   const [row] = await listFreeSpawnSlots(tx, filter).limit(1).for('update');
   return row;
+}
+
+/** The slot row, whatever its state. */
+export async function findSpawnSlot(db: QueryDb, id: string) {
+  const [slot] = await db.select().from(spawnSlots).where(eq(spawnSlots.id, id));
+  return slot;
 }
 
 export async function assignSpawnSlot(tx: Tx, slotId: string, stationId: string) {
@@ -60,6 +75,7 @@ export function listSlotsWithStations(db: QueryDb) {
       y: spawnSlots.y,
       stationName: stations.name,
       ownerRole: users.role,
+      reserved,
     })
     .from(spawnSlots)
     .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))

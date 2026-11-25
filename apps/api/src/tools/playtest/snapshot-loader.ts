@@ -216,12 +216,7 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
     db
       .select({ stationId: worldMissions.originStationId })
       .from(worldMissions)
-      .where(
-        and(
-          inArray(worldMissions.userId, userIds),
-          inArray(worldMissions.status, ['traveling', 'returning'])
-        )
-      ),
+      .where(and(inArray(worldMissions.userId, userIds), eq(worldMissions.status, 'traveling'))),
     db
       .select({ stationId: combatMissions.attackerStationId })
       .from(combatMissions)

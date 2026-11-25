@@ -1,25 +1,25 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import {
-  calculateColonizationCost,
-  getSpacecraft,
+  MIN_COLONY_CARGO,
+  requireSpacecraft,
   researchModifiers,
+  SETTLER_KEY,
+  VOYAGER_DRONE,
 } from '@orions-frontier/game-config';
-import { entriesOf } from '@orions-frontier/shared';
+import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
+import { getDb } from '../../../lib/db/index.js';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
-import { getFrontierTargets, getKnownSectors, hasColonyPosition } from '../../missions/index.js';
+import { listFreeSpawnSlots } from '../../map/index.js';
+import { getFrontierTargets, getKnownSectors } from '../../missions/index.js';
 import { PROFILE_PARAMS } from '../profiles.js';
 import { stepStabilizeStation } from './economy.js';
 import {
-  buildingUpgradeCost,
   canAcquireCosts,
   canAfford,
-  freeCrewCapacity,
-  hasMinerInBuild,
-  moleCost,
+  hasInBuild,
   nextIncomeCosts,
-  pickAvailableMinerKey,
   seeksMoreForeignContact,
   stepTowardSpacecraft,
   waitForCosts,
@@ -29,67 +29,35 @@ import {
 // Exploration & Colonization
 // ---------------------------------------------------------------------------
 
-function hasAvailableMissionShip(station: StationSnapshot): boolean {
-  return station.fleets.some((fleet) => {
-    const spacecraft = getSpacecraft(fleet.spacecraftKey);
-    return spacecraft?.role !== 'fighter' && fleet.amount - fleet.lockedAmount > 0;
-  });
-}
+const asCosts = (map: ResourceMap) =>
+  entriesOf(map).map(([resourceKey, amount]) => ({ resourceKey, amount }));
 
-function canPrepareMobileSupportShip(
-  state: GoalBotState,
-  station: StationSnapshot,
-  requiresMiner = false
-): boolean {
-  if (
-    (requiresMiner ? pickAvailableMinerKey(station) !== null : hasAvailableMissionShip(station)) ||
-    hasMinerInBuild(station)
-  ) {
-    return true;
-  }
-  const moleCrew = getSpacecraft('mole')?.crew ?? 0;
-  if (freeCrewCapacity(station) < moleCrew) {
-    const costs = buildingUpgradeCost(station, 'hangar');
-    return canAfford(station, costs) || canAcquireCosts(state, station, costs);
-  }
-  return canAfford(station, moleCost()) || canAcquireCosts(state, station, moleCost());
-}
+export const droneCost = () => asCosts(VOYAGER_DRONE.costs);
 
-function prepareMobileSupportShip(
-  state: GoalBotState,
-  station: StationSnapshot,
-  purpose: 'expedition' | 'colonization'
-): GoalResult | null {
-  const hasSuitableShip =
-    purpose === 'colonization'
-      ? pickAvailableMinerKey(station) !== null
-      : hasAvailableMissionShip(station);
-  if (hasSuitableShip) return null;
-  if (hasMinerInBuild(station)) {
-    return {
-      type: 'waiting',
-      reason: `Waiting for a mobile support ship for ${purpose} at ${station.name}`,
-    };
-  }
-  return stepTowardSpacecraft(state, station, 'mole', `a ${purpose} support ship`);
-}
-
-/** Same price the server charges: colonies still in flight count as stations. */
-export function colonizationCost(state: GoalBotState) {
-  const inFlight = state.ownStations
-    .flatMap((station) => station.missions)
-    .filter((mission) => mission.missionType === 'colonization').length;
-  return entriesOf(calculateColonizationCost(state.ownStations.length + inFlight)).map(
-    ([resourceKey, amount]) => ({ resourceKey, amount })
+const hasDockedSettler = (station: StationSnapshot) =>
+  station.fleets.some(
+    (fleet) => fleet.spacecraftKey === SETTLER_KEY && fleet.amount - fleet.lockedAmount > 0
   );
+
+/** What the station still pays for a colony: the settler first, then the least cargo. */
+export function colonizationCost(station: StationSnapshot) {
+  return hasDockedSettler(station)
+    ? asCosts(MIN_COLONY_CARGO)
+    : requireSpacecraft(SETTLER_KEY).costs;
 }
 
-export const canAffordColony = (state: GoalBotState, station: StationSnapshot): boolean =>
-  canAfford(station, colonizationCost(state));
+export const canAffordColony = (station: StationSnapshot): boolean =>
+  canAfford(station, colonizationCost(station));
+
+/** The free slot a colony would take in the sector, nearest the world center; undefined if full. */
+async function freeSlotIn(sectorId: string) {
+  const [row] = await listFreeSpawnSlots(getDb(), { sectorId }).limit(1);
+  return row?.slot.id;
+}
 
 /**
  * Origin station for a sector goal: the station already flying there, the colony itself, else
- * the nearest station that has a suitable ship (and for a colony, its price).
+ * the nearest station that can pay (a settler or the drone).
  */
 export function expansionOrigin(
   state: GoalBotState,
@@ -114,24 +82,12 @@ export function expansionOrigin(
     (station) => station.sectorX === sectorX && station.sectorY === sectorY
   );
   if (colonizing && colony) return colony;
-  const availableStations = state.ownStations.filter((station) =>
-    colonizing ? pickAvailableMinerKey(station) !== null : hasAvailableMissionShip(station)
+  const ready = state.ownStations.filter((station) =>
+    colonizing
+      ? hasDockedSettler(station) || hasInBuild(station, SETTLER_KEY)
+      : canAfford(station, droneCost())
   );
-  const affordableStations = colonizing
-    ? availableStations.filter((station) => canAffordColony(state, station))
-    : availableStations;
-  // Without a free ship anywhere, act where the generator found one can be prepared.
-  const preparingStations = state.ownStations.filter((station) =>
-    canPrepareMobileSupportShip(state, station, colonizing)
-  );
-  const candidateStations =
-    affordableStations.length > 0
-      ? affordableStations
-      : availableStations.length > 0
-        ? availableStations
-        : preparingStations.length > 0
-          ? preparingStations
-          : [...state.ownStations];
+  const candidateStations = ready.length > 0 ? ready : [...state.ownStations];
   return candidateStations.sort((a, b) => {
     const distanceA = Math.hypot(a.sectorX - sectorX, a.sectorY - sectorY);
     const distanceB = Math.hypot(b.sectorX - sectorX, b.sectorY - sectorY);
@@ -146,9 +102,7 @@ export async function generateExploreSectorCandidate(
 ): Promise<GoalCandidate | null> {
   // Check if station already has an active expedition
   const hasActiveExpedition = station.missions.some(
-    (mission) =>
-      mission.missionType === 'expedition' &&
-      (mission.status === 'traveling' || mission.status === 'returning')
+    (mission) => mission.missionType === 'expedition' && mission.status === 'traveling'
   );
   if (hasActiveExpedition) return null;
   // Without Long-Range Survey or a free expedition slot the research goal carries the need.
@@ -156,15 +110,13 @@ export async function generateExploreSectorCandidate(
   const expeditions = state.ownStations
     .flatMap((own) => own.missions)
     .filter(
-      (mission) =>
-        mission.missionType === 'expedition' &&
-        (mission.status === 'traveling' || mission.status === 'returning')
+      (mission) => mission.missionType === 'expedition' && mission.status === 'traveling'
     ).length;
   if (!modifiers.canExplore || expeditions >= modifiers.expeditionLimit) return null;
 
   // Snapshot checks first: the frontier lookup costs database round trips per station.
-  const hasShip = hasAvailableMissionShip(station);
-  if (!hasShip && !canPrepareMobileSupportShip(state, station)) return null;
+  const affordable = canAfford(station, droneCost());
+  if (!affordable && !canAcquireCosts(state, station, droneCost())) return null;
 
   const nearest = (await getFrontierTargets(state.userId, station.id)).targets[0];
   if (!nearest) return null;
@@ -192,9 +144,9 @@ export async function generateExploreSectorCandidate(
     opportunity: 20 + (contactSearch ? 35 : 0) + (resourceSearch ? 25 : 0),
     longTermValue: 60 + (contactSearch ? 20 : 0) + (resourceSearch ? 10 : 0),
     commitment: 0,
-    cost: hasShip ? 15 : 30,
+    cost: affordable ? 15 : 30,
     risk: 10,
-    blockers: hasShip ? 0 : 15,
+    blockers: affordable ? 0 : 15,
   };
 }
 
@@ -218,22 +170,16 @@ export async function generateEstablishColonyCandidate(
     return null;
   }
 
-  // Check if we can afford colonization
-  const affordable = canAffordColony(state, station);
-  if (!affordable && !canAcquireCosts(state, station, colonizationCost(state))) return null;
-  // Check if station has a miner ship to send
-  const hasMiner = station.fleets.some((f) => {
-    const sc = getSpacecraft(f.spacecraftKey);
-    return sc?.role === 'miner' && f.amount - f.lockedAmount > 0;
-  });
-  if (!hasMiner && !canPrepareMobileSupportShip(state, station, true)) return null;
+  // The settler first, then the least cargo; both must be within reach.
+  const affordable = canAffordColony(station);
+  if (!affordable && !canAcquireCosts(state, station, colonizationCost(station))) return null;
+  const hasSettler = hasDockedSettler(station);
 
   // Snapshot checks first: the sector lookup costs database round trips per station.
   let nearest = null;
   for (const sector of await getKnownSectors(state.userId, station.id)) {
     if (sector.hasOwnStation) continue;
-    // A full sector stays full for this user (seeded positions), so retrying it never helps.
-    if (await hasColonyPosition(state.userId, sector.sectorX, sector.sectorY)) {
+    if (await freeSlotIn(sector.id)) {
       nearest = sector;
       break;
     }
@@ -256,12 +202,12 @@ export async function generateEstablishColonyCandidate(
     category: GOAL_CATEGORY.establish_colony,
     targetRef: `sector:${nearest.sectorX}:${nearest.sectorY}`,
     baseNeed,
-    opportunity: (hasMiner ? 20 : 5) + (contactSearch ? 25 : 0),
+    opportunity: (hasSettler ? 20 : 5) + (contactSearch ? 25 : 0),
     longTermValue: 70 + (contactSearch ? 15 : 0),
     commitment: 0,
     cost: affordable ? 20 : 40,
     risk: 15,
-    blockers: affordable ? (hasMiner ? 0 : 15) : 40,
+    blockers: affordable ? (hasSettler ? 0 : 15) : 40,
   };
 }
 
@@ -286,7 +232,7 @@ export async function stepExploreSector(
     candidate.missions.some(
       (mission) =>
         mission.missionType === 'expedition' &&
-        (mission.status === 'traveling' || mission.status === 'returning') &&
+        mission.status === 'traveling' &&
         mission.targetSectorX === sectorX &&
         mission.targetSectorY === sectorY
     )
@@ -308,8 +254,15 @@ export async function stepExploreSector(
     };
   }
 
-  const supportPreparation = prepareMobileSupportShip(_state, station, 'expedition');
-  if (supportPreparation) return supportPreparation;
+  if (!canAfford(station, droneCost())) {
+    return waitForCosts(
+      _state,
+      station,
+      droneCost(),
+      `Saving resources for a drone to sector ${sectorX}:${sectorY}`,
+      `Drone resources for sector ${sectorX}:${sectorY} are not reachable`
+    );
+  }
 
   return {
     type: 'success',
@@ -367,18 +320,24 @@ export async function stepEstablishColony(
     };
   }
 
-  const supportPreparation = prepareMobileSupportShip(_state, station, 'colonization');
-  if (supportPreparation) return supportPreparation;
-
-  // Check resources
-  if (!canAffordColony(_state, station)) {
+  if (!hasDockedSettler(station)) {
+    return stepTowardSpacecraft(_state, station, SETTLER_KEY, `a colony at ${sectorX}:${sectorY}`);
+  }
+  if (!canAffordColony(station)) {
     return waitForCosts(
       _state,
       station,
-      colonizationCost(_state),
-      `Saving resources for colony at sector ${sectorX}:${sectorY}`,
-      `Colony resources for sector ${sectorX}:${sectorY} are not reachable`
+      colonizationCost(station),
+      `Saving cargo for colony at sector ${sectorX}:${sectorY}`,
+      `Colony cargo for sector ${sectorX}:${sectorY} is not reachable`
     );
+  }
+  const target = (await getKnownSectors(_state.userId, station.id)).find(
+    (sector) => sector.sectorX === sectorX && sector.sectorY === sectorY
+  );
+  const slotId = target && (await freeSlotIn(target.id));
+  if (!slotId) {
+    return { type: 'blocked', reason: `No free slot left in sector ${sectorX}:${sectorY}` };
   }
 
   return {
@@ -386,8 +345,9 @@ export async function stepEstablishColony(
     intent: {
       type: 'start_colonization',
       stationId: station.id,
-      sectorX,
-      sectorY,
+      slotId,
+      // known-limit: bots always load the least cargo; tune once playtests show starving colonies.
+      cargo: { ...MIN_COLONY_CARGO },
       name: `Colony ${sectorX}:${sectorY}`,
     },
     reason: `Founding colony at sector ${sectorX}:${sectorY}`,

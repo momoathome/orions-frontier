@@ -1,7 +1,7 @@
 import type { BuildingKey } from './building.js';
 import type { DefenseUpgradeKey } from './defense.js';
 import type { ResourceMap } from './resource.js';
-import type { SpacecraftRole } from './station-spacecraft.js';
+import type { MovementRole, SpacecraftRole } from './station-spacecraft.js';
 
 export type StationVisualTier = 0 | 1 | 2 | 3;
 
@@ -110,7 +110,7 @@ export interface OwnWorldTrip {
   spacecraft: {
     name: string;
     image: string | null;
-    role: SpacecraftRole;
+    role: MovementRole;
   };
 }
 
@@ -125,7 +125,7 @@ export interface RadarContact {
   /** World units per second. */
   velocityY: number;
   /** Null outside scanner coverage: an anonymous contact, civil or military. */
-  signature: SpacecraftRole | null;
+  signature: MovementRole | null;
 }
 
 export type VisibleWorldMovement = OwnWorldTrip | RadarContact;

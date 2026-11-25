@@ -9,10 +9,6 @@ import {
   updateTripCargo,
   type TripRow,
 } from '../fleet/index.js';
-import {
-  listMovingWorldMissionsBySpacecraftForUpdate,
-  updateWorldMission,
-} from '../missions/index.js';
 import { resolveCombatMissionByTrip } from './repositories/combat-missions.js';
 import { resolveSalvageMissionByTrip } from './repositories/debris-fields.js';
 import {
@@ -35,7 +31,6 @@ import {
   clearStationSpacecrafts,
   listStationSpacecraftsForUpdate,
   releaseSpacecraftClamped,
-  findStation,
   listOtherActiveStationPositionsByUser,
   updateStation,
 } from '../station/index.js';
@@ -172,31 +167,6 @@ async function relocateTrips(
   }
 }
 
-/** Moving world missions of the station's ships change home to the refuge nearest their origin. */
-async function rehomeWorldMissions(
-  tx: Tx,
-  fleetIds: string[],
-  nearest: Refuge,
-  context: GameExecutionContext
-) {
-  const missions =
-    fleetIds.length === 0 ? [] : await listMovingWorldMissionsBySpacecraftForUpdate(tx, fleetIds);
-  for (const mission of missions) {
-    const origin = await findStation(tx, mission.originStationId);
-    const target = origin ? nearest(origin) : undefined;
-    if (!target) {
-      await updateWorldMission(tx, mission.id, { status: 'cancelled' });
-      continue;
-    }
-    // known-limit: the mission keeps its timing and only changes home; a returning ship jumps to the new path.
-    const rowId = await addLockedShips(tx, target.id, mission.spacecraftKey, 1, context);
-    await updateWorldMission(tx, mission.id, {
-      stationSpacecraftId: rowId,
-      originStationId: target.id,
-    });
-  }
-}
-
 /**
  * Destroys a station whose integrity reached 0. Must run inside the transaction that holds the
  * station row lock, so it happens exactly once. Ships in flight relocate to the owner's nearest
@@ -224,12 +194,6 @@ export async function destroyStation(
       undefined
     );
   await relocateTrips(tx, station, fleetRows, nearest, context);
-  await rehomeWorldMissions(
-    tx,
-    fleetRows.map((row) => row.id),
-    nearest,
-    context
-  );
 
   await clearStationSpacecrafts(tx, station.id, now);
   await deleteStationBuildings(tx, station.id);

@@ -1,7 +1,9 @@
 import type { RequirementBlocker, Requirements } from './research.js';
 import type { ResourceKey } from './resource.js';
 
-export type SpacecraftRole = 'fighter' | 'bomber' | 'miner' | 'salvager';
+export type SpacecraftRole = 'fighter' | 'bomber' | 'miner' | 'salvager' | 'colony';
+/** What can fly across the map: a ship, or the Voyager drone of an expedition. */
+export type MovementRole = SpacecraftRole | 'drone';
 
 export interface SpacecraftDefinition {
   key: string;

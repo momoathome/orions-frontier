@@ -1,35 +1,31 @@
 import assert from 'node:assert/strict';
-import { entriesOf } from '@orions-frontier/shared';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray } from 'drizzle-orm';
-import {
-  COLONIZATION_COST,
-  calculateColonizationCost,
-  getSpacecraft,
-} from '@orions-frontier/game-config';
+import { and, eq, isNull } from 'drizzle-orm';
+import { requireSpacecraft, SETTLER_KEY, VOYAGER_DRONE } from '@orions-frontier/game-config';
+import type { ResourceMap } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
+import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { users } from '../../src/lib/db/schema/users.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
-import { WORLD_CONFIG } from '../../src/lib/world-config.js';
+import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { calcDistance, calcTravelHours } from '../../src/lib/travel.js';
+import { destroyStation } from '../../src/services/combat/destruction.js';
 import { ensureSector } from '../../src/services/map/sector.js';
 import { createStation } from '../../src/services/station/station.js';
 import { lockUserWorldMissions } from '../../src/services/missions/repositories/world-missions.js';
 import {
   completeDueWorldMissions,
-  getFrontierTargets,
   startColonization,
   startExpedition,
 } from '../../src/services/missions/world-mission.js';
-
-import { deleteTestData, grantResearch } from '../helpers/fixtures.js';
+import { deleteTestData, grantResearch, setTestResources } from '../helpers/fixtures.js';
 
 const userId = randomUUID();
 const secondUserId = randomUUID();
@@ -39,53 +35,93 @@ let originStationId = '';
 let secondStationId = '';
 let botStationId = '';
 
+const CARGO = { carbon: 500, titanium: 300, hydrogenium: 275 } satisfies ResourceMap;
+
+const newSector = async (sectorX: number, sectorY: number) => {
+  const id = await getDb().transaction((tx) => ensureSector(tx, sectorX, sectorY));
+  sectorIds.push(id);
+  return id;
+};
+const freeSlots = (sectorId: string) =>
+  getDb()
+    .select()
+    .from(spawnSlots)
+    .where(and(eq(spawnSlots.sectorId, sectorId), isNull(spawnSlots.stationId)));
+const setSettlers = async (stationId: string, amount: number) => {
+  await getDb()
+    .insert(stationSpacecrafts)
+    .values({ stationId, spacecraftKey: SETTLER_KEY, amount })
+    .onConflictDoUpdate({
+      target: [stationSpacecrafts.stationId, stationSpacecrafts.spacecraftKey],
+      set: { amount, lockedAmount: 0 },
+    });
+};
+const settlerRow = async (stationId: string) =>
+  (
+    await getDb()
+      .select({ amount: stationSpacecrafts.amount, lockedAmount: stationSpacecrafts.lockedAmount })
+      .from(stationSpacecrafts)
+      .where(
+        and(
+          eq(stationSpacecrafts.stationId, stationId),
+          eq(stationSpacecrafts.spacecraftKey, SETTLER_KEY)
+        )
+      )
+  )[0];
+const resourcesOf = async (stationId: string) =>
+  Object.fromEntries(
+    (
+      await getDb()
+        .select({ key: stationResources.resourceKey, amount: stationResources.amount })
+        .from(stationResources)
+        .where(eq(stationResources.stationId, stationId))
+    ).map((row) => [row.key, row.amount])
+  );
+const fleetOf = (stationId: string) =>
+  getDb()
+    .select({ key: stationSpacecrafts.spacecraftKey, amount: stationSpacecrafts.amount })
+    .from(stationSpacecrafts)
+    .where(eq(stationSpacecrafts.stationId, stationId))
+    .orderBy(stationSpacecrafts.spacecraftKey);
+const missionStatus = async (id: string) =>
+  (
+    await getDb()
+      .select({ status: worldMissions.status })
+      .from(worldMissions)
+      .where(eq(worldMissions.id, id))
+  )[0]?.status;
+const arrive = (mission: { arrivesAt: string }) =>
+  completeDueWorldMissions(new Date(Date.parse(mission.arrivesAt) + 1));
+
 before(async () => {
   await runMigrations();
   await initDb();
-  const db = getDb();
   const suffix = randomUUID();
-  await db.insert(users).values([
-    {
-      id: userId,
-      username: `mission-${suffix}`,
-      email: `mission-${suffix}@example.test`,
-      passwordHash: 'not-used',
-    },
-    {
-      id: secondUserId,
-      username: `mission2-${suffix}`,
-      email: `mission2-${suffix}@example.test`,
-      passwordHash: 'not-used',
-    },
-    {
-      id: botUserId,
-      username: `mission-bot-${suffix}`,
-      email: `mission-bot-${suffix}@example.test`,
-      passwordHash: 'not-used',
-      role: 'bot',
-    },
-  ]);
+  await getDb()
+    .insert(users)
+    .values(
+      [
+        [userId, 'mission'],
+        [secondUserId, 'mission2'],
+        [botUserId, 'mission-bot'],
+      ].map(([id, name]) => ({
+        id: id!,
+        username: `${name}-${suffix}`,
+        email: `${name}-${suffix}@example.test`,
+        passwordHash: 'not-used',
+        ...(id === botUserId && { role: 'bot' as const }),
+      }))
+    );
   const expansion = { long_range_survey: 1, colony_logistics: 3, frontier_charter: 2 };
   await Promise.all([userId, secondUserId, botUserId].map((id) => grantResearch(id, expansion)));
-  const settlement = { id: await db.transaction((tx) => ensureSector(tx, 100, 100)) };
-  sectorIds.push(settlement.id);
-  const station = await createStation(userId, {
-    name: 'Mission Origin',
-    sectorId: settlement.id,
-  });
-  originStationId = station.id;
+  const settlement = await newSector(100, 100);
+  originStationId = (await createStation(userId, { name: 'Mission Origin', sectorId: settlement }))
+    .id;
   secondStationId = (
-    await createStation(secondUserId, {
-      name: 'Second Explorer',
-      sectorId: settlement.id,
-    })
+    await createStation(secondUserId, { name: 'Second Explorer', sectorId: settlement })
   ).id;
   botStationId = (
-    await createStation(botUserId, {
-      name: 'Bot Explorer',
-      kind: 'bot',
-      sectorId: settlement.id,
-    })
+    await createStation(botUserId, { name: 'Bot Explorer', kind: 'bot', sectorId: settlement })
   ).id;
 });
 
@@ -94,24 +130,46 @@ after(async () => {
   await closeDb();
 });
 
-test('expeditions use the global frontier and are independent of scanner range', async () => {
-  const farSector = { id: await getDb().transaction((tx) => ensureSector(tx, 103, 100)) };
-  sectorIds.push(farSector.id);
+test('the voyager drone costs resources, leaves the fleet alone and is spent on arrival', async () => {
+  await setTestResources(originStationId, 1000);
+  const fleetBefore = await fleetOf(originStationId);
   const mission = await startExpedition({
     userId,
     stationId: originStationId,
-    sectorX: 104,
+    sectorX: 101,
     sectorY: 100,
   });
-  assert.equal(mission.targetSectorX, 104);
-  await getDb().delete(worldMissions).where(eq(worldMissions.id, mission.id));
-  await getDb()
-    .update(stationSpacecrafts)
-    .set({ lockedAmount: 0 })
-    .where(eq(stationSpacecrafts.stationId, originStationId));
+  assert.equal(mission.spacecraftName, VOYAGER_DRONE.name);
+  const left = await resourcesOf(originStationId);
+  for (const [key, cost] of Object.entries(VOYAGER_DRONE.costs))
+    assert.equal(left[key], 1000 - cost);
+  assert.deepEqual(await fleetOf(originStationId), fleetBefore);
+
+  assert.equal((await arrive(mission)).completed, 1);
+  assert.equal(await missionStatus(mission.id), 'arrived');
+  const [charted] = await getDb()
+    .select({ id: sectors.id })
+    .from(sectors)
+    .where(and(eq(sectors.sectorX, 101), eq(sectors.sectorY, 100)));
+  assert.ok(charted, 'the sector is known to everyone now');
+  sectorIds.push(charted.id);
+  // One way: nothing returns later.
+  assert.equal((await completeDueWorldMissions(new Date('2100-01-01T00:00:00Z'))).completed, 0);
+});
+
+test('an expedition the station cannot pay for is rejected', async () => {
+  await setTestResources(originStationId, 0);
+  await assert.rejects(
+    startExpedition({ userId, stationId: originStationId, sectorX: 99, sectorY: 100 }),
+    { message: /^Insufficient / }
+  );
 });
 
 test('simultaneous expeditions discover their shared target sector once', async () => {
+  await Promise.all([
+    setTestResources(originStationId, 1000),
+    setTestResources(secondStationId, 1000),
+  ]);
   const missions = await Promise.all([
     startExpedition({ userId, stationId: originStationId, sectorX: 100, sectorY: 101 }),
     startExpedition({
@@ -130,327 +188,170 @@ test('simultaneous expeditions discover their shared target sector once', async 
     completed.reduce((sum, result) => sum + result.completed, 0),
     2
   );
-
   const discovered = await getDb()
     .select({ id: sectors.id })
     .from(sectors)
     .where(and(eq(sectors.sectorX, 100), eq(sectors.sectorY, 101)));
   assert.equal(discovered.length, 1);
   sectorIds.push(discovered[0]!.id);
-
-  const returning = await getDb()
-    .select({ arrivesAt: worldMissions.arrivesAt, status: worldMissions.status })
-    .from(worldMissions)
-    .where(
-      inArray(
-        worldMissions.id,
-        missions.map((mission) => mission.id)
-      )
-    );
-  assert.ok(returning.every((mission) => mission.status === 'returning'));
-  assert.equal(
-    (
-      await completeDueWorldMissions(
-        new Date(Math.max(...returning.map((mission) => mission.arrivesAt.getTime())) + 1)
-      )
-    ).completed,
-    2
-  );
+  for (const mission of missions) assert.equal(await missionStatus(mission.id), 'arrived');
 });
 
-test('active colonization missions reserve their target position', async () => {
-  const db = getDb();
-  for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-    await db
-      .update(stationResources)
-      .set({ amount })
-      .where(
-        and(
-          eq(stationResources.stationId, originStationId),
-          eq(stationResources.resourceKey, resourceKey)
-        )
-      );
-  }
+test('cargo below the minimum, above the settler hold or beyond the stock is rejected', async () => {
+  const [slot] = await freeSlots(await newSector(111, 100));
+  const start = (cargo: ResourceMap) =>
+    startColonization({ userId, stationId: originStationId, slotId: slot!.id, cargo, name: 'No' });
+  await setSettlers(originStationId, 1);
+  await setTestResources(originStationId, { carbon: 5000, titanium: 5000, hydrogenium: 100 });
 
-  const reservation = await startColonization({
-    userId,
-    stationId: originStationId,
-    sectorX: 100,
-    sectorY: 101,
-    name: 'Reserved Position',
-  });
-  let secondMissionId: string | undefined;
+  await assert.rejects(start({ ...CARGO, carbon: 100 }), { message: /at least 250 carbon/ });
+  await assert.rejects(start({ ...CARGO, carbon: 1500 }), { message: /at most/ });
+  await assert.rejects(start(CARGO), { message: 'Insufficient hydrogenium' });
+  assert.deepEqual(await settlerRow(originStationId), { amount: 1, lockedAmount: 0 });
+  assert.equal((await resourcesOf(originStationId))['carbon'], 5000, 'nothing was paid');
 
-  try {
-    assert.notEqual(reservation.targetX, null);
-    assert.notEqual(reservation.targetY, null);
-    const [secondShip] = await db
-      .select({ id: stationSpacecrafts.id })
-      .from(stationSpacecrafts)
-      .where(eq(stationSpacecrafts.stationId, secondStationId));
-    await db
-      .update(worldMissions)
-      .set({
-        userId: secondUserId,
-        originStationId: secondStationId,
-        stationSpacecraftId: secondShip!.id,
-        arrivesAt: new Date('2100-01-01T00:00:00Z'),
-      })
-      .where(eq(worldMissions.id, reservation.id));
-    await db
-      .update(stationSpacecrafts)
-      .set({ lockedAmount: 0 })
-      .where(eq(stationSpacecrafts.stationId, originStationId));
-
-    for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-      await db
-        .update(stationResources)
-        .set({ amount })
-        .where(
-          and(
-            eq(stationResources.stationId, originStationId),
-            eq(stationResources.resourceKey, resourceKey)
-          )
-        );
-    }
-    const mission = await startColonization({
-      userId,
-      stationId: originStationId,
-      sectorX: 100,
-      sectorY: 101,
-      name: 'Clear Position',
-    });
-    secondMissionId = mission.id;
-
-    assert.ok(
-      calcDistance(
-        { x: reservation.targetX!, y: reservation.targetY! },
-        { x: mission.targetX!, y: mission.targetY! }
-      ) >=
-        WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS * 2
-    );
-  } finally {
-    await db.delete(worldMissions).where(
-      inArray(
-        worldMissions.id,
-        [reservation.id, secondMissionId].filter((id) => id !== undefined)
-      )
-    );
-    await db
-      .update(stationSpacecrafts)
-      .set({ lockedAmount: 0 })
-      .where(eq(stationSpacecrafts.stationId, originStationId));
-  }
+  await setSettlers(originStationId, 0);
+  await setTestResources(originStationId, 5000);
+  await assert.rejects(start(CARGO), { message: 'No settler is available' });
 });
 
-test('a colony in flight raises the price of the next one', async () => {
-  const db = getDb();
-  for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-    await db
-      .update(stationResources)
-      .set({ amount })
-      .where(
-        and(
-          eq(stationResources.stationId, originStationId),
-          eq(stationResources.resourceKey, resourceKey)
-        )
-      );
-  }
-  const before = await getFrontierTargets(userId, originStationId);
+test('a settler takes its cargo, reserves its slot and founds a colony without ships', async () => {
+  const sectorId = await newSector(110, 100);
+  const [slot] = await freeSlots(sectorId);
+  await setSettlers(originStationId, 1);
+  await setTestResources(originStationId, 2000);
+
   const mission = await startColonization({
     userId,
     stationId: originStationId,
-    sectorX: 100,
-    sectorY: 101,
-    name: 'Priced Colony',
+    slotId: slot!.id,
+    cargo: CARGO,
+    name: 'Cargo Colony',
   });
-  try {
-    const after = await getFrontierTargets(userId, originStationId);
-    assert.deepEqual(
-      after.colonization.cost,
-      calculateColonizationCost(before.colonization.stations + 1)
-    );
-  } finally {
-    await db.delete(worldMissions).where(eq(worldMissions.id, mission.id));
-    await db
-      .update(stationSpacecrafts)
-      .set({ lockedAmount: 0 })
-      .where(eq(stationSpacecrafts.stationId, originStationId));
-  }
-});
+  assert.deepEqual(mission.cargo, CARGO);
+  assert.equal(mission.targetX, slot!.x);
+  assert.deepEqual(await settlerRow(originStationId), { amount: 0, lockedAmount: 0 });
+  const left = await resourcesOf(originStationId);
+  for (const [key, amount] of Object.entries(CARGO)) assert.equal(left[key], 2000 - amount);
 
-test('expedition returns and colonization transfers a miner to the second station', async () => {
-  const db = getDb();
-  const expedition = await startExpedition({
-    userId,
-    stationId: originStationId,
-    sectorX: 101,
-    sectorY: 100,
-  });
-  assert.equal(expedition.missionType, 'expedition');
-  assert.equal(
-    (await completeDueWorldMissions(new Date(new Date(expedition.arrivesAt).getTime() + 1)))
-      .completed,
-    1
+  // A slot with a settler on its way is not free for anyone else.
+  await setSettlers(secondStationId, 1);
+  await setTestResources(secondStationId, 2000);
+  await assert.rejects(
+    startColonization({
+      userId: secondUserId,
+      stationId: secondStationId,
+      slotId: slot!.id,
+      cargo: CARGO,
+      name: 'Too Late',
+    }),
+    { message: 'This slot was just taken.' }
   );
 
-  const [returningExpedition] = await db
-    .select({ arrivesAt: worldMissions.arrivesAt, status: worldMissions.status })
-    .from(worldMissions)
-    .where(eq(worldMissions.id, expedition.id));
-  assert.equal(returningExpedition?.status, 'returning');
-  assert.equal(
-    (await completeDueWorldMissions(new Date(returningExpedition.arrivesAt.getTime() + 1)))
-      .completed,
-    1
-  );
-
-  const [frontier] = await db
-    .select({ id: sectors.id })
-    .from(sectors)
-    .where(and(eq(sectors.sectorX, 101), eq(sectors.sectorY, 100)));
-  assert.ok(frontier);
-  sectorIds.push(frontier.id);
-
-  for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-    await db
-      .update(stationResources)
-      .set({ amount })
-      .where(
-        and(
-          eq(stationResources.stationId, originStationId),
-          eq(stationResources.resourceKey, resourceKey)
-        )
-      );
-  }
-  const colonization = await startColonization({
-    userId,
-    stationId: originStationId,
-    sectorX: 101,
-    sectorY: 100,
-    name: 'Second Station',
-  });
-  assert.equal(
-    (await completeDueWorldMissions(new Date(new Date(colonization.arrivesAt).getTime() + 1)))
-      .completed,
-    1
-  );
-
-  const ownedStations = await db.select().from(stations).where(eq(stations.userId, userId));
-  assert.equal(ownedStations.length, 2);
-  const colony = ownedStations.find((station) => station.id !== originStationId)!;
-  const [resources, ships] = await Promise.all([
-    db.select().from(stationResources).where(eq(stationResources.stationId, colony.id)),
-    db.select().from(stationSpacecrafts).where(eq(stationSpacecrafts.stationId, colony.id)),
-  ]);
-  assert.ok(resources.every((resource) => resource.amount === 0));
-  assert.equal(ships.length, 1);
-
-  const [colonizationMission] = await db
-    .select({ spacecraftKey: worldMissions.spacecraftKey })
-    .from(worldMissions)
-    .where(eq(worldMissions.id, colonization.id));
-  assert.equal(ships[0]?.spacecraftKey, colonizationMission?.spacecraftKey);
-  assert.equal(ships[0]?.amount, 1);
-  assert.equal(ships[0].lockedAmount, 0);
-
-  const [originShip] = await db
-    .select({
-      amount: stationSpacecrafts.amount,
-      lockedAmount: stationSpacecrafts.lockedAmount,
-    })
-    .from(stationSpacecrafts)
-    .where(eq(stationSpacecrafts.stationId, originStationId));
-  assert.deepEqual(originShip, { amount: 2, lockedAmount: 0 });
-});
-
-test('bot expedition and colonization use the same travel and resource rules', async () => {
-  const db = getDb();
-  const expedition = await startExpedition({
-    userId: botUserId,
-    stationId: botStationId,
-    sectorX: 102,
-    sectorY: 100,
-  });
-  const [[station], [mission]] = await Promise.all([
-    db.select({ x: stations.x, y: stations.y }).from(stations).where(eq(stations.id, botStationId)),
-    db
-      .select({ spacecraftKey: worldMissions.spacecraftKey })
-      .from(worldMissions)
-      .where(eq(worldMissions.id, expedition.id)),
-  ]);
-  const target = {
-    x: 102 * WORLD_CONFIG.SECTOR.WIDTH,
-    y: 100 * WORLD_CONFIG.SECTOR.HEIGHT,
-  };
-  const actualTravelHours =
-    (Date.parse(expedition.arrivesAt) - Date.parse(expedition.departedAt)) / 3_600_000;
+  assert.equal((await arrive(mission)).completed, 1);
+  const [colony] = await getDb()
+    .select()
+    .from(stations)
+    .where(and(eq(stations.userId, userId), eq(stations.sectorId, sectorId)));
+  assert.ok(colony);
+  assert.deepEqual([colony.x, colony.y], [slot!.x, slot!.y]);
+  const stock = await resourcesOf(colony.id);
+  const cargo: Record<string, number> = CARGO;
+  for (const [key, amount] of Object.entries(stock)) assert.equal(amount, cargo[key] ?? 0, key);
   assert.ok(
-    Math.abs(
-      actualTravelHours -
-        calcTravelHours(
-          calcDistance(station!, target),
-          getSpacecraft(mission!.spacecraftKey)!.speed
-        )
-    ) <
-      1 / 3_600_000
+    (await fleetOf(colony.id)).every((row) => row.amount === 0),
+    'no ships come along'
   );
+  const [landed] = await getDb().select().from(spawnSlots).where(eq(spawnSlots.id, slot!.id));
+  assert.equal(landed?.stationId, colony.id);
+  assert.equal((await arrive(mission)).completed, 0, 'founded once');
+});
 
-  await completeDueWorldMissions(new Date(Date.parse(expedition.arrivesAt) + 1));
-  const [returning] = await db
-    .select({ arrivesAt: worldMissions.arrivesAt })
-    .from(worldMissions)
-    .where(eq(worldMissions.id, expedition.id));
-  await completeDueWorldMissions(new Date(returning!.arrivesAt.getTime() + 1));
+test('two settlers racing for one slot: one flies, the other keeps ship and cargo', async () => {
+  const [slot] = await freeSlots(await newSector(112, 100));
+  await Promise.all([
+    setSettlers(originStationId, 1),
+    setSettlers(secondStationId, 1),
+    setTestResources(originStationId, 2000),
+    setTestResources(secondStationId, 2000),
+  ]);
+  const results = await Promise.allSettled(
+    [
+      [userId, originStationId],
+      [secondUserId, secondStationId],
+    ].map(([user, station]) =>
+      startColonization({
+        userId: user!,
+        stationId: station!,
+        slotId: slot!.id,
+        cargo: CARGO,
+        name: 'Racer',
+      })
+    )
+  );
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  const loser = results.findIndex((result) => result.status === 'rejected');
+  const rejected = results[loser];
+  assert.ok(rejected?.status === 'rejected');
+  assert.match(String(rejected.reason), /just taken/);
+  const loserStation = loser === 0 ? originStationId : secondStationId;
+  assert.deepEqual(await settlerRow(loserStation), { amount: 1, lockedAmount: 0 });
+  assert.equal((await resourcesOf(loserStation))['carbon'], 2000);
+  const winner = results.find((result) => result.status === 'fulfilled')!;
+  await getDb().delete(worldMissions).where(eq(worldMissions.id, winner.value.id));
+});
 
-  const [frontier] = await db
-    .select({ id: sectors.id })
-    .from(sectors)
-    .where(and(eq(sectors.sectorX, 102), eq(sectors.sectorY, 100)));
-  sectorIds.push(frontier!.id);
-  for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-    await db
-      .update(stationResources)
-      .set({ amount })
-      .where(
-        and(
-          eq(stationResources.stationId, botStationId),
-          eq(stationResources.resourceKey, resourceKey)
-        )
-      );
-  }
+test('bots colonize under the same limit and travel rules, and a destroyed origin still founds', async () => {
+  // Frontier Charter 0 and Colony Logistics 1: the home station and one settler fill the limit.
+  await grantResearch(botUserId, { colony_logistics: 1, frontier_charter: 0 });
+  const sectorId = await newSector(113, 100);
+  const [first, second] = await freeSlots(sectorId);
+  await setSettlers(botStationId, 2);
+  await setTestResources(botStationId, 3000);
+  const start = (slotId: string) =>
+    startColonization({
+      userId: botUserId,
+      stationId: botStationId,
+      slotId,
+      cargo: CARGO,
+      name: 'Bot Frontier',
+    });
+  const mission = await start(first!.id);
+  await assert.rejects(start(second!.id), { message: /Colony limit reached \(2\/2\)/ });
 
-  const colonization = await startColonization({
-    userId: botUserId,
-    stationId: botStationId,
-    sectorX: 102,
-    sectorY: 100,
-    name: 'Bot Frontier',
+  const [origin] = await getDb()
+    .select({ x: stations.x, y: stations.y })
+    .from(stations)
+    .where(eq(stations.id, botStationId));
+  const hours = (Date.parse(mission.arrivesAt) - Date.parse(mission.departedAt)) / 3_600_000;
+  const expected = calcTravelHours(
+    calcDistance(origin!, first!),
+    requireSpacecraft(SETTLER_KEY).speed
+  );
+  assert.ok(Math.abs(hours - expected) < 1 / 3_600_000);
+
+  await getDb().transaction(async (tx) => {
+    await destroyStation(
+      tx,
+      { id: botStationId, userId: botUserId },
+      createRealtimeExecutionContext()
+    );
   });
-  const remaining = await db
-    .select({ resourceKey: stationResources.resourceKey, amount: stationResources.amount })
-    .from(stationResources)
-    .where(eq(stationResources.stationId, botStationId));
-  for (const resourceKey of Object.keys(COLONIZATION_COST)) {
-    assert.equal(remaining.find((row) => row.resourceKey === resourceKey)?.amount, 0);
-  }
-
-  await completeDueWorldMissions(new Date(Date.parse(colonization.arrivesAt) + 1));
-  assert.equal((await db.select().from(stations).where(eq(stations.userId, botUserId))).length, 2);
+  await arrive(mission);
+  const colonies = await getDb()
+    .select({ id: stations.id })
+    .from(stations)
+    .where(and(eq(stations.userId, botUserId), eq(stations.sectorId, sectorId)));
+  assert.equal(colonies.length, 1);
 });
 
 test('a broken world mission is counted as failed without blocking the others', async () => {
   const db = getDb();
-  const [ship] = await db
-    .select({ id: stationSpacecrafts.id })
-    .from(stationSpacecrafts)
-    .where(eq(stationSpacecrafts.stationId, secondStationId));
   const arrivesAt = new Date(Date.now() - 1_000);
   const base = {
     userId: secondUserId,
     originStationId: secondStationId,
-    stationSpacecraftId: ship!.id,
-    spacecraftKey: 'mole',
+    spacecraftKey: VOYAGER_DRONE.key,
     targetSectorX: 100,
     targetSectorY: 100,
     departedAt: new Date(arrivesAt.getTime() - 60_000),
@@ -459,16 +360,15 @@ test('a broken world mission is counted as failed without blocking the others', 
   const [broken, healthy] = await db
     .insert(worldMissions)
     .values([
-      { ...base, missionType: 'colonization', colonyName: null },
-      { ...base, missionType: 'expedition', status: 'returning' },
+      { ...base, spacecraftKey: SETTLER_KEY, missionType: 'colonization', colonyName: null },
+      { ...base, missionType: 'expedition' },
     ])
     .returning();
 
   const now = new Date();
   const result = await completeDueWorldMissions(now);
   assert.equal(result.failed, 1);
-  const [returned] = await db.select().from(worldMissions).where(eq(worldMissions.id, healthy!.id));
-  assert.equal(returned?.status, 'arrived');
+  assert.equal(await missionStatus(healthy!.id), 'arrived');
 
   // The broken mission waits 2 s, then 4 s, instead of failing on every tick.
   const failedAt = async (ms: number) =>
@@ -484,26 +384,24 @@ test('a broken world mission is counted as failed without blocking the others', 
 
 test('colonization arrival waits for a start holding the user lock', async () => {
   const db = getDb();
-  const frontier = { id: await db.transaction((tx) => ensureSector(tx, 103, 100)) };
-  sectorIds.push(frontier.id);
-  for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
-    await db
-      .update(stationResources)
-      .set({ amount })
-      .where(
-        and(
-          eq(stationResources.stationId, secondStationId),
-          eq(stationResources.resourceKey, resourceKey)
-        )
-      );
-  }
-  const start = { userId: secondUserId, stationId: secondStationId, sectorX: 103, sectorY: 100 };
-  const colonization = await startColonization({ ...start, name: 'Raced Colony' });
+  const sectorId = await newSector(114, 100);
+  const [slot, other] = await freeSlots(sectorId);
+  await setSettlers(secondStationId, 2);
+  await setTestResources(secondStationId, 3000);
+  const start = (slotId: string, name: string) =>
+    startColonization({
+      userId: secondUserId,
+      stationId: secondStationId,
+      slotId,
+      cargo: CARGO,
+      name,
+    });
+  const colonization = await start(slot!.id, 'Raced Colony');
   const colonyStations = () =>
     db
       .select({ id: stations.id })
       .from(stations)
-      .where(and(eq(stations.userId, secondUserId), eq(stations.sectorId, frontier.id)));
+      .where(and(eq(stations.userId, secondUserId), eq(stations.sectorId, sectorId)));
 
   let release!: () => void;
   let locked!: () => void;
@@ -514,14 +412,10 @@ test('colonization arrival waits for a start holding the user lock', async () =>
     await new Promise<void>((resolve) => (release = resolve));
   });
   await lockTaken;
-  const arrival = completeDueWorldMissions(new Date(Date.parse(colonization.arrivesAt) + 1));
+  const arrival = arrive(colonization);
   try {
     await sleep(200);
-    const [waiting] = await db
-      .select({ status: worldMissions.status })
-      .from(worldMissions)
-      .where(eq(worldMissions.id, colonization.id));
-    assert.equal(waiting?.status, 'traveling');
+    assert.equal(await missionStatus(colonization.id), 'traveling');
     assert.equal((await colonyStations()).length, 0);
   } finally {
     release();
@@ -529,7 +423,7 @@ test('colonization arrival waits for a start holding the user lock', async () =>
   await holder;
   await arrival;
   assert.equal((await colonyStations()).length, 1);
-  await assert.rejects(startColonization({ ...start, name: 'Second Raced Colony' }), {
+  await assert.rejects(start(other!.id, 'Second Raced Colony'), {
     message: 'You already have a station there',
   });
 });

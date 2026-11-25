@@ -1,7 +1,7 @@
 import type { ResourceMap } from './resource.js';
 
 export type WorldMissionType = 'expedition' | 'colonization';
-export type WorldMissionStatus = 'traveling' | 'returning' | 'arrived' | 'cancelled';
+export type WorldMissionStatus = 'traveling' | 'arrived' | 'cancelled';
 
 export interface WorldMission {
   id: string;
@@ -12,6 +12,8 @@ export interface WorldMission {
   targetX: number | null;
   targetY: number | null;
   colonyName: string | null;
+  /** What a settler carries; null for an expedition. */
+  cargo: ResourceMap | null;
   spacecraftName: string;
   departedAt: string;
   arrivesAt: string;
@@ -32,7 +34,7 @@ export interface FrontierResponse {
   targets: FrontierTarget[];
   expeditions: { active: number; limit: number; canExplore: boolean };
   /** `stations` counts own stations plus colonization missions under way. */
-  colonization: { cost: ResourceMap; stations: number; limit: number };
+  colonization: { stations: number; limit: number };
 }
 
 export interface KnownSector extends FrontierTarget {

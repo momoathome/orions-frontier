@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray, like, notExists, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, like, notExists, or } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import {
@@ -13,6 +13,7 @@ import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
 import { debrisFields, salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
+import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
@@ -107,6 +108,7 @@ before(async () => {
         amount: 1,
         lockedAmount: 0,
       },
+      { stationId: ownerStation.id, spacecraftKey: 'settler', amount: 1, lockedAmount: 0 },
     ]);
   // One defending Mole keeps the single-Merlin attack a win, independent of the starter fleet.
   await getDb()
@@ -259,13 +261,6 @@ test('virtual expedition and colonization preserve mission causality', async () 
   await completeDueWorldMissions(
     expeditionContext.at(new Date(Date.parse(expedition.arrivesAt) + 24 * 3_600_000))
   );
-  const [returning] = await getDb()
-    .select()
-    .from(worldMissions)
-    .where(eq(worldMissions.id, expedition.id));
-  assert.equal(returning?.status, 'returning');
-  assert.equal(returning.departedAt.toISOString(), expedition.arrivesAt);
-  await completeDueWorldMissions(expeditionContext.at(returning.arrivesAt));
   assert.equal(
     (
       await getDb()
@@ -275,6 +270,14 @@ test('virtual expedition and colonization preserve mission causality', async () 
     )[0]?.status,
     'arrived'
   );
+  const [charted] = await getDb()
+    .select({ id: sectors.id })
+    .from(sectors)
+    .where(and(eq(sectors.sectorX, sectorX + 1), eq(sectors.sectorY, sectorY)));
+  const [slot] = await getDb()
+    .select({ id: spawnSlots.id })
+    .from(spawnSlots)
+    .where(and(eq(spawnSlots.sectorId, charted!.id), isNull(spawnSlots.stationId)));
 
   const colonyContext = createSeededExecutionContext({
     now: new Date('2042-01-03T00:00:00.000Z'),
@@ -290,8 +293,8 @@ test('virtual expedition and colonization preserve mission causality', async () 
     {
       userId: ownerId,
       stationId: ownerStationId,
-      sectorX: sectorX + 1,
-      sectorY,
+      slotId: slot!.id,
+      cargo: { carbon: 250, titanium: 300, hydrogenium: 275 },
       name: 'Virtual Colony',
     },
     colonyContext

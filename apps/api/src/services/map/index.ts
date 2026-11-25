@@ -41,11 +41,11 @@ export {
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
-  lockSectorColonization,
 } from './repositories/sectors.js';
 export {
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
+  findSpawnSlot,
   listFreeSpawnSlots,
   releaseSpawnSlots,
 } from './repositories/spawn-slots.js';

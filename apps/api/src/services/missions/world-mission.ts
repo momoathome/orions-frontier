@@ -3,12 +3,15 @@ import {
   type KnownSector,
   ErrorCode,
   type FrontierResponse,
+  type ResourceMap,
   type WorldMission,
 } from '@orions-frontier/shared';
 import {
-  calculateColonizationCost,
-  getSpacecraft,
+  colonyCargoProblem,
+  missionCraft,
   requireSpacecraft,
+  SETTLER_KEY,
+  VOYAGER_DRONE,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
@@ -17,7 +20,6 @@ import {
   hasTravelingWorldMission,
   insertWorldMission,
   listDueWorldMissionIds,
-  listReservedColonyPositions,
   listWorldMissionsByUser,
   lockUserWorldMissions,
   recordWorldMissionFailure,
@@ -25,34 +27,31 @@ import {
   type WorldMissionRow,
 } from './repositories/world-missions.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
-import { SeededRng } from '../../lib/world-gen/rng.js';
 import { calcArrivesAt, calcDistance, calcTravelHours } from '../../lib/travel.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import {
+  creditStationResources,
   insertSeededStation,
   payStationCosts,
-  addDockedSpacecraft,
-  listAvailableStationSpacecrafts,
-  releaseSpacecraftClamped,
   reserveSpacecraft,
   takeLockedSpacecraft,
   countActiveStationsByUser,
   findOwnedStationInSector,
   findOwnedStationWithSector,
   findOwnedStationWithSectorForUpdate,
-  findStation,
-  listActiveStationPositionsInSector,
+  findStationSpacecraftByKey,
   listActiveStationSectorIdsByUser,
+  lockStationCreation,
 } from '../station/index.js';
 import {
+  assignSpawnSlot,
   ensureSector,
-  listAsteroidPositionsInSector,
-  findSectorByCoordinates,
+  findFreeSpawnSlotForUpdate,
+  findSpawnSlot,
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
-  lockSectorColonization,
 } from '../map/index.js';
 import {
   applyTravelSpeed,
@@ -77,12 +76,6 @@ const sectorCenter = (sectorX: number, sectorY: number) => ({
   y: sectorY * WORLD_CONFIG.SECTOR.HEIGHT,
 });
 
-const fastestAvailable = <T extends { spacecraftKey: string }>(rows: T[], role?: 'miner') =>
-  rows
-    .map((row) => ({ ...row, definition: requireSpacecraft(row.spacecraftKey) }))
-    .filter((row) => row.definition.speed > 0 && (!role || row.definition.role === role))
-    .sort((a, b) => b.definition.speed - a.definition.speed)[0];
-
 /** Research limits for expeditions and colonies; shared by the frontier view and the starts. */
 async function worldMissionLimits(db: QueryDb, userId: string) {
   const [modifiers, expeditions, stationCount, colonizations] = await Promise.all([
@@ -98,7 +91,6 @@ async function worldMissionLimits(db: QueryDb, userId: string) {
       canExplore: modifiers.canExplore,
     },
     colonization: {
-      cost: calculateColonizationCost(stationCount + colonizations),
       stations: stationCount + colonizations,
       limit: modifiers.stationLimit,
     },
@@ -113,13 +105,11 @@ export async function getFrontierTargets(
   const station = await findOwnedStationWithSector(db, stationId, userId);
   if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
 
-  const [frontier, fastestShip, modifiers, limits] = await Promise.all([
+  const [frontier, modifiers, limits] = await Promise.all([
     listFrontierCoordinates(db, station, WORLD_CONFIG.SECTOR, 32),
-    listAvailableStationSpacecrafts(db, stationId),
     getStationResearchModifiers(db, stationId),
     worldMissionLimits(db, userId),
   ]);
-  const fastest = fastestAvailable(fastestShip);
 
   const targets = frontier
     .map(({ sectorX, sectorY }) => {
@@ -130,9 +120,7 @@ export async function getFrontierTargets(
         sectorY,
         ...center,
         distance,
-        travelHours: fastest
-          ? calcTravelHours(distance, fastest.definition.speed) / modifiers.speed
-          : null,
+        travelHours: calcTravelHours(distance, VOYAGER_DRONE.speed) / modifiers.speed,
       };
     })
     .sort(
@@ -148,14 +136,13 @@ export async function getKnownSectors(userId: string, stationId: string): Promis
   const db = getDb();
   const station = await findOwnedStationWithSector(db, stationId, userId);
   if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
-  const [sectorRows, ownStations, fastestShip, modifiers] = await Promise.all([
+  const [sectorRows, ownStations, modifiers] = await Promise.all([
     listNearestSectors(db, station, WORLD_CONFIG.SECTOR, 32),
     listActiveStationSectorIdsByUser(db, userId),
-    listAvailableStationSpacecrafts(db, stationId),
     getStationResearchModifiers(db, stationId),
   ]);
   const ownSectorIds = new Set(ownStations.map((entry) => entry.sectorId));
-  const fastestMiner = fastestAvailable(fastestShip, 'miner');
+  const settlerSpeed = requireSpacecraft(SETTLER_KEY).speed;
   return sectorRows
     .map((sector): KnownSector => {
       const center = sectorCenter(sector.sectorX, sector.sectorY);
@@ -167,9 +154,7 @@ export async function getKnownSectors(userId: string, stationId: string): Promis
         hasOwnStation: ownSectorIds.has(sector.id),
         ...center,
         distance,
-        travelHours: fastestMiner
-          ? calcTravelHours(distance, fastestMiner.definition.speed) / modifiers.speed
-          : null,
+        travelHours: calcTravelHours(distance, settlerSpeed) / modifiers.speed,
       };
     })
     .sort(
@@ -178,26 +163,6 @@ export async function getKnownSectors(userId: string, stationId: string): Promis
         left.sectorY - right.sectorY ||
         left.sectorX - right.sectorX
     );
-}
-
-async function lockAvailableShip(tx: Tx, stationId: string, role?: 'miner') {
-  const rows = await listAvailableStationSpacecrafts(tx, stationId);
-  const available = fastestAvailable(rows, role);
-  const ship = available && {
-    stationSpacecraftId: available.stationSpacecraftId,
-    spacecraftKey: available.spacecraftKey,
-    speed: available.definition.speed,
-  };
-  if (!ship) {
-    throw new AppError(
-      ErrorCode.VALIDATION_ERROR,
-      role === 'miner' ? 'No miner is available' : 'No spacecraft is available'
-    );
-  }
-
-  const locked = await reserveSpacecraft(tx, ship.stationSpacecraftId, 1);
-  if (!locked) throw new AppError(ErrorCode.VALIDATION_ERROR, 'No spacecraft is available');
-  return ship;
 }
 
 export async function startExpedition(
@@ -237,21 +202,21 @@ export async function startExpedition(
     });
     if (active) throw new AppError(ErrorCode.ALREADY_EXISTS, 'Expedition already underway');
 
-    const ship = await lockAvailableShip(tx, station.id);
+    const short = await payStationCosts(tx, station.id, VOYAGER_DRONE.costs);
+    if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
     const departedAt = context.now;
     const target = sectorCenter(params.sectorX, params.sectorY);
     const arrivesAt = await applyTravelSpeed(
       tx,
       station.id,
-      calcArrivesAt(departedAt, calcDistance(station, target), ship.speed),
+      calcArrivesAt(departedAt, calcDistance(station, target), VOYAGER_DRONE.speed),
       departedAt
     );
     return insertWorldMission(tx, {
       id: context.nextId('world-mission'),
       userId: params.userId,
       originStationId: station.id,
-      stationSpacecraftId: ship.stationSpacecraftId,
-      spacecraftKey: ship.spacecraftKey,
+      spacecraftKey: VOYAGER_DRONE.key,
       missionType: 'expedition',
       targetSectorX: params.sectorX,
       targetSectorY: params.sectorY,
@@ -263,74 +228,27 @@ export async function startExpedition(
   return toWorldMission(mission);
 }
 
-async function findColonyPosition(
-  db: QueryDb,
-  sector: { id: string; seed: string; sectorX: number; sectorY: number },
-  userId: string
-) {
-  const [asteroidRows, stationRows, reservedPositions] = await Promise.all([
-    listAsteroidPositionsInSector(db, sector.id),
-    listActiveStationPositionsInSector(db, sector.id),
-    listReservedColonyPositions(db, sector.sectorX, sector.sectorY),
-  ]);
-  const occupiedPositions = [
-    ...stationRows,
-    ...reservedPositions.flatMap((position) =>
-      position.x === null || position.y === null ? [] : [{ x: position.x, y: position.y }]
-    ),
-  ];
-  const center = sectorCenter(sector.sectorX, sector.sectorY);
-  const halfWidth = WORLD_CONFIG.SECTOR.WIDTH / 2;
-  const halfHeight = WORLD_CONFIG.SECTOR.HEIGHT / 2;
-  const rng = new SeededRng(`${sector.seed}:colony:${userId}`);
-  for (let attempt = 0; attempt < 256; attempt += 1) {
-    const point = {
-      x: Math.round(rng.nextFloat(center.x - halfWidth + 1_000, center.x + halfWidth - 1_000)),
-      y: Math.round(rng.nextFloat(center.y - halfHeight + 1_000, center.y + halfHeight - 1_000)),
-    };
-    const clearOfStations = occupiedPositions.every(
-      (station) => calcDistance(station, point) >= WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS * 2
-    );
-    const clearOfAsteroids = asteroidRows.every(
-      (asteroid) => calcDistance(asteroid, point) >= WORLD_CONFIG.ASTEROID_MIN_DISTANCE * 2
-    );
-    if (clearOfStations && clearOfAsteroids) return point;
-  }
-  return null;
-}
-
-// Same seed and rule as startColonization, so bots skip sectors the service would refuse.
-export async function hasColonyPosition(userId: string, sectorX: number, sectorY: number) {
-  const db = getDb();
-  const sector = await findSectorByCoordinates(db, sectorX, sectorY);
-  return sector !== undefined && (await findColonyPosition(db, sector, userId)) !== null;
-}
-
+/**
+ * Sends a settler with its cargo to a free slot of a known sector. Ship and cargo leave the origin
+ * in this transaction, and the slot stays reserved until the colony is founded.
+ */
 export async function startColonization(
   params: {
     userId: string;
     stationId: string;
-    sectorX: number;
-    sectorY: number;
+    slotId: string;
+    cargo: ResourceMap;
     name: string;
   },
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<WorldMission> {
+  const cargoProblem = colonyCargoProblem(params.cargo);
+  if (cargoProblem) throw new AppError(ErrorCode.VALIDATION_ERROR, cargoProblem);
   const db = getDb();
   const mission = await db.transaction(async (tx) => {
     await lockUserWorldMissions(tx, params.userId);
     const station = await findOwnedStationWithSectorForUpdate(tx, params.stationId, params.userId);
     if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
-    const found = await findSectorByCoordinates(tx, params.sectorX, params.sectorY);
-    if (found) await lockSectorColonization(tx, found.id);
-    // Read again under the lock: a new settlement may have claimed the sector meanwhile.
-    const targetSector =
-      found && (await findSectorByCoordinates(tx, params.sectorX, params.sectorY));
-    if (!targetSector) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Target is not a discovered sector');
-    }
-    const existing = await findOwnedStationInSector(tx, params.userId, targetSector.id);
-    if (existing) throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a station there');
     const { colonization } = await worldMissionLimits(tx, params.userId);
     if (colonization.stations >= colonization.limit) {
       throw new AppError(
@@ -338,41 +256,48 @@ export async function startColonization(
         `Colony limit reached (${colonization.stations}/${colonization.limit}): research Colony Logistics`
       );
     }
-    const colonyCost = colonization.cost;
-    const active = await hasTravelingWorldMission(tx, {
-      userId: params.userId,
-      missionType: 'colonization',
-      sectorX: params.sectorX,
-      sectorY: params.sectorY,
-    });
-    if (active) throw new AppError(ErrorCode.ALREADY_EXISTS, 'Colonization already underway');
+    // Same lock as a new player's founding, so the free check below sees every claim.
+    await lockStationCreation(tx);
+    const target = await findFreeSpawnSlotForUpdate(tx, { slotId: params.slotId });
+    if (!target) {
+      throw new AppError(ErrorCode.ALREADY_EXISTS, 'This slot was just taken.', {
+        reason: 'slot_taken',
+      });
+    }
+    const existing = await findOwnedStationInSector(tx, params.userId, target.slot.sectorId);
+    if (existing) throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a station there');
 
-    const short = await payStationCosts(tx, station.id, colonyCost);
+    const settler = await findStationSpacecraftByKey(tx, station.id, SETTLER_KEY);
+    if (!settler || !(await reserveSpacecraft(tx, settler.id, 1))) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'No settler is available');
+    }
+    await takeLockedSpacecraft(tx, settler.id);
+    const short = await payStationCosts(tx, station.id, params.cargo);
     if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
 
-    const ship = await lockAvailableShip(tx, station.id, 'miner');
-    const target = await findColonyPosition(tx, targetSector, params.userId);
-    if (!target) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, 'No valid colony position is available');
-    }
     const departedAt = context.now;
     const arrivesAt = await applyTravelSpeed(
       tx,
       station.id,
-      calcArrivesAt(departedAt, calcDistance(station, target), ship.speed),
+      calcArrivesAt(
+        departedAt,
+        calcDistance(station, target.slot),
+        requireSpacecraft(SETTLER_KEY).speed
+      ),
       departedAt
     );
     return insertWorldMission(tx, {
       id: context.nextId('world-mission'),
       userId: params.userId,
       originStationId: station.id,
-      stationSpacecraftId: ship.stationSpacecraftId,
-      spacecraftKey: ship.spacecraftKey,
+      spacecraftKey: SETTLER_KEY,
       missionType: 'colonization',
-      targetSectorX: params.sectorX,
-      targetSectorY: params.sectorY,
-      targetX: target.x,
-      targetY: target.y,
+      targetSectorX: target.sectorX,
+      targetSectorY: target.sectorY,
+      targetX: target.slot.x,
+      targetY: target.slot.y,
+      targetSlotId: target.slot.id,
+      cargo: params.cargo,
       colonyName: params.name,
       departedAt,
       arrivesAt,
@@ -391,8 +316,9 @@ const toWorldMission = (mission: WorldMissionRow): WorldMission => ({
   targetX: mission.targetX,
   targetY: mission.targetY,
   colonyName: mission.colonyName,
+  cargo: mission.cargo,
   status: mission.status,
-  spacecraftName: requireSpacecraft(mission.spacecraftKey).name,
+  spacecraftName: missionCraft(mission.spacecraftKey).name,
   departedAt: mission.departedAt.toISOString(),
   arrivesAt: mission.arrivesAt.toISOString(),
 });
@@ -451,68 +377,43 @@ export async function completeDueWorldMissions(
 
 type WorldMissionStage = WorldMissionCompletedEvent['stage'];
 
-/** An expedition charts its target sector and turns home. */
+/** The drone charts its target sector for everyone and is spent. */
 async function reachExpeditionTarget(
   tx: Tx,
   mission: WorldMissionRow,
   context: GameExecutionContext
 ) {
   await ensureSector(tx, mission.targetSectorX, mission.targetSectorY, context);
-  const origin = await findStation(tx, mission.originStationId);
-  const spacecraft = getSpacecraft(mission.spacecraftKey);
-  if (!origin || !spacecraft) throw new Error('Expedition origin or spacecraft is missing');
-  const departedAt = mission.arrivesAt;
-  const target = sectorCenter(mission.targetSectorX, mission.targetSectorY);
-  const returnArrivesAt = await applyTravelSpeed(
-    tx,
-    mission.originStationId,
-    calcArrivesAt(departedAt, calcDistance(target, origin), spacecraft.speed),
-    departedAt
-  );
-  await updateWorldMission(tx, mission.id, {
-    status: 'returning',
-    departedAt,
-    arrivesAt: returnArrivesAt,
-  });
+  await updateWorldMission(tx, mission.id, { status: 'arrived' });
 }
 
-/** A colonization founds its station and docks the miner there; returns the new station id. */
+/**
+ * The settler becomes a station on its reserved slot, stocked with its cargo up to the new
+ * warehouse. It brings no ships, and it lands even if its origin was destroyed meanwhile.
+ */
 async function foundColony(
   tx: Tx,
   mission: WorldMissionRow,
   context: GameExecutionContext
 ): Promise<string> {
-  if (mission.targetX === null || mission.targetY === null || !mission.colonyName) {
-    throw new Error('Colonization mission is incomplete');
+  const slot = mission.targetSlotId ? await findSpawnSlot(tx, mission.targetSlotId) : undefined;
+  if (!slot || slot.stationId || !mission.colonyName) {
+    throw new Error('Colonization mission has no free slot to land on');
   }
-  const targetSector = await findSectorByCoordinates(
-    tx,
-    mission.targetSectorX,
-    mission.targetSectorY
-  );
-  if (!targetSector) throw new Error('Colonization target sector no longer exists');
   const station = await insertSeededStation(
     tx,
     {
       userId: mission.userId,
       name: mission.colonyName,
-      sectorId: targetSector.id,
-      x: Math.round(mission.targetX),
-      y: Math.round(mission.targetY),
+      sectorId: slot.sectorId,
+      x: slot.x,
+      y: slot.y,
     },
     context,
     {}
   );
-  const moved = await takeLockedSpacecraft(tx, mission.stationSpacecraftId);
-  if (!moved) throw new Error('Colonization spacecraft is no longer available');
-  await addDockedSpacecraft(tx, {
-    id: context.nextId('station-spacecraft'),
-    stationId: station.id,
-    spacecraftKey: mission.spacecraftKey,
-    amount: 1,
-    createdAt: context.now,
-    updatedAt: context.now,
-  });
+  await assignSpawnSlot(tx, slot.id, station.id);
+  await creditStationResources(tx, station.id, mission.cargo ?? {});
   await updateWorldMission(tx, mission.id, { status: 'arrived' });
   return station.id;
 }
@@ -563,11 +464,7 @@ async function completeWorldMission(
     const eventContext = context.at(mission.arrivesAt);
     let stage: WorldMissionStage;
     let colonyStationId: string | null = null;
-    if (mission.status === 'returning') {
-      stage = 'returned';
-      await releaseSpacecraftClamped(tx, mission.stationSpacecraftId, 1);
-      await updateWorldMission(tx, mission.id, { status: 'arrived' });
-    } else if (mission.missionType === 'expedition') {
+    if (mission.missionType === 'expedition') {
       stage = 'target_reached';
       await reachExpeditionTarget(tx, mission, eventContext);
     } else {

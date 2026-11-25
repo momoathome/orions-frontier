@@ -1,4 +1,4 @@
-import type { BuildingKey, DefenseUpgradeKey } from '@orions-frontier/shared';
+import type { BuildingKey, DefenseUpgradeKey, ResourceMap } from '@orions-frontier/shared';
 import { AppError } from '@orions-frontier/shared';
 import { createAsteroidAssignment } from '../mining/index.js';
 import {
@@ -29,8 +29,8 @@ export type BotIntent =
   | {
       type: 'start_colonization';
       stationId: string;
-      sectorX: number;
-      sectorY: number;
+      slotId: string;
+      cargo: ResourceMap;
       name: string;
     }
   | { type: 'upgrade_defense'; stationId: string; upgradeKey: DefenseUpgradeKey }
@@ -131,8 +131,8 @@ export async function executeBotIntent(
           {
             userId,
             stationId: intent.stationId,
-            sectorX: intent.sectorX,
-            sectorY: intent.sectorY,
+            slotId: intent.slotId,
+            cargo: intent.cargo,
             name: intent.name,
           },
           context
