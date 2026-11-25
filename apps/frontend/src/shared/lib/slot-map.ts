@@ -19,7 +19,7 @@ export const sectorBounds = (
 });
 
 /** Rectangle around every known sector. */
-export function mapBounds(map: SlotMapResponse): Bounds {
+export function mapBounds(map: Pick<SlotMapResponse, 'sectors' | 'sectorSize'>): Bounds {
   const boxes = map.sectors.map((sector) => sectorBounds(sector, map.sectorSize));
   const x = Math.min(...boxes.map((box) => box.x));
   const y = Math.min(...boxes.map((box) => box.y));

@@ -49,8 +49,8 @@ const STATION_COLORS = {
 
 const OWNER_COLORS = {
   own: 0x44c7df,
-  bot: 0x69c6a0,
-  neutral: 0xd2b36c,
+  bot: 0x7f93ad,
+  neutral: 0xb4c0cf,
 } as const;
 
 const ACCENT_COLORS = {

@@ -25,6 +25,7 @@ import {
   CLICK_MOVE_THRESHOLD,
   GRID_WORLD_SIZE,
   GRID_MIN_PX,
+  GRID_MIN_ZOOM,
 } from './constants.js';
 
 /** One assigned mining position — passed to setAssignedAsteroids() */
@@ -220,7 +221,7 @@ export class WorldRenderer {
     this.worldContainer = new Container();
     this.app.stage.addChild(this.worldContainer);
 
-    // Sector borders, frontier fog and slots — the lowest world layer.
+    // Fog outside the known sectors and the station slots — the lowest world layer.
     this.worldContainer.addChild(this.sectorLayer.container);
 
     // Route lines — drawn BELOW asteroids
@@ -489,6 +490,7 @@ export class WorldRenderer {
     this.tripLayer.redraw();
 
     const now = Date.now();
+    this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom);
     this.asteroidLayer.setZoom(this.camera.zoom);
     this.stationLayer.animate(now, this.camera.zoom);
     this.activeStationVisual?.animate(now, this.camera.zoom);
@@ -509,7 +511,7 @@ export class WorldRenderer {
 
     g.clear();
 
-    if (gridPx < GRID_MIN_PX) return; // too dense at this zoom
+    if (gridPx < GRID_MIN_PX || camera.zoom < GRID_MIN_ZOOM) return; // too dense at this zoom
 
     // Compute screen offset so grid lines snap to world-origin multiples
     const originSX = (0 - camera.x) * camera.zoom + vpW / 2;
@@ -682,6 +684,9 @@ export class WorldRenderer {
       this._hoveredAsteroidId = hoveredId;
       this._redrawHoverRing();
     }
+
+    this.stationLayer.setHoveredStationId(pick.foreignStation?.id ?? null);
+    this.sectorLayer.setHover(pick.slot, pick.frontier);
 
     if (pick.ownStation !== this._hoveredStation) {
       this._hoveredStation = pick.ownStation;

@@ -8,6 +8,7 @@ import {
 } from './constants.js';
 import { resourceColor } from '../../../shared/lib/resources.js';
 import { chunkKey } from './ChunkStreamer.js';
+import { glowTexture } from './glow.js';
 import type { ChunkKey } from './ChunkStreamer.js';
 
 // AsteroidLayer
@@ -18,6 +19,11 @@ import type { ChunkKey } from './ChunkStreamer.js';
 const BLUR_MIN_ZOOM = 0.25;
 /** Sprites reach past their chunk edge by up to the largest drawn radius. */
 const CULL_PADDING = 80;
+/** Zoomed out, asteroids fade into soft field glows between these zooms. */
+const CLUSTER_ZOOM = 0.08;
+const DETAIL_ZOOM = 0.16;
+/** World diameter of one asteroid's glow; overlapping glows form a field. */
+const CLUSTER_GLOW_SIZE = 1_300;
 /** Largest hit radius, so a large asteroid in a neighbouring chunk still counts. */
 const MAX_ASTEROID_RADIUS = Math.max(...Object.values(ASTEROID_SIZE_RADIUS));
 
@@ -38,6 +44,7 @@ export class AsteroidLayer {
 
   private scannedRoot = new Container();
   private unscannedRoot = new Container();
+  private clusterRoot = new Container();
   private chunkContainers = new Map<ChunkKey, Container[]>();
 
   // Hit-test data: per-chunk list and flat id→position map
@@ -52,15 +59,21 @@ export class AsteroidLayer {
 
   constructor() {
     this.unscannedRoot.filters = [this.unscannedBlur];
-    this.container.addChild(this.unscannedRoot, this.scannedRoot);
+    this.clusterRoot.alpha = 0;
+    this.clusterRoot.visible = false;
+    this.container.addChild(this.clusterRoot, this.unscannedRoot, this.scannedRoot);
   }
 
   setTextures(textures: Texture[]) {
     this.textures = textures;
   }
 
-  /** Drops the blur pass while zoomed far out; call each frame. */
+  /** Drops the blur pass and fades single asteroids into field glows while zoomed out; call each frame. */
   setZoom(zoom: number) {
+    const detail = Math.min(1, Math.max(0, (zoom - CLUSTER_ZOOM) / (DETAIL_ZOOM - CLUSTER_ZOOM)));
+    this.scannedRoot.alpha = this.unscannedRoot.alpha = 0.15 + 0.85 * detail;
+    this.clusterRoot.alpha = 1 - detail;
+    this.clusterRoot.visible = detail < 1;
     const blur = zoom >= BLUR_MIN_ZOOM;
     if (blur !== this.unscannedRoot.filters.length > 0) {
       this.unscannedRoot.filters = blur ? [this.unscannedBlur] : [];
@@ -77,15 +90,38 @@ export class AsteroidLayer {
       CHUNK_SIZE + 2 * CULL_PADDING,
       CHUNK_SIZE + 2 * CULL_PADDING
     );
-    const [chunkContainer, unscannedContainer] = [new Container(), new Container()];
+    const [chunkContainer, unscannedContainer, clusterContainer] = [
+      new Container(),
+      new Container(),
+      new Container(),
+    ];
     for (const part of [chunkContainer, unscannedContainer]) {
       part.label = `chunk-${key}`;
       part.cullable = true;
       part.cullableChildren = false;
       part.cullArea = cullArea;
     }
+    clusterContainer.cullable = true;
+    clusterContainer.cullArea = new Rectangle(
+      cx * CHUNK_SIZE - CLUSTER_GLOW_SIZE,
+      cy * CHUNK_SIZE - CLUSTER_GLOW_SIZE,
+      CHUNK_SIZE + 2 * CLUSTER_GLOW_SIZE,
+      CHUNK_SIZE + 2 * CLUSTER_GLOW_SIZE
+    );
 
     for (const a of asteroids) {
+      const glow = new Sprite(glowTexture());
+      glow.anchor.set(0.5);
+      glow.position.set(a.x, a.y);
+      glow.width = glow.height = CLUSTER_GLOW_SIZE;
+      glow.alpha = 0.035;
+      glow.blendMode = 'add';
+      glow.tint =
+        a.scanned && a.primaryResourceKey
+          ? resourceColor(a.primaryResourceKey)
+          : UNSCANNED_ASTEROID_TINT;
+      clusterContainer.addChild(glow);
+
       const sprite = new Sprite(this._textureFor(a.id));
       sprite.anchor.set(0.5, 0.5);
       sprite.position.set(a.x, a.y);
@@ -125,9 +161,10 @@ export class AsteroidLayer {
       this.asteroidById.set(h.id, h);
     }
 
-    this.chunkContainers.set(key, [chunkContainer, unscannedContainer]);
+    this.chunkContainers.set(key, [chunkContainer, unscannedContainer, clusterContainer]);
     this.scannedRoot.addChild(chunkContainer);
     this.unscannedRoot.addChild(unscannedContainer);
+    this.clusterRoot.addChild(clusterContainer);
   }
 
   removeChunk(key: ChunkKey) {
