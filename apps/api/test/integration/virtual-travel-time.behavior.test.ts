@@ -54,7 +54,6 @@ before(async () => {
   const settlement = await createTestSector({
     sectorX,
     sectorY,
-    role: 'settlement',
     seed: `virtual-travel-${coordinateSuffix}`,
   });
   sectorIds.push(settlement.id);

@@ -37,6 +37,5 @@ export interface FrontierResponse {
 
 export interface KnownSector extends FrontierTarget {
   id: string;
-  role: 'settlement' | 'frontier';
   hasOwnStation: boolean;
 }

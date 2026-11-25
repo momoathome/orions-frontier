@@ -164,7 +164,6 @@ export async function getKnownSectors(userId: string, stationId: string): Promis
         id: sector.id,
         sectorX: sector.sectorX,
         sectorY: sector.sectorY,
-        role: sector.role,
         hasOwnStation: ownSectorIds.has(sector.id),
         ...center,
         distance,
@@ -327,8 +326,8 @@ export async function startColonization(
     // Read again under the lock: a new settlement may have claimed the sector meanwhile.
     const targetSector =
       found && (await findSectorByCoordinates(tx, params.sectorX, params.sectorY));
-    if (targetSector?.role !== 'frontier') {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Target is not a discovered frontier sector');
+    if (!targetSector) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Target is not a discovered sector');
     }
     const existing = await findOwnedStationInSector(tx, params.userId, targetSector.id);
     if (existing) throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a station there');
@@ -458,7 +457,7 @@ async function reachExpeditionTarget(
   mission: WorldMissionRow,
   context: GameExecutionContext
 ) {
-  await ensureSector(tx, mission.targetSectorX, mission.targetSectorY, 'frontier', context);
+  await ensureSector(tx, mission.targetSectorX, mission.targetSectorY, context);
   const origin = await findStation(tx, mission.originStationId);
   const spacecraft = getSpacecraft(mission.spacecraftKey);
   if (!origin || !spacecraft) throw new Error('Expedition origin or spacecraft is missing');

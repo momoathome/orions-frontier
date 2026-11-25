@@ -67,7 +67,7 @@ before(async () => {
   ]);
   const expansion = { long_range_survey: 1, colony_logistics: 3, frontier_charter: 2 };
   await Promise.all([userId, secondUserId, botUserId].map((id) => grantResearch(id, expansion)));
-  const settlement = await db.transaction((tx) => ensureSector(tx, 100, 100, 'settlement'));
+  const settlement = { id: await db.transaction((tx) => ensureSector(tx, 100, 100)) };
   sectorIds.push(settlement.id);
   const station = await createStation(userId, {
     name: 'Mission Origin',
@@ -83,7 +83,7 @@ before(async () => {
   botStationId = (
     await createStation(botUserId, {
       name: 'Bot Explorer',
-      slotType: 'bot',
+      kind: 'bot',
       sectorId: settlement.id,
     })
   ).id;
@@ -95,7 +95,7 @@ after(async () => {
 });
 
 test('expeditions use the global frontier and are independent of scanner range', async () => {
-  const farSector = await getDb().transaction((tx) => ensureSector(tx, 103, 100, 'frontier'));
+  const farSector = { id: await getDb().transaction((tx) => ensureSector(tx, 103, 100)) };
   sectorIds.push(farSector.id);
   const mission = await startExpedition({
     userId,
@@ -306,10 +306,10 @@ test('expedition returns and colonization transfers a miner to the second statio
   );
 
   const [frontier] = await db
-    .select({ id: sectors.id, role: sectors.role })
+    .select({ id: sectors.id })
     .from(sectors)
     .where(and(eq(sectors.sectorX, 101), eq(sectors.sectorY, 100)));
-  assert.equal(frontier?.role, 'frontier');
+  assert.ok(frontier);
   sectorIds.push(frontier.id);
 
   for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
@@ -484,7 +484,7 @@ test('a broken world mission is counted as failed without blocking the others', 
 
 test('colonization arrival waits for a start holding the user lock', async () => {
   const db = getDb();
-  const frontier = await db.transaction((tx) => ensureSector(tx, 103, 100, 'frontier'));
+  const frontier = { id: await db.transaction((tx) => ensureSector(tx, 103, 100)) };
   sectorIds.push(frontier.id);
   for (const [resourceKey, amount] of entriesOf(COLONIZATION_COST)) {
     await db

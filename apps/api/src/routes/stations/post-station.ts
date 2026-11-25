@@ -1,26 +1,28 @@
 import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.js';
 import { createStation } from '../../services/station/index.js';
-import { seedBotsForSector } from '../../services/bot/index.js';
+import { seedBotsForNewPlayer } from '../../services/bot/index.js';
 import { defineRoute } from '../../lib/route.js';
 
 const CreateStationSchema = z.object({
   name: z.string().trim().min(1).max(128),
+  slotId: z.uuid().optional(),
 });
 
 /**
  * POST /api/stations
- * Creates a new station for the authenticated user and seeds initial resources.
+ * Founds the player's first station on the chosen slot (else the preselection) and adds bots.
  */
 export default defineRoute(async (app) => {
   app.post(
     '/',
     { onRequest: [authenticate], schema: { body: CreateStationSchema } },
     async (request, reply) => {
-      const { name } = request.body;
-      const station = await createStation(request.user.userId, { name });
-      void seedBotsForSector(station.sectorId).catch((error: unknown) => {
-        app.log.error({ error, sectorId: station.sectorId }, 'Failed to provision sector bots');
+      const { name, slotId } = request.body;
+      const userId = request.user.userId;
+      const station = await createStation(userId, { name, slotId });
+      void seedBotsForNewPlayer(userId, station.sectorId).catch((error: unknown) => {
+        app.log.error({ error, sectorId: station.sectorId }, 'Failed to provision player bots');
       });
 
       return reply.status(201).send(station);

@@ -183,6 +183,13 @@
       "when": 1785074400000,
       "tag": "0025_combat_defender_ship_losses",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1785160800000,
+      "tag": "0026_single_sector_type",
+      "breakpoints": true
     }
   ]
 }

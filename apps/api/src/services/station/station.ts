@@ -18,7 +18,7 @@ import { AppError, ErrorCode } from '@orions-frontier/shared';
 import { generateStarterPocket } from '../../lib/world-gen/sector-gen.js';
 import {
   insertGeneratedAsteroids,
-  openNextSettlementSector,
+  openSectorNearCenter,
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
 } from '../map/index.js';
@@ -93,20 +93,24 @@ export async function insertSeededStation(
   return station;
 }
 
+/**
+ * A player founds the first station on a free slot (the chosen one, else the preselection); a bot
+ * gets a free slot in the given sector.
+ */
 export const createStation = async (
   userId: string,
-  data: { name: string; slotType?: 'player' | 'bot'; sectorId?: string },
+  data: { name: string; kind?: 'player' | 'bot'; slotId?: string; sectorId?: string },
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<Station> => {
   const db = getDb();
-  const slotType = data.slotType ?? 'player';
+  const kind = data.kind ?? 'player';
 
   return db.transaction(async (tx) => {
     // A new station starts with a level 1 scanner; Sensor Arrays is account-wide.
     const scannerRange = async () =>
       calculateScannerRange(1) * (await getResearchModifiers(userId, tx)).scannerRange;
     await lockStationCreation(tx);
-    if (slotType === 'player') {
+    if (kind === 'player') {
       const owned = await listStationDestroyedAtByUser(tx, userId);
       if (owned.some((station) => !station.destroyedAt)) {
         throw new AppError(ErrorCode.ALREADY_EXISTS, 'User already has an initial station');
@@ -123,17 +127,18 @@ export const createStation = async (
       if (existing) return toStation(existing, await scannerRange());
     }
 
-    const findSlot = () => findFreeSpawnSlotForUpdate(tx, slotType, data.sectorId);
-
-    let slot = await findSlot();
-    if (!slot && slotType === 'player' && !data.sectorId) {
-      await openNextSettlementSector(tx, context);
-      slot = await findSlot();
+    const filter = { slotId: data.slotId, sectorId: data.sectorId };
+    let slot = await findFreeSpawnSlotForUpdate(tx, filter);
+    if (!slot && data.slotId) {
+      throw new AppError(ErrorCode.ALREADY_EXISTS, 'This slot was just taken.', {
+        reason: 'slot_taken',
+      });
     }
-
-    if (!slot) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, `No ${slotType} spawn slot is available.`);
+    if (!slot && kind === 'player' && !data.sectorId) {
+      await openSectorNearCenter(tx, context);
+      slot = await findFreeSpawnSlotForUpdate(tx, filter);
     }
+    if (!slot) throw new AppError(ErrorCode.VALIDATION_ERROR, 'No free station slot is available.');
 
     const station = await insertSeededStation(
       tx,

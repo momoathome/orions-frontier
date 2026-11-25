@@ -97,7 +97,7 @@ function analyzeWarnings(candidate: BotMetrics, diagnostics: PlaytestDiagnostic[
     run: {} as PlaytestMetrics['run'],
     stations: [],
     world: {
-      sectorsByRole: {},
+      sectors: 0,
       populationByKind: {},
       populationByProfile: {},
       stations: 0,

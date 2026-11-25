@@ -1,5 +1,5 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import type { getDb, Tx } from '../../../lib/db/index.js';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
 
@@ -10,27 +10,31 @@ export async function insertSpawnSlots(db: InsertDb, rows: (typeof spawnSlots.$i
   await db.insert(spawnSlots).values(rows);
 }
 
-/** Locks the oldest free slot of that type in a settlement sector, with the sector seed. */
-export async function findFreeSpawnSlotForUpdate(tx: Tx, slotType: string, sectorId?: string) {
-  const conditions = [
-    isNull(spawnSlots.stationId),
-    eq(spawnSlots.slotType, slotType),
-    eq(sectors.role, 'settlement'),
-  ];
-  if (sectorId) conditions.push(eq(sectors.id, sectorId));
-  const [row] = await tx
+/** Free slots, nearest the world center first, so the first one is the preselection. */
+export function listFreeSpawnSlots(
+  db: QueryDb,
+  filter: { slotId?: string; sectorId?: string } = {}
+) {
+  const conditions = [isNull(spawnSlots.stationId)];
+  if (filter.slotId) conditions.push(eq(spawnSlots.id, filter.slotId));
+  if (filter.sectorId) conditions.push(eq(spawnSlots.sectorId, filter.sectorId));
+  return db
     .select({ slot: spawnSlots, sectorSeed: sectors.seed })
     .from(spawnSlots)
     .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))
     .where(and(...conditions))
     .orderBy(
-      asc(sectors.createdAt),
-      asc(sectors.sectorY),
-      asc(sectors.sectorX),
-      asc(spawnSlots.slotIndex)
-    )
-    .limit(1)
-    .for('update');
+      sql`${spawnSlots.x}::double precision * ${spawnSlots.x} + ${spawnSlots.y}::double precision * ${spawnSlots.y}`,
+      asc(spawnSlots.id)
+    );
+}
+
+/** Locks one free slot: the given one, else the preselection (of the sector, if given). */
+export async function findFreeSpawnSlotForUpdate(
+  tx: Tx,
+  filter: { slotId?: string; sectorId?: string } = {}
+) {
+  const [row] = await listFreeSpawnSlots(tx, filter).limit(1).for('update');
   return row;
 }
 

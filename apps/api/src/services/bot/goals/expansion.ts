@@ -231,7 +231,7 @@ export async function generateEstablishColonyCandidate(
   // Snapshot checks first: the sector lookup costs database round trips per station.
   let nearest = null;
   for (const sector of await getKnownSectors(state.userId, station.id)) {
-    if (sector.role !== 'frontier' || sector.hasOwnStation) continue;
+    if (sector.hasOwnStation) continue;
     // A full sector stays full for this user (seeded positions), so retrying it never helps.
     if (await hasColonyPosition(state.userId, sector.sectorX, sector.sectorY)) {
       nearest = sector;

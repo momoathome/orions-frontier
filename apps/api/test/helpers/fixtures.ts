@@ -48,7 +48,6 @@ export async function createTestSector(
       id,
       sectorX: coordinate,
       sectorY: -coordinate,
-      role: 'settlement',
       seed: `test-${id}`,
       ...overrides,
     })

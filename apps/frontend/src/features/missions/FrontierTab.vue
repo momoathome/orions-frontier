@@ -27,9 +27,7 @@ const colonyName = ref('Frontier Outpost');
 const busy = ref(false);
 const error = ref<string | null>(null);
 
-const colonizable = computed(() =>
-  sectors.value.filter((sector) => sector.role === 'frontier' && !sector.hasOwnStation)
-);
+const colonizable = computed(() => sectors.value.filter((sector) => !sector.hasOwnStation));
 const colonizationCostLabel = computed(() =>
   entriesOf(frontier.value?.colonization.cost ?? {})
     .map(([resourceKey, amount]) => `${amount.toLocaleString()} ${resources[resourceKey].name}`)

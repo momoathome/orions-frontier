@@ -60,7 +60,7 @@ before(async () => {
   await initDb();
   const db = getDb();
   await createTestUser({ id: userId });
-  sectorId = (await createTestSector({ role: 'frontier' })).id;
+  sectorId = (await createTestSector()).id;
   await createTestStation({ id: stationId, userId, sectorId });
 
   await db.insert(asteroids).values({
@@ -507,9 +507,7 @@ test('bot exploration and colonization goal generation', async () => {
 
   // An "explored" sector and a frontier sector adjacent to it
   const knownSectorId = (await createTestSector({ sectorX: baseX, sectorY: baseY })).id;
-  const frontierSectorId = (
-    await createTestSector({ sectorX: baseX + 1, sectorY: baseY, role: 'frontier' })
-  ).id;
+  const frontierSectorId = (await createTestSector({ sectorX: baseX + 1, sectorY: baseY })).id;
 
   // Station in the known sector with a miner ship
   const stationId2 = (
@@ -596,12 +594,8 @@ test('bot exploration and colonization goal generation', async () => {
   const base = uniqueSectorCoordinate(randomUUID(), 240_000);
   const { WIDTH } = WORLD_CONFIG.SECTOR;
   const isolatedHomeId = (await createTestSector({ sectorX: base, sectorY: base })).id;
-  const fullFrontierId = (
-    await createTestSector({ sectorX: base + 1, sectorY: base, role: 'frontier' })
-  ).id;
-  const openFrontierId = (
-    await createTestSector({ sectorX: base + 2, sectorY: base, role: 'frontier' })
-  ).id;
+  const fullFrontierId = (await createTestSector({ sectorX: base + 1, sectorY: base })).id;
+  const openFrontierId = (await createTestSector({ sectorX: base + 2, sectorY: base })).id;
   const isolatedStationId = (
     await createTestStation({
       userId: isolatedUserId,

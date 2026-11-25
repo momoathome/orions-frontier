@@ -18,8 +18,8 @@ export const WORLD_CONFIG = {
   SECTOR: {
     WIDTH: 6_000,
     HEIGHT: 6_000,
-    STATION_CAPACITY: 8,
-    BOTS_PER_SETTLEMENT: 2,
+    SLOTS: { MIN: 6, MAX: 8 },
+    /** Asteroid-free radius around a slot; covers the starter pocket (MAX_DIST + min distance). */
     SAFE_SPAWN_RADIUS: 650,
   },
 
@@ -52,8 +52,9 @@ export const WORLD_CONFIG = {
   FIELD_SIZE_WEIGHTS: { small: 40, medium: 35, large: 20, massive: 5 },
   RARE_FIELD_SIZE_WEIGHTS: { small: 70, medium: 30, large: 0, massive: 0 },
   DISTRIBUTION: {
-    settlement: { backgroundCount: 48, fieldCount: 3, asteroidsPerField: 12 },
-    frontier: { backgroundCount: 40, fieldCount: 4, asteroidsPerField: 12 },
+    ASTEROIDS_PER_FIELD: 12,
+    BACKGROUND_BY_FIELD_COUNT: { 3: 48, 4: 40, 5: 30 },
+    RARE_FOCUS_CHANCE: 0.25,
   },
 
   TRAVEL_SPEED_FACTOR: 80,

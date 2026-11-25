@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
@@ -23,11 +23,16 @@ before(async () => {
   await seedAsteroidWorld();
 });
 
-// Other suites expect the world this test found: an admin's station opens a settlement.
+// Other suites expect the world this test found; the admin's bots go with the new sectors.
 after(async () => {
+  const newSectorIds = (await sectorIds()).filter((id) => !sectorIdsBefore.includes(id));
+  const owners = await getDb()
+    .select({ userId: stations.userId })
+    .from(stations)
+    .where(inArray(stations.sectorId, newSectorIds));
   await deleteTestData({
-    userIds: (await admins()).map((admin) => admin.id),
-    sectorIds: (await sectorIds()).filter((id) => !sectorIdsBefore.includes(id)),
+    userIds: [...(await admins()).map((admin) => admin.id), ...owners.map((row) => row.userId)],
+    sectorIds: newSectorIds,
   });
   await closeDb();
 });

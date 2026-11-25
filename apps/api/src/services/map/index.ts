@@ -6,7 +6,7 @@ export {
   type VisibilityProjectionStats,
   visibleChunkBounds,
 } from './scanner-visibility.js';
-export { ensureSector, insertGeneratedAsteroids, openNextSettlementSector } from './sector.js';
+export { ensureSector, insertGeneratedAsteroids, openSectorNearCenter } from './sector.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
@@ -33,9 +33,7 @@ export {
 } from './repositories/asteroids.js';
 export {
   findSectorByCoordinates,
-  findSettlementSector,
   isUnknownFrontierCoordinate,
-  listBotSettlementSectorIds,
   listFrontierCoordinates,
   listNearestSectors,
   lockSectorColonization,
@@ -43,5 +41,6 @@ export {
 export {
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
+  listFreeSpawnSlots,
   releaseSpawnSlots,
 } from './repositories/spawn-slots.js';

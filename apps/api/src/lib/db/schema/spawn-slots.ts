@@ -1,12 +1,4 @@
-import {
-  pgTable,
-  uuid,
-  integer,
-  varchar,
-  timestamp,
-  index,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core';
+import { pgTable, uuid, integer, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { stations } from './stations.js';
 import { sectors } from './sectors.js';
 
@@ -15,7 +7,6 @@ export const spawnSlots = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     slotIndex: integer('slot_index').notNull(),
-    slotType: varchar('slot_type', { length: 16 }).notNull().default('player'),
     x: integer('x').notNull(),
     y: integer('y').notNull(),
     stationId: uuid('station_id').references(() => stations.id),

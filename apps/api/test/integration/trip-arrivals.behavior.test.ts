@@ -38,7 +38,6 @@ before(async () => {
     id: sectorId,
     sectorX: 412,
     sectorY: 412,
-    role: 'frontier',
     seed: suffix,
   });
 

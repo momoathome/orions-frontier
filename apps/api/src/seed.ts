@@ -9,6 +9,7 @@ import { WORLD_CONFIG } from './lib/world-config.js';
 import { logger } from './lib/logger.js';
 import { createStation } from './services/station/index.js';
 import { ensureSector } from './services/map/index.js';
+import { seedBotsForNewPlayer } from './services/bot/index.js';
 import {
   createRealtimeExecutionContext,
   type GameExecutionContext,
@@ -24,13 +25,7 @@ export const seedAsteroidWorld = async (
   await db.transaction(async (tx) => {
     for (let sectorY = -radius; sectorY <= radius; sectorY += 1) {
       for (let sectorX = -radius; sectorX <= radius; sectorX += 1) {
-        await ensureSector(
-          tx,
-          sectorX,
-          sectorY,
-          sectorX === 0 && sectorY === 0 ? 'settlement' : 'frontier',
-          context
-        );
+        await ensureSector(tx, sectorX, sectorY, context);
       }
     }
   });
@@ -71,5 +66,8 @@ export const seedAdminUser = async (email: string, password: string): Promise<vo
     .from(stations)
     .where(eq(stations.userId, adminId))
     .limit(1);
-  if (!existingStation) await createStation(adminId, { name: 'Admin Station' });
+  if (!existingStation) {
+    const station = await createStation(adminId, { name: 'Admin Station' });
+    await seedBotsForNewPlayer(adminId, station.sectorId);
+  }
 };

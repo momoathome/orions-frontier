@@ -79,7 +79,7 @@ export interface PlaytestStateSnapshot extends CollectorSnapshot {
 }
 
 export interface PlaytestWorldSnapshot {
-  sectorsByRole: Record<string, number>;
+  sectors: number;
   populationByKind: Record<string, number>;
   populationByProfile: Record<string, number>;
   stations: number;
@@ -110,7 +110,7 @@ function emptyStation(): StationAccumulator {
 
 export function emptyWorld(): PlaytestWorldSnapshot {
   return {
-    sectorsByRole: {},
+    sectors: 0,
     populationByKind: {},
     populationByProfile: {},
     stations: 0,
@@ -230,7 +230,7 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
       .select({ stationId: salvageMissions.stationId })
       .from(salvageMissions)
       .where(and(inArray(salvageMissions.userId, userIds), ne(salvageMissions.status, 'resolved'))),
-    db.select({ role: sectors.role }).from(sectors),
+    db.select({ id: sectors.id }).from(sectors),
     db
       .select({
         asteroidId: asteroids.id,
@@ -463,10 +463,6 @@ function summarizeWorld(
   bots: PlaytestBotSnapshot[],
   stationCount: number
 ): PlaytestWorldSnapshot {
-  const sectorsByRole: Record<string, number> = {};
-  for (const sector of sectorRows) {
-    sectorsByRole[sector.role] = (sectorsByRole[sector.role] ?? 0) + 1;
-  }
   const asteroidResources: ResourceMap = {};
   const asteroidIds = new Set<string>();
   for (const asteroid of asteroidRows) {
@@ -489,7 +485,7 @@ function summarizeWorld(
     populationByProfile[bot.profile] = (populationByProfile[bot.profile] ?? 0) + 1;
   }
   return {
-    sectorsByRole,
+    sectors: sectorRows.length,
     populationByKind,
     populationByProfile,
     stations: stationCount,

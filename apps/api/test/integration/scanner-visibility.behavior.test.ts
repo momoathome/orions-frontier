@@ -76,7 +76,6 @@ before(async () => {
     id: sectorId,
     sectorX: 900,
     sectorY: 900,
-    role: 'frontier',
     seed: sectorId,
   });
   await db.insert(stations).values([

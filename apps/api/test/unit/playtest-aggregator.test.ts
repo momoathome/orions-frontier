@@ -74,7 +74,7 @@ function snapshot(
     bots: [botSnapshot(botOverrides)],
     stations,
     world: {
-      sectorsByRole: { frontier: 8, settlement: 1 },
+      sectors: 9,
       populationByKind: { synthetic_player: 1 },
       populationByProfile: { technocrat: 1 },
       stations: stations.length,
@@ -340,7 +340,7 @@ test('aggregator covers goals, milestones and every metric family with traceable
   assert.equal(bot.salvage.missions, 1);
   assert.equal(bot.salvage.collectorBuilds, 1);
   assert.deepEqual(metrics.run.salvage.remainingDebrisResources, { titanium: 3 });
-  assert.deepEqual(metrics.world.sectorsByRole, { frontier: 8, settlement: 1 });
+  assert.equal(metrics.world.sectors, 9);
 
   assert.equal(metrics.profiles[0]?.bots, 1);
   assert.equal(metrics.profiles[0].economy.deliveredResources.carbon, 8);
