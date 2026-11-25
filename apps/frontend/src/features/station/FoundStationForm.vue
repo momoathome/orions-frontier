@@ -19,6 +19,13 @@ const selected = computed(() => map.value?.slots.find((slot) => slot.id === sele
 const freeCount = computed(
   () => map.value?.slots.filter((slot) => slot.state === 'free').length ?? 0
 );
+const legend = [
+  { dot: 'bg-ui-cyan', label: 'Selected' },
+  { dot: 'bg-ui-green', label: 'Free' },
+  { dot: 'bg-ui-muted', label: 'Taken' },
+  { dot: 'bg-ui-amber', label: 'Colony on its way' },
+  { dot: 'bg-ui-dim', label: 'Asteroid' },
+];
 const slotLabel = (slot: SlotView) =>
   slot.station
     ? `${slot.station.name} (${slot.station.ownerType})`
@@ -56,10 +63,7 @@ onMounted(() =>
   <div class="absolute inset-0 z-30 flex items-center justify-center overflow-auto bg-ui-bg p-4">
     <form class="ui-card w-full max-w-2xl gap-4 p-6" @submit.prevent="create">
       <h1 class="text-xl font-semibold text-ui-bright">Found your first station</h1>
-      <p class="text-ui-soft">
-        Pick a free slot. The one nearest the center is preselected; your starter asteroids appear
-        once you found.
-      </p>
+      <p class="text-ui-soft">Pick a free slot.</p>
       <svg
         v-if="map"
         :viewBox="viewBox"
@@ -109,19 +113,22 @@ onMounted(() =>
           </circle>
         </g>
       </svg>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ui-muted" aria-label="Legend">
+        <li v-for="item in legend" :key="item.label" class="flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full" :class="item.dot" aria-hidden="true" />
+          {{ item.label }}
+        </li>
+      </ul>
       <p class="text-sm text-ui-muted">
         {{ freeCount }} free slots.
         <span v-if="selected"
           >Selected: sector {{ selected.sectorX }}, {{ selected.sectorY }}.</span
         >
       </p>
-      <input
-        v-model.trim="name"
-        required
-        maxlength="128"
-        aria-label="Station name"
-        class="ui-input"
-      />
+      <label class="flex flex-col gap-1 text-sm text-ui-muted">
+        Station name
+        <input v-model.trim="name" required maxlength="128" class="ui-input" />
+      </label>
       <p v-if="error" class="text-ui-red" role="alert">{{ error }}</p>
       <button type="submit" :disabled="creating || !selectedId" class="ui-btn ui-btn-primary">
         {{ creating ? 'Founding…' : 'Start here' }}
