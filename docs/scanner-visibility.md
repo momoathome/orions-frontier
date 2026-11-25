@@ -76,9 +76,11 @@ keine zweite Distanzformel in SQL, Bots oder Frontend.
 - **Reisen:** Start- und Zielkoordinaten werden beim Anlegen gespeichert. Die aktuelle Position wird
   pro Antwort aus der Zeit interpoliert; aktive Reisen liest ein partieller Index auf
   `status = 'traveling'`. Positionen werden nicht laufend in die Datenbank geschrieben.
-- **Frontier:** Sektoren sind öffentliche Weltmetadaten. Unbekannte Randkoordinaten bestimmt SQL
-  über die vier Nachbarn jedes Sektors (`NOT EXISTS`, nächste 32 Ziele). Expedition und
-  Kolonisation hängen nicht von der Objektsichtbarkeit ab.
+- **Frontier:** Sektoren und Stationsplätze sind öffentliche Weltmetadaten. `GET /world/sectors`
+  liefert alle Sektoren, alle Plätze mit Zustand (frei, reserviert, belegt; belegt mit Stationsname
+  und Besitzerart, reserviert ohne Mission oder Besitzer) und die unbekannten Randkoordinaten. Diese
+  bestimmt SQL über die vier Nachbarn jedes Sektors (`NOT EXISTS`, nächste 32 Ziele). Drohne und
+  Settler hängen nicht von der Objektsichtbarkeit ab.
 
 Eine materialisierte aktuelle Reiseposition, eine `VALUES`-CTE für viele Stationen, GiST oder PostGIS
 kommen erst, wenn Messungen es verlangen: mehr als 10.000 aktive Reisen, `GET /world/trips` über

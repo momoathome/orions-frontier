@@ -1,6 +1,6 @@
 # Spec: Sektoren, Stationsplätze, Expedition und Kolonie
 
-Status: Entwurf, noch nicht umgesetzt. Grundlage: [Design-Kompass](./design-compass.md), Backlog-Punkt
+Status: umgesetzt (Abweichungen im [Umsetzungsplan](./sector-expansion-plan.md#abweichungen)). Grundlage: [Design-Kompass](./design-compass.md), Backlog-Punkt
 „Kolonie und Expedition überarbeiten“.
 
 ## Ziel

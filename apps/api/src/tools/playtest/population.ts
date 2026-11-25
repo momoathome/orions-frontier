@@ -106,11 +106,16 @@ async function registerResidents(
     .where(and(eq(users.role, 'bot'), eq(stations.sectorId, sectorId)))
     .orderBy(asc(users.username));
 
-  return residents.map((resident, index) => {
+  // Residents keep their first alias: bots join later and colonize other sectors.
+  const known = registry.snapshot();
+  const prefix = `resident-${coordinateKey(residents[0]?.sectorX ?? 0)}-${coordinateKey(
+    residents[0]?.sectorY ?? 0
+  )}-`;
+  let next = known.filter((member) => member.alias.startsWith(prefix)).length;
+  return residents.flatMap((resident) => {
+    if (known.some((member) => member.userId === resident.userId)) return [];
     const member: PlaytestPopulationMember = {
-      alias: `resident-${coordinateKey(resident.sectorX)}-${coordinateKey(
-        resident.sectorY
-      )}-${paddedIndex(index)}`,
+      alias: `${prefix}${paddedIndex(next++)}`,
       userId: resident.userId,
       initialStationId: resident.stationId,
       profile: resident.profile,
@@ -118,7 +123,7 @@ async function registerResidents(
       populationKind: 'resident_bot',
     };
     registry.register(member);
-    return member;
+    return [member];
   });
 }
 

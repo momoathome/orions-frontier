@@ -69,9 +69,9 @@ Die genauen Voraussetzungen und Maximalstufen stehen in `researchDefinitions`.
 | Nanite Assembly        | −4 % Gebäudekosten                                                 |
 | Parallel Construction  | +1 Bau-Slot (Basis 1)                                              |
 | Research Network       | +1 Forschungs-Slot                                                 |
-| Colony Logistics       | +1 Station                                                         |
+| Colony Logistics       | +1 Station, ab Stufe 1 Settler (mit Shipyard 4)                    |
 | Frontier Charter       | +1 Station und +1 gleichzeitige Expedition                         |
-| Long-Range Survey      | Expeditionen möglich                                               |
+| Long-Range Survey      | Voyager-Drohnen möglich                                            |
 | Spectral Analysis      | Kyber-Adern sichtbar und abbaubar                                  |
 | Deep Spectral Analysis | Astatine-Adern sichtbar und abbaubar                               |
 | Signature Analysis     | Signatur anrückender Flotten sichtbar                              |
@@ -112,7 +112,8 @@ fasst alles zusammen; der Server liest die Stufen bei jeder Regelanwendung frisc
 - Kann ein Eintrag beim Start nicht beginnen, fällt er mit Erstattung heraus und das Logbuch nennt
   ihn. Keine Umsortierung. Bots nutzen keine Queue.
 - **Stationen:** Limit = 1 + Colony Logistics + Frontier Charter. Kolonisierungen im Flug zählen mit.
-- **Expeditionen:** brauchen Long-Range Survey, gleichzeitig 1 + Frontier Charter pro Account.
+- **Expeditionen:** Voyager-Drohnen brauchen Long-Range Survey, gleichzeitig fliegen
+  1 + Frontier Charter pro Account.
 
 ## Bots
 

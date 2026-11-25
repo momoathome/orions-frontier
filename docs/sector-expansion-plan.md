@@ -271,6 +271,29 @@ Optional, ohne Mehraufwand: die Zielstation eines eingehenden Angriffs über `Sl
 - Danach `npm run playtest:baseline` (72 h) als Backlog-Punkt 3. Messen: Zeit bis zur zweiten und
   dritten Station, Drohnen pro Bot, Anteil der Kolonien mit Mindestfracht und neu geöffnete Sektoren.
 
+## Abweichungen
+
+Stand nach der Umsetzung, gegenüber Spec und Plan:
+
+- Scheibe 3 und 4 teilen sich eine Migration (`0027`) und einen Commit, damit die Bots zwischen den
+  Scheiben nicht ohne Expansionspfad bleiben.
+- Die Fracht liegt als `jsonb` an `world_missions`. Die Reservierung ist `target_slot_id` mit
+  partiellem Unique-Index, keine Spalte am Platz.
+- Die Drohne ist kein Raumschiff, sondern ein Missionsfahrzeug (`missionCraft`, Rolle `drone`).
+  Drohne und Settler nutzen vorhandene Bilder (`probe.webp`, `nomad.webp`).
+- Die Regel „eine Station pro Account und Sektor“ bleibt bestehen; die Spec nennt sie nicht.
+- Die Bot-Miner-Reserve für die Expansion und das Umleiten von Missionen bei Stationsverlust
+  entfallen, weil Kolonien keinen Miner mehr brauchen und Missionen weiterfliegen.
+- Die Balance-Prüfung der Startwelt erlaubt bis zu 25 Tage Referenzvorrat (vorher enger).
+- Die Startplatzwahl ist eine SVG-Minikarte, nicht die Pixi-Karte. `GET /world/spawn-slots` öffnet
+  einen Sektor, wenn kein Platz frei ist (Lesen mit Schreibwirkung). Der Admin-Seed legt Bots an.
+- Karte: Das Kolonie-Modal hat keine Schiffswahl, weil es nur den Settler gibt. Der Angriffsmarker
+  (Backlog-Punkt 1) ist nicht umgesetzt. `/world/frontier` liefert weiter Ziele, der Frontier-Tab
+  nutzt nur die Limits. `getKnownSectors` bleibt für die Bots.
+- Der Smoke-E2E-Test ist nicht erweitert: Klickziele auf dem Canvas hängen von der Weltlage ab. Die
+  Modale wurden im Browser geprüft.
+- Red → Green lief nicht durchgehend test-first; einige Tests entstanden mit dem Code.
+
 ## Risiken
 
 - Scheibe 1 bricht viele Fixtures in `test/helpers/fixtures.ts`, die Rollen oder Slot-Typen setzen.
