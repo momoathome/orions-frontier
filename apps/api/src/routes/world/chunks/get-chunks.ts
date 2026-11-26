@@ -10,7 +10,6 @@ import {
   getVisibleChunkStations,
   parseChunkRange,
 } from '../../../services/world/index.js';
-import { getVisibleDebris } from '../../../services/combat/index.js';
 import { defineRoute, chunkRangeQuery } from '../../../lib/route.js';
 
 /** Maximum allowed chunk range per axis to prevent oversized queries */
@@ -19,7 +18,7 @@ const MAX_CHUNK_RANGE = 20;
 /**
  * GET /api/world/chunks
  *
- * Returns asteroids, stations and debris within the requested chunk rectangle.
+ * Returns asteroids (debris included) and stations within the requested chunk rectangle.
  * Asteroids and stations are always listed; scanner circles decide their detail level.
  * Debris stays limited to scanner coverage.
  *
@@ -42,7 +41,7 @@ export default defineRoute(async (app) => {
         getResearchModifiers(request.user.userId),
       ]);
       const stats: VisibilityProjectionStats = {};
-      const [asteroids, stations, debris] = await Promise.all([
+      const [asteroids, stations] = await Promise.all([
         getVisibleChunkAsteroids(
           { minChunkX, maxChunkX, minChunkY, maxChunkY },
           coverages,
@@ -52,7 +51,6 @@ export default defineRoute(async (app) => {
           revealedIds
         ),
         getVisibleChunkStations(range, request.user.userId, coverages, stats, scannerBypass),
-        getVisibleDebris(range, coverages, stats, scannerBypass),
       ]);
       request.log.debug(
         {
@@ -61,12 +59,11 @@ export default defineRoute(async (app) => {
           ...stats,
           visibleAsteroids: asteroids.length,
           visibleStations: stations.length,
-          visibleDebris: debris.length,
         },
         'Projected scanner-visible world chunks'
       );
 
-      return { asteroids, stations, debris };
+      return { asteroids, stations };
     }
   );
 });

@@ -8,10 +8,8 @@ import { AsteroidLayer, asteroidRadius, type AsteroidHit } from './AsteroidLayer
 import { RouteLayer } from './RouteLayer.js';
 import { TripLayer, type ActiveMovement } from './TripLayer.js';
 import { StationLayer } from './StationLayer.js';
-import { DebrisLayer } from './DebrisLayer.js';
 import { SectorLayer } from './SectorLayer.js';
 import type {
-  DebrisField,
   FrontierTarget,
   SectorMapResponse,
   SectorSlot,
@@ -57,7 +55,6 @@ interface Pick {
   asteroid: AsteroidHit | null;
   ownStation: boolean;
   foreignStation: VisibleStation | null;
-  debris: DebrisField | null;
   slot: SectorSlot | null;
   frontier: FrontierTarget | null;
 }
@@ -76,7 +73,6 @@ export class WorldRenderer {
   private streamer: ChunkStreamer;
   private asteroidLayer: AsteroidLayer;
   private stationLayer: StationLayer;
-  private debrisLayer: DebrisLayer;
   private sectorLayer = new SectorLayer();
 
   private app!: Application;
@@ -132,8 +128,6 @@ export class WorldRenderer {
   onStationClick: (() => void) | null = null;
   /** Called when the user clicks another player's or bot's station. */
   onForeignStationClick: ((station: VisibleStation) => void) | null = null;
-  /** Called when the user clicks salvageable wreckage. */
-  onDebrisClick: ((field: DebrisField) => void) | null = null;
   /** Called when the user clicks a free station slot. */
   onSlotClick: ((slot: SectorSlot) => void) | null = null;
   /** Called when the user clicks an unknown sector next to a known one. */
@@ -150,17 +144,14 @@ export class WorldRenderer {
     this.streamer = new ChunkStreamer();
     this.asteroidLayer = new AsteroidLayer();
     this.stationLayer = new StationLayer();
-    this.debrisLayer = new DebrisLayer();
 
     this.streamer.onChunkLoaded = (key, chunk) => {
       this.asteroidLayer.addChunk(key, chunk.asteroids);
       this.stationLayer.addChunk(key, chunk.stations);
-      this.debrisLayer.addChunk(key, chunk.debris);
     };
     this.streamer.onChunkUnloaded = (key) => {
       this.asteroidLayer.removeChunk(key);
       this.stationLayer.removeChunk(key);
-      this.debrisLayer.removeChunk(key);
     };
   }
 
@@ -234,9 +225,6 @@ export class WorldRenderer {
 
     // Asteroid layer lives in world space
     this.worldContainer.addChild(this.asteroidLayer.container);
-
-    // Salvageable wreckage.
-    this.worldContainer.addChild(this.debrisLayer.container);
 
     // Other stations are loaded with their chunks.
     this.worldContainer.addChild(this.stationLayer.container);
@@ -461,7 +449,6 @@ export class WorldRenderer {
     this.streamer.destroy();
     this.asteroidLayer.clear();
     this.stationLayer.clear();
-    this.debrisLayer.clear();
     this.sectorLayer.clear();
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() kann vor init() laufen, dann ist `app` noch nicht gesetzt; mount() räumt es dann selbst ab.
     if (this.app) {
@@ -672,7 +659,6 @@ export class WorldRenderer {
           this.activeStationRadius + 5
         : false,
       foreignStation: this.stationLayer.hitTest(world.x, world.y, tolerance),
-      debris: this.debrisLayer.hitTest(world.x, world.y, tolerance),
       slot: this.sectorLayer.hitSlot(world.x, world.y, tolerance),
       frontier: this.sectorLayer.hitFrontier(world.x, world.y),
     };
@@ -698,7 +684,6 @@ export class WorldRenderer {
       hoveredId !== null ||
       pick.ownStation ||
       pick.foreignStation !== null ||
-      pick.debris !== null ||
       pick.slot !== null ||
       pick.frontier !== null;
     if (isHovering !== this._isHoveringEntity) {
@@ -709,8 +694,7 @@ export class WorldRenderer {
 
   /** The station selection follows the panel through `setStationSelected`. */
   private _onClick(pick: Pick) {
-    if (pick.debris) this.onDebrisClick?.(pick.debris);
-    else if (pick.asteroid) this.onAsteroidClick?.(pick.asteroid.id);
+    if (pick.asteroid) this.onAsteroidClick?.(pick.asteroid.id);
     else if (pick.ownStation) this.onStationClick?.();
     else if (pick.foreignStation) this.onForeignStationClick?.(pick.foreignStation);
     else if (pick.slot) this.onSlotClick?.(pick.slot);

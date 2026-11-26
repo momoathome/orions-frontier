@@ -37,7 +37,7 @@ Daten wie Spieler.
 | `fleet`    | `spacecraft_trips`                                                                                                    |
 | `station`  | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
 | `missions` | `world_missions`                                                                                                      |
-| `combat`   | `combat_missions`, `debris_fields`, `salvage_missions`                                                                |
+| `combat`   | `combat_missions`                                                                                                     |
 | `bot`      | `bot_controllers`                                                                                                     |
 
 Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die
@@ -57,7 +57,7 @@ Das Schema in `lib/db/schema` bleibt zentral; es ist der Vertrag für Migratione
 ## Repositories
 
 Liegen in `<modul>/repositories/`, eine Datei pro Schema-Datei in `lib/db/schema` (`stations.ts`,
-`debris-fields.ts`, …); Kind-Tabellen wie `salvageMissions` gehören zur Datei ihrer Eltern-Tabelle.
+`asteroids.ts`, …); Kind-Tabellen wie `asteroidVeins` gehören zur Datei ihrer Eltern-Tabelle.
 Eine Abfrage mit Join liegt im Repository der Tabelle, deren Zeilen sie liefert; fremde Tabellen
 darf sie dabei lesen, schreiben nur die eigenen.
 

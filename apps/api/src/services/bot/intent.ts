@@ -8,7 +8,7 @@ import {
   startResearch,
 } from '../station/index.js';
 import { startColonization, startExpedition } from '../missions/index.js';
-import { startAttack, startSalvage } from '../combat/index.js';
+import { startAttack } from '../combat/index.js';
 import {
   resolveGameExecutionContext,
   type GameExecutionContext,
@@ -39,13 +39,6 @@ export type BotIntent =
       stationId: string;
       targetStationId: string;
       fleet: Record<string, number>;
-    }
-  | {
-      type: 'start_salvage';
-      stationId: string;
-      debrisFieldId: string;
-      spacecraftKey: string;
-      amount: number;
     };
 
 export type BotIntentRejectionKind = 'waiting' | 'saving' | 'blocked';
@@ -149,18 +142,6 @@ export async function executeBotIntent(
           fleet: intent.fleet,
           context,
         });
-        break;
-      case 'start_salvage':
-        await startSalvage(
-          {
-            userId,
-            stationId: intent.stationId,
-            debrisFieldId: intent.debrisFieldId,
-            spacecraftKey: intent.spacecraftKey,
-            amount: intent.amount,
-          },
-          context
-        );
         break;
     }
   } catch (error) {

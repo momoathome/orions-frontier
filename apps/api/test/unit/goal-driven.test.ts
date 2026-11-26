@@ -321,7 +321,6 @@ const baseStation = (overrides: Partial<StationSnapshot> = {}): StationSnapshot 
   trips: [],
   missions: [],
   combatMissions: [],
-  salvageMissions: [],
   ...overrides,
 });
 

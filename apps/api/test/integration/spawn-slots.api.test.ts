@@ -99,10 +99,10 @@ test('the start view holds no more than anyone sees outside scanner coverage', a
     headers: authHeaders(app, viewerId),
   });
   assert.equal(response.statusCode, 200);
-  const chunks = response.json<{ asteroids: { scanned: boolean }[]; debris: unknown[] }>();
+  const chunks = response.json<{ asteroids: { scanned: boolean; kind: string }[] }>();
   assert.ok(chunks.asteroids.length > 0);
   assert.ok(chunks.asteroids.every((rock) => !rock.scanned));
-  assert.deepEqual(chunks.debris, []);
+  assert.ok(chunks.asteroids.every((rock) => rock.kind === 'asteroid'));
 });
 
 test('founding on a slot taken meanwhile answers with a conflict', async () => {

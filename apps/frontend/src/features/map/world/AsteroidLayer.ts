@@ -4,6 +4,7 @@ import {
   CHUNK_SIZE,
   ASTEROID_SIZE_RADIUS,
   ASTEROID_DEFAULT_RADIUS,
+  DEBRIS_TINT,
   UNSCANNED_ASTEROID_TINT,
 } from './constants.js';
 import { resourceColor } from '../../../shared/lib/resources.js';
@@ -145,7 +146,9 @@ export class AsteroidLayer {
       sprite.alpha = 0.55 + 0.45 * remaining;
 
       // Same resource palette as the HUD, so map and panels read alike.
-      if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
+      // known-limit: debris shares the rock textures with a violet tint until debris.webp lands (plan slice 6).
+      if (a.kind === 'debris') sprite.tint = DEBRIS_TINT;
+      else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
 
       chunkContainer.addChild(sprite);
     }

@@ -4,7 +4,7 @@ import { useAuthStore } from '../auth/index.js';
 import { TargetStationPanel } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { AsteroidPanel } from '../mining/index.js';
-import { DebrisPanel, MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
+import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
@@ -24,7 +24,6 @@ import type { StationInfo, AssignedAsteroid } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
 import type { ActiveMovement } from './world/TripLayer.js';
 import type {
-  DebrisField,
   SectorMapResponse,
   Station,
   VisibleStation,
@@ -32,9 +31,7 @@ import type {
 } from '@orions-frontier/shared';
 
 type SelectedEntity =
-  | { type: 'asteroid'; id: string }
-  | { type: 'station'; station: VisibleStation }
-  | { type: 'debris'; field: DebrisField };
+  { type: 'asteroid'; id: string } | { type: 'station'; station: VisibleStation };
 const selectedEntity = ref<SelectedEntity | null>(null);
 const sectorMap = ref<SectorMapResponse | null>(null);
 const missionLaunch = ref<MissionLaunch | null>(null);
@@ -236,7 +233,7 @@ let chunkRefreshInterval: ReturnType<typeof setInterval> | null = null;
 // Registered at once so an unmount during the bootstrap below still removes them.
 const unsubscribers = [
   // A settled trip can change the visible phase and the assignment, and it is the only event for
-  // world changes from arrivals: depleted asteroids, destroyed stations, new or salvaged debris.
+  // world changes from arrivals: depleted asteroids and debris, destroyed stations, new debris.
   wsClient.on('transport_tick_completed', () => {
     scheduleChunkRefresh();
     scheduleMiningRefresh();
@@ -327,11 +324,6 @@ onMounted(async () => {
     }
     stationPanelOpen.value = false;
     selectedEntity.value = { type: 'station', station };
-  };
-
-  world.onDebrisClick = (field) => {
-    stationPanelOpen.value = false;
-    selectedEntity.value = { type: 'debris', field };
   };
 
   world.onSlotClick = (slot) => {
@@ -514,13 +506,6 @@ watch(canBypassScanner, (allowed) => {
             :scanner-bypass="scannerBypass"
             @close="closeAsteroidPanel"
             @refresh="onMiningChanged"
-          />
-          <DebrisPanel
-            v-else-if="selectedEntity?.type === 'debris' && stationId"
-            :field="selectedEntity.field"
-            :station-id="stationId"
-            @close="deselect()"
-            @launched="onMiningChanged"
           />
         </div>
       </div>

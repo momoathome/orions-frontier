@@ -10,7 +10,6 @@ import {
   type TripRow,
 } from '../fleet/index.js';
 import { resolveCombatMissionByTrip } from './repositories/combat-missions.js';
-import { resolveSalvageMissionByTrip } from './repositories/debris-fields.js';
 import {
   calcArrivesAt,
   calcDistance,
@@ -80,10 +79,6 @@ async function tripGroups(
     if (mission) {
       return (trip.purpose === 'combat' ? mission.attackerFleet : mission.attackerSurvivors) ?? {};
     }
-  }
-  if (trip.purpose === 'salvage' || trip.purpose === 'salvage_return') {
-    const leg = trip.purpose === 'salvage' ? 'outbound' : 'return';
-    await resolveSalvageMissionByTrip(tx, leg, trip.id, now);
   }
   return { [spacecraftKey]: trip.groupSize };
 }

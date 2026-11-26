@@ -58,12 +58,6 @@ export interface StationSnapshot {
     status: string;
     createdAt: Date;
   }[];
-  salvageMissions: {
-    id: string;
-    debrisFieldId: string | null;
-    status: string;
-    createdAt: Date;
-  }[];
 }
 
 /** Account-wide snapshot built from publicly visible data only. */

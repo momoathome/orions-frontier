@@ -1,11 +1,7 @@
 import { getDb } from '../../lib/db/index.js';
 import { claimTripArrival, type TripRow } from '../fleet/index.js';
 import { handleMineArrival, handleMiningReturnArrival } from './trip-handlers.js';
-import {
-  handleCombatTripArrival,
-  handleRelocateArrival,
-  handleSalvageTripArrival,
-} from '../combat/index.js';
+import { handleCombatTripArrival, handleRelocateArrival } from '../combat/index.js';
 import {
   resolveGameExecutionContext,
   type GameExecutionContext,
@@ -42,8 +38,6 @@ export async function settleTripArrival(
       events = await handleMiningReturnArrival(tx, trip, context);
     } else if (trip.purpose === 'combat' || trip.purpose === 'combat_return') {
       events = await handleCombatTripArrival(tx, trip, context);
-    } else if (trip.purpose === 'salvage' || trip.purpose === 'salvage_return') {
-      events = await handleSalvageTripArrival(tx, trip, context);
     } else if (trip.purpose === 'relocate') {
       await handleRelocateArrival(tx, trip);
     }

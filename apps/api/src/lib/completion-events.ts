@@ -124,15 +124,6 @@ export interface DebrisCreatedEvent extends CompletionEventBase {
   resources: ResourceMap;
 }
 
-export interface SalvageCompletedEvent extends CompletionEventBase {
-  type: 'salvage_completed';
-  missionId: string;
-  requested: ResourceMap;
-  credited: ResourceMap;
-  discarded: ResourceMap;
-  targetVisibilityVerified: boolean;
-}
-
 export type PlaytestCompletionEvent =
   | MiningDeliveryCompletedEvent
   | MinersAssignedEvent
@@ -147,8 +138,7 @@ export type PlaytestCompletionEvent =
   | LootAcquiredEvent
   | LootDeliveredEvent
   | FleetLossesEvent
-  | DebrisCreatedEvent
-  | SalvageCompletedEvent;
+  | DebrisCreatedEvent;
 
 /** The logbook event for a queued job a queue dropped at `at`. */
 export const queueJobDropped = (

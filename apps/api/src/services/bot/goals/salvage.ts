@@ -147,9 +147,7 @@ export function pickBestSalvageStation(
 
 const salvagingStation = (state: GoalBotState, debrisId: string) =>
   state.ownStations.find((station) =>
-    station.salvageMissions.some(
-      (mission) => mission.debrisFieldId === debrisId && mission.status !== 'resolved'
-    )
+    station.miningAssignments.some((assignment) => assignment.asteroidId === debrisId)
   );
 
 /** The station already salvaging the debris, else the most profitable one. */
@@ -212,13 +210,13 @@ export async function stepSalvage(
 ): Promise<GoalResult> {
   const [, debrisId = ''] = targetRef.split(':');
 
-  const activeMission = station.salvageMissions.find(
-    (mission) => mission.debrisFieldId === debrisId && mission.status !== 'resolved'
+  const activeAssignment = station.miningAssignments.find(
+    (assignment) => assignment.asteroidId === debrisId
   );
-  if (activeMission) {
+  if (activeAssignment) {
     return {
       type: 'waiting',
-      reason: `Salvage at ${debrisId} is ${activeMission.status}`,
+      reason: `Salvage at ${debrisId} is ${activeAssignment.status}`,
     };
   }
 
@@ -258,14 +256,14 @@ export async function stepSalvage(
     return stepTowardSpacecraft(_state, station, COLLECTOR_KEY, `salvage at debris ${debrisId}`);
   }
 
-  // Already have a collector — start salvage
+  // Already have a collector: it mines the debris out like a miner its asteroid.
   const minerCount = 1;
   return {
     type: 'success',
     intent: {
-      type: 'start_salvage',
+      type: 'assign_miner',
       stationId: station.id,
-      debrisFieldId: debrisId,
+      asteroidId: debrisId,
       spacecraftKey: COLLECTOR_KEY,
       amount: minerCount,
     },

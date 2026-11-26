@@ -189,7 +189,7 @@ test('rejects a small miner on a massive asteroid', async () => {
   try {
     await assert.rejects(
       createAsteroidAssignment({ userId, asteroidId, stationId, spacecraftKey, assignedAmount: 1 }),
-      /Massive asteroids need a large miner/
+      /massive ones need a large miner/
     );
   } finally {
     await db.update(asteroids).set({ size: 'small' }).where(eq(asteroids.id, asteroidId));

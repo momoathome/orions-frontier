@@ -59,7 +59,7 @@ Neue Datei `apps/api/src/lib/world-gen/sector-features.ts`, Tests in
 
 **1.3 Persistieren und ausliefern**
 
-- Migration `0028_sector_features.sql`: `features jsonb not null default '{}'`, Schema-Export.
+- Migration `0030_sector_features.sql`: `features jsonb not null default '{}'`, Schema-Export.
 - Red (Integration): `ensureSector` speichert die Features; `GET /world/sectors` liefert pro
   Sektor `features`. `SectorMapResponse.sectors` in `packages/shared` erweitern.
 - Green: `insertSectorIfAbsent` nimmt `features` mit, Route gibt sie durch.
@@ -82,8 +82,9 @@ Am Ende gibt es einen Pfad weniger.
 
 **2.1 Spalte und Typ**
 
-- Migration `0029_asteroid_kind.sql`: `kind varchar(16) not null default 'asteroid'` mit
-  Check-Constraint auf die fünf Werte, Schema-Export.
+- Migration `0028_asteroid_kind.sql`: `kind varchar(16) not null default 'asteroid'` mit
+  Check-Constraint, Schema-Export. Umgesetzt mit `asteroid` und `debris`; Scheibe 3 und 4
+  erweitern den Check um ihre Formen.
 - `AsteroidKind` in `packages/shared`; `VisibleAsteroid` und `GeneratedAsteroid` bekommen `kind`.
   Das Map-Repository liest die Spalte mit.
 
@@ -126,7 +127,7 @@ Am Ende gibt es einen Pfad weniger.
 
 **2.6 Alte Bergung löschen**
 
-- Migration `0030_drop_salvage.sql`: `salvage_missions` und `debris_fields` löschen, Reisezweck
+- Migration `0029_drop_salvage.sql`: `salvage_missions` und `debris_fields` löschen, Reisezweck
   `salvage` aus dem Enum entfernen. Keine Datenübernahme: Im Testsystem gibt es keine
   Trümmerfelder, und es gibt noch keinen Deploy.
 - Löschen: `services/combat/salvage.ts`, Repository `debris-fields.ts`, Bergungsrouten,

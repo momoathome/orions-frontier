@@ -70,7 +70,7 @@ das Profil seinen Spielstil verliert.
 | `build_strike_force`  | conflict  | Kampfflugzeuge für Angriffsziel bauen                   |
 | `raid`                | conflict  | Opportunistischen Angriff auf sichtbare Station fliegen |
 | `retaliate`           | conflict  | Vergeltung gegen bekannten Angreifer                    |
-| `salvage`             | economy   | Wertvolles Trümmerfeld bergen                           |
+| `salvage`             | economy   | Collector per Mining-Zuweisung an sichtbare Trümmer     |
 
 ### Zielbindung
 

@@ -66,11 +66,9 @@ export type WorldTripPurpose =
   | 'combat_return'
   | 'expedition'
   | 'colonization'
-  | 'salvage'
-  | 'salvage_return'
   | 'relocate';
 
-export type TripEndpointType = 'station' | 'asteroid' | 'debris';
+export type TripEndpointType = 'station' | 'asteroid';
 
 /** Row of GET /me/trips: a traveling trip of one of the player's own stations. */
 export interface UserTrip {

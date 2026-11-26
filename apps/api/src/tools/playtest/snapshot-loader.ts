@@ -14,10 +14,9 @@ import {
   type InfluenceInput,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
-import { asteroids, asteroidVeins } from '../../lib/db/schema/asteroids.js';
+import { asteroidAssignments, asteroids, asteroidVeins } from '../../lib/db/schema/asteroids.js';
 import { botControllers, type BotProfile } from '../../lib/db/schema/bot-controllers.js';
 import { combatMissions } from '../../lib/db/schema/combat-missions.js';
-import { debrisFields, salvageMissions } from '../../lib/db/schema/debris-fields.js';
 import { sectors } from '../../lib/db/schema/sectors.js';
 import { spacecraftBuildOrders } from '../../lib/db/schema/spacecraft-build-orders.js';
 import { spacecraftTrips } from '../../lib/db/schema/spacecraft-trips.js';
@@ -161,7 +160,6 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
     salvageRows,
     sectorRows,
     asteroidRows,
-    debrisRows,
   ] = await Promise.all([
     db
       .select({
@@ -221,20 +219,22 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
       .select({ stationId: combatMissions.attackerStationId })
       .from(combatMissions)
       .where(and(inArray(combatMissions.userId, userIds), ne(combatMissions.status, 'resolved'))),
+    // Salvage runs on the mining path: an assignment at debris is an active salvage.
     db
-      .select({ stationId: salvageMissions.stationId })
-      .from(salvageMissions)
-      .where(and(inArray(salvageMissions.userId, userIds), ne(salvageMissions.status, 'resolved'))),
+      .select({ stationId: asteroidAssignments.stationId })
+      .from(asteroidAssignments)
+      .innerJoin(asteroids, eq(asteroids.id, asteroidAssignments.asteroidId))
+      .where(and(inArray(asteroidAssignments.stationId, stationIds), eq(asteroids.kind, 'debris'))),
     db.select({ id: sectors.id }).from(sectors),
     db
       .select({
         asteroidId: asteroids.id,
+        kind: asteroids.kind,
         resourceKey: asteroidVeins.resourceKey,
         remainingAmount: asteroidVeins.remainingAmount,
       })
       .from(asteroids)
       .leftJoin(asteroidVeins, eq(asteroidVeins.asteroidId, asteroids.id)),
-    db.select({ id: debrisFields.id, resources: debrisFields.resources }).from(debrisFields),
   ]);
   return {
     resourceRows,
@@ -248,7 +248,6 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
     salvageRows,
     sectorRows,
     asteroidRows,
-    debrisRows,
   };
 }
 
@@ -454,23 +453,21 @@ function toBotSnapshots(
 }
 
 function summarizeWorld(
-  { sectorRows, asteroidRows, debrisRows }: SnapshotRows,
+  { sectorRows, asteroidRows }: SnapshotRows,
   bots: PlaytestBotSnapshot[],
   stationCount: number
 ): PlaytestWorldSnapshot {
   const asteroidResources: ResourceMap = {};
-  const asteroidIds = new Set<string>();
-  for (const asteroid of asteroidRows) {
-    asteroidIds.add(asteroid.asteroidId);
-    if (asteroid.resourceKey && (asteroid.remainingAmount ?? 0) > 0) {
-      const key = asteroid.resourceKey;
-      asteroidResources[key] = (asteroidResources[key] ?? 0) + (asteroid.remainingAmount ?? 0);
-    }
-  }
   const debrisResources: ResourceMap = {};
-  for (const debris of debrisRows) {
-    for (const [key, amount] of entriesOf(debris.resources)) {
-      debrisResources[key] = (debrisResources[key] ?? 0) + amount;
+  const asteroidIds = new Set<string>();
+  const debrisIds = new Set<string>();
+  for (const asteroid of asteroidRows) {
+    const isDebris = asteroid.kind === 'debris';
+    (isDebris ? debrisIds : asteroidIds).add(asteroid.asteroidId);
+    if (asteroid.resourceKey && (asteroid.remainingAmount ?? 0) > 0) {
+      const totals = isDebris ? debrisResources : asteroidResources;
+      const key = asteroid.resourceKey;
+      totals[key] = (totals[key] ?? 0) + (asteroid.remainingAmount ?? 0);
     }
   }
   const populationByKind: Record<string, number> = {};
@@ -486,7 +483,7 @@ function summarizeWorld(
     stations: stationCount,
     asteroids: asteroidIds.size,
     asteroidResources,
-    debrisFields: debrisRows.length,
+    debrisFields: debrisIds.size,
     debrisResources,
   };
 }

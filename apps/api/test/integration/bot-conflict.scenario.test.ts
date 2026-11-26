@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { botControllers } from '../../src/lib/db/schema/bot-controllers.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
+import { asteroids } from '../../src/lib/db/schema/asteroids.js';
+import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { runWorldTick } from '../../src/services/simulation/simulation.js';
 import {
@@ -54,6 +55,8 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
 
   let combatResolved = false;
   let salvaged = false;
+  // Mined-out debris is deleted, so remember every wreck the battle left.
+  const debrisIds = new Set<string>();
   // Bots and due work advance together in five-minute steps for up to two virtual days.
   for (let step = 0; step < 576 && !salvaged; step += 1) {
     const now = new Date(start.getTime() + step * 5 * 60_000);
@@ -63,11 +66,26 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
       .from(combatMissions)
       .where(eq(combatMissions.attackerStationId, raider.id));
     combatResolved = combat?.status === 'resolved';
-    const [salvage] = await db
-      .select({ status: salvageMissions.status })
-      .from(salvageMissions)
-      .where(eq(salvageMissions.stationId, raider.id));
-    salvaged = salvage?.status === 'resolved';
+    const debris = await db
+      .select({ id: asteroids.id })
+      .from(asteroids)
+      .where(and(eq(asteroids.sectorId, sector.id), eq(asteroids.kind, 'debris')));
+    for (const { id } of debris) debrisIds.add(id);
+    if (debrisIds.size === 0) continue;
+    // A salvager's cargo from the wreck has reached the raider's station.
+    const [delivery] = await db
+      .select({ id: spacecraftTrips.id })
+      .from(spacecraftTrips)
+      .where(
+        and(
+          eq(spacecraftTrips.purpose, 'mining_return'),
+          eq(spacecraftTrips.status, 'arrived'),
+          eq(spacecraftTrips.toId, raider.id),
+          inArray(spacecraftTrips.fromId, [...debrisIds])
+        )
+      )
+      .limit(1);
+    salvaged = delivery !== undefined;
   }
 
   assert.ok(combatResolved, 'the warlord bot must launch an attack that resolves');

@@ -4,7 +4,6 @@ import { calculateStorageCapacity as warehouseCapacity } from '@orions-frontier/
 import { getDb } from '../../lib/db/index.js';
 import { asteroidAssignments, asteroidVeins } from '../../lib/db/schema/asteroids.js';
 import { combatMissions } from '../../lib/db/schema/combat-missions.js';
-import { salvageMissions } from '../../lib/db/schema/debris-fields.js';
 import { spacecraftBuildOrders } from '../../lib/db/schema/spacecraft-build-orders.js';
 import { spacecraftTrips } from '../../lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../lib/db/schema/station-buildings.js';
@@ -83,10 +82,6 @@ export async function queryDatabaseInvariantState(
       )
       .where(ne(combatMissions.status, 'resolved')),
     db
-      .select(holder(salvageMissions.stationSpacecraftId, salvageMissions.amount))
-      .from(salvageMissions)
-      .where(ne(salvageMissions.status, 'resolved')),
-    db
       .select(holder(spacecraftTrips.stationSpacecraftId, spacecraftTrips.groupSize))
       .from(spacecraftTrips)
       .where(and(eq(spacecraftTrips.purpose, 'relocate'), eq(spacecraftTrips.status, 'traveling')))
@@ -106,7 +101,6 @@ export async function queryDatabaseInvariantState(
     dueWorldMissions,
     activeTrips,
     activeCombatMissions,
-    activeSalvageMissions,
     stationOwners,
   ] = await Promise.all([
     db
@@ -296,23 +290,6 @@ export async function queryDatabaseInvariantState(
         )
       ),
     db
-      .select({
-        id: salvageMissions.id,
-        userId: salvageMissions.userId,
-        stationId: salvageMissions.stationId,
-        amount: stationSpacecrafts.amount,
-        lockedAmount: stationSpacecrafts.lockedAmount,
-      })
-      .from(salvageMissions)
-      .innerJoin(stationSpacecrafts, eq(stationSpacecrafts.id, salvageMissions.stationSpacecraftId))
-      .where(
-        and(
-          inArray(salvageMissions.userId, controlledUserIds),
-          ne(salvageMissions.status, 'resolved'),
-          or(lte(stationSpacecrafts.amount, 0), lte(stationSpacecrafts.lockedAmount, 0))
-        )
-      ),
-    db
       .select({ stationId: stations.id, userId: stations.userId })
       .from(stations)
       .where(
@@ -416,7 +393,6 @@ export async function queryDatabaseInvariantState(
   for (const [entityKind, rows] of [
     ['trip', activeTrips],
     ['mission', activeCombatMissions],
-    ['mission', activeSalvageMissions],
   ] as const) {
     for (const row of rows) {
       violations.push({

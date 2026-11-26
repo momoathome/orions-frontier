@@ -21,7 +21,6 @@ export interface ChunkRange {
 export interface VisibilityProjectionStats {
   asteroidCandidates?: number;
   stationCandidates?: number;
-  debrisCandidates?: number;
 }
 
 type ScannerDb = Pick<ReturnType<typeof getDb>, 'select' | 'selectDistinct'>;

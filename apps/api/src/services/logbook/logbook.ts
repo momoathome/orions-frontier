@@ -155,8 +155,6 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
     }
     case 'loot_delivered':
       return [entry(event, event.type, `Loot delivered: ${resourceList(event.credited)}`)];
-    case 'salvage_completed':
-      return [entry(event, event.type, `Salvage delivered: ${resourceList(event.credited)}`)];
     default:
       return [];
   }

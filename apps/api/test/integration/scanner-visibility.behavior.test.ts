@@ -9,7 +9,6 @@ import {
   asteroids,
   asteroidVeins,
 } from '../../src/lib/db/schema/asteroids.js';
-import { debrisFields } from '../../src/lib/db/schema/debris-fields.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
@@ -24,11 +23,6 @@ import {
   createAsteroidAssignment,
   getStationMiningAssignments,
 } from '../../src/services/mining/assignment.js';
-import {
-  getDebrisById,
-  getVisibleDebris,
-  startSalvage,
-} from '../../src/services/combat/salvage.js';
 import { getUserScannerCoverages } from '../../src/services/station/scanner-coverage.js';
 import { starterStationVisualProfile } from '../../src/services/station/visual.js';
 import {
@@ -48,8 +42,6 @@ const viewerFleetId = randomUUID();
 const targetFleetId = randomUUID();
 const visibleAsteroidId = randomUUID();
 const hiddenAsteroidId = randomUUID();
-const visibleDebrisId = randomUUID();
-const hiddenDebrisId = randomUUID();
 const visibleWreckId = randomUUID();
 const hiddenWreckId = randomUUID();
 const viewerSalvagerId = randomUUID();
@@ -209,26 +201,6 @@ before(async () => {
       remainingAmount: 100,
     },
   ]);
-  await db.insert(debrisFields).values([
-    {
-      id: visibleDebrisId,
-      sectorId,
-      x: 1_800,
-      y: 0,
-      chunkX: 1,
-      chunkY: 0,
-      resources: { carbon: 10 },
-    },
-    {
-      id: hiddenDebrisId,
-      sectorId,
-      x: 2_200,
-      y: 0,
-      chunkX: 2,
-      chunkY: 0,
-      resources: { carbon: 10 },
-    },
-  ]);
   await db.insert(spacecraftTrips).values({
     id: tripId,
     stationSpacecraftId: targetFleetId,
@@ -264,7 +236,6 @@ after(async () => {
       .delete(asteroidAssignments)
       .where(inArray(asteroidAssignments.asteroidId, [visibleAsteroidId, hiddenAsteroidId]));
   });
-  await db.delete(debrisFields).where(eq(debrisFields.sectorId, sectorId));
   await db.delete(asteroids).where(eq(asteroids.sectorId, sectorId));
   await db
     .delete(stationBuildings)
@@ -302,10 +273,9 @@ test('each station keeps its own scanner range', async () => {
 
 test('the map lists everything while the scanner decides the detail level', async () => {
   const coverages = await getUserScannerCoverages(viewerId);
-  const [listedAsteroids, listedStations, visibleDebris] = await Promise.all([
+  const [listedAsteroids, listedStations] = await Promise.all([
     getVisibleChunkAsteroids(range, coverages, researchModifiers({}).visibleResources),
     getVisibleChunkStations(range, viewerId, coverages),
-    getVisibleDebris(range, coverages),
   ]);
 
   const scannedAsteroid = listedAsteroids.find(({ id }) => id === visibleAsteroidId);
@@ -336,23 +306,12 @@ test('the map lists everything while the scanner decides the detail level', asyn
   assert.equal(unscannedStation.ownerType, 'player');
   assert.deepEqual(unscannedStation.visualProfile, starterStationVisualProfile());
 
-  assert.equal(
-    visibleDebris.some(({ id }) => id === visibleDebrisId),
-    true
-  );
-  assert.equal(
-    visibleDebris.some(({ id }) => id === hiddenDebrisId),
-    false
-  );
-
   assert.equal((await getAsteroidById(visibleAsteroidId, viewerId))?.veins.length, 1);
   const hiddenDetail = await getAsteroidById(hiddenAsteroidId, viewerId);
   assert.equal(hiddenDetail?.scanned, false);
   // Size shows from afar; composition needs the scanner.
   assert.equal(hiddenDetail.size, 'small');
   assert.deepEqual(hiddenDetail.veins, []);
-  assert.ok(await getDebrisById(visibleDebrisId, viewerId));
-  assert.equal(await getDebrisById(hiddenDebrisId, viewerId), null);
 });
 
 test('blind mining reveals an unscanned asteroid once the first cargo heads home', async () => {
@@ -487,17 +446,7 @@ test('debris exists only inside coverage and only salvagers work it', async () =
   await assert.rejects(assign(visibleAsteroidId, 'collector'), /Only miners work asteroids/);
 });
 
-test('salvage still requires scanner coverage, an attack flies blind', async () => {
-  await assert.rejects(
-    startSalvage({
-      userId: viewerId,
-      stationId: viewerStationId,
-      debrisFieldId: hiddenDebrisId,
-      spacecraftKey: 'collector',
-      amount: 1,
-    }),
-    /Debris field not found/
-  );
+test('an attack flies blind past the scanner', async () => {
   await assert.rejects(
     startAttack({
       userId: viewerId,
@@ -600,14 +549,12 @@ test('a trip crossing the view stays visible although both endpoints lie outside
 });
 
 test('dev scanner bypass projects the requested chunks without scanner coverage', async () => {
-  const [visibleAsteroids, visibleStations, visibleDebris, hiddenMovement, hiddenAsteroid] =
-    await Promise.all([
-      getVisibleChunkAsteroids(range, [], [], undefined, true),
-      getVisibleChunkStations(range, viewerId, [], undefined, true),
-      getVisibleDebris(range, [], undefined, true),
-      getVisibleWorldMovements(range, viewerId, new Date(now.getTime() - 5_000), true),
-      getAsteroidById(hiddenAsteroidId, viewerId, true),
-    ]);
+  const [visibleAsteroids, visibleStations, hiddenMovement, hiddenAsteroid] = await Promise.all([
+    getVisibleChunkAsteroids(range, [], [], undefined, true),
+    getVisibleChunkStations(range, viewerId, [], undefined, true),
+    getVisibleWorldMovements(range, viewerId, new Date(now.getTime() - 5_000), true),
+    getAsteroidById(hiddenAsteroidId, viewerId, true),
+  ]);
 
   assert.equal(
     visibleAsteroids.some(({ id }) => id === hiddenAsteroidId),
@@ -618,7 +565,7 @@ test('dev scanner bypass projects the requested chunks without scanner coverage'
     true
   );
   assert.equal(
-    visibleDebris.some(({ id }) => id === hiddenDebrisId),
+    visibleAsteroids.some(({ id }) => id === hiddenWreckId),
     true
   );
   assert.equal(
@@ -663,14 +610,12 @@ test('world visibility tables expose the required candidate indexes', async () =
     where schemaname = 'public'
       and indexname in (
         'asteroids_chunk_idx',
-        'debris_fields_chunk_idx',
         'stations_chunk_idx',
         'spacecraft_trips_active_arrives_at_idx'
       )
   `);
   assert.deepEqual(rows.map(({ indexname }) => indexname).sort(), [
     'asteroids_chunk_idx',
-    'debris_fields_chunk_idx',
     'spacecraft_trips_active_arrives_at_idx',
     'stations_chunk_idx',
   ]);

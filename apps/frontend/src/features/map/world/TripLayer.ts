@@ -60,8 +60,6 @@ const PURPOSE_COLOR: Record<Exclude<ActiveTrip['purpose'], 'mine' | 'mining_retu
   combat_return: 0xff7777,
   expedition: 0xaa88ff,
   colonization: 0xffcc66,
-  salvage: 0xbb88ff,
-  salvage_return: 0xddbbff,
   relocate: 0x88ccaa,
 };
 

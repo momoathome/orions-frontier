@@ -316,6 +316,8 @@ export class PlaytestAggregator {
   private readonly bots = new Map<string, BotAggregationState>();
   private readonly stationSamples = new Map<string, StationSampleState>();
   private readonly exhaustedAsteroids = new Set<string>();
+  // known-limit: debris left before the run counts as mining; lift it with a kind on the event.
+  private readonly debrisIds = new Set<string>();
   private latestSnapshot: PlaytestStateSnapshot | null = null;
   private finalizedAt: number | null = null;
 
@@ -429,6 +431,12 @@ export class PlaytestAggregator {
         addResources(metrics.economy.discardedResources, event.discarded);
         metrics.economy.weightedDeliveredUnits += weighted(event.credited);
         recordMilestone(metrics.milestones, 'firstMining', event.occurredAt);
+        // Salvagers deliver on the mining path; their debris came from a battle this run.
+        if (event.asteroidId && this.debrisIds.has(event.asteroidId)) {
+          metrics.salvage.missions += 1;
+          addResources(metrics.salvage.salvagedResources, event.credited);
+          recordMilestone(metrics.milestones, 'firstSalvage', event.occurredAt);
+        }
         if (event.asteroidExhausted && event.asteroidId) {
           const alias = this.aliases.entity('asteroid', event.asteroidId);
           if (!this.exhaustedAsteroids.has(alias)) {
@@ -493,11 +501,7 @@ export class PlaytestAggregator {
         break;
       case 'debris_created':
         addResources(metrics.salvage.debrisCreatedResources, event.resources);
-        break;
-      case 'salvage_completed':
-        metrics.salvage.missions += 1;
-        addResources(metrics.salvage.salvagedResources, event.credited);
-        recordMilestone(metrics.milestones, 'firstSalvage', event.occurredAt);
+        this.debrisIds.add(event.debrisId);
         break;
       default:
         break;

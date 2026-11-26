@@ -121,13 +121,15 @@ function completionEvents(): PlaytestCompletionEvent[] {
     },
     {
       ...base,
-      type: 'salvage_completed',
+      type: 'mining_delivery_completed',
       eventId: `salvage:${sourceId}`,
-      missionId: sourceId,
+      tripId: `salvage:${sourceId}`,
+      asteroidId: sourceId,
       requested: { carbon: 3 },
       credited: { carbon: 3 },
       discarded: {},
       targetVisibilityVerified: true,
+      asteroidExhausted: false,
     },
   ];
 }

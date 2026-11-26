@@ -35,7 +35,7 @@ selbst aus.
 | ----------------------- | ------------------------------------------- | ---------------------------------------------- |
 | Asteroid                | Position (`scanned: false`, Details `null`) | Größe, Adern und Restmengen                    |
 | Fremde Station          | Name, Position, Besitzerart, neutrales Bild | grobes `visualProfile` (Tiers 0–3)             |
-| Trümmerfeld             | unsichtbar                                  | Position und verwertbare Ressourcen            |
+| Trümmer (`kind` debris) | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
 | Kampfflotte, Mission    | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
 | Fremder ziviler Verkehr | schwacher Punkt ohne Signatur               | Radarkontakt                                   |
 | Eigene Station, Reise   | vollständig                                 | vollständig                                    |
@@ -46,7 +46,9 @@ selbst aus.
   Kampfprognose nutzt in der Abdeckung den Scanner. Außerhalb schätzt sie nur die Siegchance aus
   dem eigenen letzten Kampfbericht, also dem, was Überlebende beim Ziel gesehen haben; ohne
   Bericht fliegt die Flotte blind.
-- Trümmerfelder, fremde Bewegungen und Bergung bleiben an die Abdeckung gebunden.
+- Trümmer, fremde Bewegungen und Bergung bleiben an die Abdeckung gebunden. Trümmer sind
+  Asteroiden der Art `debris`; der Server filtert sie außerhalb der Abdeckung aus Liste und
+  Detail, außer eine eigene Zuweisung hat sie schon aufgedeckt.
 - Fremde Stationsintegrität ist nur in der Abdeckung sichtbar und dann grob in vier Stufen.
 - Ausnahme: Ein Angriff auf eine eigene Station ist sofort als eingehender Angriff mit Ankunftszeit
   sichtbar, ohne Zusammensetzung der Flotte. Nach dem Kampf zeigt der Kampfbericht im Logbuch dem
