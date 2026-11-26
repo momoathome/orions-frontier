@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields } from '../../src/lib/db/schema/debris-fields.js';
+import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftBuildOrders } from '../../src/lib/db/schema/spacecraft-build-orders.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
@@ -191,7 +191,12 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
   assert.equal(reports.filter((r) => r.stationDestroyed).length, 1);
   assert.equal(reports.filter((r) => r.winner === null).length, 1);
   assert.equal(
-    (await db.select().from(debrisFields).where(eq(debrisFields.sectorId, sectorId))).length,
+    (
+      await db
+        .select()
+        .from(asteroids)
+        .where(and(eq(asteroids.sectorId, sectorId), eq(asteroids.kind, 'debris')))
+    ).length,
     1
   );
 

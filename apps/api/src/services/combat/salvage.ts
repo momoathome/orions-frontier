@@ -14,7 +14,6 @@ import {
   findReturningSalvageMissionForUpdate,
   findTravelingSalvageMissionForUpdate,
   hasUnresolvedSalvageOnDebris,
-  insertDebrisField,
   insertSalvageMission,
   listDebrisFieldsInChunks,
   updateDebrisFieldResources,
@@ -68,44 +67,6 @@ const toMission = (row: SalvageMissionRow): SalvageMission => ({
 /** A field whose resources are all taken stays only until its last salvager returns. */
 const hasResources = (resources: ResourceMap) =>
   Object.values(resources).some((amount) => amount > 0);
-
-export async function createDebrisFromLosses(
-  tx: Tx,
-  /** The locked station row of the fight. */
-  station: { sectorId: string; x: number; y: number },
-  losses: Map<string, number>,
-  context: GameExecutionContext,
-  /** Further remains, e.g. the storage and investment of a destroyed station. */
-  extra: ResourceMap = {}
-): Promise<{ id: string; resources: ResourceMap } | null> {
-  const resources: ResourceMap = { ...extra };
-  for (const [spacecraftKey, amount] of losses) {
-    for (const cost of getSpacecraft(spacecraftKey)?.costs ?? []) {
-      const recovered = Math.floor(cost.amount * amount * 0.3);
-      if (recovered > 0) {
-        resources[cost.resourceKey] = (resources[cost.resourceKey] ?? 0) + recovered;
-      }
-    }
-  }
-  if (Object.keys(resources).length === 0) return null;
-
-  // known-limit: every fight adds its own field at the same point; merging would lock the existing
-  // field after the fleet rows and deadlock against startSalvage (debris, then fleet).
-  const x = station.x + 90;
-  const y = station.y + 70;
-  const id = context.nextId('debris');
-  await insertDebrisField(tx, {
-    id,
-    sectorId: station.sectorId,
-    x,
-    y,
-    chunkX: Math.floor(x / WORLD_CONFIG.CHUNK_SIZE),
-    chunkY: Math.floor(y / WORLD_CONFIG.CHUNK_SIZE),
-    resources,
-    createdAt: context.now,
-  });
-  return { id, resources };
-}
 
 export async function getVisibleDebris(
   params: {

@@ -10,7 +10,6 @@ import {
   asteroidVeins,
 } from '../../src/lib/db/schema/asteroids.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields, salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
@@ -20,7 +19,6 @@ import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
 import { createSeededExecutionContext } from '../../src/lib/game-execution-context.js';
 import { startAttack } from '../../src/services/combat/combat.js';
 import { createAsteroidAssignment } from '../../src/services/mining/assignment.js';
-import { startSalvage } from '../../src/services/combat/salvage.js';
 import {
   createTestSector,
   createTestStation,
@@ -312,7 +310,7 @@ test('virtual expedition and colonization preserve mission causality', async () 
   assert.equal(colony.createdAt.toISOString(), colonization.arrivesAt);
 });
 
-test('virtual combat and salvage complete through deterministic arrival chains', async () => {
+test('virtual combat leaves debris through a deterministic arrival chain', async () => {
   const combatContext = createSeededExecutionContext({
     now: new Date('2042-01-04T00:00:00.000Z'),
     seed: 'virtual-combat-chain',
@@ -352,13 +350,16 @@ test('virtual combat and salvage complete through deterministic arrival chains',
     .where(eq(combatMissions.id, combat.id));
   assert.equal(resolvedCombat?.winner, 'attacker');
   assert.equal(resolvedCombat.status, 'returning');
-  const expectedDebrisId = expectedCombat.nextId('debris');
-  const expectedCombatReturnId = expectedCombat.nextId('trip');
-  const [debris] = await getDb()
+  const expectedDebrisId = expectedCombat.nextId('asteroid');
+  const [debris] = await getDb().select().from(asteroids).where(eq(asteroids.id, expectedDebrisId));
+  assert.equal(debris?.kind, 'debris');
+  const veins = await getDb()
     .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.id, expectedDebrisId));
-  assert.ok(debris);
+    .from(asteroidVeins)
+    .where(eq(asteroidVeins.asteroidId, expectedDebrisId));
+  const expectedVeinIds = veins.map(() => expectedCombat.nextId('asteroid-vein'));
+  assert.deepEqual(veins.map(({ id }) => id).sort(), expectedVeinIds.sort());
+  const expectedCombatReturnId = expectedCombat.nextId('trip');
   const [combatReturn] = await getDb()
     .select()
     .from(spacecraftTrips)
@@ -366,57 +367,4 @@ test('virtual combat and salvage complete through deterministic arrival chains',
   assert.equal(combatReturn?.id, expectedCombatReturnId);
   assert.equal(combatReturn.departedAt.toISOString(), combatOutbound.arrivesAt.toISOString());
   await settleTripArrival(combatReturn, combatContext.at(combatReturn.arrivesAt));
-
-  const salvageContext = createSeededExecutionContext({
-    now: new Date('2042-01-05T00:00:00.000Z'),
-    seed: 'virtual-salvage-chain',
-  });
-  const expectedSalvage = createSeededExecutionContext({
-    now: salvageContext.now,
-    seed: 'virtual-salvage-chain',
-  });
-  const salvage = await startSalvage(
-    {
-      userId: ownerId,
-      stationId: ownerStationId,
-      debrisFieldId: debris.id,
-      spacecraftKey: 'collector',
-      amount: 1,
-    },
-    salvageContext
-  );
-  const expectedSalvageOutboundId = expectedSalvage.nextId('trip');
-  assert.equal(salvage.id, expectedSalvage.nextId('salvage-mission'));
-  const [startedSalvage] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, salvage.id));
-  const [salvageOutbound] = await getDb()
-    .select()
-    .from(spacecraftTrips)
-    .where(eq(spacecraftTrips.id, startedSalvage!.outboundTripId));
-  assert.equal(salvageOutbound?.id, expectedSalvageOutboundId);
-  await settleTripArrival(
-    salvageOutbound,
-    salvageContext.at(new Date(salvageOutbound.arrivesAt.getTime() + 24 * 3_600_000))
-  );
-  const [returningSalvage] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, salvage.id));
-  const [salvageReturn] = await getDb()
-    .select()
-    .from(spacecraftTrips)
-    .where(eq(spacecraftTrips.id, returningSalvage!.returnTripId!));
-  assert.equal(salvageReturn?.departedAt.toISOString(), salvageOutbound.arrivesAt.toISOString());
-  await settleTripArrival(salvageReturn, salvageContext.at(salvageReturn.arrivesAt));
-  assert.equal(
-    (
-      await getDb()
-        .select({ status: salvageMissions.status })
-        .from(salvageMissions)
-        .where(eq(salvageMissions.id, salvage.id))
-    )[0]?.status,
-    'resolved'
-  );
 });

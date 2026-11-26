@@ -1,4 +1,11 @@
-import { required, type SlotMapResponse, type SlotView } from '@orions-frontier/shared';
+import {
+  entriesOf,
+  required,
+  type AsteroidSize,
+  type ResourceMap,
+  type SlotMapResponse,
+  type SlotView,
+} from '@orions-frontier/shared';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import {
@@ -25,6 +32,51 @@ import {
 
 type SectorDb = Pick<ReturnType<typeof getDb>, 'insert' | 'select'>;
 const BATCH_SIZE = 500;
+
+/** Debris takes the size of the asteroids that hold about as much. */
+export function debrisSize(total: number): AsteroidSize {
+  const amounts = WORLD_CONFIG.ASTEROID_RESOURCE_AMOUNT;
+  if (total < amounts.medium.min) return 'small';
+  if (total < amounts.large.min) return 'medium';
+  return total < amounts.massive.min ? 'large' : 'massive';
+}
+
+/** Battle remains as a debris asteroid with one vein per resource; salvagers mine it out. */
+export async function insertDebrisAsteroid(
+  tx: Tx,
+  debris: { sectorId: string; x: number; y: number; resources: ResourceMap },
+  context: GameExecutionContext
+): Promise<string> {
+  const veins = entriesOf(debris.resources).filter(([, amount]) => amount > 0);
+  const id = context.nextId('asteroid');
+  await insertAsteroids(tx, [
+    {
+      id,
+      sectorId: debris.sectorId,
+      x: debris.x,
+      y: debris.y,
+      chunkX: Math.floor(debris.x / WORLD_CONFIG.CHUNK_SIZE),
+      chunkY: Math.floor(debris.y / WORLD_CONFIG.CHUNK_SIZE),
+      size: debrisSize(veins.reduce((sum, [, amount]) => sum + amount, 0)),
+      kind: 'debris',
+      createdAt: context.now,
+      updatedAt: context.now,
+    },
+  ]);
+  await insertAsteroidVeins(
+    tx,
+    veins.map(([resourceKey, amount], index) => ({
+      id: context.nextId('asteroid-vein'),
+      asteroidId: id,
+      veinType: index === 0 ? 'primary' : 'secondary',
+      resourceKey,
+      remainingAmount: amount,
+      initialAmount: amount,
+      createdAt: context.now,
+    }))
+  );
+  return id;
+}
 
 export async function insertGeneratedAsteroids(
   db: Pick<SectorDb, 'insert'>,

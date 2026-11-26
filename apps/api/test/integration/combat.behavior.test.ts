@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields, salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
+import { asteroids, asteroidVeins } from '../../src/lib/db/schema/asteroids.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
@@ -17,8 +17,7 @@ import {
   startAttack,
 } from '../../src/services/combat/combat.js';
 import { getStationHangar } from '../../src/services/station/spacecraft.js';
-import { getDebrisById, startSalvage } from '../../src/services/combat/salvage.js';
-import { resolveSalvageMissionByTrip } from '../../src/services/combat/repositories/debris-fields.js';
+import { createAsteroidAssignment } from '../../src/services/mining/assignment.js';
 import { resolveCombatMissionByTrip } from '../../src/services/combat/repositories/combat-missions.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import { entriesOf, type CombatReport, type ResearchLevels } from '@orions-frontier/shared';
@@ -120,18 +119,14 @@ test('combat and salvage returns discard cargo above warehouse capacity', async 
   await resolveAttack();
   assert.equal(await getCarbon(attackerStationId), 5_000);
 
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  assert.ok(field);
+  const debris = await findDebris();
   await getDb().insert(stationSpacecrafts).values({
     stationId: attackerStationId,
     spacecraftKey: 'collector',
     amount: 1,
   });
   await setTestResources(attackerStationId, { carbon: 4_990 });
-  await resolveSalvage(field.id);
+  await salvageUntilEmpty(debris.id);
   assert.equal(await getCarbon(attackerStationId), 5_000);
 });
 
@@ -197,32 +192,26 @@ test('a resolved attack transfers bounded loot and creates debris', async () => 
   assert.deepEqual(report.loot, { carbon: 60, hydrogenium: 90 });
   assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 60);
   assert.equal(await getCarbon(defenderStationId), defenderCarbonBefore - 60);
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  assert.deepEqual(field?.resources, { carbon: 72, titanium: 54, hydrogenium: 45 });
+  const debris = await findDebris();
+  assert.equal(debris.size, 'small');
+  assert.deepEqual(debris.resources, { carbon: 72, titanium: 54, hydrogenium: 45 });
 });
 
-test('debris can be salvaged and combat does not change station ownership', async () => {
+test('salvagers mine debris out like miners and combat keeps station ownership', async () => {
   const attackerCarbonBefore = await getCarbon(attackerStationId);
   await resolveAttack();
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  assert.ok(field);
+  const debris = await findDebris();
 
   await getDb().insert(stationSpacecrafts).values({
     stationId: attackerStationId,
     spacecraftKey: 'collector',
     amount: 1,
   });
-  await resolveSalvage(field.id);
+  await salvageUntilEmpty(debris.id);
 
   assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 60 + 72);
   assert.equal(
-    (await getDb().select().from(debrisFields).where(eq(debrisFields.id, field.id))).length,
+    (await getDb().select().from(asteroids).where(eq(asteroids.id, debris.id))).length,
     0
   );
   assert.deepEqual(await getFleet(attackerStationId, 'collector'), {
@@ -327,80 +316,6 @@ for (const { name, attacker, defender, moles, armorPlating, expected } of resear
   });
 }
 
-test('a salvage mission resolved by station loss does not block deleting its debris', async () => {
-  await resolveAttack();
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  await getDb()
-    .insert(stationSpacecrafts)
-    .values([
-      { stationId: attackerStationId, spacecraftKey: 'collector', amount: 1 },
-      { stationId: defenderStationId, spacecraftKey: 'collector', amount: 1 },
-    ]);
-  // The attacker's home is destroyed while its salvager flies; destruction resolves the mission.
-  const { outbound } = await launchSalvage(field!.id);
-  await getDb().transaction((tx) =>
-    resolveSalvageMissionByTrip(tx, 'outbound', outbound.id, new Date())
-  );
-
-  await resolveSalvage(field!.id, defenderUserId, defenderStationId);
-
-  assert.equal(
-    (await getDb().select().from(debrisFields).where(eq(debrisFields.id, field!.id))).length,
-    0
-  );
-});
-
-test('a salvager whose debris is gone on arrival returns empty', async () => {
-  await resolveAttack();
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  await getDb().insert(stationSpacecrafts).values({
-    stationId: attackerStationId,
-    spacecraftKey: 'collector',
-    amount: 1,
-  });
-  const { started, outbound } = await launchSalvage(field!.id);
-  await getDb()
-    .update(salvageMissions)
-    .set({ debrisFieldId: null })
-    .where(eq(salvageMissions.id, started.id));
-  await getDb().delete(debrisFields).where(eq(debrisFields.id, field!.id));
-
-  assert.equal((await settleTripArrival(outbound)).settled, true);
-  const [mission] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, started.id));
-  assert.equal(mission!.status, 'returning');
-  assert.deepEqual(mission!.cargo, {});
-});
-
-test('an emptied debris field is hidden and cannot be salvaged', async () => {
-  await resolveAttack();
-  const [field] = await getDb()
-    .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  assert.ok(await getDebrisById(field!.id, attackerUserId));
-  await getDb()
-    .update(debrisFields)
-    .set({ resources: { carbon: 0, titanium: 0, hydrogenium: 0 } })
-    .where(eq(debrisFields.id, field!.id));
-  await getDb().insert(stationSpacecrafts).values({
-    stationId: attackerStationId,
-    spacecraftKey: 'collector',
-    amount: 1,
-  });
-
-  assert.equal(await getDebrisById(field!.id, attackerUserId), null);
-  await assert.rejects(launchSalvage(field!.id), /debris field not found/i);
-});
-
 test('Signature Analysis reveals an incoming fleet before it arrives', async () => {
   const started = await startAttack({
     userId: attackerUserId,
@@ -446,24 +361,6 @@ test('an attack cancelled without a battle keeps its fleet hidden from the defen
 test('Fleet Coordination raises the hangar crew capacity', async () => {
   await grantResearch(defenderUserId, { fleet_coordination: 2 });
   assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 27, used: 6 });
-});
-
-test('Cargo Compression lets a salvager carry more debris', async () => {
-  const [field] = await getDb()
-    .insert(debrisFields)
-    .values({ sectorId, x: 2, y: 0, chunkX: 0, chunkY: 0, resources: { carbon: 400 } })
-    .returning();
-  await getDb().insert(stationSpacecrafts).values({
-    stationId: attackerStationId,
-    spacecraftKey: 'collector',
-    amount: 1,
-  });
-  await setTestResources(attackerStationId, { carbon: 0 });
-  await grantResearch(attackerUserId, { cargo_compression: 4 });
-
-  await resolveSalvage(field!.id);
-  // Collector cargo 250 × 1.2.
-  assert.equal(await getCarbon(attackerStationId), 300);
 });
 
 test('attack on a young protected account is rejected', async () => {
@@ -667,46 +564,47 @@ async function resolveAttack() {
   return report(started.id);
 }
 
-async function resolveSalvage(
-  debrisFieldId: string,
-  userId = attackerUserId,
-  stationId = attackerStationId
-): Promise<void> {
-  const { started, outbound } = await launchSalvage(debrisFieldId, userId, stationId);
-  assert.equal((await settleTripArrival(outbound)).settled, true);
-
-  const [returning] = await getDb()
+/** The debris asteroid the fight left, with its veins summed per resource. */
+async function findDebris() {
+  const [debris] = await getDb()
     .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, started.id));
-  const [returnTrip] = await getDb()
+    .from(asteroids)
+    .where(and(eq(asteroids.sectorId, sectorId), eq(asteroids.kind, 'debris')));
+  assert.ok(debris);
+  const veins = await getDb()
     .select()
-    .from(spacecraftTrips)
-    .where(eq(spacecraftTrips.id, returning!.returnTripId!));
-  assert.equal((await settleTripArrival(returnTrip!)).settled, true);
+    .from(asteroidVeins)
+    .where(eq(asteroidVeins.asteroidId, debris.id));
+  return {
+    ...debris,
+    resources: Object.fromEntries(veins.map((vein) => [vein.resourceKey, vein.remainingAmount])),
+  };
 }
 
-async function launchSalvage(
-  debrisFieldId: string,
-  userId = attackerUserId,
-  stationId = attackerStationId
-) {
-  const started = await startSalvage({
-    userId,
-    stationId,
-    debrisFieldId,
+/** One collector on the mining path, settling its trips until the debris is gone. */
+async function salvageUntilEmpty(asteroidId: string): Promise<void> {
+  const { id } = await createAsteroidAssignment({
+    userId: attackerUserId,
+    stationId: attackerStationId,
+    asteroidId,
     spacecraftKey: 'collector',
-    amount: 1,
+    assignedAmount: 1,
   });
-  const [mission] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, started.id));
-  const [outbound] = await getDb()
-    .select()
-    .from(spacecraftTrips)
-    .where(eq(spacecraftTrips.id, mission!.outboundTripId));
-  return { started, outbound: outbound! };
+  for (let leg = 0; leg < 20; leg += 1) {
+    const [trip] = await getDb()
+      .select()
+      .from(spacecraftTrips)
+      .where(
+        and(
+          eq(spacecraftTrips.assignmentId, id),
+          inArray(spacecraftTrips.purpose, ['mine', 'mining_return']),
+          eq(spacecraftTrips.status, 'traveling')
+        )
+      );
+    if (!trip) return;
+    assert.equal((await settleTripArrival(trip)).settled, true);
+  }
+  assert.fail('the salvager never emptied the debris');
 }
 
 async function getCarbon(stationId: string): Promise<number> {

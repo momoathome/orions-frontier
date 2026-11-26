@@ -7,8 +7,10 @@ export {
   visibleChunkBounds,
 } from './scanner-visibility.js';
 export {
+  debrisSize,
   ensureSector,
   getSlotMap,
+  insertDebrisAsteroid,
   insertGeneratedAsteroids,
   listSlotViews,
   openSectorNearCenter,
