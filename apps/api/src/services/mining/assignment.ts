@@ -18,7 +18,7 @@ import {
 } from '../station/index.js';
 import { AppError, ErrorCode, type AsteroidSize } from '@orions-frontier/shared';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
-import { getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
+import { canMineAsteroid, getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
 import {
   createRealtimeExecutionContext,
@@ -62,6 +62,9 @@ export const createAsteroidAssignment = async (
   if (!scraft) throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft definition not found');
   if (scraft.cargo <= 0 || scraft.miningRate <= 0 || scraft.speed <= 0) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft cannot perform mining trips');
+  }
+  if (!canMineAsteroid(spacecraftKey, asteroid.size)) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, `Massive asteroids need a large miner`);
   }
 
   // Check station has enough available (unlocked) spacecraft of this type

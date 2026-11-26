@@ -4,7 +4,8 @@ import { DEV_WORLD_SEED, WORLD_CONFIG } from '../../src/lib/world-config.js';
 import {
   generateSector,
   generateStarterPocket,
-  rareResourceForSector,
+  generateCornerField,
+  rareResourceForCorner,
 } from '../../src/lib/world-gen/sector-gen.js';
 
 const RARE = new Set(['kyber_crystal', 'astatine']);
@@ -13,8 +14,6 @@ const grid = (radius: number) =>
     sectorX: (index % (radius * 2 + 1)) - radius,
     sectorY: Math.floor(index / (radius * 2 + 1)) - radius,
   }));
-const isInitial = ({ sectorX, sectorY }: { sectorX: number; sectorY: number }) =>
-  Math.max(Math.abs(sectorX), Math.abs(sectorY)) <= WORLD_CONFIG.INITIAL_SECTOR_RADIUS;
 const sectors = grid(10).map(({ sectorX, sectorY }) =>
   generateSector(sectorX, sectorY, DEV_WORLD_SEED)
 );
@@ -25,8 +24,9 @@ test('the sector seed picks 3, 4 or 5 fields with the matching background count'
   const kept = sectors.map((sector) => {
     const planned =
       sector.fieldCount * ASTEROIDS_PER_FIELD + BACKGROUND_BY_FIELD_COUNT[sector.fieldCount];
-    assert.ok(sector.asteroids.length <= planned);
-    return sector.asteroids.length / planned;
+    const own = sector.asteroids.filter((asteroid) => !RARE.has(asteroid.veins[0]!.resourceKey));
+    assert.ok(own.length <= planned);
+    return own.length / planned;
   });
   // Overlapping fields still crowd each other out now and then, as before the slots existed.
   kept.sort((left, right) => left - right);
@@ -35,28 +35,55 @@ test('the sector seed picks 3, 4 or 5 fields with the matching background count'
   assert.deepEqual(generateSector(4, -2, DEV_WORLD_SEED), generateSector(4, -2, DEV_WORLD_SEED));
 });
 
-test('about a quarter of the sectors outside the start world have a rare focus by parity', () => {
-  const outer = sectors.filter((sector) => !isInitial(sector));
-  const focused = outer.filter((sector) => sector.rareResource !== null);
-  const share = focused.length / outer.length;
-  assert.ok(share >= 0.2 && share <= 0.3, `rare focus share ${share}`);
-
+test('every sector, the start world included, has Kyber and Astatine only from its corners', () => {
+  const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
   for (const sector of sectors) {
-    const resources = new Set(
-      sector.asteroids.flatMap((asteroid) => asteroid.veins.map((vein) => vein.resourceKey))
+    const rare = sector.asteroids.filter((asteroid) =>
+      asteroid.veins.some((vein) => RARE.has(vein.resourceKey))
     );
-    const rare = [...resources].filter((resource) => RARE.has(resource));
-    if (sector.rareResource === null) {
-      assert.deepEqual(rare, [], `${sector.seed} has rare veins without a focus`);
-    } else {
-      assert.equal(sector.rareResource, rareResourceForSector(sector.sectorX, sector.sectorY));
-      assert.deepEqual(rare, [sector.rareResource]);
+    const primaries = new Set(rare.map((asteroid) => asteroid.veins[0]!.resourceKey));
+    assert.ok(primaries.has('kyber_crystal'), `${sector.seed} has no Kyber`);
+    assert.ok(primaries.has('astatine'), `${sector.seed} has no Astatine`);
+    for (const asteroid of rare) {
+      // The nearest corner decides the resource; no other rare resource is mixed in.
+      const cornerX = Math.round(asteroid.x / WIDTH + 0.5);
+      const cornerY = Math.round(asteroid.y / HEIGHT + 0.5);
+      const resource = rareResourceForCorner(cornerX, cornerY);
+      assert.ok(
+        Math.hypot(asteroid.x - (cornerX - 0.5) * WIDTH, asteroid.y - (cornerY - 0.5) * HEIGHT) <=
+          WORLD_CONFIG.CORNER_FIELD.RADIUS
+      );
+      assert.equal(asteroid.veins[0]!.resourceKey, resource);
+      for (const vein of asteroid.veins) {
+        assert.ok(!RARE.has(vein.resourceKey) || vein.resourceKey === resource);
+      }
     }
   }
 });
 
-test('the start world has no rare focus', () => {
-  for (const sector of sectors.filter(isInitial)) assert.equal(sector.rareResource, null);
+test('the four sectors at a corner share one field without gaps or duplicates', () => {
+  const corner = generateCornerField(1, 0, DEV_WORLD_SEED);
+  const quarters = [
+    [1, 0],
+    [0, 0],
+    [1, -1],
+    [0, -1],
+  ].flatMap(([sectorX, sectorY]) =>
+    generateSector(sectorX!, sectorY!, DEV_WORLD_SEED).asteroids.filter((asteroid) =>
+      corner.some((rock) => rock.x === asteroid.x && rock.y === asteroid.y)
+    )
+  );
+  const { MIN, MAX } = WORLD_CONFIG.CORNER_FIELD.ASTEROIDS;
+  const counts = Array.from(
+    { length: 40 },
+    (_, index) => generateCornerField(index, -index, DEV_WORLD_SEED).length
+  );
+  assert.ok(counts.every((count) => count >= MIN && count <= MAX));
+  assert.ok(new Set(counts).size >= 4, 'the corner field size varies');
+  assert.deepEqual(
+    quarters.map((rock) => `${rock.x}:${rock.y}`).sort(),
+    corner.map((rock) => `${rock.x}:${rock.y}`).sort()
+  );
 });
 
 test('every sector has 6 to 8 slots that leave room for a full starter pocket', () => {

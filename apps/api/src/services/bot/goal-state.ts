@@ -1,4 +1,5 @@
 import type {
+  AsteroidSize,
   BuildingKey,
   DefenseUpgradeKey,
   ResearchKey,
@@ -75,6 +76,7 @@ export interface GoalBotState {
     id: string;
     x: number;
     y: number;
+    size: AsteroidSize;
     remainingByResource: ResourceMap;
     remainingAmount: number;
   }[];

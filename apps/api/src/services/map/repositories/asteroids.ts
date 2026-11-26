@@ -365,6 +365,7 @@ export function listAsteroidVeinsInChunks(
       id: asteroids.id,
       x: asteroids.x,
       y: asteroids.y,
+      size: asteroids.size,
       resourceKey: asteroidVeins.resourceKey,
       remainingAmount: asteroidVeins.remainingAmount,
     })

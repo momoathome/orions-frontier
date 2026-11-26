@@ -10,7 +10,7 @@ import { SeededRng } from '../../src/lib/world-gen/rng.js';
 import {
   generateSector,
   generateStarterPocket,
-  rareResourceForSector,
+  generateCornerField,
 } from '../../src/lib/world-gen/sector-gen.js';
 
 const isRareResource = (resourceKey: ResourceKey): boolean =>
@@ -82,31 +82,12 @@ test('starter pocket is separate and guarantees all three core resources', () =>
   ]);
 });
 
-const focusSectors = Array.from({ length: 21 * 21 }, (_, index) =>
-  generateSector((index % 21) - 10, Math.floor(index / 21) - 10, DEV_WORLD_SEED)
-).filter((sector) => sector.rareResource !== null);
-
-test('orthogonal sectors contain opposite rare resources without cross-contamination', () => {
-  const resources = (sector: (typeof focusSectors)[number]) =>
-    new Set(sector.asteroids.flatMap((asteroid) => asteroid.veins.map((vein) => vein.resourceKey)));
-  const even = focusSectors.find((sector) => (sector.sectorX + sector.sectorY) % 2 === 0)!;
-  const odd = focusSectors.find((sector) => Math.abs(sector.sectorX + sector.sectorY) % 2 === 1)!;
-
-  assert.equal(rareResourceForSector(0, 0), 'kyber_crystal');
-  assert.equal(rareResourceForSector(1, 0), 'astatine');
-  assert.equal(resources(even).has('kyber_crystal'), true);
-  assert.equal(resources(even).has('astatine'), false);
-  assert.equal(resources(odd).has('astatine'), true);
-  assert.equal(resources(odd).has('kyber_crystal'), false);
-});
-
-test('rare fields do not contain massive primary deposits', () => {
-  for (const sector of focusSectors) {
-    const massiveRareDeposits = sector.asteroids.filter(
-      (asteroid) =>
-        asteroid.size === 'massive' && asteroid.veins[0]!.resourceKey === sector.rareResource
-    );
-    assert.equal(massiveRareDeposits.length, 0);
+test('corner fields do not contain massive rare deposits', () => {
+  for (let corner = -5; corner <= 5; corner += 1) {
+    for (const asteroid of generateCornerField(corner, -corner * 2, DEV_WORLD_SEED)) {
+      assert.notEqual(asteroid.size, 'massive');
+      assert.ok(isRareResource(asteroid.veins[0]!.resourceKey));
+    }
   }
 });
 

@@ -14,7 +14,7 @@ import {
   listMovingWorldMissionsByStations,
 } from '../missions/index.js';
 import { buildingKeys, defenseUpgradeKeys, isOneOf } from '@orions-frontier/shared';
-import type { ResearchKey, ResearchLevels, ResourceMap } from '@orions-frontier/shared';
+import type { ResearchKey, ResearchLevels } from '@orions-frontier/shared';
 import {
   calculateStorageCapacity,
   isResearchKey,
@@ -275,16 +275,14 @@ async function loadVisibleWorld(
   // Bots act only on scanned stations; the map projection also lists unscanned ones.
   const visibleStations = viewStations.filter((station) => station.scanned);
 
-  const visibleAsteroidsMap = new Map<
-    string,
-    { id: string; x: number; y: number; remainingByResource: ResourceMap; remainingAmount: number }
-  >();
+  const visibleAsteroidsMap = new Map<string, GoalBotState['visibleAsteroids'][number]>();
   for (const row of asteroidRows) {
     if (!isPointVisible(coverages, row)) continue;
     const candidate = visibleAsteroidsMap.get(row.id) ?? {
       id: row.id,
       x: row.x,
       y: row.y,
+      size: row.size,
       remainingByResource: {},
       remainingAmount: 0,
     };

@@ -30,7 +30,6 @@ for (let sectorY = -radius; sectorY <= radius; sectorY += 1) {
     rows.push({
       sector: `${sectorX},${sectorY}`,
       fields: sector.fieldCount,
-      rare: sector.rareResource ?? '-',
       slots: origins.length,
       asteroids: sector.asteroids.length,
       total: Object.values(reserve).reduce((sum, amount) => sum + amount, 0),

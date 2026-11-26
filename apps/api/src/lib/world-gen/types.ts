@@ -28,8 +28,6 @@ export interface GeneratedSector {
   sectorY: number;
   seed: string;
   fieldCount: 3 | 4 | 5;
-  /** The rare resource of the focus field; null when the sector has none. */
-  rareResource: ResourceKey | null;
   asteroids: GeneratedAsteroid[];
   spawnSlots: GeneratedSpawnSlot[];
 }

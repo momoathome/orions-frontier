@@ -4,6 +4,7 @@ import {
   type SpacecraftDefinitionCost,
   type Requirements,
   type ResourceMap,
+  type AsteroidSize,
 } from '@orions-frontier/shared';
 
 export interface SpacecraftSeedDefinition {
@@ -349,6 +350,12 @@ export const requireSpacecraft = (key: string) => required(getSpacecraft(key), `
 /** Name, image, role and speed of what flies a world mission: the drone or a ship. */
 export const missionCraft = (key: string) =>
   key === VOYAGER_DRONE.key ? VOYAGER_DRONE : requireSpacecraft(key);
+
+/** Massive asteroids need a large miner: only these hulls can work them. */
+export const MASSIVE_ASTEROID_MINERS: readonly string[] = ['titan'];
+
+export const canMineAsteroid = (spacecraftKey: string, size: AsteroidSize): boolean =>
+  size !== 'massive' || MASSIVE_ASTEROID_MINERS.includes(spacecraftKey);
 
 /** Crew places the ships take, docked, away or still in the build queue. */
 export const calculateCrewUsage = (

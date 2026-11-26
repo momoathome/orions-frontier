@@ -24,6 +24,8 @@ const CLUSTER_ZOOM = 0.08;
 const DETAIL_ZOOM = 0.16;
 /** World diameter of one asteroid's glow; overlapping glows form a field. */
 const CLUSTER_GLOW_SIZE = 1_300;
+const SCANNED_GLOW_ALPHA = 0.14;
+const UNSCANNED_GLOW_ALPHA = 0.025;
 /** Largest hit radius, so a large asteroid in a neighbouring chunk still counts. */
 const MAX_ASTEROID_RADIUS = Math.max(...Object.values(ASTEROID_SIZE_RADIUS));
 
@@ -114,12 +116,11 @@ export class AsteroidLayer {
       glow.anchor.set(0.5);
       glow.position.set(a.x, a.y);
       glow.width = glow.height = CLUSTER_GLOW_SIZE;
-      glow.alpha = 0.035;
       glow.blendMode = 'add';
-      glow.tint =
-        a.scanned && a.primaryResourceKey
-          ? resourceColor(a.primaryResourceKey)
-          : UNSCANNED_ASTEROID_TINT;
+      // Known resources carry the field colour; unscanned rock only hints at density.
+      const known = a.scanned && a.primaryResourceKey;
+      glow.alpha = known ? SCANNED_GLOW_ALPHA : UNSCANNED_GLOW_ALPHA;
+      glow.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
       clusterContainer.addChild(glow);
 
       const sprite = new Sprite(this._textureFor(a.id));

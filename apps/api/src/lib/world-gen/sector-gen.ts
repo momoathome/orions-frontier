@@ -95,6 +95,14 @@ export function generateSpawnSlots(
     point.y <= bounds.maxY - SAFE_SPAWN_RADIUS &&
     slots.every(
       (slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= (SAFE_SPAWN_RADIUS * 2) ** 2
+    ) &&
+    // Corner fields stay whole: no starter zone reaches into them.
+    [bounds.minX, bounds.maxX].every((cornerX) =>
+      [bounds.minY, bounds.maxY].every(
+        (cornerY) =>
+          Math.hypot(point.x - cornerX, point.y - cornerY) >=
+          WORLD_CONFIG.CORNER_FIELD.RADIUS + SAFE_SPAWN_RADIUS
+      )
     );
 
   for (let index = 0; index < count; index += 1) {
@@ -189,11 +197,61 @@ export function generateStarterPocket(
   return result;
 }
 
-export const rareResourceForSector = (sectorX: number, sectorY: number): ResourceKey =>
-  Math.abs(sectorX + sectorY) % 2 === 0 ? 'kyber_crystal' : 'astatine';
+/**
+ * Corner (cornerX, cornerY) is the top-left corner of sector (cornerX, cornerY). The checkerboard
+ * gives every sector two Kyber and two Astatine corners.
+ */
+export const rareResourceForCorner = (cornerX: number, cornerY: number): ResourceKey =>
+  Math.abs(cornerX + cornerY) % 2 === 0 ? 'kyber_crystal' : 'astatine';
 
-const isStartWorld = (sectorX: number, sectorY: number): boolean =>
-  Math.max(Math.abs(sectorX), Math.abs(sectorY)) <= WORLD_CONFIG.INITIAL_SECTOR_RADIUS;
+/**
+ * The whole rare cloud at a corner, from the corner's own seed, so all four sectors cut their share
+ * from the same field no matter which of them is generated first.
+ */
+export function generateCornerField(
+  cornerX: number,
+  cornerY: number,
+  worldSeed: string
+): GeneratedAsteroid[] {
+  const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
+  const { RADIUS, ASTEROIDS } = WORLD_CONFIG.CORNER_FIELD;
+  const rareResource = rareResourceForCorner(cornerX, cornerY);
+  const pool = [...WORLD_CONFIG.FIELD_BASE_RESOURCES, { resource: rareResource, weight: 40 }];
+  const rng = new SeededRng(`${worldSeed}:corner:${cornerX}:${cornerY}`);
+  const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
+  const result: GeneratedAsteroid[] = [];
+  const center = { x: (cornerX - 0.5) * WIDTH, y: (cornerY - 0.5) * HEIGHT };
+  // Each quarter of the circle lies in one sector; quarters differ by at most one rock, and a
+  // random quarter starts the round so the extra rocks do not always land in the same sector.
+  const count = rng.nextInt(ASTEROIDS.MIN, ASTEROIDS.MAX);
+  const firstQuarter = rng.nextInt(0, 3);
+  for (let quarter = 0; quarter < 4; quarter += 1) {
+    const share = Math.floor(count / 4) + Number((quarter - firstQuarter + 4) % 4 < count % 4);
+    let placed = 0;
+    for (let attempt = 0; attempt < 32 && placed < share; attempt += 1) {
+      const angle = (quarter + rng.next()) * (Math.PI / 2);
+      const distance = RADIUS * Math.sqrt(rng.nextFloat(0.05, 1));
+      const point = {
+        x: center.x + Math.cos(angle) * distance,
+        y: center.y + Math.sin(angle) * distance,
+      };
+      if (!grid.isClear(point)) continue;
+      grid.add(point);
+      result.push(
+        buildAsteroid(
+          point.x,
+          point.y,
+          rareResource,
+          pool,
+          rng,
+          WORLD_CONFIG.RARE_FIELD_SIZE_WEIGHTS
+        )
+      );
+      placed += 1;
+    }
+  }
+  return result;
+}
 
 export function generateSector(
   sectorX: number,
@@ -201,14 +259,9 @@ export function generateSector(
   worldSeed: string
 ): GeneratedSector {
   const seed = `${worldSeed}:${sectorX}:${sectorY}`;
-  const { ASTEROIDS_PER_FIELD, BACKGROUND_BY_FIELD_COUNT, RARE_FOCUS_CHANCE } =
-    WORLD_CONFIG.DISTRIBUTION;
+  const { ASTEROIDS_PER_FIELD, BACKGROUND_BY_FIELD_COUNT } = WORLD_CONFIG.DISTRIBUTION;
   const layoutRng = new SeededRng(`${seed}:layout`);
   const fieldCount = layoutRng.pick([3, 4, 5] as const);
-  const rareResource =
-    !isStartWorld(sectorX, sectorY) && layoutRng.next() < RARE_FOCUS_CHANCE
-      ? rareResourceForSector(sectorX, sectorY)
-      : null;
 
   const rng = new SeededRng(seed);
   const bounds = sectorBounds(sectorX, sectorY);
@@ -228,23 +281,27 @@ export function generateSector(
   const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields);
   const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
   const asteroids: GeneratedAsteroid[] = [];
-  const fieldPool = rareResource
-    ? [...WORLD_CONFIG.FIELD_BASE_RESOURCES, { resource: rareResource, weight: 40 }]
-    : WORLD_CONFIG.FIELD_BASE_RESOURCES;
 
-  fields.forEach(({ center, shape }, field) => {
+  // Corner quarters go first so fields and background keep clear of them.
+  for (const [cornerX, cornerY] of [
+    [sectorX, sectorY],
+    [sectorX + 1, sectorY],
+    [sectorX, sectorY + 1],
+    [sectorX + 1, sectorY + 1],
+  ] as const) {
+    for (const rock of generateCornerField(cornerX, cornerY, worldSeed)) {
+      if (!isInsideSector(rock, bounds) || !isOutsideSpawnZones(rock, spawnSlots)) continue;
+      grid.add(rock);
+      asteroids.push(rock);
+    }
+  }
+
+  fields.forEach(({ center, shape }) => {
     const points =
       shape.kind === 'cloud'
         ? sampleCloud(center.x, center.y, shape.radius, FIELD_CANDIDATES, rng)
         : sampleBelt(center.x, center.y, shape.length, shape.width, FIELD_CANDIDATES, rng);
-    const primaryResource =
-      rareResource && field === fieldCount - 1
-        ? rareResource
-        : pickWeighted(WORLD_CONFIG.FIELD_BASE_RESOURCES, rng);
-    const sizeWeights =
-      primaryResource === rareResource
-        ? WORLD_CONFIG.RARE_FIELD_SIZE_WEIGHTS
-        : WORLD_CONFIG.FIELD_SIZE_WEIGHTS;
+    const primaryResource = pickWeighted(WORLD_CONFIG.FIELD_BASE_RESOURCES, rng);
     let placed = 0;
     for (const point of points) {
       if (placed === ASTEROIDS_PER_FIELD) break;
@@ -252,8 +309,8 @@ export function generateSector(
         addAsteroid(
           point,
           primaryResource,
-          fieldPool,
-          sizeWeights,
+          WORLD_CONFIG.FIELD_BASE_RESOURCES,
+          WORLD_CONFIG.FIELD_SIZE_WEIGHTS,
           rng,
           bounds,
           spawnSlots,
@@ -289,5 +346,5 @@ export function generateSector(
     }
   }
 
-  return { sectorX, sectorY, seed, fieldCount, rareResource, asteroids, spawnSlots };
+  return { sectorX, sectorY, seed, fieldCount, asteroids, spawnSlots };
 }

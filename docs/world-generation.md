@@ -17,7 +17,7 @@ ausgeliefert.
 
 Eine frische Welt verwendet standardmäßig `INITIAL_SECTOR_RADIUS: 1` und erzeugt damit einen
 zusammenhängenden Bereich von `3 x 3` Sektoren. Ein Sektor ist `6.000 x 6.000` Welteinheiten groß.
-Die Sektoren der Startwelt haben nie einen seltenen Schwerpunkt.
+Seltene Rohstoffe liegen dort wie überall an den Sektor-Ecken.
 
 ## Sektoren und Plätze
 
@@ -86,25 +86,27 @@ während des Flugs vernichtet, fliegt der Settler weiter und gründet die Koloni
 
 ## Seltene Ressourcen
 
-Ein Viertel der Sektoren außerhalb der Startwelt hat einen seltenen Schwerpunkt (aus dem
-Sektor-Seed); dort hat ein Feld den seltenen Rohstoff als Primärader. Die Koordinatenparität bestimmt
-welchen:
+Jeder Punkt, an dem sich vier Sektoren treffen, trägt ein Rare-Feld (`CORNER_FIELD`: Radius 800,
+6–10 Asteroiden aus dem Ecken-Seed). Ecke `(cx, cy)` ist die linke obere Ecke von Sektor `(cx, cy)`; ihre Sorte folgt einem
+Schachbrett:
 
 ```text
-abs(sectorX + sectorY) gerade   -> Kyber
-abs(sectorX + sectorY) ungerade -> Astatine
+abs(cx + cy) gerade   -> Kyber
+abs(cx + cy) ungerade -> Astatine
 ```
 
-Die jeweils andere seltene Ressource entsteht dort weder als Primär-, Sekundär- noch Spurader.
-Orthogonale Nachbarn mit Schwerpunkt besitzen dadurch unterschiedliche Schwerpunkte. Sektoren ohne
-Schwerpunkt bestehen aus Grundrohstoffen.
+Damit berührt jeder Sektor, auch in der Startwelt, genau zwei Kyber- und zwei Astatine-Ecken. Das
+Feld entsteht aus einem eigenen Ecken-Seed, jedes Viertel liegt in genau einem Sektor und erhält
+bis auf einen gleich viele Asteroiden; jeder Sektor übernimmt beim Erzeugen nur sein Viertel. Stationsplätze halten
+`RADIUS + SAFE_SPAWN_RADIUS` Abstand zu den Ecken, damit kein Viertel verloren geht. Die andere
+seltene Ressource entsteht in einem Ecken-Feld nicht; Felder und Hintergrund bestehen nur aus
+Grundrohstoffen.
 
 Die Resource-Definition markiert Astatine und Kyber als `rare`. Massive Asteroiden dürfen `rare`
 Ressourcen nicht als Primär- oder Sekundärader enthalten; als Trace-Ader bleiben sie erlaubt.
 
-Garantierte Felder mit seltenem Primärrohstoff verwenden eine eigene Größenverteilung ohne massive
-Asteroiden. Sie bleiben dadurch als Explorationsziel sichtbar, enthalten aber keine frühen
-sechsstelligen Rare-Jackpots.
+Ecken-Felder verwenden eine eigene Größenverteilung ohne massive Asteroiden und enthalten damit keine
+frühen sechsstelligen Rare-Jackpots.
 
 ## Erschöpfung und Balance
 

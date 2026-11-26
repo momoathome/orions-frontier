@@ -327,6 +327,13 @@ export class TripLayer {
         continue;
       }
 
+      // Settlers, drones and fleets show the rest of their path and the target they head for.
+      const line = Math.max(1, 1 / this.zoom);
+      this.graphics.moveTo(x, y).lineTo(toX, toY);
+      this.graphics.stroke({ color, alpha: 0.3, width: line });
+      this.graphics.circle(toX, toY, 6 * line);
+      this.graphics.stroke({ color, alpha: 0.5, width: line });
+
       const radius = Math.max(4 + Math.min(trip.groupSize - 1, 4), SHIP_RADIUS * this.scale);
       this.graphics.circle(x, y, radius + 3 * this.scale);
       this.graphics.fill({ color, alpha: 0.2 });

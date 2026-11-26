@@ -1,5 +1,10 @@
-import { getSpacecraft } from '@orions-frontier/game-config';
-import { entriesOf, type ResourceKey, type ResourceMap } from '@orions-frontier/shared';
+import { canMineAsteroid, getSpacecraft } from '@orions-frontier/game-config';
+import {
+  entriesOf,
+  type AsteroidSize,
+  type ResourceKey,
+  type ResourceMap,
+} from '@orions-frontier/shared';
 import type { Tx } from '../../lib/db/index.js';
 import { completionEventId, type MinersAssignedEvent } from '../../lib/completion-events.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
@@ -25,6 +30,7 @@ export interface MiningTarget {
   id: string;
   x: number;
   y: number;
+  size: AsteroidSize;
   remainingByResource: ResourceMap;
   remainingAmount: number;
 }
@@ -84,6 +90,7 @@ async function listVisibleMiningTargets(
       id: row.id,
       x: row.x,
       y: row.y,
+      size: row.size,
       remainingByResource: {},
       remainingAmount: 0,
     };
@@ -138,7 +145,9 @@ export async function assignIdleMiners(
   // Station first, like every station write, before the asteroid and fleet locks below.
   const station = await findStationForUpdate(tx, params.stationId);
   if (!station || station.destroyedAt) return null;
-  const candidates = await listVisibleMiningTargets(tx, station.userId, modifiers.visibleResources);
+  const candidates = (
+    await listVisibleMiningTargets(tx, station.userId, modifiers.visibleResources)
+  ).filter((target) => canMineAsteroid(params.spacecraftKey, target.size));
   const deliveryPerHour = firstTripDeliveryPerHour({
     speed: spacecraft.speed * modifiers.speed,
     miningRate: spacecraft.miningRate * modifiers.miningRate,

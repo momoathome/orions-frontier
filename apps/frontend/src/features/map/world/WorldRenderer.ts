@@ -483,7 +483,7 @@ export class WorldRenderer {
 
     // Animate route lines (dashes move toward destination)
     this._routePhase += this.app.ticker.deltaTime * 0.45;
-    this.routeLayer.redraw(this._routePhase);
+    this.routeLayer.redraw(this._routePhase, this.camera.zoom);
 
     // Animate in-flight spacecraft dots
     this.tripLayer.setZoom(this.camera.zoom);

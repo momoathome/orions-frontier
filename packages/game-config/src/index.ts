@@ -8,6 +8,8 @@ export {
 export { currentIntegrity, integrityWaveDamage, coarseIntegrity } from './integrity.js';
 export {
   calculateCrewUsage,
+  canMineAsteroid,
+  MASSIVE_ASTEROID_MINERS,
   getSpacecraft,
   missionCraft,
   requireSpacecraft,

@@ -32,12 +32,10 @@ entsteht mit demselben Generator, deterministisch aus Welt-Seed und Koordinaten.
 - **Felder:** 3, 4 oder 5, gewählt aus dem Sektor-Seed, je 12 Asteroiden wie heute. Der Hintergrund
   hängt an der Feldzahl: 3 → 48, 4 → 40, 5 → 30. Das sind die heutigen Werte beider Rollen plus eine
   Stufe; es entsteht keine neue Verteilungslogik, nur mehr Streuung.
-- **Seltener Schwerpunkt:** Der Sektor-Seed entscheidet, ob ein Sektor einen Schwerpunkt hat
-  (25 %). Wenn ja, gilt die bestehende Paritätsregel (gerade Summe → Kyber, ungerade → Astatine) und
-  ein Feld hat den seltenen Rohstoff als Primärader. Ohne Schwerpunkt bestehen alle Felder aus
-  Grundrohstoffen.
-- Die Sektoren der Startwelt (`INITIAL_SECTOR_RADIUS`, heute 3 × 3) haben nie einen Schwerpunkt.
-  Seltene Rohstoffe gibt es damit nur durch Erkunden.
+- **Seltene Rohstoffe an den Ecken:** Jeder Punkt, an dem sich vier Sektoren treffen, trägt ein
+  Rare-Feld; die Sorte folgt einem Schachbrett über die Ecken (gerade Summe → Kyber, ungerade →
+  Astatine). Jeder Sektor, auch in der Startwelt, berührt zwei Kyber- und zwei Astatine-Ecken.
+  Details in [Weltgenerierung](./world-generation.md#seltene-ressourcen).
 - Größenverteilungen und Mindestabstände bleiben wie heute.
 
 ## 2. Stationsplätze

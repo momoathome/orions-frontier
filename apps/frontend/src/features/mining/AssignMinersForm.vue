@@ -2,11 +2,17 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { formatDuration } from '../../shared/lib/format';
-import type { MiningCycleEstimate } from '@orions-frontier/shared';
+import {
+  canMineAsteroid,
+  MASSIVE_ASTEROID_MINERS,
+  requireSpacecraft,
+} from '@orions-frontier/game-config';
+import type { AsteroidSize, MiningCycleEstimate } from '@orions-frontier/shared';
 import { useStationStore } from '../station/index.js';
 
-const { asteroidId, stationId } = defineProps<{
+const { asteroidId, asteroidSize, stationId } = defineProps<{
   asteroidId: string;
+  asteroidSize: AsteroidSize;
   stationId: string;
 }>();
 
@@ -14,6 +20,10 @@ const emit = defineEmits<{
   cancel: [];
   done: [];
 }>();
+
+const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(key).name).join(
+  ', '
+);
 
 const stationStore = useStationStore();
 /** Idle miners of the station; null until the overview has loaded its fleet. */
@@ -24,7 +34,8 @@ const miners = computed(() => {
         (s) =>
           s.definition.role === 'miner' &&
           s.definition.miningRate > 0 &&
-          s.amount - s.lockedAmount > 0
+          s.amount - s.lockedAmount > 0 &&
+          canMineAsteroid(s.definition.key, asteroidSize)
       )
     : null;
 });
@@ -135,9 +146,17 @@ async function submit() {
   <div class="flex flex-col gap-4">
     <span v-if="miners === null" class="animate-pulse text-ui-muted">Loading hangar…</span>
     <div v-else-if="miners.length === 0" class="flex flex-col gap-1">
-      <span class="font-semibold text-ui-bright">No idle miners at this station</span>
+      <span class="font-semibold text-ui-bright">
+        {{
+          asteroidSize === 'massive'
+            ? 'No idle large miners at this station'
+            : 'No idle miners at this station'
+        }}
+      </span>
       <span class="text-ui-soft">
-        Build miners in the Shipyard (Fleet) or recall some from another asteroid.
+        <template v-if="asteroidSize === 'massive'"
+          >Massive asteroids can only be mined by {{ largeMinerNames }}. </template
+        >Build miners in the Shipyard (Fleet) or recall some from another asteroid.
       </span>
     </div>
 

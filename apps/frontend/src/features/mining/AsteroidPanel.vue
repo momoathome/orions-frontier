@@ -10,6 +10,7 @@ import {
   type AsteroidVein,
   type MiningCycleEstimate,
 } from '@orions-frontier/shared';
+import { MASSIVE_ASTEROID_MINERS, requireSpacecraft } from '@orions-frontier/game-config';
 import AssignMinersForm from './AssignMinersForm.vue';
 import RecallMinersForm from './RecallMinersForm.vue';
 import {
@@ -244,6 +245,10 @@ const nextEvent = computed(() => {
   return events.sort((left, right) => left.deadline - right.deadline)[0] ?? null;
 });
 
+const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(key).name).join(
+  ', '
+);
+
 const SIZE_LABELS: Record<string, string> = {
   small: 'Small',
   medium: 'Medium',
@@ -299,6 +304,9 @@ const PHASES = [
     </div>
 
     <div v-else-if="asteroid" class="flex flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
+      <p v-if="asteroid.size === 'massive'" class="text-[13px] text-ui-amber">
+        Massive asteroid: only large miners ({{ largeMinerNames }}) can mine it.
+      </p>
       <!-- Reserve -->
       <section class="flex flex-col gap-2">
         <h3 class="ui-label">Reserve</h3>
@@ -528,6 +536,7 @@ const PHASES = [
     >
       <AssignMinersForm
         :asteroid-id="asteroidId"
+        :asteroid-size="asteroid?.size ?? 'small'"
         :station-id="stationId"
         @cancel="action = null"
         @done="onActionDone"

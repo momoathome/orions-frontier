@@ -338,6 +338,7 @@ const baseState = (
       id: 'asteroid-1',
       x: 100,
       y: 0,
+      size: 'small' as const,
       remainingByResource: { carbon: 1_000 },
       remainingAmount: 1_000,
     },
@@ -425,6 +426,7 @@ test('asteroid selection ignores resources that the station cannot store', () =>
         id: 'carbon-full',
         x: 10,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { carbon: 10_000 },
         remainingAmount: 10_000,
       },
@@ -432,6 +434,7 @@ test('asteroid selection ignores resources that the station cannot store', () =>
         id: 'titanium-open',
         x: 1_000,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { titanium: 10_000 },
         remainingAmount: 10_000,
       },
@@ -439,6 +442,24 @@ test('asteroid selection ignores resources that the station cannot store', () =>
   });
 
   assert.equal(selectBestAsteroid(state, station, 'mole')?.id, 'titanium-open');
+});
+
+test('only a large miner takes a massive asteroid', () => {
+  const station = baseStation();
+  const rock = (id: string, size: 'small' | 'massive', x: number) => ({
+    id,
+    x,
+    y: 0,
+    size,
+    remainingByResource: { carbon: 100_000 },
+    remainingAmount: 100_000,
+  });
+  const state = baseState(station, {
+    visibleAsteroids: [rock('massive-near', 'massive', 10), rock('small-far', 'small', 2_000)],
+  });
+
+  assert.equal(selectBestAsteroid(state, station, 'mole')?.id, 'small-far');
+  assert.equal(selectBestAsteroid(state, station, 'titan')?.id, 'massive-near');
 });
 
 test('a scanner only helps for a missing resource the account can see and has not found', () => {
@@ -597,6 +618,7 @@ test('saving goals send an idle miner toward their missing resource', async () =
         id: 'carbon-field',
         x: 10,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { carbon: 10_000 },
         remainingAmount: 10_000,
       },
@@ -604,6 +626,7 @@ test('saving goals send an idle miner toward their missing resource', async () =
         id: 'kyber-field',
         x: 1_000,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { kyber_crystal: 10_000 },
         remainingAmount: 10_000,
       },
@@ -627,6 +650,7 @@ test('visible resources without a usable miner are not treated as an income path
         id: 'rich-field',
         x: 100,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { carbon: 10_000, titanium: 10_000, hydrogenium: 10_000 },
         remainingAmount: 30_000,
       },
@@ -648,6 +672,7 @@ test('resource costs above local storage capacity are not treated as mineable', 
         id: 'rich-field',
         x: 100,
         y: 0,
+        size: 'small' as const,
         remainingByResource: { carbon: 10_000, titanium: 10_000, hydrogenium: 10_000 },
         remainingAmount: 30_000,
       },
@@ -707,6 +732,7 @@ test('research candidates require a reachable resource and laboratory path', () 
             id: 'asteroid-1',
             x: 100,
             y: 0,
+            size: 'small' as const,
             remainingByResource: {
               carbon: 1_000,
               titanium: 1_000,

@@ -1,5 +1,6 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import {
+  canMineAsteroid,
   getSpacecraft,
   discountedBuildingUpgradeCost,
   getBuilding,
@@ -319,7 +320,7 @@ export function selectBestAsteroid(
   if (!spacecraft) return null;
 
   const candidates = state.visibleAsteroids
-    .filter((a) => a.remainingAmount > 0)
+    .filter((a) => a.remainingAmount > 0 && canMineAsteroid(spacecraftKey, a.size))
     .map((a) => {
       const storageFit = asteroidStorageFit(station, a);
       const distance = calcDistance(station, a);

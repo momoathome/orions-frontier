@@ -54,8 +54,9 @@ export const WORLD_CONFIG = {
   DISTRIBUTION: {
     ASTEROIDS_PER_FIELD: 12,
     BACKGROUND_BY_FIELD_COUNT: { 3: 48, 4: 40, 5: 30 },
-    RARE_FOCUS_CHANCE: 0.25,
   },
+  /** One rare cloud on every point where four sectors meet; each sector keeps its quarter. */
+  CORNER_FIELD: { RADIUS: 800, ASTEROIDS: { MIN: 6, MAX: 10 } },
 
   TRAVEL_SPEED_FACTOR: 80,
 
