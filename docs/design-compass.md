@@ -103,6 +103,60 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
   sehen und verteidigen, Aufträge umplanen, Gegner mit vollem Lager angreifen.
 - Dafür müssen eingehende Angriffe rechtzeitig sichtbar sein.
 
+### Wracks und Planeten
+
+- **Sterne** sind reine Optik, ein Stern pro Sektor aus dem Seed, vorerst ohne Wirkung.
+- **Wracks und alte Strukturen** entstehen bei der Sektorgenerierung und verhalten sich wie
+  Asteroiden: Wer sie im Scannerkreis hat, kann sie vollständig abbauen. Mehrere Spieler dürfen
+  gleichzeitig bergen. Salvager sind die Rolle für Wracks und Kampftrümmer: Bergung funktioniert
+  wie Mining (Zuweisung, Abbau mit Abbaurate, Schleife bis leer), nur ohne automatisches
+  Weiterfliegen zum nächsten Ziel. Miner bauen keine Wracks und Trümmer ab, Salvager keine
+  Asteroiden. Alle Werte sind Startwerte, per Playtest zu prüfen.
+  - **Frachterwrack** (zerbrochener Rumpf, treibende Container): 0–4 pro Sektor, auch in der
+    Startwelt. Größen wie bei Asteroiden: klein ~1.000–3.000, mittel ~3.000–8.000, groß
+    ~8.000–20.000. Drei Inhaltsklassen:
+
+    | Klasse    | Inhalt                                                  | Anteil |
+    | --------- | ------------------------------------------------------- | ------ |
+    | normal    | Carbon, Titanium, Hydrogenium                           | 70 %   |
+    | rare      | Kyber und/oder Astatin, dafür fehlt eine Grundressource | 25 %   |
+    | very rare | nur Kyber und Astatin                                   | 5 %    |
+
+    Vorschlag: In der Startwelt nur normal, damit sie ihren Grundsatz ohne seltenen Schwerpunkt
+    behält.
+
+  - **Stationsruine** (Ringsegmente, tote Solarflügel): in etwa 9 % der Sektoren außerhalb der
+    Startwelt, ~20.000, davon etwa 70 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
+    herum abgebaut: Im Radius von etwa 1.200 Einheiten entstehen keine Asteroiden.
+  - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 1 % der
+    Sektoren außerhalb der Startwelt, ~80.000, davon etwa 70 % Kyber oder Astatin. Sie steht für
+    sich: Der Sektor hat deutlich weniger Asteroiden, Vorschlag 1–2 Felder statt 3–5 und halber
+    Hintergrund.
+  - Ruine und Megastruktur schließen sich aus; Frachter kommen in jedem Sektor dazu.
+  - Playtest: Über mehrere Seeds zählen, wie viele Ruinen und Megastrukturen entstehen und wie weit
+    sie von der Startwelt entfernt liegen. 1 % für Megastrukturen ist eher zu wenig.
+  - Optik wie bei Asteroiden: `webp`-Sprite mit Glow, beim Herauszoomen ein Feld-Leuchten. Etwa
+    sechs neue Bilder.
+    - Frachter: 3–4 Varianten (Rumpf in zwei Teilen, Containerblock, Triebwerk), kantig und
+      metallgrau, dreht sich langsam. Glow nach Klasse: normal kaum, rare in der Farbe der
+      seltenen Ressource, very rare beide Farben im Wechsel.
+    - Ruine: unterbrochener Ring in Stationsgröße mit abgeknickten Solarflügeln, dunkel. Am Rand
+      des leeren Radius ein schwacher Staubschleier, ein rotes Warnlicht blinkt.
+    - Megastruktur: riesiger zerbrochener Ring mit schwach pulsierendem Leuchten innen, auch
+      herausgezoomt sichtbar.
+    - Offen: Ob ein entdeckter Sektor mit Megastruktur öffentlich schwach leuchtet. Dann wäre ihre
+      Existenz öffentliche Sektormetadaten, nicht ihre Position; Entscheidung nach dem Playtest.
+
+  Zum Vergleich: Ein kleiner bis mittlerer seltener Asteroid hält 2.700–21.000. Technisch ist ein
+  Wrack ein Asteroid mit eigener Form (`asteroids.kind`), wie Kampftrümmer auch.
+
+- **Planeten** sind eine nie leere Quelle für eine Grundressource, geben aber weniger als
+  Asteroiden. Jeder Sektor hat zufällig 1–3 Planeten, auch in der Startwelt:
+  - Ringplanet: reine Optik, ein vorhandenes Gürtelfeld wird als Ring um ihn gezeichnet;
+  - Eisplanet: Hydrogenium;
+  - Felsplanet: Carbon;
+  - Lavaplanet: Titanium.
+
 ## Backlog
 
 Die einzige Liste für offene Arbeit und Ideen. Abgeschlossenes steht in der Git-Historie, nicht
@@ -128,6 +182,12 @@ hier.
 
 4. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
 5. **Erster Deploy** nach `deploy/README.md`.
+6. **API mit OpenAPI-Doku** für den Bewerbungsprozess: Routen als OpenAPI-Spec beschreiben und
+   lesbar ausliefern.
+7. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
+   [Umsetzungsplan](./world-features-plan.md), in dieser Reihenfolge: Sterne und
+   Planeten (nur Optik), dann Wracks, dann Eis-, Fels- und Lavaplaneten als Dauerquelle, sobald
+   der Playtest zeigt, dass Sektoren leerlaufen.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
