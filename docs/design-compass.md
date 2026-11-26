@@ -56,6 +56,8 @@ Zielwerte, an denen sich das Balancing misst (für die Startphase, per Playtest 
 - Die zweite Station ist für einen gelegentlichen Spieler nach 1–2 Tagen erreichbar.
 - Ein kleiner Asteroid trägt einen Start-Miner mindestens eine Nacht, ein großer eine Woche oder
   länger.
+- Ein Salvager füllt seinen Laderaum wie ein Miner seiner Stufe in höchstens 15 Minuten: Collector
+  250 bei 1.500/h (10 min), Reclaimer 800 bei 4.000/h (12 min).
 
 Stand: Eine Mole bringt 100 pro Rundlauf von etwa 13–18 Minuten im Startbereich (cargo 100,
 miningRate 600/h, 10 Minuten Abbau). Kern Stufe 3 kostet 338 Carbon und 225 Titanium, eine Lieferung

@@ -275,7 +275,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     defense: 5,
     cargo: 250,
     speed: 80,
-    miningRate: 250,
+    miningRate: 1500,
     buildTime: 60,
     crew: 2,
     requirements: { research: { cargo_compression: 2 }, buildings: { shipyard: 2 } },
@@ -295,7 +295,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     defense: 9,
     cargo: 800,
     speed: 100,
-    miningRate: 1000,
+    miningRate: 4000,
     buildTime: 480,
     crew: 8,
     requirements: {
