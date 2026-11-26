@@ -4,6 +4,7 @@ import {
   type SpacecraftDefinitionCost,
   type Requirements,
   type ResourceMap,
+  type AsteroidKind,
   type AsteroidSize,
 } from '@orions-frontier/shared';
 
@@ -354,8 +355,20 @@ export const missionCraft = (key: string) =>
 /** Massive asteroids need a large miner: only these hulls can work them. */
 export const MASSIVE_ASTEROID_MINERS: readonly string[] = ['titan'];
 
-export const canMineAsteroid = (spacecraftKey: string, size: AsteroidSize): boolean =>
-  size !== 'massive' || MASSIVE_ASTEROID_MINERS.includes(spacecraftKey);
+/** Miners work asteroids, salvagers everything else; massive asteroids need a large miner. */
+export const canMineAsteroid = (
+  spacecraftKey: string,
+  size: AsteroidSize,
+  kind: AsteroidKind
+): boolean => {
+  const spacecraft = getSpacecraft(spacecraftKey);
+  if (!spacecraft || spacecraft.miningRate <= 0) return false;
+  if (kind !== 'asteroid') return spacecraft.role === 'salvager';
+  return (
+    spacecraft.role === 'miner' &&
+    (size !== 'massive' || MASSIVE_ASTEROID_MINERS.includes(spacecraftKey))
+  );
+};
 
 /** Crew places the ships take, docked, away or still in the build queue. */
 export const calculateCrewUsage = (

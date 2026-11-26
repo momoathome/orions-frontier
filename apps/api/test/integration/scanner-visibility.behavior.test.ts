@@ -50,6 +50,9 @@ const visibleAsteroidId = randomUUID();
 const hiddenAsteroidId = randomUUID();
 const visibleDebrisId = randomUUID();
 const hiddenDebrisId = randomUUID();
+const visibleWreckId = randomUUID();
+const hiddenWreckId = randomUUID();
+const viewerSalvagerId = randomUUID();
 const tripId = randomUUID();
 const now = new Date('2026-07-22T12:00:00Z');
 const range = { minChunkX: -2, maxChunkX: 14, minChunkY: -2, maxChunkY: 2 };
@@ -131,6 +134,7 @@ before(async () => {
       spacecraftKey: 'mole',
       amount: 1,
     },
+    { id: viewerSalvagerId, stationId: viewerStationId, spacecraftKey: 'collector', amount: 1 },
     {
       id: targetFleetId,
       stationId: visibleTargetStationId,
@@ -158,8 +162,40 @@ before(async () => {
       chunkY: 0,
       size: 'small',
     },
+    {
+      id: visibleWreckId,
+      sectorId,
+      x: 1_700,
+      y: 0,
+      chunkX: 1,
+      chunkY: 0,
+      size: 'small',
+      kind: 'debris',
+    },
+    {
+      id: hiddenWreckId,
+      sectorId,
+      x: 2_300,
+      y: 0,
+      chunkX: 2,
+      chunkY: 0,
+      size: 'small',
+      kind: 'debris',
+    },
   ]);
   await db.insert(asteroidVeins).values([
+    {
+      asteroidId: visibleWreckId,
+      veinType: 'primary',
+      resourceKey: 'titanium',
+      remainingAmount: 50,
+    },
+    {
+      asteroidId: hiddenWreckId,
+      veinType: 'primary',
+      resourceKey: 'titanium',
+      remainingAmount: 50,
+    },
     {
       asteroidId: visibleAsteroidId,
       veinType: 'primary',
@@ -235,7 +271,7 @@ after(async () => {
     .where(inArray(stationBuildings.stationId, [viewerStationId, remoteViewerStationId]));
   await db
     .delete(stationSpacecrafts)
-    .where(inArray(stationSpacecrafts.id, [viewerFleetId, targetFleetId]));
+    .where(inArray(stationSpacecrafts.id, [viewerFleetId, viewerSalvagerId, targetFleetId]));
   // A dev worker settling a test trip may have credited cargo to a test station.
   await db
     .delete(stationResources)
@@ -286,6 +322,7 @@ test('the map lists everything while the scanner decides the detail level', asyn
       chunkY: 0,
       scanned: false,
       size: 'small',
+      kind: 'asteroid',
       primaryResourceKey: null,
       remainingFraction: null,
     }
@@ -420,6 +457,34 @@ test('blind mining reveals an unscanned asteroid once the first cargo heads home
     await tx.delete(spacecraftTrips).where(eq(spacecraftTrips.assignmentId, created.id));
     await tx.delete(asteroidAssignments).where(eq(asteroidAssignments.id, created.id));
   });
+});
+
+test('debris exists only inside coverage and only salvagers work it', async () => {
+  const coverages = await getUserScannerCoverages(viewerId);
+  const listed = await getVisibleChunkAsteroids(
+    range,
+    coverages,
+    researchModifiers({}).visibleResources
+  );
+  assert.equal(listed.find(({ id }) => id === visibleWreckId)?.kind, 'debris');
+  assert.equal(
+    listed.some(({ id }) => id === hiddenWreckId),
+    false
+  );
+  assert.equal((await getAsteroidById(visibleWreckId, viewerId))?.kind, 'debris');
+  assert.equal(await getAsteroidById(hiddenWreckId, viewerId), null);
+
+  const assign = (asteroidId: string, spacecraftKey: string) =>
+    createAsteroidAssignment({
+      userId: viewerId,
+      stationId: viewerStationId,
+      asteroidId,
+      spacecraftKey,
+      assignedAmount: 1,
+    });
+  await assert.rejects(assign(hiddenWreckId, 'collector'), /Asteroid not found/);
+  await assert.rejects(assign(visibleWreckId, 'mole'), /Only salvagers recover debris/);
+  await assert.rejects(assign(visibleAsteroidId, 'collector'), /Only miners work asteroids/);
 });
 
 test('salvage still requires scanner coverage, an attack flies blind', async () => {

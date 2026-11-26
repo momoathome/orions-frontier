@@ -7,12 +7,13 @@ import {
   MASSIVE_ASTEROID_MINERS,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
-import type { AsteroidSize, MiningCycleEstimate } from '@orions-frontier/shared';
+import type { AsteroidKind, AsteroidSize, MiningCycleEstimate } from '@orions-frontier/shared';
 import { useStationStore } from '../station/index.js';
 
-const { asteroidId, asteroidSize, stationId } = defineProps<{
+const { asteroidId, asteroidSize, asteroidKind, stationId } = defineProps<{
   asteroidId: string;
   asteroidSize: AsteroidSize;
+  asteroidKind: AsteroidKind;
   stationId: string;
 }>();
 
@@ -32,12 +33,16 @@ const miners = computed(() => {
   return fleet
     ? fleet.spacecrafts.filter(
         (s) =>
-          s.definition.role === 'miner' &&
-          s.definition.miningRate > 0 &&
           s.amount - s.lockedAmount > 0 &&
-          canMineAsteroid(s.definition.key, asteroidSize)
+          canMineAsteroid(s.definition.key, asteroidSize, asteroidKind)
       )
     : null;
+});
+const emptyTitle = computed(() => {
+  if (asteroidKind === 'debris') return 'No idle salvagers at this station';
+  return asteroidSize === 'massive'
+    ? 'No idle large miners at this station'
+    : 'No idle miners at this station';
 });
 const selectedSpacecraftKey = ref('');
 const assignAmount = ref(1);
@@ -147,16 +152,17 @@ async function submit() {
     <span v-if="miners === null" class="animate-pulse text-ui-muted">Loading hangar…</span>
     <div v-else-if="miners.length === 0" class="flex flex-col gap-1">
       <span class="font-semibold text-ui-bright">
-        {{
-          asteroidSize === 'massive'
-            ? 'No idle large miners at this station'
-            : 'No idle miners at this station'
-        }}
+        {{ emptyTitle }}
       </span>
       <span class="text-ui-soft">
-        <template v-if="asteroidSize === 'massive'"
-          >Massive asteroids can only be mined by {{ largeMinerNames }}. </template
-        >Build miners in the Shipyard (Fleet) or recall some from another asteroid.
+        <template v-if="asteroidKind === 'debris'"
+          >Only salvagers recover debris. Build them in the Shipyard (Fleet).</template
+        >
+        <template v-else>
+          <template v-if="asteroidSize === 'massive'"
+            >Massive asteroids can only be mined by {{ largeMinerNames }}. </template
+          >Build miners in the Shipyard (Fleet) or recall some from another asteroid.
+        </template>
       </span>
     </div>
 

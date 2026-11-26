@@ -283,6 +283,7 @@ async function loadVisibleWorld(
       x: row.x,
       y: row.y,
       size: row.size,
+      kind: row.kind,
       remainingByResource: {},
       remainingAmount: 0,
     };

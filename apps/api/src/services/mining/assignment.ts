@@ -63,8 +63,20 @@ export const createAsteroidAssignment = async (
   if (scraft.cargo <= 0 || scraft.miningRate <= 0 || scraft.speed <= 0) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft cannot perform mining trips');
   }
-  if (!canMineAsteroid(spacecraftKey, asteroid.size)) {
-    throw new AppError(ErrorCode.VALIDATION_ERROR, `Massive asteroids need a large miner`);
+  if (
+    asteroid.kind !== 'asteroid' &&
+    !(await getUserRevealedAsteroidIds(userId)).has(asteroidId) &&
+    !isPointVisible(await getUserScannerCoverages(userId, db), asteroid)
+  ) {
+    throw new AppError(ErrorCode.NOT_FOUND, 'Asteroid not found');
+  }
+  if (!canMineAsteroid(spacecraftKey, asteroid.size, asteroid.kind)) {
+    throw new AppError(
+      ErrorCode.VALIDATION_ERROR,
+      asteroid.kind === 'asteroid'
+        ? 'Only miners work asteroids; massive ones need a large miner'
+        : 'Only salvagers recover debris'
+    );
   }
 
   // Check station has enough available (unlocked) spacecraft of this type

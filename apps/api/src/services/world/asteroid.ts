@@ -53,31 +53,38 @@ export const getVisibleChunkAsteroids = async (
   );
   if (stats) stats.asteroidCandidates = rows.length;
 
-  return rows.map((row) =>
-    scannerBypass || revealedIds.has(row.id) || isPointVisible(coverages, row)
-      ? {
-          id: row.id,
-          x: row.x,
-          y: row.y,
-          chunkX: row.chunkX,
-          chunkY: row.chunkY,
-          scanned: true,
-          size: row.size,
-          primaryResourceKey: row.primaryResourceKey,
-          remainingFraction: row.remainingFraction,
-        }
-      : {
-          id: row.id,
-          x: row.x,
-          y: row.y,
-          chunkX: row.chunkX,
-          chunkY: row.chunkY,
-          scanned: false,
-          size: row.size,
-          primaryResourceKey: null,
-          remainingFraction: null,
-        }
-  );
+  const scanned = (row: (typeof rows)[number]) =>
+    scannerBypass || revealedIds.has(row.id) || isPointVisible(coverages, row);
+  // Debris exists only inside coverage; asteroids show their position everywhere.
+  return rows
+    .filter((row) => row.kind === 'asteroid' || scanned(row))
+    .map((row) =>
+      scanned(row)
+        ? {
+            id: row.id,
+            x: row.x,
+            y: row.y,
+            chunkX: row.chunkX,
+            chunkY: row.chunkY,
+            scanned: true,
+            size: row.size,
+            kind: row.kind,
+            primaryResourceKey: row.primaryResourceKey,
+            remainingFraction: row.remainingFraction,
+          }
+        : {
+            id: row.id,
+            x: row.x,
+            y: row.y,
+            chunkX: row.chunkX,
+            chunkY: row.chunkY,
+            scanned: false,
+            size: row.size,
+            kind: row.kind,
+            primaryResourceKey: null,
+            remainingFraction: null,
+          }
+    );
 };
 
 export const getAsteroidById = async (
@@ -100,6 +107,7 @@ export const getAsteroidById = async (
   const row = await findVisibleAsteroid(db, id, visibleResources);
   if (!row) return null;
   const scanned = scannerBypass || revealedIds.has(id) || isPointVisible(coverages, row);
+  if (row.kind !== 'asteroid' && !scanned) return null;
 
   const [veins, assignmentRows, travelingTrips] = await Promise.all([
     listAsteroidVeins(db, id, visibleResources),
@@ -115,6 +123,7 @@ export const getAsteroidById = async (
     chunkY: row.chunkY,
     scanned,
     size: row.size,
+    kind: row.kind,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     veins: (scanned ? veins : []).map((v): AsteroidVein => ({

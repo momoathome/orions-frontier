@@ -537,6 +537,7 @@ const PHASES = [
       <AssignMinersForm
         :asteroid-id="asteroidId"
         :asteroid-size="asteroid?.size ?? 'small'"
+        :asteroid-kind="asteroid?.kind ?? 'asteroid'"
         :station-id="stationId"
         @cancel="action = null"
         @done="onActionDone"

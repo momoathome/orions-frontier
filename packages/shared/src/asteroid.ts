@@ -2,6 +2,9 @@ import type { ResourceKey, ResourceMap } from './resource.js';
 
 export type AsteroidSize = 'small' | 'medium' | 'large' | 'massive';
 
+/** Miners work asteroids; salvagers recover debris left by battles. */
+export type AsteroidKind = 'asteroid' | 'debris';
+
 export type VeinType = 'primary' | 'secondary' | 'trace';
 
 export interface AsteroidVein {
@@ -22,6 +25,7 @@ export interface Asteroid {
   chunkY: number;
   /** Size category determines the generated reserve range. */
   size: AsteroidSize;
+  kind: AsteroidKind;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +39,7 @@ export interface VisibleAsteroid {
   /** False outside scanner coverage: position and size are known, the details below are null. */
   scanned: boolean;
   size: AsteroidSize;
+  kind: AsteroidKind;
   /** Primary vein resource — used for map color rendering */
   primaryResourceKey: ResourceKey | null;
   /** Remaining share of the generated reserve (0–1); the map shrinks mined-out asteroids. */

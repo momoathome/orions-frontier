@@ -1,6 +1,7 @@
 import { canMineAsteroid, getSpacecraft } from '@orions-frontier/game-config';
 import {
   entriesOf,
+  type AsteroidKind,
   type AsteroidSize,
   type ResourceKey,
   type ResourceMap,
@@ -31,6 +32,7 @@ export interface MiningTarget {
   x: number;
   y: number;
   size: AsteroidSize;
+  kind: AsteroidKind;
   remainingByResource: ResourceMap;
   remainingAmount: number;
 }
@@ -91,6 +93,7 @@ async function listVisibleMiningTargets(
       x: row.x,
       y: row.y,
       size: row.size,
+      kind: row.kind,
       remainingByResource: {},
       remainingAmount: 0,
     };
@@ -129,7 +132,7 @@ export async function assignIdleMiners(
   context: GameExecutionContext
 ): Promise<MinersAssignedEvent | null> {
   const spacecraft = getSpacecraft(params.spacecraftKey);
-  // Salvagers can mine too, but they are built for debris and stay home for salvage orders.
+  // Only miners re-target on their own; salvagers wait for an order at new debris.
   if (
     spacecraft?.role !== 'miner' ||
     spacecraft.miningRate <= 0 ||
@@ -147,7 +150,7 @@ export async function assignIdleMiners(
   if (!station || station.destroyedAt) return null;
   const candidates = (
     await listVisibleMiningTargets(tx, station.userId, modifiers.visibleResources)
-  ).filter((target) => canMineAsteroid(params.spacecraftKey, target.size));
+  ).filter((target) => canMineAsteroid(params.spacecraftKey, target.size, target.kind));
   const deliveryPerHour = firstTripDeliveryPerHour({
     speed: spacecraft.speed * modifiers.speed,
     miningRate: spacecraft.miningRate * modifiers.miningRate,

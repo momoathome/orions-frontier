@@ -320,7 +320,7 @@ export function selectBestAsteroid(
   if (!spacecraft) return null;
 
   const candidates = state.visibleAsteroids
-    .filter((a) => a.remainingAmount > 0 && canMineAsteroid(spacecraftKey, a.size))
+    .filter((a) => a.remainingAmount > 0 && canMineAsteroid(spacecraftKey, a.size, a.kind))
     .map((a) => {
       const storageFit = asteroidStorageFit(station, a);
       const distance = calcDistance(station, a);

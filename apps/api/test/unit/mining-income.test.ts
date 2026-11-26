@@ -38,6 +38,7 @@ const asteroid: AsteroidDetail = {
   updatedAt: '',
   scanned: true,
   size: 'small',
+  kind: 'asteroid',
   operationsVisible: true,
   inTransit: {},
   veins: [
