@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields } from '../../src/lib/db/schema/debris-fields.js';
+import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftBuildOrders } from '../../src/lib/db/schema/spacecraft-build-orders.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
@@ -191,7 +191,12 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
   assert.equal(reports.filter((r) => r.stationDestroyed).length, 1);
   assert.equal(reports.filter((r) => r.winner === null).length, 1);
   assert.equal(
-    (await db.select().from(debrisFields).where(eq(debrisFields.sectorId, sectorId))).length,
+    (
+      await db
+        .select()
+        .from(asteroids)
+        .where(and(eq(asteroids.sectorId, sectorId), eq(asteroids.kind, 'debris')))
+    ).length,
     1
   );
 
@@ -225,36 +230,19 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
   assert.equal(refugeMoles?.lockedAmount, 0);
 });
 
-test('a moving world mission re-homes to the nearest surviving station', async () => {
+test('a moving world mission keeps flying when its origin is destroyed', async () => {
   const db = getDb();
-  const refuge = await createTestStation({
-    userId: defenderUserId,
-    sectorId,
-    name: 'Refuge',
-    x: 500,
-  });
   await db
     .update(stations)
     .set({ integrity: 20, integrityUpdatedAt: new Date() })
     .where(eq(stations.id, defenderStationId));
-  const [mole] = await db
-    .update(stationSpacecrafts)
-    .set({ amount: 3, lockedAmount: 1 })
-    .where(
-      and(
-        eq(stationSpacecrafts.stationId, defenderStationId),
-        eq(stationSpacecrafts.spacecraftKey, 'mole')
-      )
-    )
-    .returning();
   const now = new Date();
   const [mission] = await db
     .insert(worldMissions)
     .values({
       userId: defenderUserId,
       originStationId: defenderStationId,
-      stationSpacecraftId: mole!.id,
-      spacecraftKey: 'mole',
+      spacecraftKey: 'voyager',
       missionType: 'expedition',
       targetSectorX: 900,
       targetSectorY: 900,
@@ -271,15 +259,9 @@ test('a moving world mission re-homes to the nearest surviving station', async (
   });
   await settleTripArrival(await outboundTrip(wave.id));
 
-  const [moved] = await db.select().from(worldMissions).where(eq(worldMissions.id, mission!.id));
-  assert.equal(moved?.status, 'traveling');
-  assert.equal(moved.originStationId, refuge.id);
-  const [home] = await db
-    .select()
-    .from(stationSpacecrafts)
-    .where(eq(stationSpacecrafts.id, moved.stationSpacecraftId));
-  assert.equal(home?.stationId, refuge.id);
-  assert.equal(home.lockedAmount, 1);
+  const [flying] = await db.select().from(worldMissions).where(eq(worldMissions.id, mission!.id));
+  assert.equal(flying?.status, 'traveling');
+  assert.deepEqual([flying.arrivesAt, flying.targetSectorX], [mission!.arrivesAt, 900]);
 });
 
 test('a colony due before the attack that destroys the last station is founded in one tick', async () => {
@@ -288,17 +270,11 @@ test('a colony due before the attack that destroys the last station is founded i
     .update(stations)
     .set({ integrity: 20, integrityUpdatedAt: new Date() })
     .where(eq(stations.id, defenderStationId));
-  const [mole] = await db
-    .update(stationSpacecrafts)
-    .set({ amount: 1, lockedAmount: 1 })
-    .where(
-      and(
-        eq(stationSpacecrafts.stationId, defenderStationId),
-        eq(stationSpacecrafts.spacecraftKey, 'mole')
-      )
-    )
-    .returning();
   const [sector] = await db.select().from(sectors).where(eq(sectors.id, sectorId));
+  const [slot] = await db
+    .insert(spawnSlots)
+    .values({ sectorId, slotIndex: 9, x: 3_000, y: 0 })
+    .returning();
   const wave = await startAttack({
     userId: attackerUserId,
     stationId: attackerStationId,
@@ -311,13 +287,13 @@ test('a colony due before the attack that destroys the last station is founded i
     .values({
       userId: defenderUserId,
       originStationId: defenderStationId,
-      stationSpacecraftId: mole!.id,
-      spacecraftKey: 'mole',
+      spacecraftKey: 'settler',
       missionType: 'colonization',
       targetSectorX: sector!.sectorX,
       targetSectorY: sector!.sectorY,
-      targetX: 3_000,
-      targetY: 0,
+      targetX: slot!.x,
+      targetY: slot!.y,
+      targetSlotId: slot!.id,
       colonyName: 'Lifeboat',
       departedAt: new Date(outbound.arrivesAt.getTime() - 60_000),
       arrivesAt: new Date(outbound.arrivesAt.getTime() - 1_000),

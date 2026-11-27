@@ -1,7 +1,7 @@
 import type { BuildingKey } from './building.js';
 import type { DefenseUpgradeKey } from './defense.js';
 import type { ResourceMap } from './resource.js';
-import type { SpacecraftRole } from './station-spacecraft.js';
+import type { MovementRole, SpacecraftRole } from './station-spacecraft.js';
 
 export type StationVisualTier = 0 | 1 | 2 | 3;
 
@@ -66,11 +66,9 @@ export type WorldTripPurpose =
   | 'combat_return'
   | 'expedition'
   | 'colonization'
-  | 'salvage'
-  | 'salvage_return'
   | 'relocate';
 
-export type TripEndpointType = 'station' | 'asteroid' | 'debris';
+export type TripEndpointType = 'station' | 'asteroid';
 
 /** Row of GET /me/trips: a traveling trip of one of the player's own stations. */
 export interface UserTrip {
@@ -110,7 +108,7 @@ export interface OwnWorldTrip {
   spacecraft: {
     name: string;
     image: string | null;
-    role: SpacecraftRole;
+    role: MovementRole;
   };
 }
 
@@ -125,7 +123,30 @@ export interface RadarContact {
   /** World units per second. */
   velocityY: number;
   /** Null outside scanner coverage: an anonymous contact, civil or military. */
-  signature: SpacecraftRole | null;
+  signature: MovementRole | null;
 }
 
 export type VisibleWorldMovement = OwnWorldTrip | RadarContact;
+
+/** A station slot on the map; reservations show no mission or owner. */
+export interface SlotView {
+  id: string;
+  sectorX: number;
+  sectorY: number;
+  x: number;
+  y: number;
+  state: 'free' | 'reserved' | 'occupied';
+  /** Public station data on an occupied slot. */
+  station: { name: string; ownerType: 'player' | 'bot' } | null;
+}
+
+/** GET /api/world/spawn-slots: what everyone sees, without scanner details. */
+export interface SlotMapResponse {
+  sectorSize: { width: number; height: number };
+  sectors: { sectorX: number; sectorY: number }[];
+  slots: SlotView[];
+  /** Positions only, as outside scanner coverage. */
+  asteroids: { x: number; y: number }[];
+  /** The free slot nearest the world center. */
+  preselectedSlotId: string | null;
+}

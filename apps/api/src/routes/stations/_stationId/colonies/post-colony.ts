@@ -3,11 +3,10 @@ import { authenticate } from '../../../../middleware/auth.js';
 import { startColonization } from '../../../../services/missions/index.js';
 import { defineRoute, stationParams } from '../../../../lib/route.js';
 
-// Far beyond any world; larger values would overflow the integer sector columns.
-const sectorCoord = z.number().int().min(-1_000_000).max(1_000_000);
+// The service checks keys, minimum and hold; this only bounds the shape.
 const BodySchema = z.object({
-  sectorX: sectorCoord,
-  sectorY: sectorCoord,
+  slotId: z.uuid(),
+  cargo: z.record(z.string(), z.number().int().min(0).max(1_000_000)),
   name: z.string().trim().min(1).max(128),
 });
 

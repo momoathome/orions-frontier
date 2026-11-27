@@ -79,15 +79,17 @@ export class RouteLayer {
    * Redraws all routes with the given phase offset.
    * phase increases each frame → dashes animate toward destination.
    */
-  redraw(phase: number): void {
+  redraw(phase: number, zoom: number): void {
     this.graphics.clear();
     if (this.routes.length === 0) return;
+    // Zoomed out, keep line and dashes their on-screen size instead of shrinking to nothing.
+    const scale = Math.max(1, 1 / zoom);
 
     for (const route of this.routes) {
       const alpha = route.alpha ?? 0.3;
-      const width = route.width ?? 1;
-      const dashLen = route.dashLen ?? 14;
-      const gapLen = route.gapLen ?? 9;
+      const width = (route.width ?? 1) * scale;
+      const dashLen = (route.dashLen ?? 14) * scale;
+      const gapLen = (route.gapLen ?? 9) * scale;
 
       this.graphics.setStrokeStyle({ color: route.color, alpha, width });
       drawDashedLine(
@@ -98,7 +100,7 @@ export class RouteLayer {
         route.toY,
         dashLen,
         gapLen,
-        phase
+        phase * scale
       );
       this.graphics.stroke();
     }

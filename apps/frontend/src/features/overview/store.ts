@@ -176,8 +176,6 @@ const MISSION_TITLES: Partial<Record<WorldTripPurpose, string>> = {
   combat_return: 'Attack fleet returning',
   expedition: 'Expedition',
   colonization: 'Colony ship en route',
-  salvage: 'Salvage fleet en route',
-  salvage_return: 'Salvage fleet returning',
   relocate: 'Fleet relocating',
 };
 

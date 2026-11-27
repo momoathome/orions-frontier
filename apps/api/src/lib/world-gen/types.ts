@@ -1,8 +1,6 @@
 import type { AsteroidSize, ResourceKey, VeinType } from '@orions-frontier/shared';
 
 export type { AsteroidSize, VeinType };
-export type SectorRole = 'settlement' | 'frontier';
-export type SpawnSlotType = 'player' | 'bot';
 
 export interface GeneratedVein {
   veinType: VeinType;
@@ -21,7 +19,6 @@ export interface GeneratedAsteroid {
 
 export interface GeneratedSpawnSlot {
   slotIndex: number;
-  slotType: SpawnSlotType;
   x: number;
   y: number;
 }
@@ -29,8 +26,8 @@ export interface GeneratedSpawnSlot {
 export interface GeneratedSector {
   sectorX: number;
   sectorY: number;
-  role: SectorRole;
   seed: string;
+  fieldCount: 3 | 4 | 5;
   asteroids: GeneratedAsteroid[];
   spawnSlots: GeneratedSpawnSlot[];
 }

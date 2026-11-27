@@ -15,6 +15,7 @@ import {
   coarseIntegrity,
   currentIntegrity,
   isAttackProtected,
+  missionCraft,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
 import {
@@ -206,14 +207,11 @@ function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovemen
 }
 
 function projectMission(mission: MissionRow, viewer: MovementViewer): VisibleWorldMovement | null {
-  const spacecraft = requireSpacecraft(mission.spacecraftKey);
-  const targetX = mission.targetX ?? mission.targetSectorX * WORLD_CONFIG.SECTOR.WIDTH;
-  const targetY = mission.targetY ?? mission.targetSectorY * WORLD_CONFIG.SECTOR.HEIGHT;
-  const returning = mission.status === 'returning';
-  const fromX = returning ? targetX : mission.fromX;
-  const fromY = returning ? targetY : mission.fromY;
-  const toX = returning ? mission.fromX : targetX;
-  const toY = returning ? mission.fromY : targetY;
+  const spacecraft = missionCraft(mission.spacecraftKey);
+  const fromX = mission.fromX;
+  const fromY = mission.fromY;
+  const toX = mission.targetX ?? mission.targetSectorX * WORLD_CONFIG.SECTOR.WIDTH;
+  const toY = mission.targetY ?? mission.targetSectorY * WORLD_CONFIG.SECTOR.HEIGHT;
   const path = {
     fromX,
     fromY,

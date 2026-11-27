@@ -188,7 +188,6 @@ function normalizeCompletion(
       });
       break;
     case 'loot_delivered':
-    case 'salvage_completed':
       Object.assign(details, {
         missionAlias: aliases.entity('mission', event.missionId),
         requested: event.requested,

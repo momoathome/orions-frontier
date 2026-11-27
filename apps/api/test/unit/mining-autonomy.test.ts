@@ -9,9 +9,33 @@ import {
 
 const station = { x: 0, y: 0 };
 const targets = [
-  { id: 'b-far-rich', x: 900, y: 0, remainingByResource: { carbon: 900 }, remainingAmount: 900 },
-  { id: 'a-near-carbon', x: 100, y: 0, remainingByResource: { carbon: 50 }, remainingAmount: 50 },
-  { id: 'c-titanium', x: 50, y: 0, remainingByResource: { titanium: 10 }, remainingAmount: 10 },
+  {
+    id: 'b-far-rich',
+    x: 900,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource: { carbon: 900 },
+    remainingAmount: 900,
+  },
+  {
+    id: 'a-near-carbon',
+    x: 100,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource: { carbon: 50 },
+    remainingAmount: 50,
+  },
+  {
+    id: 'c-titanium',
+    x: 50,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource: { titanium: 10 },
+    remainingAmount: 10,
+  },
 ];
 
 test('rerouting keeps the resource and picks the nearest asteroid that still has it', () => {
@@ -37,11 +61,21 @@ test('the real score prefers a full far asteroid over an almost empty near one',
     minerCount: 3,
   });
   const rocks = [
-    { id: 'near-empty', x: 100, y: 0, remainingByResource: { carbon: 5 }, remainingAmount: 5 },
+    {
+      id: 'near-empty',
+      x: 100,
+      y: 0,
+      size: 'small' as const,
+      kind: 'asteroid' as const,
+      remainingByResource: { carbon: 5 },
+      remainingAmount: 5,
+    },
     {
       id: 'far-full',
       x: 2_000,
       y: 0,
+      size: 'small' as const,
+      kind: 'asteroid' as const,
       remainingByResource: { carbon: 9_000 },
       remainingAmount: 9_000,
     },

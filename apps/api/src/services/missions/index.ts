@@ -2,8 +2,8 @@ export {
   completeDueWorldMissions,
   getFrontierTargets,
   getKnownSectors,
+  getSectorMap,
   getUserWorldMissions,
-  hasColonyPosition,
   startColonization,
   startExpedition,
 } from './world-mission.js';
@@ -12,7 +12,6 @@ export {
 export {
   countArrivedExpeditionsByUser,
   findNextWorldMissionDueAt,
-  listMovingWorldMissionsBySpacecraftForUpdate,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,
   updateWorldMission,

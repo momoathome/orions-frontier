@@ -84,7 +84,7 @@ const steps = [
     image: '/assets/spacecrafts/collector.webp',
     alt: 'A Collector salvage ship',
     crop: 'object-center',
-    text: 'A fallen station leaves a debris field. Send Collectors to haul the wreckage home for the next build.',
+    text: 'Battles leave wrecks behind. Send Collectors to mine the wreckage and haul it home for the next build.',
     fact: 'Anyone in scanner range can claim it',
   },
 ];

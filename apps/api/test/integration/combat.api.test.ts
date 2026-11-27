@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields, salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
+import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
@@ -65,7 +65,7 @@ after(async () => {
   await closeDb();
 });
 
-test('combat endpoints validate, start and expose attack and salvage missions', async () => {
+test('combat endpoints start an attack whose debris salvagers mine out', async () => {
   const invalid = await app.inject({
     method: 'POST',
     url: `/api/stations/${attackerStationId}/attacks`,
@@ -101,41 +101,43 @@ test('combat endpoints validate, start and expose attack and salvage missions', 
 
   const [field] = await getDb()
     .select()
-    .from(debrisFields)
-    .where(eq(debrisFields.sectorId, sectorId));
-  const debris = await app.inject({ method: 'GET', url: `/api/debris/${field!.id}`, headers });
+    .from(asteroids)
+    .where(and(eq(asteroids.sectorId, sectorId), eq(asteroids.kind, 'debris')));
+  const debris = await app.inject({ method: 'GET', url: `/api/asteroids/${field!.id}`, headers });
   assert.equal(debris.statusCode, 200);
+  assert.equal(debris.json().kind, 'debris');
   // Only the three Moles fell; the Merlins won without a loss.
-  assert.deepEqual(debris.json().resources, {
-    carbon: 72,
-    titanium: 54,
-    hydrogenium: 45,
-  });
+  assert.deepEqual(
+    Object.fromEntries(
+      debris
+        .json()
+        .veins.map((vein: { resourceKey: string; remainingAmount: number }) => [
+          vein.resourceKey,
+          vein.remainingAmount,
+        ])
+    ),
+    { carbon: 72, titanium: 54, hydrogenium: 45 }
+  );
 
   await getDb().insert(stationSpacecrafts).values({
     stationId: attackerStationId,
     spacecraftKey: 'collector',
     amount: 1,
   });
-  const oversizedSalvage = await app.inject({
-    method: 'POST',
-    url: `/api/debris/${field!.id}/salvage`,
-    headers,
-    payload: { stationId: attackerStationId, spacecraftKey: 'collector', amount: 3_000_000_000 },
-  });
-  assert.equal(oversizedSalvage.statusCode, 400);
-  assert.equal(oversizedSalvage.json().error.code, 'VALIDATION_ERROR');
-
   const salvage = await app.inject({
     method: 'POST',
-    url: `/api/debris/${field!.id}/salvage`,
+    url: `/api/asteroids/${field!.id}/assignments`,
     headers,
-    payload: { stationId: attackerStationId, spacecraftKey: 'collector', amount: 1 },
+    payload: { stationId: attackerStationId, spacecraftKey: 'collector', assignedAmount: 1 },
   });
   assert.equal(salvage.statusCode, 201);
-  await settleSalvage(salvage.json().id);
+  await settleSalvage(salvage.json().assignmentId);
 
-  const depleted = await app.inject({ method: 'GET', url: `/api/debris/${field!.id}`, headers });
+  const depleted = await app.inject({
+    method: 'GET',
+    url: `/api/asteroids/${field!.id}`,
+    headers,
+  });
   assert.equal(depleted.statusCode, 404);
 });
 
@@ -152,17 +154,23 @@ async function settleCombat(missionId: string): Promise<void> {
   await settleTrip(returning!.returnTripId!);
 }
 
-async function settleSalvage(missionId: string): Promise<void> {
-  const [mission] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, missionId));
-  await settleTrip(mission!.outboundTripId);
-  const [returning] = await getDb()
-    .select()
-    .from(salvageMissions)
-    .where(eq(salvageMissions.id, missionId));
-  await settleTrip(returning!.returnTripId!);
+/** Settles the salvager's mining legs until the debris is gone. */
+async function settleSalvage(assignmentId: string): Promise<void> {
+  for (let leg = 0; leg < 20; leg += 1) {
+    const [trip] = await getDb()
+      .select()
+      .from(spacecraftTrips)
+      .where(
+        and(
+          eq(spacecraftTrips.assignmentId, assignmentId),
+          inArray(spacecraftTrips.purpose, ['mine', 'mining_return']),
+          eq(spacecraftTrips.status, 'traveling')
+        )
+      );
+    if (!trip) return;
+    await settleTrip(trip.id);
+  }
+  assert.fail('the salvager never emptied the debris');
 }
 
 async function settleTrip(tripId: string): Promise<void> {

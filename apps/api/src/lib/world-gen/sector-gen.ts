@@ -4,12 +4,7 @@ import { buildAsteroid, buildStarterAsteroid, pickWeighted } from './asteroid-ge
 import type { SizeWeights } from './asteroid-gen.js';
 import { SeededRng } from './rng.js';
 import { sampleBelt, sampleCloud } from './shapes.js';
-import type {
-  GeneratedAsteroid,
-  GeneratedSector,
-  GeneratedSpawnSlot,
-  SectorRole,
-} from './types.js';
+import type { GeneratedAsteroid, GeneratedSector, GeneratedSpawnSlot } from './types.js';
 
 interface Point {
   x: number;
@@ -67,48 +62,72 @@ const sectorBounds = (sectorX: number, sectorY: number) => {
   };
 };
 
-/** Seeded tries per slot to clear `obstacles`; a slot that finds no clear spot is left out. */
-const SPAWN_SLOT_ATTEMPTS = 32;
+interface FieldPlan {
+  center: Point;
+  /** Distance from the center that the field's asteroids reach at most. */
+  extent: number;
+  shape: { kind: 'cloud'; radius: number } | { kind: 'belt'; length: number; width: number };
+}
 
+const SPAWN_SLOT_ATTEMPTS = 64;
+/** Candidate points per field, so asteroids that hit a slot or a neighbor are replaced. */
+const FIELD_CANDIDATES = WORLD_CONFIG.DISTRIBUTION.ASTEROIDS_PER_FIELD * 4;
+
+/**
+ * Slots go first, next to a field, so field and background asteroids keep clear of every starter
+ * pocket. A slot that finds no spot near a field falls back to any clear spot in the sector.
+ */
 export function generateSpawnSlots(
   sectorX: number,
   sectorY: number,
   sectorSeed: string,
-  role: SectorRole,
-  obstacles: readonly Point[] = []
+  fields: readonly FieldPlan[]
 ): GeneratedSpawnSlot[] {
-  if (role === 'frontier') return [];
-
-  const { STATION_CAPACITY, BOTS_PER_SETTLEMENT, SAFE_SPAWN_RADIUS, WIDTH, HEIGHT } =
-    WORLD_CONFIG.SECTOR;
+  const { SLOTS, SAFE_SPAWN_RADIUS } = WORLD_CONFIG.SECTOR;
   const bounds = sectorBounds(sectorX, sectorY);
-  const columns = Math.ceil(Math.sqrt(STATION_CAPACITY));
-  const rows = Math.ceil(STATION_CAPACITY / columns);
-  const cellWidth = WIDTH / columns;
-  const cellHeight = HEIGHT / rows;
-  const playerSlots = STATION_CAPACITY - BOTS_PER_SETTLEMENT;
+  const rng = new SeededRng(`${sectorSeed}:slots`);
+  const count = rng.nextInt(SLOTS.MIN, SLOTS.MAX);
+  const slots: GeneratedSpawnSlot[] = [];
+  const fits = (point: Point) =>
+    point.x >= bounds.minX + SAFE_SPAWN_RADIUS &&
+    point.x <= bounds.maxX - SAFE_SPAWN_RADIUS &&
+    point.y >= bounds.minY + SAFE_SPAWN_RADIUS &&
+    point.y <= bounds.maxY - SAFE_SPAWN_RADIUS &&
+    slots.every(
+      (slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= (SAFE_SPAWN_RADIUS * 2) ** 2
+    ) &&
+    // Corner fields stay whole: no starter zone reaches into them.
+    [bounds.minX, bounds.maxX].every((cornerX) =>
+      [bounds.minY, bounds.maxY].every(
+        (cornerY) =>
+          Math.hypot(point.x - cornerX, point.y - cornerY) >=
+          WORLD_CONFIG.CORNER_FIELD.RADIUS + SAFE_SPAWN_RADIUS
+      )
+    );
 
-  return Array.from({ length: STATION_CAPACITY }, (_, slotIndex) => slotIndex).flatMap(
-    (slotIndex): GeneratedSpawnSlot[] => {
-      const rng = new SeededRng(`${sectorSeed}:spawn:${slotIndex}`);
-      const column = slotIndex % columns;
-      const row = Math.floor(slotIndex / columns);
-      const cellLeft = bounds.minX + column * cellWidth;
-      const cellTop = bounds.minY + row * cellHeight;
-      const marginX = Math.max(cellWidth * 0.15, SAFE_SPAWN_RADIUS);
-      const marginY = Math.max(cellHeight * 0.15, SAFE_SPAWN_RADIUS);
-      for (let attempt = 0; attempt < SPAWN_SLOT_ATTEMPTS; attempt += 1) {
-        const point = {
-          x: Math.round(rng.nextFloat(cellLeft + marginX, cellLeft + cellWidth - marginX)),
-          y: Math.round(rng.nextFloat(cellTop + marginY, cellTop + cellHeight - marginY)),
-        };
-        if (isOutsideSpawnZones(point, obstacles)) {
-          return [{ slotIndex, slotType: slotIndex < playerSlots ? 'player' : 'bot', ...point }];
-        }
-      }
-      return [];
+  for (let index = 0; index < count; index += 1) {
+    let placed: Point | undefined;
+    for (let attempt = 0; attempt < SPAWN_SLOT_ATTEMPTS * 2 && !placed; attempt += 1) {
+      const field = fields[(index + attempt) % fields.length];
+      const point =
+        field && attempt < SPAWN_SLOT_ATTEMPTS
+          ? (() => {
+              const angle = rng.next() * Math.PI * 2;
+              const distance = field.extent + rng.nextFloat(100, 400);
+              return {
+                x: Math.round(field.center.x + Math.cos(angle) * distance),
+                y: Math.round(field.center.y + Math.sin(angle) * distance),
+              };
+            })()
+          : {
+              x: Math.round(rng.nextFloat(bounds.minX, bounds.maxX)),
+              y: Math.round(rng.nextFloat(bounds.minY, bounds.maxY)),
+            };
+      if (fits(point)) placed = point;
     }
-  );
+    if (placed) slots.push({ slotIndex: slots.length, ...placed });
+  }
+  return slots;
 }
 
 function isInsideSector(point: Point, bounds: ReturnType<typeof sectorBounds>): boolean {
@@ -137,16 +156,17 @@ function addAsteroid(
   slots: GeneratedSpawnSlot[],
   grid: SpatialGrid,
   result: GeneratedAsteroid[]
-): void {
+): boolean {
   if (
     !isInsideSector(point, bounds) ||
     !isOutsideSpawnZones(point, slots) ||
     !grid.isClear(point)
   ) {
-    return;
+    return false;
   }
   grid.add(point);
   result.push(buildAsteroid(point.x, point.y, primaryResource, pool, rng, sizeWeights));
+  return true;
 }
 
 export function generateStarterPocket(
@@ -177,72 +197,134 @@ export function generateStarterPocket(
   return result;
 }
 
-export const rareResourceForSector = (sectorX: number, sectorY: number): ResourceKey =>
-  Math.abs(sectorX + sectorY) % 2 === 0 ? 'kyber_crystal' : 'astatine';
+/**
+ * Corner (cornerX, cornerY) is the top-left corner of sector (cornerX, cornerY). The checkerboard
+ * gives every sector two Kyber and two Astatine corners.
+ */
+export const rareResourceForCorner = (cornerX: number, cornerY: number): ResourceKey =>
+  Math.abs(cornerX + cornerY) % 2 === 0 ? 'kyber_crystal' : 'astatine';
+
+/**
+ * The whole rare cloud at a corner, from the corner's own seed, so all four sectors cut their share
+ * from the same field no matter which of them is generated first.
+ */
+export function generateCornerField(
+  cornerX: number,
+  cornerY: number,
+  worldSeed: string
+): GeneratedAsteroid[] {
+  const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
+  const { RADIUS, ASTEROIDS } = WORLD_CONFIG.CORNER_FIELD;
+  const rareResource = rareResourceForCorner(cornerX, cornerY);
+  const pool = [...WORLD_CONFIG.FIELD_BASE_RESOURCES, { resource: rareResource, weight: 40 }];
+  const rng = new SeededRng(`${worldSeed}:corner:${cornerX}:${cornerY}`);
+  const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
+  const result: GeneratedAsteroid[] = [];
+  const center = { x: (cornerX - 0.5) * WIDTH, y: (cornerY - 0.5) * HEIGHT };
+  // Each quarter of the circle lies in one sector; quarters differ by at most one rock, and a
+  // random quarter starts the round so the extra rocks do not always land in the same sector.
+  const count = rng.nextInt(ASTEROIDS.MIN, ASTEROIDS.MAX);
+  const firstQuarter = rng.nextInt(0, 3);
+  for (let quarter = 0; quarter < 4; quarter += 1) {
+    const share = Math.floor(count / 4) + Number((quarter - firstQuarter + 4) % 4 < count % 4);
+    let placed = 0;
+    for (let attempt = 0; attempt < 32 && placed < share; attempt += 1) {
+      const angle = (quarter + rng.next()) * (Math.PI / 2);
+      const distance = RADIUS * Math.sqrt(rng.nextFloat(0.05, 1));
+      const point = {
+        x: center.x + Math.cos(angle) * distance,
+        y: center.y + Math.sin(angle) * distance,
+      };
+      if (!grid.isClear(point)) continue;
+      grid.add(point);
+      result.push(
+        buildAsteroid(
+          point.x,
+          point.y,
+          rareResource,
+          pool,
+          rng,
+          WORLD_CONFIG.RARE_FIELD_SIZE_WEIGHTS
+        )
+      );
+      placed += 1;
+    }
+  }
+  return result;
+}
 
 export function generateSector(
   sectorX: number,
   sectorY: number,
-  worldSeed: string,
-  role: SectorRole
+  worldSeed: string
 ): GeneratedSector {
   const seed = `${worldSeed}:${sectorX}:${sectorY}`;
+  const { ASTEROIDS_PER_FIELD, BACKGROUND_BY_FIELD_COUNT } = WORLD_CONFIG.DISTRIBUTION;
+  const layoutRng = new SeededRng(`${seed}:layout`);
+  const fieldCount = layoutRng.pick([3, 4, 5] as const);
+
   const rng = new SeededRng(seed);
   const bounds = sectorBounds(sectorX, sectorY);
-  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, role);
-  const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
-  const asteroids: GeneratedAsteroid[] = [];
-  const distribution = WORLD_CONFIG.DISTRIBUTION[role];
-  const rareResource = rareResourceForSector(sectorX, sectorY);
-  const fieldPool = [...WORLD_CONFIG.FIELD_BASE_RESOURCES, { resource: rareResource, weight: 40 }];
-
-  for (let field = 0; field < distribution.fieldCount; field += 1) {
+  const fields: FieldPlan[] = Array.from({ length: fieldCount }, (_, field) => {
     const center = {
       x: rng.nextFloat(bounds.minX + 1_250, bounds.maxX - 1_250),
       y: rng.nextFloat(bounds.minY + 1_250, bounds.maxY - 1_250),
     };
-    const points =
-      field % 2 === 0
-        ? sampleCloud(
-            center.x,
-            center.y,
-            rng.nextFloat(600, 1_100),
-            distribution.asteroidsPerField,
-            rng
-          )
-        : sampleBelt(
-            center.x,
-            center.y,
-            rng.nextFloat(1_250, 2_250),
-            rng.nextFloat(250, 500),
-            distribution.asteroidsPerField,
-            rng
-          );
-    const primaryResource =
-      field === distribution.fieldCount - 1
-        ? rareResource
-        : pickWeighted(WORLD_CONFIG.FIELD_BASE_RESOURCES, rng);
-    const sizeWeights =
-      primaryResource === rareResource
-        ? WORLD_CONFIG.RARE_FIELD_SIZE_WEIGHTS
-        : WORLD_CONFIG.FIELD_SIZE_WEIGHTS;
-    for (const point of points) {
-      addAsteroid(
-        point,
-        primaryResource,
-        fieldPool,
-        sizeWeights,
-        rng,
-        bounds,
-        spawnSlots,
-        grid,
-        asteroids
-      );
+    if (field % 2 === 0) {
+      const radius = rng.nextFloat(600, 1_100);
+      return { center, extent: radius, shape: { kind: 'cloud', radius } };
+    }
+    const length = rng.nextFloat(1_250, 2_250);
+    const width = rng.nextFloat(250, 500);
+    return { center, extent: length / 2, shape: { kind: 'belt', length, width } };
+  });
+  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields);
+  const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
+  const asteroids: GeneratedAsteroid[] = [];
+
+  // Corner quarters go first so fields and background keep clear of them.
+  for (const [cornerX, cornerY] of [
+    [sectorX, sectorY],
+    [sectorX + 1, sectorY],
+    [sectorX, sectorY + 1],
+    [sectorX + 1, sectorY + 1],
+  ] as const) {
+    for (const rock of generateCornerField(cornerX, cornerY, worldSeed)) {
+      if (!isInsideSector(rock, bounds) || !isOutsideSpawnZones(rock, spawnSlots)) continue;
+      grid.add(rock);
+      asteroids.push(rock);
     }
   }
 
+  fields.forEach(({ center, shape }) => {
+    const points =
+      shape.kind === 'cloud'
+        ? sampleCloud(center.x, center.y, shape.radius, FIELD_CANDIDATES, rng)
+        : sampleBelt(center.x, center.y, shape.length, shape.width, FIELD_CANDIDATES, rng);
+    const primaryResource = pickWeighted(WORLD_CONFIG.FIELD_BASE_RESOURCES, rng);
+    let placed = 0;
+    for (const point of points) {
+      if (placed === ASTEROIDS_PER_FIELD) break;
+      if (
+        addAsteroid(
+          point,
+          primaryResource,
+          WORLD_CONFIG.FIELD_BASE_RESOURCES,
+          WORLD_CONFIG.FIELD_SIZE_WEIGHTS,
+          rng,
+          bounds,
+          spawnSlots,
+          grid,
+          asteroids
+        )
+      ) {
+        placed += 1;
+      }
+    }
+  });
+
   const backgroundRng = new SeededRng(`${seed}:background`);
-  for (let index = 0; index < distribution.backgroundCount; index += 1) {
+  for (let index = 0; index < BACKGROUND_BY_FIELD_COUNT[fieldCount]; index += 1) {
     for (let attempt = 0; attempt < 32; attempt += 1) {
       const point = {
         x: backgroundRng.nextFloat(bounds.minX, bounds.maxX),
@@ -264,5 +346,5 @@ export function generateSector(
     }
   }
 
-  return { sectorX, sectorY, role, seed, asteroids, spawnSlots };
+  return { sectorX, sectorY, seed, fieldCount, asteroids, spawnSlots };
 }

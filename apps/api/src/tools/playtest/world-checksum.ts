@@ -22,7 +22,6 @@ export async function calculatePlaytestWorldChecksum(): Promise<PlaytestWorldSum
         id: sectors.id,
         sectorX: sectors.sectorX,
         sectorY: sectors.sectorY,
-        role: sectors.role,
         seed: sectors.seed,
         createdAt: sectors.createdAt,
       })
@@ -80,7 +79,6 @@ export async function calculatePlaytestWorldChecksum(): Promise<PlaytestWorldSum
         sectorX: sectors.sectorX,
         sectorY: sectors.sectorY,
         slotIndex: spawnSlots.slotIndex,
-        slotType: spawnSlots.slotType,
         x: spawnSlots.x,
         y: spawnSlots.y,
         createdAt: spawnSlots.createdAt,

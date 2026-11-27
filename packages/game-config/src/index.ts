@@ -1,16 +1,20 @@
 export {
-  COLONIZATION_COST,
   ATTACK_PROTECTION_DURATION_MS,
-  calculateColonizationCost,
+  MIN_COLONY_CARGO,
+  STARTING_RESOURCES,
   isAttackProtected,
   resources,
 } from './resources.js';
 export { currentIntegrity, integrityWaveDamage, coarseIntegrity } from './integrity.js';
 export {
   calculateCrewUsage,
+  canMineAsteroid,
+  MASSIVE_ASTEROID_MINERS,
   getSpacecraft,
+  missionCraft,
   requireSpacecraft,
   spacecrafts,
+  VOYAGER_DRONE,
 } from './spacecrafts.js';
 export type { SpacecraftSeedDefinition } from './spacecrafts.js';
 export {
@@ -59,3 +63,4 @@ export {
 export type { ResearchModifiers } from './research-effects.js';
 export { calculateInfluence, investedUpgradeCosts } from './influence.js';
 export type { InfluenceInput } from './influence.js';
+export { colonyCargoProblem, defaultColonyCargo, SETTLER_KEY } from './colony.js';

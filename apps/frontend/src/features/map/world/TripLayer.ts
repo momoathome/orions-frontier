@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import {
   getMiningTripPhase,
   isKeyOf,
-  type SpacecraftRole,
+  type MovementRole,
   type WorldTripPurpose,
 } from '@orions-frontier/shared';
 import { ASTEROID_DEFAULT_RADIUS } from './constants.js';
@@ -38,7 +38,7 @@ export interface ActiveRadarContact {
   observedAt: number;
   velocityX: number;
   velocityY: number;
-  signature: SpacecraftRole | null;
+  signature: MovementRole | null;
 }
 
 export type ActiveMovement = ActiveTrip | ActiveRadarContact;
@@ -60,8 +60,6 @@ const PURPOSE_COLOR: Record<Exclude<ActiveTrip['purpose'], 'mine' | 'mining_retu
   combat_return: 0xff7777,
   expedition: 0xaa88ff,
   colonization: 0xffcc66,
-  salvage: 0xbb88ff,
-  salvage_return: 0xddbbff,
   relocate: 0x88ccaa,
 };
 
@@ -326,6 +324,13 @@ export class TripLayer {
         this.drawFormation(x, y, color, trip.groupSize);
         continue;
       }
+
+      // Settlers, drones and fleets show the rest of their path and the target they head for.
+      const line = Math.max(1, 1 / this.zoom);
+      this.graphics.moveTo(x, y).lineTo(toX, toY);
+      this.graphics.stroke({ color, alpha: 0.3, width: line });
+      this.graphics.circle(toX, toY, 6 * line);
+      this.graphics.stroke({ color, alpha: 0.5, width: line });
 
       const radius = Math.max(4 + Math.min(trip.groupSize - 1, 4), SHIP_RADIUS * this.scale);
       this.graphics.circle(x, y, radius + 3 * this.scale);

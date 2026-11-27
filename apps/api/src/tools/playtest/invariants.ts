@@ -106,9 +106,7 @@ export class PlaytestInvariantAuditor {
       }
 
       if (
-        (event.type === 'mining_delivery_completed' ||
-          event.type === 'combat_resolved' ||
-          event.type === 'salvage_completed') &&
+        (event.type === 'mining_delivery_completed' || event.type === 'combat_resolved') &&
         !event.targetVisibilityVerified
       ) {
         findings.push(

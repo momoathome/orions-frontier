@@ -91,7 +91,8 @@ assert.equal(smoke.status, 'success');
 assert.equal(smoke.virtualEnd, '2030-01-01T06:00:00.000Z');
 assert.equal(smoke.operations.ticks, 6 * 60 + 1);
 assert.equal(smoke.operations.snapshots, 13);
-assert.equal(smoke.operations.maximumControlledPopulation, 4);
+// Two players, each bringing 1–2 bots from its seed: 1 + 2 for this seed.
+assert.equal(smoke.operations.maximumControlledPopulation, 5);
 assert.ok(smoke.collector.botDecisions > 2);
 assert.equal(
   smoke.population.filter((member) => member.populationKind === 'synthetic_player').length,
@@ -99,7 +100,7 @@ assert.equal(
 );
 assert.equal(
   smoke.population.filter((member) => member.populationKind === 'resident_bot').length,
-  2
+  3
 );
 assert.ok(resourceTotal(smoke.metrics.run.economy.deliveredResources) > 0);
 assert.ok(

@@ -10,6 +10,11 @@ import {
   type AsteroidVein,
   type MiningCycleEstimate,
 } from '@orions-frontier/shared';
+import {
+  MASSIVE_ASTEROID_MINERS,
+  canMineAsteroid,
+  requireSpacecraft,
+} from '@orions-frontier/game-config';
 import AssignMinersForm from './AssignMinersForm.vue';
 import RecallMinersForm from './RecallMinersForm.vue';
 import {
@@ -88,9 +93,20 @@ onUnmounted(() => {
 const stationStore = useStationStore();
 const research = useResearchStore();
 const now = computed(() => live.now);
-const idleMiners = computed(() =>
-  stationId ? stationStore.stationFleet(stationId).idleMiners : 0
-);
+/** Idle ships of the station that may work this target (miners or salvagers, by kind and size). */
+const idleCrew = computed(() => {
+  const target = asteroid.value;
+  const ships = (stationId && stationStore.state.details[stationId]?.fleet?.spacecrafts) || [];
+  return target
+    ? ships.reduce(
+        (idle, s) =>
+          canMineAsteroid(s.definition.key, target.size, target.kind)
+            ? idle + s.amount - s.lockedAmount
+            : idle,
+        0
+      )
+    : 0;
+});
 
 // Assigning and recalling open as modals over the panel.
 const action = ref<'assign' | 'recall' | null>(null);
@@ -244,6 +260,10 @@ const nextEvent = computed(() => {
   return events.sort((left, right) => left.deadline - right.deadline)[0] ?? null;
 });
 
+const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(key).name).join(
+  ', '
+);
+
 const SIZE_LABELS: Record<string, string> = {
   small: 'Small',
   medium: 'Medium',
@@ -260,6 +280,10 @@ const VEIN_TYPE_LABELS: Record<string, string> = {
 const primaryVein = computed<AsteroidVein | undefined>(() =>
   asteroid.value?.veins.find((v) => v.veinType === 'primary')
 );
+/** Debris is worked by salvagers, everything else by miners. */
+const isDebris = computed(() => asteroid.value?.kind === 'debris');
+const crew = computed(() => (isDebris.value ? 'salvagers' : 'miners'));
+
 const headerTitle = computed(() => {
   if (primaryVein.value) return resourceName(primaryVein.value.resourceKey);
   return asteroid.value?.scanned === false ? 'Unscanned' : 'Asteroid';
@@ -280,9 +304,8 @@ const PHASES = [
 <template>
   <PanelShell label="Asteroid details" @close="emit('close')">
     <template #eyebrow>
-      Asteroid<template v-if="asteroid">
-        ({{ SIZE_LABELS[asteroid.size] ?? asteroid.size }})
-      </template>
+      {{ isDebris ? 'Debris' : 'Asteroid'
+      }}<template v-if="asteroid"> ({{ SIZE_LABELS[asteroid.size] ?? asteroid.size }}) </template>
     </template>
     <template #title>
       <span
@@ -299,6 +322,9 @@ const PHASES = [
     </div>
 
     <div v-else-if="asteroid" class="flex flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
+      <p v-if="asteroid.size === 'massive'" class="text-[13px] text-ui-amber">
+        Massive asteroid: only large miners ({{ largeMinerNames }}) can mine it.
+      </p>
       <!-- Reserve -->
       <section class="flex flex-col gap-2">
         <h3 class="ui-label">Reserve</h3>
@@ -401,7 +427,7 @@ const PHASES = [
         </div>
 
         <section class="flex flex-col gap-2">
-          <h3 class="ui-label">Assigned miners ({{ activeMinerCount }})</h3>
+          <h3 class="ui-label">Assigned {{ crew }} ({{ activeMinerCount }})</h3>
           <article v-for="group in operationGroups" :key="group.key" class="ui-card">
             <div class="flex items-baseline justify-between gap-2">
               <span class="font-semibold text-ui-bright">
@@ -478,19 +504,20 @@ const PHASES = [
         v-else
         class="flex flex-col gap-1 rounded-lg border border-dashed border-ui-line-strong p-3.5"
       >
-        <span class="font-semibold text-ui-bright">No miners here yet</span>
+        <span class="font-semibold text-ui-bright">No {{ crew }} here yet</span>
         <span class="text-[13px] text-ui-soft">
-          Assign miners to see flight times, deliveries and depletion for this asteroid.
+          Assign {{ crew }} to see flight times, deliveries and depletion for this
+          {{ isDebris ? 'debris' : 'asteroid' }}.
         </span>
       </section>
 
       <section
-        v-if="idleMiners > 0 && asteroid.scanned && totalRemaining > 0"
+        v-if="idleCrew > 0 && asteroid.scanned && totalRemaining > 0"
         class="flex flex-col gap-1 rounded-lg border border-dashed border-[#2b8a99] p-3.5"
       >
         <span class="font-semibold text-ui-cyan">More output possible</span>
         <span class="text-[13px] text-ui-soft">
-          {{ idleMiners }} {{ idleMiners === 1 ? 'miner is' : 'miners are' }} idle at
+          {{ idleCrew }} {{ idleCrew === 1 ? `${crew.slice(0, -1)} is` : `${crew} are` }} idle at
           {{ stationId ? stationStore.stationName(stationId) : 'your station' }}.
         </span>
       </section>
@@ -508,7 +535,7 @@ const PHASES = [
         :disabled="!stationId"
         @click="toggleAction('assign')"
       >
-        {{ ownGroups.length > 0 ? 'Assign more miners' : 'Assign miners' }}
+        {{ ownGroups.length > 0 ? `Assign more ${crew}` : `Assign ${crew}` }}
       </button>
       <button
         v-if="ownGroups.length > 0"
@@ -522,12 +549,14 @@ const PHASES = [
 
     <UiModal
       v-if="action === 'assign' && stationId"
-      :title="`Assign miners to ${headerTitle}`"
+      :title="`Assign ${crew} to ${headerTitle}`"
       eyebrow="Mining"
       @close="action = null"
     >
       <AssignMinersForm
         :asteroid-id="asteroidId"
+        :asteroid-size="asteroid?.size ?? 'small'"
+        :asteroid-kind="asteroid?.kind ?? 'asteroid'"
         :station-id="stationId"
         @cancel="action = null"
         @done="onActionDone"
@@ -535,7 +564,7 @@ const PHASES = [
     </UiModal>
     <UiModal
       v-if="action === 'recall'"
-      :title="`Recall miners from ${headerTitle}`"
+      :title="`Recall ${crew} from ${headerTitle}`"
       eyebrow="Mining"
       @close="action = null"
     >

@@ -49,7 +49,6 @@ export * from './mining-income.js';
 export * from './world.js';
 export * from './world-mission.js';
 export * from './combat.js';
-export * from './debris.js';
 export * from './research.js';
 export * from './type-guards.js';
 export * from './realtime.js';

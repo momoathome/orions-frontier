@@ -25,7 +25,6 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   combat_resolved: { label: 'Attack', dot: 'bg-rose-400' },
   combat_defended: { label: 'Defense', dot: 'bg-rose-500' },
   loot_delivered: { label: 'Loot', dot: 'bg-orange-400' },
-  salvage_completed: { label: 'Salvage', dot: 'bg-teal-400' },
 };
 
 const FILTERS = {
@@ -37,7 +36,7 @@ const FILTERS = {
   },
   fleet: {
     label: 'Fleet',
-    types: ['spacecraft_completed', 'miners_assigned', 'salvage_completed'],
+    types: ['spacecraft_completed', 'miners_assigned'],
   },
   research: { label: 'Research', types: ['research_completed'] },
   missions: { label: 'Missions', types: ['world_mission_completed', 'colony_established'] },

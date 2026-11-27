@@ -31,7 +31,7 @@ import { findUserForUpdate, updateUser } from '../auth/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { lootFromStock, resolveBattle } from './battle.js';
 import { forecastAttack, forecastFromScouting } from './forecast.js';
-import { createDebrisFromLosses } from './salvage.js';
+import { createDebrisFromLosses } from './debris.js';
 import { destroyStation } from './destruction.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { isPointVisible } from '../map/index.js';

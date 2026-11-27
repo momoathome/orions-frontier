@@ -47,7 +47,6 @@ before(async () => {
     id: sectorId,
     sectorX: 411,
     sectorY: 411,
-    role: 'frontier',
     seed: suffix,
   });
 
@@ -181,6 +180,20 @@ test('rejects a mining assignment for a station owned by another user', async ()
     }),
     /Station not found/
   );
+});
+
+test('rejects a small miner on a massive asteroid', async () => {
+  const db = getDb();
+  await resetMiningState();
+  await db.update(asteroids).set({ size: 'massive' }).where(eq(asteroids.id, asteroidId));
+  try {
+    await assert.rejects(
+      createAsteroidAssignment({ userId, asteroidId, stationId, spacecraftKey, assignedAmount: 1 }),
+      /massive ones need a large miner/
+    );
+  } finally {
+    await db.update(asteroids).set({ size: 'small' }).where(eq(asteroids.id, asteroidId));
+  }
 });
 
 test('hides mining groups from players without their own presence at the asteroid', async () => {

@@ -1,7 +1,13 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import type { getDb, Tx } from '../../../lib/db/index.js';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
+import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
+import { worldMissions } from '../../../lib/db/schema/world-missions.js';
+
+/** A colony ship flying to the slot holds it. */
+const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -10,28 +16,43 @@ export async function insertSpawnSlots(db: InsertDb, rows: (typeof spawnSlots.$i
   await db.insert(spawnSlots).values(rows);
 }
 
-/** Locks the oldest free slot of that type in a settlement sector, with the sector seed. */
-export async function findFreeSpawnSlotForUpdate(tx: Tx, slotType: string, sectorId?: string) {
-  const conditions = [
-    isNull(spawnSlots.stationId),
-    eq(spawnSlots.slotType, slotType),
-    eq(sectors.role, 'settlement'),
-  ];
-  if (sectorId) conditions.push(eq(sectors.id, sectorId));
-  const [row] = await tx
-    .select({ slot: spawnSlots, sectorSeed: sectors.seed })
+/** Free slots (no station, no colony on its way), nearest the world center first, so the first one is the preselection. */
+export function listFreeSpawnSlots(
+  db: QueryDb,
+  filter: { slotId?: string; sectorId?: string } = {}
+) {
+  const conditions = [isNull(spawnSlots.stationId), sql`not ${reserved}`];
+  if (filter.slotId) conditions.push(eq(spawnSlots.id, filter.slotId));
+  if (filter.sectorId) conditions.push(eq(spawnSlots.sectorId, filter.sectorId));
+  return db
+    .select({
+      slot: spawnSlots,
+      sectorSeed: sectors.seed,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+    })
     .from(spawnSlots)
     .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))
     .where(and(...conditions))
     .orderBy(
-      asc(sectors.createdAt),
-      asc(sectors.sectorY),
-      asc(sectors.sectorX),
-      asc(spawnSlots.slotIndex)
-    )
-    .limit(1)
-    .for('update');
+      sql`${spawnSlots.x}::double precision * ${spawnSlots.x} + ${spawnSlots.y}::double precision * ${spawnSlots.y}`,
+      asc(spawnSlots.id)
+    );
+}
+
+/** Locks one free slot: the given one, else the preselection (of the sector, if given). */
+export async function findFreeSpawnSlotForUpdate(
+  tx: Tx,
+  filter: { slotId?: string; sectorId?: string } = {}
+) {
+  const [row] = await listFreeSpawnSlots(tx, filter).limit(1).for('update');
   return row;
+}
+
+/** The slot row, whatever its state. */
+export async function findSpawnSlot(db: QueryDb, id: string) {
+  const [slot] = await db.select().from(spawnSlots).where(eq(spawnSlots.id, id));
+  return slot;
 }
 
 export async function assignSpawnSlot(tx: Tx, slotId: string, stationId: string) {
@@ -41,4 +62,24 @@ export async function assignSpawnSlot(tx: Tx, slotId: string, stationId: string)
 /** Frees the station's slots for new stations. */
 export async function releaseSpawnSlots(tx: Tx, stationId: string) {
   await tx.update(spawnSlots).set({ stationId: null }).where(eq(spawnSlots.stationId, stationId));
+}
+
+/** Every slot with its sector and the public data of the station on it. */
+export function listSlotsWithStations(db: QueryDb) {
+  return db
+    .select({
+      id: spawnSlots.id,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+      x: spawnSlots.x,
+      y: spawnSlots.y,
+      stationName: stations.name,
+      ownerRole: users.role,
+      reserved,
+    })
+    .from(spawnSlots)
+    .innerJoin(sectors, eq(spawnSlots.sectorId, sectors.id))
+    .leftJoin(stations, eq(spawnSlots.stationId, stations.id))
+    .leftJoin(users, eq(stations.userId, users.id))
+    .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex));
 }

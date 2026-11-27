@@ -56,6 +56,8 @@ Zielwerte, an denen sich das Balancing misst (für die Startphase, per Playtest 
 - Die zweite Station ist für einen gelegentlichen Spieler nach 1–2 Tagen erreichbar.
 - Ein kleiner Asteroid trägt einen Start-Miner mindestens eine Nacht, ein großer eine Woche oder
   länger.
+- Ein Salvager füllt seinen Laderaum wie ein Miner seiner Stufe in höchstens 15 Minuten: Collector
+  250 bei 1.500/h (10 min), Reclaimer 800 bei 4.000/h (12 min).
 
 Stand: Eine Mole bringt 100 pro Rundlauf von etwa 13–18 Minuten im Startbereich (cargo 100,
 miningRate 600/h, 10 Minuten Abbau). Kern Stufe 3 kostet 338 Carbon und 225 Titanium, eine Lieferung
@@ -103,6 +105,60 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
   sehen und verteidigen, Aufträge umplanen, Gegner mit vollem Lager angreifen.
 - Dafür müssen eingehende Angriffe rechtzeitig sichtbar sein.
 
+### Wracks und Planeten
+
+- **Sterne** sind reine Optik, ein Stern pro Sektor aus dem Seed, vorerst ohne Wirkung.
+- **Wracks und alte Strukturen** entstehen bei der Sektorgenerierung und verhalten sich wie
+  Asteroiden: Wer sie im Scannerkreis hat, kann sie vollständig abbauen. Mehrere Spieler dürfen
+  gleichzeitig bergen. Salvager sind die Rolle für Wracks und Kampftrümmer: Bergung funktioniert
+  wie Mining (Zuweisung, Abbau mit Abbaurate, Schleife bis leer), nur ohne automatisches
+  Weiterfliegen zum nächsten Ziel. Miner bauen keine Wracks und Trümmer ab, Salvager keine
+  Asteroiden. Alle Werte sind Startwerte, per Playtest zu prüfen.
+  - **Frachterwrack** (zerbrochener Rumpf, treibende Container): 0–4 pro Sektor, auch in der
+    Startwelt. Größen wie bei Asteroiden: klein ~1.000–3.000, mittel ~3.000–8.000, groß
+    ~8.000–20.000. Drei Inhaltsklassen:
+
+    | Klasse    | Inhalt                                                  | Anteil |
+    | --------- | ------------------------------------------------------- | ------ |
+    | normal    | Carbon, Titanium, Hydrogenium                           | 70 %   |
+    | rare      | Kyber und/oder Astatin, dafür fehlt eine Grundressource | 25 %   |
+    | very rare | nur Kyber und Astatin                                   | 5 %    |
+
+    Vorschlag: In der Startwelt nur normal, damit sie ihren Grundsatz ohne seltenen Schwerpunkt
+    behält.
+
+  - **Stationsruine** (Ringsegmente, tote Solarflügel): in etwa 9 % der Sektoren außerhalb der
+    Startwelt, ~20.000, davon etwa 70 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
+    herum abgebaut: Im Radius von etwa 1.200 Einheiten entstehen keine Asteroiden.
+  - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 1 % der
+    Sektoren außerhalb der Startwelt, ~80.000, davon etwa 70 % Kyber oder Astatin. Sie steht für
+    sich: Der Sektor hat deutlich weniger Asteroiden, Vorschlag 1–2 Felder statt 3–5 und halber
+    Hintergrund.
+  - Ruine und Megastruktur schließen sich aus; Frachter kommen in jedem Sektor dazu.
+  - Playtest: Über mehrere Seeds zählen, wie viele Ruinen und Megastrukturen entstehen und wie weit
+    sie von der Startwelt entfernt liegen. 1 % für Megastrukturen ist eher zu wenig.
+  - Optik wie bei Asteroiden: `webp`-Sprite mit Glow, beim Herauszoomen ein Feld-Leuchten. Etwa
+    sechs neue Bilder.
+    - Frachter: 3–4 Varianten (Rumpf in zwei Teilen, Containerblock, Triebwerk), kantig und
+      metallgrau, dreht sich langsam. Glow nach Klasse: normal kaum, rare in der Farbe der
+      seltenen Ressource, very rare beide Farben im Wechsel.
+    - Ruine: unterbrochener Ring in Stationsgröße mit abgeknickten Solarflügeln, dunkel. Am Rand
+      des leeren Radius ein schwacher Staubschleier, ein rotes Warnlicht blinkt.
+    - Megastruktur: riesiger zerbrochener Ring mit schwach pulsierendem Leuchten innen, auch
+      herausgezoomt sichtbar.
+    - Offen: Ob ein entdeckter Sektor mit Megastruktur öffentlich schwach leuchtet. Dann wäre ihre
+      Existenz öffentliche Sektormetadaten, nicht ihre Position; Entscheidung nach dem Playtest.
+
+  Zum Vergleich: Ein kleiner bis mittlerer seltener Asteroid hält 2.700–21.000. Technisch ist ein
+  Wrack ein Asteroid mit eigener Form (`asteroids.kind`), wie Kampftrümmer auch.
+
+- **Planeten** sind eine nie leere Quelle für eine Grundressource, geben aber weniger als
+  Asteroiden. Jeder Sektor hat zufällig 1–3 Planeten, auch in der Startwelt:
+  - Ringplanet: reine Optik, ein vorhandenes Gürtelfeld wird als Ring um ihn gezeichnet;
+  - Eisplanet: Hydrogenium;
+  - Felsplanet: Carbon;
+  - Lavaplanet: Titanium.
+
 ## Backlog
 
 Die einzige Liste für offene Arbeit und Ideen. Abgeschlossenes steht in der Git-Historie, nicht
@@ -110,28 +166,36 @@ hier.
 
 ### Jetzt
 
-1. **Vernichtung und Mehrstationen-Pfad umsetzen** nach der
-   [Spec](./station-destruction.md): gemischte Angriffsflotten, Bomber, Integrität, eingehende
-   Angriffe, Vernichtung, Neustart und steigende Kolonisationskosten.
-2. **Befunde der Baseline vom 2026-10-29 angehen** (`npm run playtest:baseline`, 72 h):
-   - Die dritte Station kommt zu schnell nach der zweiten; der Kostenfaktor 1,5 bremst kaum.
-   - Bots geben das Kolonieziel nach 2–5 Stunden Sparen auf, obwohl die Kosten fast einen Tag
-     Einkommen brauchen. Vor Warehouse Stufe 3 ist es gar kein Kandidat.
-   - Warlords lassen die meisten Gelegenheiten wegen zu kleiner Flotte oder Reserve aus.
-   - Einzelne Bots wechseln 7–8 Mal pro Stunde das Ziel (`goal_churn`); Bots bauen deutlich mehr
-     Merlins als Miner.
+1. **Rückmeldung und UX** nach [UI-Grundsätze](./ui-principles.md): Toasts für abgeschlossene
+   Ereignisse (R9), Ranking mit eigenem Rang und Nachbarn ±3, Karte markiert die Zielstation eines
+   eingehenden Angriffs.
+2. **Kolonie und Expedition überarbeiten** nach der [Spec](./sector-expansion.md): ein Sektortyp
+   mit Stationsplätzen, Startplatzwahl für Neuspieler, Voyager-Drohne und Kolonieschiff.
+3. **Neuer Playtest** (`npm run playtest:baseline`, 72 h), danach die Bot-Befunde angehen. Offen
+   aus der Baseline vom 2026-10-31:
+   - Bots geben das Kolonieziel beim Sparen auf; der Bonus fürs aktive Ziel verfällt nach 30
+     Minuten ohne Fortschritt (`COMMITMENT_FADE_MS`), Sparen dauert fast einen Tag.
+   - Warlords scheitern meist an `insufficient_fleet_or_reserve`.
+   - Einzelne Bots wechseln 7–27 Mal pro Stunde das Ziel (`goal_churn`); ein Bot hing 7,5 h am
+     selben Forschungsziel (`long_blocked_goal`).
+   - Bots bauen keine Bomber, sie nehmen nur vorhandene mit.
 
 ### Danach
 
-3. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
-4. **UI-Überarbeitung** nach [UI-Grundsätze](./ui-principles.md): Lesbarkeit, Lagebild, Panels.
+4. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
+5. **Erster Deploy** nach `deploy/README.md`.
+6. **API mit OpenAPI-Doku** für den Bewerbungsprozess: Routen als OpenAPI-Spec beschreiben und
+   lesbar ausliefern.
+7. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
+   [Umsetzungsplan](./world-features-plan.md), in dieser Reihenfolge: Sterne und
+   Planeten (nur Optik), dann Wracks, dann Eis-, Fels- und Lavaplaneten als Dauerquelle, sobald
+   der Playtest zeigt, dass Sektoren leerlaufen.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
 - Logistik zwischen eigenen Stationen (DSP-Gefühl), sobald mehrere Stationen Alltag sind.
 - Hydrogenium-Verbrauch für Aufträge oder Entfernung.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
-- Eigenes Expeditionsschiff oder Drohne statt vorhandener Schiffe.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
 - Handel, Betriebskosten, Diplomatie, Asteroiden-Nachschub.
 - Radar: Tarnung, Allianz-Radar, Radarlog (siehe `docs/scanner-visibility.md`).

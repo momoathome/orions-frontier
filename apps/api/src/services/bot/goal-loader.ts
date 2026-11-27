@@ -14,7 +14,7 @@ import {
   listMovingWorldMissionsByStations,
 } from '../missions/index.js';
 import { buildingKeys, defenseUpgradeKeys, isOneOf } from '@orions-frontier/shared';
-import type { ResearchKey, ResearchLevels, ResourceMap } from '@orions-frontier/shared';
+import type { ResearchKey, ResearchLevels } from '@orions-frontier/shared';
 import {
   calculateStorageCapacity,
   isResearchKey,
@@ -29,12 +29,7 @@ import {
   listAsteroidVeinsInChunks,
 } from '../map/index.js';
 import { getVisibleChunkStations } from '../world/index.js';
-import {
-  getUserCombatReports,
-  listUnresolvedCombatMissionsByUser,
-  listDebrisFieldsInChunks,
-  listUnresolvedSalvageMissionsByUser,
-} from '../combat/index.js';
+import { getUserCombatReports, listUnresolvedCombatMissionsByUser } from '../combat/index.js';
 import type { GoalBotState, StationSnapshot } from './goal-state.js';
 
 type Rows<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
@@ -50,7 +45,6 @@ interface StationRows {
   trips: Rows<typeof listTravelingTripsByStations>;
   missions: Rows<typeof listMovingWorldMissionsByStations>;
   combatMissions: Rows<typeof listUnresolvedCombatMissionsByUser>;
-  salvageMissions: Rows<typeof listUnresolvedSalvageMissionsByUser>;
 }
 
 export async function loadGoalBotState(
@@ -94,7 +88,6 @@ async function loadOwnStations(db: QueryDb, userId: string, rows: readonly Stati
     allTrips,
     allMissions,
     allCombatMissions,
-    allSalvageMissions,
   ] = await Promise.all([
     listStationResourcesByStations(db, stationIds),
     listStationBuildingsByStations(db, stationIds),
@@ -105,7 +98,6 @@ async function loadOwnStations(db: QueryDb, userId: string, rows: readonly Stati
     listTravelingTripsByStations(db, stationIds),
     listMovingWorldMissionsByStations(db, stationIds),
     listUnresolvedCombatMissionsByUser(db, userId),
-    listUnresolvedSalvageMissionsByUser(db, userId),
   ]);
 
   const groupBy = <T>(items: readonly T[], stationIdOf: (item: T) => string) => {
@@ -126,7 +118,6 @@ async function loadOwnStations(db: QueryDb, userId: string, rows: readonly Stati
   const tripsOf = groupBy(allTrips, (row) => row.stationId);
   const missionsOf = groupBy(allMissions, (mission) => mission.originStationId);
   const combatMissionsOf = groupBy(allCombatMissions, (mission) => mission.attackerStationId);
-  const salvageMissionsOf = groupBy(allSalvageMissions, (mission) => mission.stationId);
 
   const levels: ResearchLevels = {};
   const active: ResearchKey[] = [];
@@ -148,7 +139,6 @@ async function loadOwnStations(db: QueryDb, userId: string, rows: readonly Stati
         trips: tripsOf(station.id),
         missions: missionsOf(station.id),
         combatMissions: combatMissionsOf(station.id),
-        salvageMissions: salvageMissionsOf(station.id),
       },
       levels
     )
@@ -227,12 +217,6 @@ function toStationSnapshot(
       status: mission.status,
       createdAt: mission.createdAt,
     })),
-    salvageMissions: rows.salvageMissions.map((mission) => ({
-      id: mission.id,
-      debrisFieldId: mission.debrisFieldId,
-      status: mission.status,
-      createdAt: mission.createdAt,
-    })),
   };
 }
 
@@ -255,7 +239,7 @@ async function loadVisibleWorld(
     { minChunkX: Infinity, maxChunkX: -Infinity, minChunkY: Infinity, maxChunkY: -Infinity }
   );
   const conflictDiagnostics = { now, protectedOwnerIds: new Set<string>() };
-  const [asteroidRows, debrisRows, viewStations, combatReports] = await Promise.all([
+  const [asteroidRows, viewStations, combatReports] = await Promise.all([
     coverageBounds.length > 0
       ? listAsteroidVeinsInChunks(
           db,
@@ -263,7 +247,6 @@ async function loadVisibleWorld(
           researchModifiers(researchLevels).visibleResources
         )
       : Promise.resolve([]),
-    coverageBounds.length > 0 ? listDebrisFieldsInChunks(db, coverageBounds) : Promise.resolve([]),
     coverageBounds.length > 0
       ? getVisibleChunkStations(allBounds, userId, coverages, undefined, false, conflictDiagnostics)
       : Promise.resolve([]),
@@ -275,16 +258,15 @@ async function loadVisibleWorld(
   // Bots act only on scanned stations; the map projection also lists unscanned ones.
   const visibleStations = viewStations.filter((station) => station.scanned);
 
-  const visibleAsteroidsMap = new Map<
-    string,
-    { id: string; x: number; y: number; remainingByResource: ResourceMap; remainingAmount: number }
-  >();
+  const visibleAsteroidsMap = new Map<string, GoalBotState['visibleAsteroids'][number]>();
   for (const row of asteroidRows) {
     if (!isPointVisible(coverages, row)) continue;
     const candidate = visibleAsteroidsMap.get(row.id) ?? {
       id: row.id,
       x: row.x,
       y: row.y,
+      size: row.size,
+      kind: row.kind,
       remainingByResource: {},
       remainingAmount: 0,
     };
@@ -295,17 +277,14 @@ async function loadVisibleWorld(
     visibleAsteroidsMap.set(row.id, candidate);
   }
 
-  const visibleDebris = debrisRows
-    .filter((row) => isPointVisible(coverages, row))
-    .map((row) => ({
-      id: row.id,
-      x: row.x,
-      y: row.y,
-      resources: row.resources,
-    }));
+  const visible = [...visibleAsteroidsMap.values()];
+  // Salvagers work the debris, miners the asteroids; the goals keep them apart.
+  const visibleDebris = visible
+    .filter((target) => target.kind === 'debris')
+    .map(({ id, x, y, remainingByResource }) => ({ id, x, y, resources: remainingByResource }));
 
   return {
-    visibleAsteroids: [...visibleAsteroidsMap.values()],
+    visibleAsteroids: visible.filter((target) => target.kind === 'asteroid'),
     visibleStations,
     visibleDebris,
     combatReports,

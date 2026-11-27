@@ -1,7 +1,8 @@
+import type { SlotView } from './world.js';
 import type { ResourceMap } from './resource.js';
 
 export type WorldMissionType = 'expedition' | 'colonization';
-export type WorldMissionStatus = 'traveling' | 'returning' | 'arrived' | 'cancelled';
+export type WorldMissionStatus = 'traveling' | 'arrived' | 'cancelled';
 
 export interface WorldMission {
   id: string;
@@ -12,6 +13,8 @@ export interface WorldMission {
   targetX: number | null;
   targetY: number | null;
   colonyName: string | null;
+  /** What a settler carries; null for an expedition. */
+  cargo: ResourceMap | null;
   spacecraftName: string;
   departedAt: string;
   arrivesAt: string;
@@ -32,11 +35,22 @@ export interface FrontierResponse {
   targets: FrontierTarget[];
   expeditions: { active: number; limit: number; canExplore: boolean };
   /** `stations` counts own stations plus colonization missions under way. */
-  colonization: { cost: ResourceMap; stations: number; limit: number };
+  colonization: { stations: number; limit: number };
+}
+
+/** A slot on the sector map with the settler's travel time from the viewing station. */
+export interface SectorSlot extends SlotView {
+  travelHours: number;
+}
+
+/** GET /world/sectors: sectors, their slots and the frontier ring, plus the mission limits. */
+export interface SectorMapResponse extends FrontierResponse {
+  sectorSize: { width: number; height: number };
+  sectors: { sectorX: number; sectorY: number }[];
+  slots: SectorSlot[];
 }
 
 export interface KnownSector extends FrontierTarget {
   id: string;
-  role: 'settlement' | 'frontier';
   hasOwnStation: boolean;
 }

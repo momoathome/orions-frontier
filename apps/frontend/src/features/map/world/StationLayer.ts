@@ -3,6 +3,10 @@ import type { VisibleStation } from '@orions-frontier/shared';
 import type { ChunkKey } from './ChunkStreamer.js';
 import { createStationVisual, stationVisualRadius, type StationVisual } from './StationVisual.js';
 
+/** Below this zoom only own and hovered stations keep their name. */
+const LABEL_MIN_ZOOM = 0.15;
+const LABEL_COLORS = { own: 0x67d8ef, bot: 0x8193ab, player: 0xb9c4d2 } as const;
+
 export class StationLayer {
   readonly container = new Container();
   private chunks = new Map<ChunkKey, Container>();
@@ -10,6 +14,11 @@ export class StationLayer {
   private visualsByChunk = new Map<ChunkKey, StationVisual[]>();
   private labelsByChunk = new Map<ChunkKey, Text[]>();
   private activeStationId: string | null = null;
+  private hoveredStationId: string | null = null;
+
+  setHoveredStationId(stationId: string | null): void {
+    this.hoveredStationId = stationId;
+  }
 
   setActiveStationId(stationId: string | null): void {
     this.activeStationId = stationId;
@@ -36,7 +45,11 @@ export class StationLayer {
         style: {
           fontFamily: 'monospace',
           fontSize: 10,
-          fill: station.isOwn ? 0x88ccff : station.ownerType === 'bot' ? 0x8fffd8 : 0xffe7a3,
+          fill: station.isOwn
+            ? LABEL_COLORS.own
+            : station.ownerType === 'bot'
+              ? LABEL_COLORS.bot
+              : LABEL_COLORS.player,
         },
       });
       label.anchor.set(0.5, 1);
@@ -93,8 +106,15 @@ export class StationLayer {
     }
     // Keep names readable when zoomed out so neighbours stay identifiable on the overview.
     const labelScale = zoom < 1 ? 1 / zoom : 1;
-    for (const labels of this.labelsByChunk.values()) {
-      for (const label of labels) label.scale.set(labelScale);
+    const allNames = zoom >= LABEL_MIN_ZOOM;
+    for (const [key, labels] of this.labelsByChunk) {
+      const stations = this.stationsByChunk.get(key) ?? [];
+      labels.forEach((label, index) => {
+        const station = stations[index];
+        label.visible =
+          allNames || station?.isOwn === true || station?.id === this.hoveredStationId;
+        label.scale.set(labelScale);
+      });
     }
   }
 }

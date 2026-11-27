@@ -2,7 +2,7 @@ import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   addAssignmentRecallRequest,
   getUserRevealedAsteroidIds,
-  isPointVisible,
+  isAsteroidScanned,
   findAsteroidForUpdate,
   findVisibleAsteroid,
   insertAsteroidAssignment,
@@ -18,7 +18,7 @@ import {
 } from '../station/index.js';
 import { AppError, ErrorCode, type AsteroidSize } from '@orions-frontier/shared';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
-import { getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
+import { canMineAsteroid, getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
 import {
   createRealtimeExecutionContext,
@@ -62,6 +62,24 @@ export const createAsteroidAssignment = async (
   if (!scraft) throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft definition not found');
   if (scraft.cargo <= 0 || scraft.miningRate <= 0 || scraft.speed <= 0) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft cannot perform mining trips');
+  }
+  if (
+    asteroid.kind !== 'asteroid' &&
+    !isAsteroidScanned(
+      await getUserScannerCoverages(userId, db),
+      await getUserRevealedAsteroidIds(userId),
+      asteroid
+    )
+  ) {
+    throw new AppError(ErrorCode.NOT_FOUND, 'Asteroid not found');
+  }
+  if (!canMineAsteroid(spacecraftKey, asteroid.size, asteroid.kind)) {
+    throw new AppError(
+      ErrorCode.VALIDATION_ERROR,
+      asteroid.kind === 'asteroid'
+        ? 'Only miners work asteroids; massive ones need a large miner'
+        : 'Only salvagers recover debris'
+    );
   }
 
   // Check station has enough available (unlocked) spacecraft of this type
@@ -210,9 +228,11 @@ export const getStationMiningAssignments = async (
 
   return rows.map((r) => {
     // Same rule as the asteroid detail.
-    const scanned =
-      revealedIds.has(r.asteroidId) ||
-      isPointVisible(coverages, { x: r.asteroidX, y: r.asteroidY });
+    const scanned = isAsteroidScanned(coverages, revealedIds, {
+      id: r.asteroidId,
+      x: r.asteroidX,
+      y: r.asteroidY,
+    });
     return {
       id: r.id,
       asteroidId: r.asteroidId,

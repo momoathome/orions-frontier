@@ -1,4 +1,6 @@
 import type {
+  AsteroidKind,
+  AsteroidSize,
   BuildingKey,
   DefenseUpgradeKey,
   ResearchKey,
@@ -56,12 +58,6 @@ export interface StationSnapshot {
     status: string;
     createdAt: Date;
   }[];
-  salvageMissions: {
-    id: string;
-    debrisFieldId: string | null;
-    status: string;
-    createdAt: Date;
-  }[];
 }
 
 /** Account-wide snapshot built from publicly visible data only. */
@@ -75,6 +71,8 @@ export interface GoalBotState {
     id: string;
     x: number;
     y: number;
+    size: AsteroidSize;
+    kind: AsteroidKind;
     remainingByResource: ResourceMap;
     remainingAmount: number;
   }[];

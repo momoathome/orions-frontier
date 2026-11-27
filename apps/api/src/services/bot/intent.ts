@@ -1,4 +1,4 @@
-import type { BuildingKey, DefenseUpgradeKey } from '@orions-frontier/shared';
+import type { BuildingKey, DefenseUpgradeKey, ResourceMap } from '@orions-frontier/shared';
 import { AppError } from '@orions-frontier/shared';
 import { createAsteroidAssignment } from '../mining/index.js';
 import {
@@ -8,7 +8,7 @@ import {
   startResearch,
 } from '../station/index.js';
 import { startColonization, startExpedition } from '../missions/index.js';
-import { startAttack, startSalvage } from '../combat/index.js';
+import { startAttack } from '../combat/index.js';
 import {
   resolveGameExecutionContext,
   type GameExecutionContext,
@@ -29,8 +29,8 @@ export type BotIntent =
   | {
       type: 'start_colonization';
       stationId: string;
-      sectorX: number;
-      sectorY: number;
+      slotId: string;
+      cargo: ResourceMap;
       name: string;
     }
   | { type: 'upgrade_defense'; stationId: string; upgradeKey: DefenseUpgradeKey }
@@ -39,13 +39,6 @@ export type BotIntent =
       stationId: string;
       targetStationId: string;
       fleet: Record<string, number>;
-    }
-  | {
-      type: 'start_salvage';
-      stationId: string;
-      debrisFieldId: string;
-      spacecraftKey: string;
-      amount: number;
     };
 
 export type BotIntentRejectionKind = 'waiting' | 'saving' | 'blocked';
@@ -131,8 +124,8 @@ export async function executeBotIntent(
           {
             userId,
             stationId: intent.stationId,
-            sectorX: intent.sectorX,
-            sectorY: intent.sectorY,
+            slotId: intent.slotId,
+            cargo: intent.cargo,
             name: intent.name,
           },
           context
@@ -149,18 +142,6 @@ export async function executeBotIntent(
           fleet: intent.fleet,
           context,
         });
-        break;
-      case 'start_salvage':
-        await startSalvage(
-          {
-            userId,
-            stationId: intent.stationId,
-            debrisFieldId: intent.debrisFieldId,
-            spacecraftKey: intent.spacecraftKey,
-            amount: intent.amount,
-          },
-          context
-        );
         break;
     }
   } catch (error) {

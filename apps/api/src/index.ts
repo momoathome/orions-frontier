@@ -3,7 +3,6 @@ import { logger } from './lib/logger.js';
 import { initDb } from './lib/db/index.js';
 import { runExclusiveWorldTick, startSimulationScheduler } from './services/simulation/index.js';
 import { seedAdminUser, seedAsteroidWorld } from './seed.js';
-import { seedBotsForOccupiedSectors } from './services/bot/index.js';
 import { assertKnownSpacecraftKeys } from './services/station/index.js';
 import { runMigrations } from './lib/db/migrate.js';
 import { parseEnv } from './lib/env.js';
@@ -37,9 +36,6 @@ export const start = async () => {
       await seedAdminUser(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
       logger.info('Admin user seeded');
     }
-
-    await seedBotsForOccupiedSectors();
-    logger.info('World bots seeded');
 
     const fastify = await buildApp();
 

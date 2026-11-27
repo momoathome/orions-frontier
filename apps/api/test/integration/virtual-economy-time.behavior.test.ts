@@ -52,7 +52,6 @@ before(async () => {
   await getDb().insert(spawnSlots).values({
     sectorId,
     slotIndex: 0,
-    slotType: 'player',
     x: 120,
     y: -80,
   });

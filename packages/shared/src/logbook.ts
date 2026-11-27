@@ -10,7 +10,6 @@ export const logbookEntryTypes = [
   'combat_resolved',
   'combat_defended',
   'loot_delivered',
-  'salvage_completed',
 ] as const;
 export type LogbookEntryType = (typeof logbookEntryTypes)[number];
 

@@ -4,7 +4,6 @@ import { entriesOf, type ResearchLevels, type ResourceMap } from '@orions-fronti
 import { getDb } from '../../src/lib/db/index.js';
 import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
-import { debrisFields, salvageMissions } from '../../src/lib/db/schema/debris-fields.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftBuildOrders } from '../../src/lib/db/schema/spacecraft-build-orders.js';
 import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
@@ -48,7 +47,6 @@ export async function createTestSector(
       id,
       sectorX: coordinate,
       sectorY: -coordinate,
-      role: 'settlement',
       seed: `test-${id}`,
       ...overrides,
     })
@@ -156,14 +154,6 @@ export async function deleteTestData({
     .where(or(inArray(stations.id, stationIds), inArray(stations.userId, userIds)));
   const allStationIds = stationRows.map((station) => station.id);
   await db
-    .delete(salvageMissions)
-    .where(
-      or(
-        inArray(salvageMissions.userId, userIds),
-        inArray(salvageMissions.stationId, allStationIds)
-      )
-    );
-  await db
     .delete(combatMissions)
     .where(
       or(
@@ -192,7 +182,6 @@ export async function deleteTestData({
     .update(spawnSlots)
     .set({ stationId: null })
     .where(inArray(spawnSlots.stationId, allStationIds));
-  await db.delete(debrisFields).where(inArray(debrisFields.sectorId, sectorIds));
   await db.delete(stations).where(inArray(stations.id, allStationIds));
   await db.delete(asteroids).where(inArray(asteroids.sectorId, sectorIds));
   await db.delete(spawnSlots).where(inArray(spawnSlots.sectorId, sectorIds));

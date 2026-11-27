@@ -18,14 +18,12 @@ export const tripPurposeEnum = pgEnum('trip_purpose', [
   'mining_return',
   'combat',
   'combat_return',
-  'salvage',
-  'salvage_return',
   'relocate',
 ]);
 
 export const tripStatusEnum = pgEnum('trip_status', ['traveling', 'arrived', 'cancelled']);
 
-export const tripEndpointTypeEnum = pgEnum('trip_endpoint_type', ['station', 'asteroid', 'debris']);
+export const tripEndpointTypeEnum = pgEnum('trip_endpoint_type', ['station', 'asteroid']);
 
 /** JSON shape stored in cargoManifest: { resourceKey: amount } */
 export type CargoManifest = ResourceMap;

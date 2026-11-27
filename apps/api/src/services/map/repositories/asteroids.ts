@@ -88,6 +88,7 @@ export function listAsteroidSummariesInChunks(
       chunkX: asteroids.chunkX,
       chunkY: asteroids.chunkY,
       size: asteroids.size,
+      kind: asteroids.kind,
       primaryResourceKey: visiblePrimaryResourceSql(resourceKeys),
       remainingFraction: sql<number>`(
         SELECT LEAST(1, COALESCE(SUM(v.remaining_amount)::float / NULLIF(SUM(v.initial_amount), 0), 1))
@@ -288,6 +289,10 @@ export async function deleteStationAssignments(tx: Tx, stationId: string) {
   await tx.delete(asteroidAssignments).where(eq(asteroidAssignments.stationId, stationId));
 }
 
+export function listAsteroidPositions(db: QueryDb) {
+  return db.select({ x: asteroids.x, y: asteroids.y }).from(asteroids);
+}
+
 export function listAsteroidPositionsInSector(db: QueryDb, sectorId: string) {
   return db
     .select({ x: asteroids.x, y: asteroids.y })
@@ -361,6 +366,8 @@ export function listAsteroidVeinsInChunks(
       id: asteroids.id,
       x: asteroids.x,
       y: asteroids.y,
+      size: asteroids.size,
+      kind: asteroids.kind,
       resourceKey: asteroidVeins.resourceKey,
       remainingAmount: asteroidVeins.remainingAmount,
     })

@@ -14,6 +14,7 @@ import {
   canAfford,
   effectiveCargo,
   hasInBuild,
+  pickAvailableMinerKey,
   stationModifiers,
   stepTowardSpacecraft,
   travelFactor,
@@ -37,6 +38,13 @@ export const BOT_RESOURCE_PREFERENCE_WEIGHTS: Record<ResourceKey, number> = {
   kyber_crystal: 2.0,
   astatine: 3.0,
 };
+
+const debrisAmount = (resources: ResourceMap) =>
+  entriesOf(resources).reduce((sum, [, amount]) => sum + amount, 0);
+
+/** The salvager a station would send: its best idle one, else the Collector it would build. */
+const salvagerKey = (station: StationSnapshot) =>
+  pickAvailableMinerKey(station, 'salvager') ?? COLLECTOR_KEY;
 
 /** Estimate the total resource value of a debris field using preference weights. */
 function debrisValue(resources: ResourceMap): number {
@@ -109,15 +117,18 @@ function salvageNetRate(
   station: StationSnapshot,
   debris: GoalBotState['visibleDebris'][number]
 ): number {
-  const collector = getSpacecraft(COLLECTOR_KEY);
-  if (!collector) return Number.NEGATIVE_INFINITY;
-  const cargo = effectiveCargo(station, collector.cargo);
+  const salvager = getSpacecraft(salvagerKey(station));
+  if (!salvager) return Number.NEGATIVE_INFINITY;
+  const cargo = effectiveCargo(station, salvager.cargo);
   const tripValue = usefulSalvageValue(station, debris.resources, cargo);
   if (tripValue <= 0) return Number.NEGATIVE_INFINITY;
   const distance = Math.hypot(debris.x - station.x, debris.y - station.y);
+  const salvageHours =
+    Math.min(cargo, debrisAmount(debris.resources)) /
+    (salvager.miningRate * stationModifiers(station).miningRate);
   const roundTripHours = Math.max(
     1 / 3_600,
-    2 * calcTravelHours(distance, collector.speed) * travelFactor(station)
+    2 * calcTravelHours(distance, salvager.speed) * travelFactor(station) + salvageHours
   );
   return tripValue / roundTripHours - bestMiningRate(state, station);
 }
@@ -147,9 +158,7 @@ export function pickBestSalvageStation(
 
 const salvagingStation = (state: GoalBotState, debrisId: string) =>
   state.ownStations.find((station) =>
-    station.salvageMissions.some(
-      (mission) => mission.debrisFieldId === debrisId && mission.status !== 'resolved'
-    )
+    station.miningAssignments.some((assignment) => assignment.asteroidId === debrisId)
   );
 
 /** The station already salvaging the debris, else the most profitable one. */
@@ -169,10 +178,9 @@ export function generateSalvageCandidates(
     const station = pickBestSalvageStation(state, debris.id);
     if (!station) continue;
 
-    const collector = station.fleets.find((f) => f.spacecraftKey === COLLECTOR_KEY);
-    const availableCollectors = collector ? collector.amount - collector.lockedAmount : 0;
     // A Collector in the shipyard counts as owned; the step waits for it.
-    const needsBuild = availableCollectors <= 0 && !hasInBuild(station, COLLECTOR_KEY);
+    const needsBuild =
+      !pickAvailableMinerKey(station, 'salvager') && !hasInBuild(station, COLLECTOR_KEY);
     // The server rejects the build, so the goal would only block and be picked again.
     if (needsBuild && requirementBlockers(COLLECTOR_RESEARCH, station.research, {}).length > 0) {
       continue;
@@ -189,7 +197,7 @@ export function generateSalvageCandidates(
         usefulSalvageValue(
           station,
           debris.resources,
-          effectiveCargo(station, getSpacecraft(COLLECTOR_KEY)?.cargo ?? 0)
+          effectiveCargo(station, getSpacecraft(salvagerKey(station))?.cargo ?? 0)
         ) / 10
       ),
       longTermValue: 20,
@@ -212,13 +220,13 @@ export async function stepSalvage(
 ): Promise<GoalResult> {
   const [, debrisId = ''] = targetRef.split(':');
 
-  const activeMission = station.salvageMissions.find(
-    (mission) => mission.debrisFieldId === debrisId && mission.status !== 'resolved'
+  const activeAssignment = station.miningAssignments.find(
+    (assignment) => assignment.asteroidId === debrisId
   );
-  if (activeMission) {
+  if (activeAssignment) {
     return {
       type: 'waiting',
-      reason: `Salvage at ${debrisId} is ${activeMission.status}`,
+      reason: `Salvage at ${debrisId} is ${activeAssignment.status}`,
     };
   }
 
@@ -233,10 +241,8 @@ export async function stepSalvage(
     };
   }
 
-  const collector = station.fleets.find((f) => f.spacecraftKey === COLLECTOR_KEY);
-  const availableCollectors = collector ? collector.amount - collector.lockedAmount : 0;
-
-  if (availableCollectors <= 0) {
+  const idleKey = pickAvailableMinerKey(station, 'salvager');
+  if (!idleKey) {
     // Check payback threshold: weighted value per trip ≥ 125% of build cost
     const weightedValue = usefulSalvageValue(
       station,
@@ -258,17 +264,20 @@ export async function stepSalvage(
     return stepTowardSpacecraft(_state, station, COLLECTOR_KEY, `salvage at debris ${debrisId}`);
   }
 
-  // Already have a collector — start salvage
-  const minerCount = 1;
+  // Idle salvagers mine the debris out like miners their asteroid; one hold each is enough.
+  const fleet = station.fleets.find((f) => f.spacecraftKey === idleKey);
+  const idle = fleet ? fleet.amount - fleet.lockedAmount : 0;
+  const cargo = effectiveCargo(station, getSpacecraft(idleKey)?.cargo ?? 1);
+  const minerCount = Math.max(1, Math.min(idle, Math.ceil(debrisAmount(debris.resources) / cargo)));
   return {
     type: 'success',
     intent: {
-      type: 'start_salvage',
+      type: 'assign_miner',
       stationId: station.id,
-      debrisFieldId: debrisId,
-      spacecraftKey: COLLECTOR_KEY,
+      asteroidId: debrisId,
+      spacecraftKey: idleKey,
       amount: minerCount,
     },
-    reason: `Starting salvage at debris ${debrisId} with ${minerCount}x ${COLLECTOR_KEY}`,
+    reason: `Starting salvage at debris ${debrisId} with ${minerCount}x ${idleKey}`,
   };
 }

@@ -3,6 +3,9 @@ import {
   type SpacecraftRole,
   type SpacecraftDefinitionCost,
   type Requirements,
+  type ResourceMap,
+  type AsteroidKind,
+  type AsteroidSize,
 } from '@orions-frontier/shared';
 
 export interface SpacecraftSeedDefinition {
@@ -272,7 +275,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     defense: 5,
     cargo: 250,
     speed: 80,
-    miningRate: 250,
+    miningRate: 1500,
     buildTime: 60,
     crew: 2,
     requirements: { research: { cargo_compression: 2 }, buildings: { shipyard: 2 } },
@@ -292,7 +295,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     defense: 9,
     cargo: 800,
     speed: 100,
-    miningRate: 1000,
+    miningRate: 4000,
     buildTime: 480,
     crew: 8,
     requirements: {
@@ -306,13 +309,66 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
       { resourceKey: 'kyber_crystal', amount: 100 },
     ],
   },
+  // Colony
+  {
+    key: 'settler',
+    name: 'Settler',
+    description: 'Slow colony ship; carries the cargo a new station starts with and becomes it.',
+    role: 'colony',
+    image: '/assets/spacecrafts/nomad.webp',
+    attack: 0,
+    defense: 20,
+    cargo: 2000,
+    speed: 60,
+    miningRate: 0,
+    buildTime: 1800,
+    crew: 10,
+    requirements: { research: { colony_logistics: 1 }, buildings: { shipyard: 4 } },
+    costs: [
+      { resourceKey: 'carbon', amount: 8000 },
+      { resourceKey: 'titanium', amount: 8000 },
+      { resourceKey: 'hydrogenium', amount: 3000 },
+    ],
+  },
 ];
+
+/** Launched against resources, never built or docked; flies one way to chart a sector. */
+export const VOYAGER_DRONE = {
+  key: 'voyager',
+  name: 'Voyager Drone',
+  image: '/assets/spacecrafts/probe.webp',
+  role: 'drone',
+  speed: 150,
+  costs: { hydrogenium: 400, carbon: 150, titanium: 150 },
+} as const satisfies { costs: ResourceMap } & Record<string, unknown>;
 
 export const getSpacecraft = (key: string) =>
   spacecrafts.find((spacecraft) => spacecraft.key === key);
 
 /** Für Schlüssel aus der Datenbank, die immer auf eine Definition zeigen. */
 export const requireSpacecraft = (key: string) => required(getSpacecraft(key), `spacecraft ${key}`);
+
+/** Name, image, role and speed of what flies a world mission: the drone or a ship. */
+export const missionCraft = (key: string) =>
+  key === VOYAGER_DRONE.key ? VOYAGER_DRONE : requireSpacecraft(key);
+
+/** Massive asteroids need a large miner: only these hulls can work them. */
+export const MASSIVE_ASTEROID_MINERS: readonly string[] = ['titan'];
+
+/** Miners work asteroids, salvagers everything else; massive asteroids need a large miner. */
+export const canMineAsteroid = (
+  spacecraftKey: string,
+  size: AsteroidSize,
+  kind: AsteroidKind
+): boolean => {
+  const spacecraft = getSpacecraft(spacecraftKey);
+  if (!spacecraft || spacecraft.miningRate <= 0) return false;
+  if (kind !== 'asteroid') return spacecraft.role === 'salvager';
+  return (
+    spacecraft.role === 'miner' &&
+    (size !== 'massive' || MASSIVE_ASTEROID_MINERS.includes(spacecraftKey))
+  );
+};
 
 /** Crew places the ships take, docked, away or still in the build queue. */
 export const calculateCrewUsage = (

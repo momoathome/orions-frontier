@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { BotDecisionOutcome } from '../../src/services/bot/bot.js';
+import { BOT_RESOURCE_PREFERENCE_WEIGHTS } from '../../src/services/bot/index.js';
 import { PlaytestAggregator } from '../../src/tools/playtest/aggregator.js';
 import { PlaytestAliasRegistry } from '../../src/tools/playtest/aliases.js';
 import type { PlaytestCompletionEvent } from '../../src/lib/completion-events.js';
@@ -74,7 +75,7 @@ function snapshot(
     bots: [botSnapshot(botOverrides)],
     stations,
     world: {
-      sectorsByRole: { frontier: 8, settlement: 1 },
+      sectors: 9,
       populationByKind: { synthetic_player: 1 },
       populationByProfile: { technocrat: 1 },
       stations: stations.length,
@@ -201,13 +202,15 @@ function events(): PlaytestCompletionEvent[] {
     },
     {
       ...base,
-      type: 'salvage_completed',
+      type: 'mining_delivery_completed',
       eventId: 'salvage',
-      missionId: 'salvage',
+      tripId: 'salvage-trip',
+      asteroidId: 'debris',
       requested: { titanium: 2 },
       credited: { titanium: 2 },
       discarded: {},
       targetVisibilityVerified: true,
+      asteroidExhausted: false,
     },
   ];
 }
@@ -294,10 +297,14 @@ test('aggregator covers goals, milestones and every metric family with traceable
     'threeMolesAndTitan',
   ]);
 
-  assert.deepEqual(bot.economy.minedResources, { carbon: 10 });
-  assert.deepEqual(bot.economy.deliveredResources, { carbon: 8 });
+  // Salvage runs on the mining path, so its titanium counts as mined too.
+  assert.deepEqual(bot.economy.minedResources, { carbon: 10, titanium: 2 });
+  assert.deepEqual(bot.economy.deliveredResources, { carbon: 8, titanium: 2 });
   assert.deepEqual(bot.economy.discardedResources, { carbon: 2 });
-  assert.equal(bot.economy.weightedDeliveredUnits, 8);
+  assert.equal(
+    bot.economy.weightedDeliveredUnits,
+    8 * BOT_RESOURCE_PREFERENCE_WEIGHTS.carbon + 2 * BOT_RESOURCE_PREFERENCE_WEIGHTS.titanium
+  );
   assert.equal(bot.economy.minimumResources.carbon, 10);
   assert.equal(bot.economy.fullStorageDurationMs, 2 * 3_600_000);
   assert.deepEqual(bot.economy.fullStorageDurationByStationMs, {
@@ -340,7 +347,7 @@ test('aggregator covers goals, milestones and every metric family with traceable
   assert.equal(bot.salvage.missions, 1);
   assert.equal(bot.salvage.collectorBuilds, 1);
   assert.deepEqual(metrics.run.salvage.remainingDebrisResources, { titanium: 3 });
-  assert.deepEqual(metrics.world.sectorsByRole, { frontier: 8, settlement: 1 });
+  assert.equal(metrics.world.sectors, 9);
 
   assert.equal(metrics.profiles[0]?.bots, 1);
   assert.equal(metrics.profiles[0].economy.deliveredResources.carbon, 8);

@@ -16,7 +16,10 @@ const stationStore = useStationStore();
 
 // The station store loads and refreshes the fleet; this tab only keeps its selection.
 const response = computed(() => stationStore.state.details[stationId]?.fleet ?? null);
-const fleet = computed(() => response.value?.spacecrafts ?? []);
+// Locked designs stay hidden until research and buildings unlock them; owned ships always show.
+const fleet = computed(() =>
+  (response.value?.spacecrafts ?? []).filter((e) => e.blockers.length === 0 || e.amount > 0)
+);
 const roleFilter = ref<SpacecraftRole | 'all'>('all');
 const activeKey = ref<string | null>(null);
 const activeShip = computed(
@@ -31,6 +34,7 @@ const ROLE_GLOW: Record<SpacecraftRole, string> = {
   bomber: 'rgb(249 115 22 / 0.08)',
   miner: 'rgb(245 158 11 / 0.08)',
   salvager: 'rgb(167 139 250 / 0.08)',
+  colony: 'rgb(16 185 129 / 0.08)',
 };
 
 const activeShipGlow = computed(() =>
@@ -181,12 +185,11 @@ async function cancelOrder(orderId: string) {
           <button
             type="button"
             class="flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition"
-            :class="[
+            :class="
               activeShip?.definition.key === entry.definition.key
                 ? 'border-ui-line-strong bg-ui-card'
-                : 'border-transparent hover:border-ui-line hover:bg-ui-card/60',
-              entry.blockers.length > 0 && entry.amount === 0 ? 'opacity-50' : '',
-            ]"
+                : 'border-transparent hover:border-ui-line hover:bg-ui-card/60'
+            "
             :aria-pressed="activeShip?.definition.key === entry.definition.key"
             @click="activeKey = entry.definition.key"
           >

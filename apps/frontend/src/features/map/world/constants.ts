@@ -36,6 +36,10 @@ export const ASTEROID_DEFAULT_RADIUS = 8;
 export const GRID_WORLD_SIZE = 500;
 /** Minimum grid spacing in screen pixels before the grid is hidden */
 export const GRID_MIN_PX = 16;
+/** Below this zoom the grid is hidden; the overview stays calm. */
+export const GRID_MIN_ZOOM = 0.15;
 
 /** Neutral grey for asteroids outside scanner range: composition unknown. */
 export const UNSCANNED_ASTEROID_TINT = 0x9aa3b2;
+/** Battle debris, the colour of the old debris-field marker. */
+export const DEBRIS_TINT = 0xc5a7ff;

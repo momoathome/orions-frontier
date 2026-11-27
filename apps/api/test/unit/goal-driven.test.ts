@@ -275,7 +275,7 @@ import {
   stepIncreaseIncome,
   stepStabilizeStation,
 } from '../../src/services/bot/goals/economy.js';
-import { expansionOrigin, stepEstablishColony } from '../../src/services/bot/goals/expansion.js';
+import { stepEstablishColony } from '../../src/services/bot/goals/expansion.js';
 import { generateBuildStrikeForceCandidate } from '../../src/services/bot/goals/military.js';
 import {
   generateResearchCandidates,
@@ -321,7 +321,6 @@ const baseStation = (overrides: Partial<StationSnapshot> = {}): StationSnapshot 
   trips: [],
   missions: [],
   combatMissions: [],
-  salvageMissions: [],
   ...overrides,
 });
 
@@ -338,6 +337,8 @@ const baseState = (
       id: 'asteroid-1',
       x: 100,
       y: 0,
+      size: 'small' as const,
+      kind: 'asteroid' as const,
       remainingByResource: { carbon: 1_000 },
       remainingAmount: 1_000,
     },
@@ -425,6 +426,8 @@ test('asteroid selection ignores resources that the station cannot store', () =>
         id: 'carbon-full',
         x: 10,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { carbon: 10_000 },
         remainingAmount: 10_000,
       },
@@ -432,6 +435,8 @@ test('asteroid selection ignores resources that the station cannot store', () =>
         id: 'titanium-open',
         x: 1_000,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { titanium: 10_000 },
         remainingAmount: 10_000,
       },
@@ -439,6 +444,25 @@ test('asteroid selection ignores resources that the station cannot store', () =>
   });
 
   assert.equal(selectBestAsteroid(state, station, 'mole')?.id, 'titanium-open');
+});
+
+test('only a large miner takes a massive asteroid', () => {
+  const station = baseStation();
+  const rock = (id: string, size: 'small' | 'massive', x: number) => ({
+    id,
+    x,
+    y: 0,
+    size,
+    kind: 'asteroid' as const,
+    remainingByResource: { carbon: 100_000 },
+    remainingAmount: 100_000,
+  });
+  const state = baseState(station, {
+    visibleAsteroids: [rock('massive-near', 'massive', 10), rock('small-far', 'small', 2_000)],
+  });
+
+  assert.equal(selectBestAsteroid(state, station, 'mole')?.id, 'small-far');
+  assert.equal(selectBestAsteroid(state, station, 'titan')?.id, 'massive-near');
 });
 
 test('a scanner only helps for a missing resource the account can see and has not found', () => {
@@ -597,6 +621,8 @@ test('saving goals send an idle miner toward their missing resource', async () =
         id: 'carbon-field',
         x: 10,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { carbon: 10_000 },
         remainingAmount: 10_000,
       },
@@ -604,6 +630,8 @@ test('saving goals send an idle miner toward their missing resource', async () =
         id: 'kyber-field',
         x: 1_000,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { kyber_crystal: 10_000 },
         remainingAmount: 10_000,
       },
@@ -627,6 +655,8 @@ test('visible resources without a usable miner are not treated as an income path
         id: 'rich-field',
         x: 100,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { carbon: 10_000, titanium: 10_000, hydrogenium: 10_000 },
         remainingAmount: 30_000,
       },
@@ -648,6 +678,8 @@ test('resource costs above local storage capacity are not treated as mineable', 
         id: 'rich-field',
         x: 100,
         y: 0,
+        size: 'small' as const,
+        kind: 'asteroid' as const,
         remainingByResource: { carbon: 10_000, titanium: 10_000, hydrogenium: 10_000 },
         remainingAmount: 30_000,
       },
@@ -658,98 +690,13 @@ test('resource costs above local storage capacity are not treated as mineable', 
   assert.equal((await stepIncreaseIncome(state, station, 'industrialist')).type, 'blocked');
 });
 
-test('colonization prepares a free miner instead of blocking on locked mining ships', async () => {
-  const station = baseStation({
-    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 1 }],
-    miningAssignments: [
-      {
-        id: 'assignment-1',
-        asteroidId: 'asteroid-1',
-        spacecraftKey: 'mole',
-        assignedAmount: 1,
-        status: 'mining',
-      },
-    ],
-  });
-  const state = baseState(station);
-  const result = await stepEstablishColony(state, station, 'sector:1:0', 'pioneer');
+test('colonization without a settler works toward one instead of using a miner', async () => {
+  const station = baseStation({ fleets: [{ spacecraftKey: 'mole', amount: 3, lockedAmount: 0 }] });
+  const result = await stepEstablishColony(baseState(station), station, 'sector:1:0', 'pioneer');
 
   assert.equal(result.type, 'success');
-  assert.equal(result.intent.type, 'build_spacecraft');
-  assert.equal(result.intent.spacecraftKey, 'mole');
-});
-
-test('expedition without a free ship starts where a support ship can be prepared', () => {
-  const home = baseStation();
-  const colony = baseStation({
-    id: 'station-2',
-    sectorX: 5,
-    sectorY: 5,
-    resources: { carbon: 0, titanium: 0, hydrogenium: 0 },
-  });
-  const state = baseState(home, { ownStations: [home, colony] });
-
-  assert.equal(expansionOrigin(state, 'sector:6:6', 'explore_sector')?.id, 'station-1');
-});
-
-test('active expansion keeps its last free support miner out of urgent mining', async () => {
-  const onlySupportMiner = baseStation({
-    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 0 }],
-  });
-  const activeGoal = {
-    goalType: 'explore_sector',
-    targetRef: 'sector:1:0',
-  };
-  assert.equal(
-    await checkUrgentMaintenance(baseState(onlySupportMiner), 'pioneer', activeGoal),
-    null
-  );
-
-  const otherStation = baseStation({
-    id: 'station-2',
-    createdAt: new Date(1),
-    sectorX: 10,
-    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 0 }],
-  });
-  const otherAssignment = await checkUrgentMaintenance(
-    baseState(onlySupportMiner, { ownStations: [onlySupportMiner, otherStation] }),
-    'pioneer',
-    activeGoal
-  );
-  assert.equal(
-    otherAssignment?.type === 'success' && otherAssignment.intent.type === 'assign_miner'
-      ? otherAssignment.intent.stationId
-      : null,
-    'station-2'
-  );
-
-  const station = baseStation({
-    fleets: [{ spacecraftKey: 'mole', amount: 2, lockedAmount: 1 }],
-    miningAssignments: [
-      {
-        id: 'assignment-1',
-        asteroidId: 'asteroid-1',
-        spacecraftKey: 'mole',
-        assignedAmount: 1,
-        status: 'mining',
-      },
-    ],
-  });
-  const result = await checkUrgentMaintenance(baseState(station), 'pioneer', activeGoal);
-
-  assert.equal(result, null);
-
-  const stationWithSpareMiner = {
-    ...station,
-    fleets: [{ spacecraftKey: 'mole', amount: 3, lockedAmount: 1 }],
-  };
-  const assignment = await checkUrgentMaintenance(
-    baseState(stationWithSpareMiner),
-    'pioneer',
-    activeGoal
-  );
-  assert.equal(assignment?.type, 'success');
-  assert.equal(assignment.intent.type, 'assign_miner');
+  assert.notEqual(result.intent.type, 'start_colonization');
+  assert.ok(!('spacecraftKey' in result.intent) || result.intent.spacecraftKey !== 'mole');
 });
 
 test('research does not claim to save when the station has no income', async () => {
@@ -792,6 +739,8 @@ test('research candidates require a reachable resource and laboratory path', () 
             id: 'asteroid-1',
             x: 100,
             y: 0,
+            size: 'small' as const,
+            kind: 'asteroid' as const,
             remainingByResource: {
               carbon: 1_000,
               titanium: 1_000,
@@ -837,8 +786,7 @@ test('urgent miner maintenance acts on an unstable colony first', async () => {
     fleets: [{ spacecraftKey: 'titan', amount: 1, lockedAmount: 0 }],
   });
   const result = await checkUrgentMaintenance(
-    baseState(initial, { ownStations: [initial, colony] }),
-    'industrialist'
+    baseState(initial, { ownStations: [initial, colony] })
   );
 
   assert.equal(result?.type, 'success');
@@ -1078,6 +1026,34 @@ test('salvage must beat mining and chooses the best local station deterministica
     visibleDebris: [{ id: 'debris-poor', x: 10_000_000, y: 0, resources: { carbon: 1 } }],
   });
   assert.equal(generateSalvageCandidates(unprofitable, 'industrialist').length, 0);
+});
+
+test('salvage counts the time to fill the hold, not only the flight', () => {
+  const station = baseStation({
+    fleets: [{ spacecraftKey: 'collector', amount: 1, lockedAmount: 0 }],
+  });
+  // Flight alone beats the nearby mole; flight plus 10 min of salvaging does not.
+  const state = baseState(station, {
+    visibleDebris: [{ id: 'debris-far', x: 1_700, y: 0, resources: { carbon: 250 } }],
+  });
+  assert.equal(pickBestSalvageStation(state, 'debris-far'), null);
+});
+
+test('bots salvage with their best idle salvagers, as many as the debris fills', async () => {
+  const station = baseStation({
+    fleets: [
+      { spacecraftKey: 'collector', amount: 1, lockedAmount: 0 },
+      { spacecraftKey: 'reclaimer', amount: 3, lockedAmount: 0 },
+    ],
+  });
+  const state = baseState(station, {
+    visibleDebris: [{ id: 'debris-rich', x: 100, y: 0, resources: { astatine: 1_000 } }],
+  });
+  const result = await stepSalvage(state, station, 'debris:debris-rich', 'industrialist');
+  assert.equal(result.type, 'success');
+  assert.equal(result.intent.type, 'assign_miner');
+  assert.equal(result.intent.spacecraftKey, 'reclaimer');
+  assert.equal(result.intent.amount, 2);
 });
 
 test('salvage that needs a collector waits for its research', () => {

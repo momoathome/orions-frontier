@@ -1,14 +1,17 @@
-import type { WorldMissionStatus, WorldMissionType } from '@orions-frontier/shared';
+import type { ResourceMap, WorldMissionStatus, WorldMissionType } from '@orions-frontier/shared';
+import { sql } from 'drizzle-orm';
 import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { stationSpacecrafts } from './station-spacecrafts.js';
+import { spawnSlots } from './spawn-slots.js';
 import { stations } from './stations.js';
 import { users } from './users.js';
 
@@ -22,9 +25,7 @@ export const worldMissions = pgTable(
     originStationId: uuid('origin_station_id')
       .notNull()
       .references(() => stations.id, { onDelete: 'cascade' }),
-    stationSpacecraftId: uuid('station_spacecraft_id')
-      .notNull()
-      .references(() => stationSpacecrafts.id),
+    /** `voyager` for an expedition's drone, else the ship key. */
     spacecraftKey: varchar('spacecraft_key', { length: 64 }).notNull(),
     missionType: varchar('mission_type', { length: 16 }).$type<WorldMissionType>().notNull(),
     targetSectorX: integer('target_sector_x').notNull(),
@@ -32,6 +33,10 @@ export const worldMissions = pgTable(
     targetX: doublePrecision('target_x'),
     targetY: doublePrecision('target_y'),
     colonyName: varchar('colony_name', { length: 128 }),
+    /** The slot a colonization reserves while it travels. */
+    targetSlotId: uuid('target_slot_id').references(() => spawnSlots.id, { onDelete: 'set null' }),
+    /** Resources a settler carries; the colony's first stock. */
+    cargo: jsonb('cargo').$type<ResourceMap>(),
     departedAt: timestamp('departed_at').notNull(),
     arrivesAt: timestamp('arrives_at').notNull(),
     status: varchar('status', { length: 16 })
@@ -46,5 +51,8 @@ export const worldMissions = pgTable(
   (table) => [
     index('world_missions_due_idx').on(table.status, table.arrivesAt),
     index('world_missions_user_id_idx').on(table.userId),
+    uniqueIndex('world_missions_traveling_slot_unique')
+      .on(table.targetSlotId)
+      .where(sql`${table.status} = 'traveling'`),
   ]
 );
