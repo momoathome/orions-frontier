@@ -81,7 +81,8 @@ const availableAmount = computed(() =>
 
 const submitLabel = computed(() => {
   if (assigning.value) return 'Assigning…';
-  return `Assign ${assignAmount.value} ${assignAmount.value === 1 ? 'miner' : 'miners'}`;
+  const crew = asteroidKind === 'debris' ? 'salvager' : 'miner';
+  return `Assign ${assignAmount.value} ${crew}${assignAmount.value === 1 ? '' : 's'}`;
 });
 
 // Never go past the idle count: no warning line, no failing preview, so the modal keeps its size.

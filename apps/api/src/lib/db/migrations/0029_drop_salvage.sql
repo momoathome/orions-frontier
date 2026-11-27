@@ -1,11 +1,17 @@
 -- Salvagers now mine debris asteroids on the mining path (0028); the old salvage tables and
--- trip values go away. The test world holds no debris fields, so nothing is carried over.
+-- trip values go away. Open debris fields are not carried over (decided: no data migration).
+-- Collectors still out on a salvage mission come home: their lock is released, the cargo is lost.
+UPDATE station_spacecrafts ss
+SET locked_amount = greatest(0, ss.locked_amount - m.amount)
+FROM salvage_missions m
+WHERE m.station_spacecraft_id = ss.id AND m.status <> 'resolved';
+--> statement-breakpoint
+DROP TABLE salvage_missions;
+--> statement-breakpoint
 DELETE FROM spacecraft_trips
 WHERE purpose IN ('salvage', 'salvage_return') OR from_type = 'debris' OR to_type = 'debris';
 --> statement-breakpoint
 DELETE FROM logbook_entries WHERE type = 'salvage_completed';
---> statement-breakpoint
-DROP TABLE salvage_missions;
 --> statement-breakpoint
 DROP TABLE debris_fields;
 --> statement-breakpoint
