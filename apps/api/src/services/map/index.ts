@@ -1,5 +1,7 @@
 export {
   getUserRevealedAsteroidIds,
+  isAsteroidKnown,
+  isAsteroidScanned,
   isPointVisible,
   scannerChunkBounds,
   type ScannerCoverage,

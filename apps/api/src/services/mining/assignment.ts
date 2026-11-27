@@ -2,7 +2,7 @@ import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   addAssignmentRecallRequest,
   getUserRevealedAsteroidIds,
-  isPointVisible,
+  isAsteroidScanned,
   findAsteroidForUpdate,
   findVisibleAsteroid,
   insertAsteroidAssignment,
@@ -65,8 +65,11 @@ export const createAsteroidAssignment = async (
   }
   if (
     asteroid.kind !== 'asteroid' &&
-    !(await getUserRevealedAsteroidIds(userId)).has(asteroidId) &&
-    !isPointVisible(await getUserScannerCoverages(userId, db), asteroid)
+    !isAsteroidScanned(
+      await getUserScannerCoverages(userId, db),
+      await getUserRevealedAsteroidIds(userId),
+      asteroid
+    )
   ) {
     throw new AppError(ErrorCode.NOT_FOUND, 'Asteroid not found');
   }
@@ -225,9 +228,11 @@ export const getStationMiningAssignments = async (
 
   return rows.map((r) => {
     // Same rule as the asteroid detail.
-    const scanned =
-      revealedIds.has(r.asteroidId) ||
-      isPointVisible(coverages, { x: r.asteroidX, y: r.asteroidY });
+    const scanned = isAsteroidScanned(coverages, revealedIds, {
+      id: r.asteroidId,
+      x: r.asteroidX,
+      y: r.asteroidY,
+    });
     return {
       id: r.id,
       asteroidId: r.asteroidId,

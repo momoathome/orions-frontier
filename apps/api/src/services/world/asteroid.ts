@@ -15,7 +15,8 @@ import type {
 } from '@orions-frontier/shared';
 import {
   getUserRevealedAsteroidIds,
-  isPointVisible,
+  isAsteroidKnown,
+  isAsteroidScanned,
   type ScannerCoverage,
   type VisibilityProjectionStats,
   findVisibleAsteroid,
@@ -54,10 +55,9 @@ export const getVisibleChunkAsteroids = async (
   if (stats) stats.asteroidCandidates = rows.length;
 
   const scanned = (row: (typeof rows)[number]) =>
-    scannerBypass || revealedIds.has(row.id) || isPointVisible(coverages, row);
-  // Debris exists only inside coverage; asteroids show their position everywhere.
+    scannerBypass || isAsteroidScanned(coverages, revealedIds, row);
   return rows
-    .filter((row) => row.kind === 'asteroid' || scanned(row))
+    .filter((row) => isAsteroidKnown(row.kind, scanned(row)))
     .map((row) =>
       scanned(row)
         ? {
@@ -106,8 +106,8 @@ export const getAsteroidById = async (
   // would betray its unresearched veins.
   const row = await findVisibleAsteroid(db, id, visibleResources);
   if (!row) return null;
-  const scanned = scannerBypass || revealedIds.has(id) || isPointVisible(coverages, row);
-  if (row.kind !== 'asteroid' && !scanned) return null;
+  const scanned = scannerBypass || isAsteroidScanned(coverages, revealedIds, row);
+  if (!isAsteroidKnown(row.kind, scanned)) return null;
 
   const [veins, assignmentRows, travelingTrips] = await Promise.all([
     listAsteroidVeins(db, id, visibleResources),

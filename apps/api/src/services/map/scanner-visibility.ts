@@ -1,3 +1,4 @@
+import type { AsteroidKind } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { listWorkedAsteroidIdsByUser } from './repositories/asteroids.js';
 
@@ -40,6 +41,17 @@ export function isPointVisible(coverages: readonly ScannerCoverage[], point: Wor
     return dx * dx + dy * dy <= coverage.range * coverage.range;
   });
 }
+
+/** Scanned: inside the viewer's coverage, or worked by the viewer's own ships. */
+export const isAsteroidScanned = (
+  coverages: readonly ScannerCoverage[],
+  revealedIds: ReadonlySet<string>,
+  asteroid: WorldPoint & { id: string }
+): boolean => revealedIds.has(asteroid.id) || isPointVisible(coverages, asteroid);
+
+/** Debris exists for a viewer only once scanned; asteroids show their position everywhere. */
+export const isAsteroidKnown = (kind: AsteroidKind, scanned: boolean): boolean =>
+  kind === 'asteroid' || scanned;
 
 export function visibleChunkBounds(
   coverages: readonly ScannerCoverage[],

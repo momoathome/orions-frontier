@@ -21,11 +21,21 @@ let stationId = '';
 const nearAsteroidId = randomUUID();
 const farAsteroidId = randomUUID();
 const hiddenOreAsteroidId = randomUUID();
+const hiddenDebrisId = randomUUID();
 
-const addAsteroid = async (id: string, x: number) => {
+const addAsteroid = async (id: string, x: number, kind: 'asteroid' | 'debris' = 'asteroid') => {
   await getDb()
     .insert(asteroids)
-    .values({ id, x, y: 0, chunkX: Math.floor(x / 1_000), chunkY: 0, size: 'small', sectorId });
+    .values({
+      id,
+      x,
+      y: 0,
+      chunkX: Math.floor(x / 1_000),
+      chunkY: 0,
+      size: 'small',
+      kind,
+      sectorId,
+    });
   await getDb()
     .insert(asteroidVeins)
     .values({ asteroidId: id, veinType: 'primary', resourceKey: 'carbon', remainingAmount: 150 });
@@ -40,6 +50,7 @@ before(async () => {
   stationId = (await createTestStation({ userId, sectorId })).id;
   await addAsteroid(nearAsteroidId, 10);
   await addAsteroid(farAsteroidId, 900_000);
+  await addAsteroid(hiddenDebrisId, 900_100, 'debris');
   await getDb().insert(asteroids).values({
     id: hiddenOreAsteroidId,
     x: 20,
@@ -161,4 +172,11 @@ test('active trips list the traveling ships of the user only', async () => {
     headers: authHeaders(app, otherUserId),
   });
   assert.deepEqual(otherView.json(), []);
+});
+
+test('preview of debris outside coverage is 404 like a missing asteroid', async () => {
+  const hidden = await preview(hiddenDebrisId, 'spacecraftKey=mole');
+  const missing = await preview(randomUUID(), 'spacecraftKey=mole');
+  assert.equal(hidden.statusCode, 404);
+  assert.deepEqual(hidden.json(), missing.json());
 });

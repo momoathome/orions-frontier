@@ -6,7 +6,8 @@ import { calcDistance } from '../../lib/travel.js';
 import {
   findVisibleAsteroid,
   getUserRevealedAsteroidIds,
-  isPointVisible,
+  isAsteroidKnown,
+  isAsteroidScanned,
   sumAsteroidRemainingAmount,
 } from '../map/index.js';
 import { getStationResearchModifiers } from '../research/index.js';
@@ -39,7 +40,8 @@ export async function getMiningPreview({
     getUserRevealedAsteroidIds(userId),
   ]);
 
-  if (!row || !visibleAsteroid) {
+  const scanned = !!visibleAsteroid && isAsteroidScanned(coverages, revealedIds, visibleAsteroid);
+  if (!row || !visibleAsteroid || !isAsteroidKnown(visibleAsteroid.kind, scanned)) {
     return { ok: false, status: 404, message: 'Station, miner or asteroid not found' } as const;
   }
   if (spacecraft.speed <= 0 || spacecraft.miningRate <= 0 || spacecraft.cargo <= 0) {
@@ -58,9 +60,6 @@ export async function getMiningPreview({
     asteroidId,
     modifiers.visibleResources
   );
-  const scanned =
-    revealedIds.has(asteroidId) ||
-    isPointVisible(coverages, { x: row.asteroidX, y: row.asteroidY });
   const distance = calcDistance(
     { x: row.stationX, y: row.stationY },
     { x: row.asteroidX, y: row.asteroidY }
