@@ -15,6 +15,7 @@ import {
   type BuildingKey,
   type BuildingLevels,
   type ResourceKey,
+  type SpacecraftRole,
 } from '@orions-frontier/shared';
 import { calculateMiningCycle } from '../../../lib/mining-cycle.js';
 import { calcDistance } from '../../../lib/travel.js';
@@ -30,12 +31,15 @@ const TITAN_COST = getSpacecraft('titan')?.costs ?? [];
 export const hasInBuild = (station: StationSnapshot, key: string): boolean =>
   station.builds.some((b) => b.spacecraftKey === key);
 
-export function pickAvailableMinerKey(station: StationSnapshot): string | null {
+export function pickAvailableMinerKey(
+  station: StationSnapshot,
+  role: SpacecraftRole = 'miner'
+): string | null {
   return (
     station.fleets
       .filter((fleet) => {
         const definition = getSpacecraft(fleet.spacecraftKey);
-        return definition?.role === 'miner' && fleet.amount - fleet.lockedAmount > 0;
+        return definition?.role === role && fleet.amount - fleet.lockedAmount > 0;
       })
       .sort((left, right) => {
         const leftDefinition = getSpacecraft(left.spacecraftKey);

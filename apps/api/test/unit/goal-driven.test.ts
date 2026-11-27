@@ -1028,6 +1028,34 @@ test('salvage must beat mining and chooses the best local station deterministica
   assert.equal(generateSalvageCandidates(unprofitable, 'industrialist').length, 0);
 });
 
+test('salvage counts the time to fill the hold, not only the flight', () => {
+  const station = baseStation({
+    fleets: [{ spacecraftKey: 'collector', amount: 1, lockedAmount: 0 }],
+  });
+  // Flight alone beats the nearby mole; flight plus 10 min of salvaging does not.
+  const state = baseState(station, {
+    visibleDebris: [{ id: 'debris-far', x: 1_700, y: 0, resources: { carbon: 250 } }],
+  });
+  assert.equal(pickBestSalvageStation(state, 'debris-far'), null);
+});
+
+test('bots salvage with their best idle salvagers, as many as the debris fills', async () => {
+  const station = baseStation({
+    fleets: [
+      { spacecraftKey: 'collector', amount: 1, lockedAmount: 0 },
+      { spacecraftKey: 'reclaimer', amount: 3, lockedAmount: 0 },
+    ],
+  });
+  const state = baseState(station, {
+    visibleDebris: [{ id: 'debris-rich', x: 100, y: 0, resources: { astatine: 1_000 } }],
+  });
+  const result = await stepSalvage(state, station, 'debris:debris-rich', 'industrialist');
+  assert.equal(result.type, 'success');
+  assert.equal(result.intent.type, 'assign_miner');
+  assert.equal(result.intent.spacecraftKey, 'reclaimer');
+  assert.equal(result.intent.amount, 2);
+});
+
 test('salvage that needs a collector waits for its research', () => {
   const station = baseStation({ resources: { carbon: 0, titanium: 0, hydrogenium: 0 } });
   const debris = [{ id: 'debris-rich', x: 100, y: 0, resources: { astatine: 1_000 } }];
