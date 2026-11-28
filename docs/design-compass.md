@@ -164,38 +164,50 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
 Die einzige Liste für offene Arbeit und Ideen. Abgeschlossenes steht in der Git-Historie, nicht
 hier.
 
-### Jetzt
-
-1. **Rückmeldung und UX** nach [UI-Grundsätze](./ui-principles.md): Toasts für abgeschlossene
-   Ereignisse (R9), Ranking mit eigenem Rang und Nachbarn ±3, Karte markiert die Zielstation eines
-   eingehenden Angriffs.
-2. **Kolonie und Expedition überarbeiten** nach der [Spec](./sector-expansion.md): ein Sektortyp
-   mit Stationsplätzen, Startplatzwahl für Neuspieler, Voyager-Drohne und Kolonieschiff.
-3. **Neuer Playtest** (`npm run playtest:baseline`, 72 h), danach die Bot-Befunde angehen. Offen
-   aus der Baseline vom 2026-10-31:
-   - Bots geben das Kolonieziel beim Sparen auf; der Bonus fürs aktive Ziel verfällt nach 30
-     Minuten ohne Fortschritt (`COMMITMENT_FADE_MS`), Sparen dauert fast einen Tag.
-   - Warlords scheitern meist an `insufficient_fleet_or_reserve`.
-   - Einzelne Bots wechseln 7–27 Mal pro Stunde das Ziel (`goal_churn`); ein Bot hing 7,5 h am
-     selben Forschungsziel (`long_blocked_goal`).
-   - Bots bauen keine Bomber, sie nehmen nur vorhandene mit.
-
 ### Danach
 
-4. **Admin-Ansicht für Bots:** wo sie stehen, was sie verfolgen, was sie geschafft haben.
-5. **Erster Deploy** nach `deploy/README.md`.
-6. **API mit OpenAPI-Doku** für den Bewerbungsprozess: Routen als OpenAPI-Spec beschreiben und
+1. **Admin-Panel:** zuerst die Bots (wo sie stehen, was sie verfolgen, was sie geschafft haben),
+   danach Spieler, Welt und Events wie Meteoritenschauer.
+2. **Erster Deploy** nach `deploy/README.md`.
+3. **API mit OpenAPI-Doku** für den Bewerbungsprozess: Routen als OpenAPI-Spec beschreiben und
    lesbar ausliefern.
-7. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
-   [Umsetzungsplan](./world-features-plan.md), in dieser Reihenfolge: Sterne und
-   Planeten (nur Optik), dann Wracks, dann Eis-, Fels- und Lavaplaneten als Dauerquelle, sobald
-   der Playtest zeigt, dass Sektoren leerlaufen.
+4. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
+   [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
+   (offen, ob sie zur Spielphilosophie passen). Weiter mit Wracks.
+   - **Sterne hübsch machen:** Die Karte zeichnet bis jetzt eine getönte Platzhalterscheibe.
+     Entweder ein Bild `star.webp` (Prompt im Umsetzungsplan, Scheibe 6) oder guter generativer
+     Code, der Oberfläche, Randverdunklung und Korona je Sternklasse zeichnet.
+5. **Anfängermissionen:** eine geführte Kette für das Early Game, die jeden Schritt erklärt und
+   belohnt (Miner zuweisen, erstes Upgrade, Forschung, Werft, Trümmer bergen, Allianz).
+6. **Private Nachrichten** zwischen Spielern, mit Blockieren.
+7. **Allianzen:** Mitglieder, Ränge, Bewerbungen. Darauf aufbauend: Flüge und Spionageberichte
+   mit der Allianz teilen und Flotten zur Verteidigung bei Verbündeten stationieren.
+8. **Diplomatie** zwischen Allianzen: Bündnis, Nichtangriffspakt, Krieg.
+9. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
+   den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
+   Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
+10. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
+    Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
+11. **Hydrogenium als Treibstoff:** Jeder Flug verbraucht Hydrogenium nach Entfernung, für
+    Spieler und Bots gleich.
+12. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
+13. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
+    als Nachschub für die Welt.
+14. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
+    der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
+    Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
+- Rückmeldung ohne Toasts: Das Ergebnis einer Aktion erscheint schön und sichtbar dort, wo sie
+  passiert ist (Station, Karte, Panel), statt als Einblendung am Rand.
+- Ranking: eigener Rang mit Nachbarn ±3 und Aufstieg der letzten drei Tage.
+
 - Logistik zwischen eigenen Stationen (DSP-Gefühl), sobald mehrere Stationen Alltag sind.
-- Hydrogenium-Verbrauch für Aufträge oder Entfernung.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
-- Handel, Betriebskosten, Diplomatie, Asteroiden-Nachschub.
+- Handel, Betriebskosten.
 - Radar: Tarnung, Allianz-Radar, Radarlog (siehe `docs/scanner-visibility.md`).
+- Adressbuch, verteilt statt als eigene Liste: Spielernamen überall (Allianz, Nachrichten,
+  Kampfberichte) klickbar, die Kamera fährt zur Station auf der Karte.
+- Wurmlöcher als schnelle Verbindung zwischen fernen Sektoren.

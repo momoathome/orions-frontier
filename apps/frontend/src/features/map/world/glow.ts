@@ -19,6 +19,27 @@ export function glowTexture(): Texture {
   return cached;
 }
 
+let disc: Texture | null = null;
+
+/** White 128 px disc, brightest in the center with a darker rim: the star until its image exists. */
+export function discTexture(): Texture {
+  if (disc) return disc;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Texture.WHITE;
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, 'rgb(255, 255, 255)');
+  gradient.addColorStop(0.7, 'rgb(190, 190, 190)');
+  gradient.addColorStop(1, 'rgb(150, 150, 150)');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(64, 64, 63, 0, Math.PI * 2);
+  ctx.fill();
+  disc = Texture.from(canvas);
+  return disc;
+}
+
 /** Stable 0..1 noise per integer grid cell, so textures do not change when the world grows. */
 export function hash(x: number, y: number, salt: number): number {
   let h = Math.imul(x, 374_761_393) + Math.imul(y, 668_265_263) + Math.imul(salt, 2_246_822_519);

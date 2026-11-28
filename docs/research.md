@@ -74,7 +74,7 @@ Die genauen Voraussetzungen und Maximalstufen stehen in `researchDefinitions`.
 | Long-Range Survey      | Voyager-Drohnen möglich                                            |
 | Spectral Analysis      | Kyber-Adern sichtbar und abbaubar                                  |
 | Deep Spectral Analysis | Astatine-Adern sichtbar und abbaubar                               |
-| Signature Analysis     | Signatur anrückender Flotten sichtbar                              |
+| Signature Analysis     | Zusammensetzung und Herkunft anrückender Flotten sichtbar          |
 | Autonomous Rerouting   | Miner fliegen bei leerem Asteroiden den nächsten passenden an      |
 | Autonomous Mining Fl.  | Neue und freie Miner werden automatisch zugewiesen                 |
 

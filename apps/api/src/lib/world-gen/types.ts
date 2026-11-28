@@ -1,4 +1,4 @@
-import type { AsteroidSize, ResourceKey, VeinType } from '@orions-frontier/shared';
+import type { AsteroidSize, ResourceKey, SectorFeatures, VeinType } from '@orions-frontier/shared';
 
 export type { AsteroidSize, VeinType };
 
@@ -30,4 +30,5 @@ export interface GeneratedSector {
   fieldCount: 3 | 4 | 5;
   asteroids: GeneratedAsteroid[];
   spawnSlots: GeneratedSpawnSlot[];
+  features: SectorFeatures;
 }

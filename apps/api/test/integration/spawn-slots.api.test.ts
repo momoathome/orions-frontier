@@ -9,6 +9,8 @@ import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { startColonization } from '../../src/services/missions/world-mission.js';
 import { ensureSector } from '../../src/services/map/sector.js';
+import { worldSeed } from '../../src/lib/world-config.js';
+import { generateSector } from '../../src/lib/world-gen/sector-gen.js';
 import { createStation } from '../../src/services/station/station.js';
 import {
   createTestUser,
@@ -158,7 +160,11 @@ test('the sector map shows slot states, settler times and the frontier, but no m
   assert.equal(reserved.state, 'reserved');
   assert.equal(reserved.station, null);
   assert.ok(reserved.travelHours > 0);
-  assert.ok(map.sectors.some((sector) => sector.sectorX === 611 && sector.sectorY === 600));
+  const colonySector = map.sectors.find(
+    (sector) => sector.sectorX === 611 && sector.sectorY === 600
+  );
+  // Scenery is stored with the sector and matches its generation.
+  assert.deepEqual(colonySector?.features, generateSector(611, 600, worldSeed()).features);
   assert.ok(map.targets.length > 0);
   assert.ok(
     map.targets.every(

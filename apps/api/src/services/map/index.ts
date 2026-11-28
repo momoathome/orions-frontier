@@ -47,6 +47,7 @@ export {
   listFrontierCoordinates,
   listNearestSectors,
   listSectorCoordinates,
+  listSectorsWithFeatures,
 } from './repositories/sectors.js';
 export {
   assignSpawnSlot,

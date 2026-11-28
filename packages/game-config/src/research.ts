@@ -186,7 +186,7 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'signature_analysis',
     name: 'Signature Analysis',
-    description: 'Incoming hostile fleets reveal their composition.',
+    description: 'Incoming hostile fleets reveal their composition and origin.',
     lane: 'sensors',
     tier: 3,
     kind: 'capability',

@@ -75,11 +75,14 @@ export function listActiveStationOwners(db: QueryDb) {
       userId: users.id,
       username: users.username,
       botUserId: botControllers.userId,
+      x: stations.x,
+      y: stations.y,
     })
     .from(stations)
     .innerJoin(users, eq(users.id, stations.userId))
     .leftJoin(botControllers, eq(botControllers.userId, users.id))
-    .where(isNull(stations.destroyedAt));
+    .where(isNull(stations.destroyedAt))
+    .orderBy(asc(stations.createdAt), asc(stations.id));
 }
 
 /** The user's stations with their scanner level (destroyed stations included). */

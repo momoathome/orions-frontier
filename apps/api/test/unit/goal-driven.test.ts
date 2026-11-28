@@ -275,7 +275,7 @@ import {
   stepIncreaseIncome,
   stepStabilizeStation,
 } from '../../src/services/bot/goals/economy.js';
-import { stepEstablishColony } from '../../src/services/bot/goals/expansion.js';
+import { colonyName, stepEstablishColony } from '../../src/services/bot/goals/expansion.js';
 import { generateBuildStrikeForceCandidate } from '../../src/services/bot/goals/military.js';
 import {
   generateResearchCandidates,
@@ -1533,4 +1533,10 @@ test('a raid completes only after the bot attacked, not after being attacked', a
   });
   const busy = { ...attacked, combatReports: [], ownStations: [station, attacking] };
   assert.equal((await stepRaid(busy, station, 'station:target-1', 'warlord')).type, 'waiting');
+});
+
+test('bot colonies carry the callsign with a Roman numeral', () => {
+  assert.equal(colonyName([{ name: 'Pulsar-53' }]), 'Pulsar-53 II');
+  assert.equal(colonyName([{ name: 'Pulsar-53' }, { name: 'Pulsar-53 II' }]), 'Pulsar-53 III');
+  assert.equal(colonyName(Array.from({ length: 8 }, () => ({ name: 'Vega-10' }))), 'Vega-10 IX');
 });

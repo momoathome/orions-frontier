@@ -48,6 +48,9 @@ export interface RankingEntry {
   username: string;
   ownerType: 'player' | 'bot';
   stationCount: number;
+  /** Oldest standing station; public like any foreign station's position. */
+  x: number;
+  y: number;
   /** Total Influence; how others split it across categories stays private. */
   influence: number;
 }

@@ -43,10 +43,18 @@ export interface SectorSlot extends SlotView {
   travelHours: number;
 }
 
+export type StarClass = 'red' | 'orange' | 'yellow' | 'white' | 'blue';
+
+/** Public scenery of a sector, no game effect. `radius` is in world units. */
+export interface SectorFeatures {
+  /** One sector per 2×2 block has a star; absent elsewhere and on sectors from before features. */
+  star?: { x: number; y: number; starClass: StarClass; radius: number };
+}
+
 /** GET /world/sectors: sectors, their slots and the frontier ring, plus the mission limits. */
 export interface SectorMapResponse extends FrontierResponse {
   sectorSize: { width: number; height: number };
-  sectors: { sectorX: number; sectorY: number }[];
+  sectors: { sectorX: number; sectorY: number; features: SectorFeatures }[];
   slots: SectorSlot[];
 }
 

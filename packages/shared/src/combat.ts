@@ -23,7 +23,7 @@ export interface CombatReport {
   /** Sent fleet; null for the defender while the attack is still incoming. */
   attackerFleet: Record<string, number> | null;
   attackerAmount: number | null;
-  /** Null for the defender until the battle, like the fleet. */
+  /** Null for the defender until the battle, like the fleet; Signature Analysis reveals it early. */
   attacker: CombatParty | null;
   defender: CombatParty;
   attackerLosses: number;

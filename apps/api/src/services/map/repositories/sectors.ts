@@ -35,6 +35,13 @@ export function listSectorCoordinates(db: SelectDb) {
   return db.select({ sectorX: sectors.sectorX, sectorY: sectors.sectorY }).from(sectors);
 }
 
+/** Every sector with its public scenery, for the map. */
+export function listSectorsWithFeatures(db: SelectDb) {
+  return db
+    .select({ sectorX: sectors.sectorX, sectorY: sectors.sectorY, features: sectors.features })
+    .from(sectors);
+}
+
 /** Undiscovered coordinates next to known sectors, nearest to `origin` first. */
 export async function listFrontierCoordinates(
   db: ExecuteDb,

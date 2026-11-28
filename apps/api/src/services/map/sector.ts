@@ -126,6 +126,7 @@ export async function ensureSector(
     sectorX,
     sectorY,
     seed: generated.seed,
+    features: generated.features,
     createdAt: context.now,
   });
 

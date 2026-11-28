@@ -21,18 +21,18 @@ heute schon und ist das Vorbild für alle anderen Ansichten.
 
 ## Regeln
 
-| #   | Regel                                                                                                                                                    |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | **Lesbarkeit.** Fließtext mindestens 13px, Labels mindestens 11px, spielrelevante Zahlen mindestens 14px. Nichts unter 11px.                             |
-| R2  | **Lage ohne Klick.** Was Aufmerksamkeit braucht (Queue fertig, Schiffe idle, Lager fast voll, Angriff), ist ohne Auswahl sichtbar.                       |
-| R3  | **Zeit statt Zustand.** Alles Zeitgebundene zeigt Countdown oder Fortschritt: „fertig in 4:12“ statt „active“.                                           |
-| R4  | **Sperren erklären sich.** Statt „Insufficient resources“: was fehlt und wann es reicht („−120 Carbon · in ~20 min“).                                    |
-| R5  | **Leere ist eine Aufgabe.** Ein leerer Zustand sagt, warum er leer ist, und bietet die nächste Aktion an. Eine fehlende Voraussetzung steht einmal oben. |
-| R6  | **Richtige Ebene.** Kontoweites (Ranking, Logbook, Warnungen) gehört nicht in das Panel einer Station.                                                   |
-| R7  | **Map nur für Räumliches.** Die Map zeigt, wo etwas ist; Panels und Listen zeigen, was es ist und was man tun kann.                                      |
-| R8  | **Ein Vokabular.** Eine Kartenform, eine Zeilenform, feste Farben für Ressourcen und Zustände (outbound, mining, returning, Warnung, Gefahr).            |
-| R9  | **Ereignis gibt Rückmeldung.** Ein abgeschlossenes Ereignis zeigt einen Toast und einen Logbook-Eintrag, der zum Objekt springt.                         |
-| R10 | **Raum nach Wichtigkeit.** Keine halb leeren Flächen; die Map bleibt immer vollständig sichtbar.                                                         |
+| #   | Regel                                                                                                                                                             |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **Lesbarkeit.** Fließtext mindestens 13px, Labels mindestens 11px, spielrelevante Zahlen mindestens 14px. Nichts unter 11px.                                      |
+| R2  | **Lage ohne Klick.** Was Aufmerksamkeit braucht (Queue fertig, Schiffe idle, Lager fast voll, Angriff), ist ohne Auswahl sichtbar.                                |
+| R3  | **Zeit statt Zustand.** Alles Zeitgebundene zeigt Countdown oder Fortschritt: „fertig in 4:12“ statt „active“.                                                    |
+| R4  | **Sperren erklären sich.** Statt „Insufficient resources“: was fehlt und wann es reicht („−120 Carbon · in ~20 min“).                                             |
+| R5  | **Leere ist eine Aufgabe.** Ein leerer Zustand sagt, warum er leer ist, und bietet die nächste Aktion an. Eine fehlende Voraussetzung steht einmal oben.          |
+| R6  | **Richtige Ebene.** Kontoweites (Ranking, Logbook, Warnungen) gehört nicht in das Panel einer Station.                                                            |
+| R7  | **Map nur für Räumliches.** Die Map zeigt, wo etwas ist; Panels und Listen zeigen, was es ist und was man tun kann.                                               |
+| R8  | **Ein Vokabular.** Eine Kartenform, eine Zeilenform, feste Farben für Ressourcen und Zustände (outbound, mining, returning, Warnung, Gefahr).                     |
+| R9  | **Ereignis gibt Rückmeldung.** Ein abgeschlossenes Ereignis zeigt sein Ergebnis sichtbar am Objekt, keine Toasts, und einen Logbook-Eintrag, der dorthin springt. |
+| R10 | **Raum nach Wichtigkeit.** Keine halb leeren Flächen; die Map bleibt immer vollständig sichtbar.                                                                  |
 
 ## Zielbild (Desktop)
 
@@ -114,4 +114,4 @@ Folgen:
 3. **Lagebild links** (R2, R3).
 4. **Ranking und Logbook in die Top-Bar**, Detail-Panel nach rechts (R6, R10).
 5. **Buildings und Fleet** nach R4 und R5 neu.
-6. **Logbook als Feed mit Toasts** (R9), Anzeigenamen im Ranking, danach Research.
+6. **Logbook als Feed** (R9), Anzeigenamen im Ranking, danach Research.
