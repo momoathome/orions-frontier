@@ -9,7 +9,11 @@ import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { users } from '../../src/lib/db/schema/users.js';
 import { WORLD_CONFIG, worldSeed } from '../../src/lib/world-config.js';
-import { botCountForPlayer, seedBotsForNewPlayer } from '../../src/services/bot/provision.js';
+import {
+  botCountForPlayer,
+  botUsername,
+  seedBotsForNewPlayer,
+} from '../../src/services/bot/provision.js';
 import { ensureSector, openSectorNearCenter } from '../../src/services/map/sector.js';
 import { createStation } from '../../src/services/station/station.js';
 import { createTestStation, createTestUser, deleteTestData } from '../helpers/fixtures.js';
@@ -113,6 +117,25 @@ test('a new player brings 1 or 2 bots into the sector, once, and a lost bot stay
     .where(eq(spawnSlots.stationId, bots[0]!.id));
   await seedBotsForNewPlayer(playerId, station.sectorId);
   assert.equal((await botStationsIn(sectorId)).length, expected);
+});
+
+test('a bot whose callsign a player already took picks the next one', async () => {
+  const sectorId = await newSector(422, 424);
+  const playerId = await newPlayer();
+  const taken = botUsername(worldSeed(), playerId, 1, 0);
+  const squatter = await createTestUser({ username: taken.toUpperCase() });
+  userIds.push(squatter.id);
+  const station = await createStation(playerId, { name: 'Callsign Test', sectorId });
+
+  await seedBotsForNewPlayer(playerId, station.sectorId);
+  const names = await getDb()
+    .select({ username: users.username })
+    .from(users)
+    .innerJoin(stations, eq(stations.userId, users.id))
+    .where(and(eq(stations.sectorId, sectorId), eq(users.role, 'bot')));
+  assert.equal(names.length, botCountForPlayer(worldSeed(), playerId));
+  assert.ok(names.some((row) => row.username === botUsername(worldSeed(), playerId, 1, 1)));
+  assert.match(names[0]!.username, /^[A-Z][a-z]+-\d{2}$/);
 });
 
 test('bots only take free slots of the sector and never open a new one', async () => {

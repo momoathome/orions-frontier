@@ -1,8 +1,9 @@
-import type { ResourceKey } from '@orions-frontier/shared';
+import type { ResourceKey, SectorFeatures } from '@orions-frontier/shared';
 import { WORLD_CONFIG } from '../world-config.js';
 import { buildAsteroid, buildStarterAsteroid, pickWeighted } from './asteroid-gen.js';
 import type { SizeWeights } from './asteroid-gen.js';
 import { SeededRng } from './rng.js';
+import { generateSectorFeatures } from './sector-features.js';
 import { sampleBelt, sampleCloud } from './shapes.js';
 import type { GeneratedAsteroid, GeneratedSector, GeneratedSpawnSlot } from './types.js';
 
@@ -146,6 +147,15 @@ function isOutsideSpawnZones(point: Point, slots: readonly Point[]): boolean {
   );
 }
 
+/** No asteroid lies on the star's body. */
+function isOutsideStar(point: Point, star: SectorFeatures['star']): boolean {
+  return (
+    !star ||
+    Math.hypot(star.x - point.x, star.y - point.y) >=
+      star.radius + WORLD_CONFIG.ASTEROID_MIN_DISTANCE
+  );
+}
+
 function addAsteroid(
   point: Point,
   primaryResource: ResourceKey,
@@ -154,12 +164,14 @@ function addAsteroid(
   rng: SeededRng,
   bounds: ReturnType<typeof sectorBounds>,
   slots: GeneratedSpawnSlot[],
+  star: SectorFeatures['star'],
   grid: SpatialGrid,
   result: GeneratedAsteroid[]
 ): boolean {
   if (
     !isInsideSector(point, bounds) ||
     !isOutsideSpawnZones(point, slots) ||
+    !isOutsideStar(point, star) ||
     !grid.isClear(point)
   ) {
     return false;
@@ -279,6 +291,15 @@ export function generateSector(
     return { center, extent: length / 2, shape: { kind: 'belt', length, width } };
   });
   const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields);
+  // The star comes before the asteroids so they keep off it; its own seed strand leaves them as is.
+  const features = generateSectorFeatures(
+    sectorX,
+    sectorY,
+    worldSeed,
+    bounds,
+    fields.map(({ center, extent, shape }) => ({ center, extent, kind: shape.kind })),
+    spawnSlots
+  );
   const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
   const asteroids: GeneratedAsteroid[] = [];
 
@@ -290,7 +311,13 @@ export function generateSector(
     [sectorX + 1, sectorY + 1],
   ] as const) {
     for (const rock of generateCornerField(cornerX, cornerY, worldSeed)) {
-      if (!isInsideSector(rock, bounds) || !isOutsideSpawnZones(rock, spawnSlots)) continue;
+      if (
+        !isInsideSector(rock, bounds) ||
+        !isOutsideSpawnZones(rock, spawnSlots) ||
+        !isOutsideStar(rock, features.star)
+      ) {
+        continue;
+      }
       grid.add(rock);
       asteroids.push(rock);
     }
@@ -314,6 +341,7 @@ export function generateSector(
           rng,
           bounds,
           spawnSlots,
+          features.star,
           grid,
           asteroids
         )
@@ -339,6 +367,7 @@ export function generateSector(
         backgroundRng,
         bounds,
         spawnSlots,
+        features.star,
         grid,
         asteroids
       );
@@ -346,5 +375,5 @@ export function generateSector(
     }
   }
 
-  return { sectorX, sectorY, seed, fieldCount, asteroids, spawnSlots };
+  return { sectorX, sectorY, seed, fieldCount, asteroids, spawnSlots, features };
 }

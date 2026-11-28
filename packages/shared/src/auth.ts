@@ -27,7 +27,7 @@ export interface AuthenticatedUser {
 // Request schemas
 
 export const RegisterRequestSchema = z.object({
-  // Bot accounts own these names; a player taking one would get its bot station.
+  // Legacy bot names; a bot is identified by its @system.invalid email, not its name.
   username: z
     .string()
     .trim()

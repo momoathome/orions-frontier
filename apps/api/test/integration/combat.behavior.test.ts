@@ -316,7 +316,7 @@ for (const { name, attacker, defender, moles, armorPlating, expected } of resear
   });
 }
 
-test('Signature Analysis reveals an incoming fleet before it arrives', async () => {
+test('Signature Analysis reveals an incoming fleet and its origin before it arrives', async () => {
   const started = await startAttack({
     userId: attackerUserId,
     stationId: attackerStationId,
@@ -326,11 +326,17 @@ test('Signature Analysis reveals an incoming fleet before it arrives', async () 
   const incoming = async () =>
     (await getUserCombatReports(defenderUserId)).find(
       (combatReport) => combatReport.id === started.id
-    )?.attackerFleet;
+    );
 
-  assert.equal(await incoming(), null);
+  const blind = await incoming();
+  assert.ok(blind);
+  assert.equal(blind.attackerFleet, null);
+  assert.equal(blind.attacker, null);
   await grantResearch(defenderUserId, { signature_analysis: 1 });
-  assert.deepEqual(await incoming(), { merlin: 3 });
+  const analysed = await incoming();
+  assert.ok(analysed);
+  assert.deepEqual(analysed.attackerFleet, { merlin: 3 });
+  assert.ok(analysed.attacker, 'origin is revealed for the map path');
 });
 
 test('an attack cancelled without a battle keeps its fleet hidden from the defender', async () => {

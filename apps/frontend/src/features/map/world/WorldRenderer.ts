@@ -7,6 +7,8 @@ import { ChunkStreamer } from './ChunkStreamer.js';
 import { AsteroidLayer, asteroidRadius, type AsteroidHit } from './AsteroidLayer.js';
 import { RouteLayer } from './RouteLayer.js';
 import { TripLayer, type ActiveMovement } from './TripLayer.js';
+import { gameNow } from '../../../shared/lib/live.js';
+import { formatCountdown } from '../../../shared/lib/format.js';
 import { StationLayer } from './StationLayer.js';
 import { SectorLayer } from './SectorLayer.js';
 import type {
@@ -25,6 +27,19 @@ import {
   GRID_MIN_PX,
   GRID_MIN_ZOOM,
 } from './constants.js';
+
+const ATTACK_COLOR = 0xff5a5a;
+const ATTACK_RING_RADIUS = 48;
+
+export interface IncomingAttack {
+  id: string;
+  /** The attacked own station. */
+  x: number;
+  y: number;
+  arrivesAt: number;
+  /** Origin station, known only with Signature Analysis. */
+  from: { x: number; y: number } | null;
+}
 
 /** One assigned mining position — passed to setAssignedAsteroids() */
 export interface AssignedAsteroid {
@@ -90,6 +105,11 @@ export class WorldRenderer {
   private activePointerId: number | null = null;
 
   private routeLayer!: RouteLayer;
+  private attackRouteLayer = new RouteLayer();
+  private attackG = new Graphics();
+  private attackLabels = new Container();
+  private attackLabelTexts: Text[] = [];
+  private incomingAttacks: IncomingAttack[] = [];
   private assignmentRingsG!: Graphics;
   // station rings + label
   private stationRingsG!: Graphics;
@@ -199,6 +219,7 @@ export class WorldRenderer {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() can run while the textures load.
     if (this.destroyed) return;
     this.asteroidLayer.setTextures(asteroidTextures);
+    void this._loadStarTexture();
 
     // Screen-space layer (no camera transform)
     this.screenContainer = new Container();
@@ -218,6 +239,7 @@ export class WorldRenderer {
     // Route lines — drawn BELOW asteroids
     this.routeLayer = new RouteLayer();
     this.worldContainer.addChild(this.routeLayer.graphics);
+    this.worldContainer.addChild(this.attackRouteLayer.graphics);
 
     // Scanner coverage — a soft glow below everything it covers
     this.stationRingsG = new Graphics();
@@ -237,6 +259,7 @@ export class WorldRenderer {
     // Assignment rings — above asteroids, below hover/selection rings
     this.assignmentRingsG = new Graphics();
     this.worldContainer.addChild(this.assignmentRingsG);
+    this.worldContainer.addChild(this.attackG, this.attackLabels);
 
     // Label for the first ring ("500 u") — screen-space so it's always readable
     this.stationRingLabel = new Text({
@@ -314,6 +337,40 @@ export class WorldRenderer {
    */
   setActiveTrips(trips: ActiveMovement[]): void {
     this.tripLayer.setTrips(trips);
+  }
+
+  /** Own stations under attack; the path only when Signature Analysis revealed the origin. */
+  setIncomingAttacks(attacks: IncomingAttack[]): void {
+    this.incomingAttacks = attacks;
+    this.attackRouteLayer.setRoutes(
+      attacks.flatMap((attack) =>
+        attack.from
+          ? [
+              {
+                id: attack.id,
+                fromX: attack.from.x,
+                fromY: attack.from.y,
+                toX: attack.x,
+                toY: attack.y,
+                color: ATTACK_COLOR,
+                alpha: 0.55,
+                width: 1.5,
+              },
+            ]
+          : []
+      )
+    );
+    for (const label of this.attackLabelTexts) label.destroy();
+    this.attackLabelTexts = attacks.map((attack) => {
+      const label = new Text({
+        text: '',
+        style: { fontFamily: 'monospace', fontSize: 11, fill: ATTACK_COLOR },
+      });
+      label.anchor.set(0.5, 0);
+      label.position.set(attack.x, attack.y + ATTACK_RING_RADIUS + 10);
+      this.attackLabels.addChild(label);
+      return label;
+    });
   }
 
   setScannerStations(stations: StationInfo[]): void {
@@ -407,6 +464,26 @@ export class WorldRenderer {
     }
   }
 
+  private _drawIncomingAttacks() {
+    const g = this.attackG;
+    g.clear();
+    if (this.incomingAttacks.length === 0) return;
+    const pulse = 0.55 + 0.35 * Math.sin(Date.now() / 300);
+    const now = gameNow();
+    const labelScale = this.camera.zoom < 1 ? 1 / this.camera.zoom : 1;
+    this.incomingAttacks.forEach((attack, index) => {
+      g.circle(attack.x, attack.y, ATTACK_RING_RADIUS);
+      g.stroke({ color: ATTACK_COLOR, alpha: pulse, width: 2 });
+      g.circle(attack.x, attack.y, ATTACK_RING_RADIUS + 8 + 6 * pulse);
+      g.stroke({ color: ATTACK_COLOR, alpha: pulse * 0.3, width: 1 });
+      const label = this.attackLabelTexts[index];
+      if (label) {
+        label.text = `INCOMING ${formatCountdown(attack.arrivesAt, now)}`;
+        label.scale.set(labelScale);
+      }
+    });
+  }
+
   private _drawStationRings() {
     const g = this.stationRingsG;
     if (this.scannerBypass || !this.stationInfo || this.scannerStations.length === 0) {
@@ -457,8 +534,20 @@ export class WorldRenderer {
   }
 
   /** Reload visible world entities after server-side changes such as depletion. */
+  focusOn(x: number, y: number) {
+    this.camera.x = x;
+    this.camera.y = y;
+    this.streamer.scheduleUpdate(this.camera);
+  }
+
   refreshVisibleChunks() {
     this.streamer.refresh(this.camera);
+  }
+
+  /** The star image is optional; a missing file keeps the drawn placeholder. */
+  private async _loadStarTexture() {
+    const texture = await Assets.load<Texture>('/assets/map/star.webp').catch(() => null);
+    if (texture && !this.destroyed) this.sectorLayer.setStarTexture(texture);
   }
 
   private _tick() {
@@ -471,13 +560,15 @@ export class WorldRenderer {
     // Animate route lines (dashes move toward destination)
     this._routePhase += this.app.ticker.deltaTime * 0.45;
     this.routeLayer.redraw(this._routePhase, this.camera.zoom);
+    this.attackRouteLayer.redraw(this._routePhase, this.camera.zoom);
+    this._drawIncomingAttacks();
 
     // Animate in-flight spacecraft dots
     this.tripLayer.setZoom(this.camera.zoom);
     this.tripLayer.redraw();
 
     const now = Date.now();
-    this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom);
+    this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom, now);
     this.asteroidLayer.setZoom(this.camera.zoom);
     this.stationLayer.animate(now, this.camera.zoom);
     this.activeStationVisual?.animate(now, this.camera.zoom);

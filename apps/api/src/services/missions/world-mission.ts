@@ -53,7 +53,7 @@ import {
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
-  listSectorCoordinates,
+  listSectorsWithFeatures,
   listSlotViews,
 } from '../map/index.js';
 import {
@@ -143,7 +143,7 @@ export async function getSectorMap(userId: string, stationId: string): Promise<S
   // known-limit: sends every sector and slot of the world; page by viewport once worlds grow.
   const [frontier, sectors, slots, modifiers] = await Promise.all([
     getFrontierTargets(userId, stationId),
-    listSectorCoordinates(db),
+    listSectorsWithFeatures(db),
     listSlotViews(db),
     getStationResearchModifiers(db, stationId),
   ]);

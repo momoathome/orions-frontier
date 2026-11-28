@@ -28,6 +28,8 @@
     font-family: var(--font-sans);
     line-height: 1.5;
     font-weight: 400;
+    /* Equal-width digits so ticking resources and timers do not jitter. */
+    font-variant-numeric: tabular-nums;
 
     color-scheme: dark;
     color: rgba(255, 255, 255, 0.87);

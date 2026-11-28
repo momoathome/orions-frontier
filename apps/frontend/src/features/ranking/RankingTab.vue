@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import type { InfluenceBreakdown } from '@orions-frontier/shared';
 import { useRankingStore } from './store.js';
 
+defineEmits<{ focus: [position: { x: number; y: number }] }>();
+
 const rankingStore = useRankingStore();
 void rankingStore.refreshRanking(true);
 const ranking = computed(() => rankingStore.state.ranking);
@@ -15,8 +17,12 @@ const meOutsideTop = computed(() => {
 });
 
 // Only the own row has a breakdown; the server keeps other players' split private.
-const breakdownTitle = (influence: InfluenceBreakdown): string =>
-  `Buildings ${influence.buildings}, Research ${influence.research}, Defense ${influence.defense}, Fleet ${influence.fleet}`;
+const breakdownRows = (influence: InfluenceBreakdown) => [
+  ['Buildings', influence.buildings],
+  ['Research', influence.research],
+  ['Defense', influence.defense],
+  ['Fleet', influence.fleet],
+];
 </script>
 
 <template>
@@ -33,10 +39,10 @@ const breakdownTitle = (influence: InfluenceBreakdown): string =>
       <table class="w-full border-collapse text-left">
         <thead class="text-left text-xs uppercase tracking-[0.08em] text-ui-dim">
           <tr>
-            <th class="w-10 pb-1 font-normal">#</th>
+            <th class="w-12 pb-1 pl-3 font-normal">#</th>
             <th class="pb-1 font-normal">Commander</th>
             <th class="w-20 pb-1 text-right font-normal">Stations</th>
-            <th class="w-20 pb-1 text-right font-normal">Influence</th>
+            <th class="w-24 pb-1 pr-3 text-right font-normal">Influence</th>
           </tr>
         </thead>
         <tbody>
@@ -48,9 +54,16 @@ const breakdownTitle = (influence: InfluenceBreakdown): string =>
               entry.userId === ranking.me?.userId ? 'bg-cyan-500/10 text-cyan-200' : 'text-ui-text'
             "
           >
-            <td class="py-2 tabular-nums text-ui-muted">{{ entry.rank }}</td>
+            <td class="py-2 pl-3 tabular-nums text-ui-muted">{{ entry.rank }}</td>
             <td class="py-2 text-left">
-              {{ entry.username }}
+              <button
+                type="button"
+                class="hover:text-cyan-200 hover:underline"
+                :title="`${entry.username} auf der Karte zeigen`"
+                @click="$emit('focus', { x: entry.x, y: entry.y })"
+              >
+                {{ entry.username }}
+              </button>
               <span
                 v-if="entry.ownerType === 'bot'"
                 class="ml-1 text-xs uppercase tracking-[0.08em] text-emerald-300/60"
@@ -58,15 +71,30 @@ const breakdownTitle = (influence: InfluenceBreakdown): string =>
               >
             </td>
             <td class="py-2 text-right tabular-nums">{{ entry.stationCount }}</td>
-            <td
-              class="py-2 text-right tabular-nums"
-              :title="
-                entry.userId === ranking.me?.userId
-                  ? breakdownTitle(ranking.me.breakdown)
-                  : undefined
-              "
-            >
-              {{ entry.influence }}
+            <td class="py-2 pr-3 text-right tabular-nums">
+              <span
+                v-if="entry.userId === ranking.me?.userId"
+                class="group relative cursor-help underline decoration-dotted underline-offset-4 outline-none"
+                tabindex="0"
+                aria-describedby="own-influence-breakdown"
+              >
+                {{ entry.influence }}
+                <span
+                  id="own-influence-breakdown"
+                  role="tooltip"
+                  class="pointer-events-none absolute bottom-0 right-full z-10 mr-3 hidden w-44 rounded border border-ui-line bg-ui-panel px-3 py-2 text-left text-xs text-ui-text no-underline shadow-lg group-hover:block group-focus:block"
+                >
+                  <span
+                    v-for="[label, value] in breakdownRows(ranking.me.breakdown)"
+                    :key="label"
+                    class="flex justify-between gap-4"
+                  >
+                    <span class="text-ui-muted">{{ label }}</span>
+                    <span class="tabular-nums">{{ value }}</span>
+                  </span>
+                </span>
+              </span>
+              <template v-else>{{ entry.influence }}</template>
             </td>
           </tr>
         </tbody>

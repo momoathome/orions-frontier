@@ -1,7 +1,12 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import type { FrontierTarget, SectorMapResponse, SectorSlot } from '@orions-frontier/shared';
+import type {
+  FrontierTarget,
+  SectorMapResponse,
+  SectorSlot,
+  StarClass,
+} from '@orions-frontier/shared';
 import { mapBounds, sectorAt, sectorBounds } from '../../../shared/lib/slot-map.js';
-import { glowTexture, hash, valueNoise } from './glow.js';
+import { discTexture, glowTexture, hash, valueNoise } from './glow.js';
 
 /** Fog base, darker than open space (0x070b14), so the unknown recedes. */
 const FOG_RGB = [3, 5, 10] as const;
@@ -26,6 +31,24 @@ const STAR_PARALLAX = 0.05;
 /** Glow texture size in pixels; stars scale it to a few screen pixels. */
 const GLOW_PX = 64;
 
+const STAR_TINT: Record<StarClass, number> = {
+  red: 0xff6a4a,
+  orange: 0xffa552,
+  yellow: 0xffe08a,
+  white: 0xeef2ff,
+  blue: 0x9cc4ff,
+};
+/** The star's wide halo never shrinks below this many screen pixels, so it marks the sector. */
+const HALO_MIN_PX = 90;
+
+interface StarVisual {
+  body: Sprite;
+  corona: Sprite;
+  halo: Sprite;
+  radius: number;
+  phase: number;
+}
+
 /** Slot rings fade from quiet (zoomed out) to full strength (zoomed in) between these zooms. */
 const SLOT_QUIET_ZOOM = 0.08;
 const SLOT_FULL_ZOOM = 0.25;
@@ -39,6 +62,11 @@ const smoothstep = (edge0: number, edge1: number, x: number) => {
 export class SectorLayer {
   readonly container = new Container();
   private stars = new Container();
+  /** Sector stars: scenery between the starfield and the fog. */
+  private bodies = new Container();
+  private starVisuals: StarVisual[] = [];
+  /** `star.webp` once loaded; until then a drawn disc stands in. */
+  private starTexture: Texture | null = null;
   /** Screen diameter in pixels per star, in child order. */
   private starPixels: number[] = [];
   private fogFrame = new Graphics();
@@ -58,6 +86,7 @@ export class SectorLayer {
     this.frontierGlow.visible = false;
     this.container.addChild(
       this.stars,
+      this.bodies,
       this.fogFrame,
       this.fog,
       this.frontierGlow,
@@ -70,6 +99,7 @@ export class SectorLayer {
     this.map = map;
     this.drawFog(map);
     this.drawStars(map);
+    this.drawBodies(map);
     this.zoom = 0; // forces the star scale update on the next frame
     const g = this.slots.clear();
     // Occupied slots show their station through the station layer.
@@ -88,10 +118,19 @@ export class SectorLayer {
   }
 
   /** Call each frame: parallax, screen-sized stars and the slot ring strength follow the camera. */
-  update(cameraX: number, cameraY: number, zoom: number): void {
+  update(cameraX: number, cameraY: number, zoom: number, now: number): void {
     this.stars.position.set(cameraX * STAR_PARALLAX, cameraY * STAR_PARALLAX);
+    for (const star of this.starVisuals) {
+      // A slow breath of a few percent and a barely visible turn of the surface.
+      const breath = 1 + Math.sin(now / 1_400 + star.phase) * 0.04;
+      star.corona.scale.set((star.radius * 3.2 * breath) / GLOW_PX);
+      star.body.rotation = now / 600_000 + star.phase;
+    }
     if (zoom === this.zoom) return;
     this.zoom = zoom;
+    for (const star of this.starVisuals) {
+      star.halo.scale.set(Math.max(star.radius * 9, HALO_MIN_PX / zoom) / GLOW_PX);
+    }
     this.stars.children.forEach((star, index) => {
       star.scale.set((this.starPixels[index] ?? 2) / (GLOW_PX * zoom));
     });
@@ -118,6 +157,53 @@ export class SectorLayer {
       const box = sectorBounds(target, this.map.sectorSize);
       this.frontierGlow.position.set(box.x + box.width / 2, box.y + box.height / 2);
       this.frontierGlow.scale.set((box.width * 1.3) / GLOW_PX);
+    }
+  }
+
+  setStarTexture(texture: Texture): void {
+    this.starTexture = texture;
+    if (this.map) this.drawBodies(this.map);
+  }
+
+  private drawBodies(map: SectorMapResponse): void {
+    for (const body of this.bodies.removeChildren()) body.destroy();
+    this.starVisuals = [];
+    const glow = glowTexture();
+    const sprite = (texture: Texture, x: number, y: number, diameter: number, tint: number) => {
+      const result = new Sprite(texture);
+      result.anchor.set(0.5);
+      result.position.set(x, y);
+      result.width = result.height = diameter;
+      result.tint = tint;
+      this.bodies.addChild(result);
+      return result;
+    };
+    for (const { sectorX, sectorY, features } of map.sectors) {
+      const { star } = features;
+      if (star) {
+        const tint = STAR_TINT[star.starClass];
+        const halo = sprite(glow, star.x, star.y, star.radius * 9, tint);
+        halo.alpha = 0.22;
+        halo.blendMode = 'add';
+        const corona = sprite(glow, star.x, star.y, star.radius * 3.2, tint);
+        corona.alpha = 0.75;
+        corona.blendMode = 'add';
+        // The image is self-lit and pale, so the tint gives it the class color.
+        const body = sprite(
+          this.starTexture ?? discTexture(),
+          star.x,
+          star.y,
+          star.radius * 2,
+          tint
+        );
+        this.starVisuals.push({
+          body,
+          corona,
+          halo,
+          radius: star.radius,
+          phase: hash(sectorX, sectorY, 41) * 6.28,
+        });
+      }
     }
   }
 
@@ -246,6 +332,8 @@ export class SectorLayer {
     this.frontierGlow.visible = false;
     for (const star of this.stars.removeChildren()) star.destroy();
     this.starPixels = [];
+    for (const body of this.bodies.removeChildren()) body.destroy();
+    this.starVisuals = [];
     const previous = this.fog.texture;
     this.fog.texture = Texture.EMPTY;
     if (previous !== Texture.EMPTY) previous.destroy(true);

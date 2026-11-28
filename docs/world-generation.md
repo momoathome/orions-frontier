@@ -50,7 +50,10 @@ Der aktive Generator besitzt genau einen Pfad:
 2. wenige ressourcenspezifische Wolken und Gürtel erzeugen;
 3. einen dünnen Hintergrund verteilen;
 4. Mindestabstände über ein räumliches Raster sichern;
-5. Asteroiden mit endlichen, größenabhängigen Vorräten und Adern erzeugen.
+5. Asteroiden mit endlichen, größenabhängigen Vorräten und Adern erzeugen;
+6. Kulisse aus eigenen Seed-Strängen setzen: ein Stern pro Block aus 2×2 Sektoren (Farbe und
+   Größe gewichtet, rote Zwerge häufig, blaue Riesen selten). Er reicht in keine Startertasche.
+   Die Kulisse liegt öffentlich in `sectors.features` und hat keine Spielwirkung.
 
 Seed und Koordinaten bestimmen das Ergebnis vollständig. Persönlichkeiten, alternative
 Generatorvarianten, Feature Flags, Legacy-Fallbacks und persistierte Field-Objekte existieren
@@ -131,6 +134,7 @@ neue kleine Basisasteroiden mit erneut endlichem Vorrat.
 - Es existiert nur ein aktiver Generatorpfad und ein Sektortyp.
 - Eine frische Welt enthält genau die konfigurierte zusammenhängende Sektormenge.
 - Jeder Sektor hat 6–8 Plätze mit Raum für eine Startertasche.
+- Jeder 2×2-Sektorblock hat genau einen Stern; er verdeckt keinen Platz.
 - Ein Platz wird nie doppelt belegt oder reserviert, auch bei gleichzeitigen Gründungen.
 - Drohnen erzeugen nur angrenzende unbekannte Sektoren, jeden genau einmal, und kehren nicht zurück.
 - Sektorexistenz macht enthaltene Weltobjekte nicht ohne Scannerabdeckung sichtbar.

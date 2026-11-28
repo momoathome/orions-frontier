@@ -35,6 +35,8 @@ const setMoles = (stationId: string, amount: number) =>
       and(eq(stationSpacecrafts.stationId, stationId), eq(stationSpacecrafts.spacecraftKey, 'mole'))
     );
 
+let leaderHomeAt = { x: 0, y: 0 };
+
 before(async () => {
   await runMigrations();
   await initDb();
@@ -47,6 +49,7 @@ before(async () => {
   const leaderHome = await createTestStation({ userId: leader.id, sectorId });
   const leaderColony = await createTestStation({ userId: leader.id, sectorId });
   const runnerUpHome = await createTestStation({ userId: runnerUp.id, sectorId });
+  leaderHomeAt = { x: leaderHome.x, y: leaderHome.y };
   stationIds.push(leaderHome.id, leaderColony.id, runnerUpHome.id);
   await setCoreLevel(leaderHome.id, 3);
   await setCoreLevel(leaderColony.id, 2);
@@ -85,6 +88,8 @@ test('players are ranked server-wide by the Influence of all their stations and 
   });
   assert.equal(leaderView.me.stationCount, 2);
   assert.equal(leaderView.me.ownerType, 'player');
+  // The name jumps the map to the oldest station, not the newest colony.
+  assert.deepEqual({ x: leaderView.me.x, y: leaderView.me.y }, leaderHomeAt);
   assert.equal(runnerUpView.me.influence, 24);
   assert.ok(leaderView.me.rank < runnerUpView.me.rank);
 

@@ -51,7 +51,8 @@ selbst aus.
   Detail, außer eine eigene Zuweisung hat sie schon aufgedeckt.
 - Fremde Stationsintegrität ist nur in der Abdeckung sichtbar und dann grob in vier Stufen.
 - Ausnahme: Ein Angriff auf eine eigene Station ist sofort als eingehender Angriff mit Ankunftszeit
-  sichtbar, ohne Zusammensetzung der Flotte. Nach dem Kampf zeigt der Kampfbericht im Logbuch dem
+  sichtbar, auf der Karte als Markierung an der Station, ohne Zusammensetzung und Herkunft der
+  Flotte. Mit Signature Analysis sieht der Verteidiger beides vorab, auf der Karte als Flugbahn. Nach dem Kampf zeigt der Kampfbericht im Logbuch dem
   Verteidiger Angreifer, Herkunftsstation und Koordinaten.
 - Der Angreifer sieht Verteidigung, angedockte Schiffe und deren Verluste nur, wenn mindestens ein
   Schiff heimkehrt; sonst nur die Gesamtzahl der Verteidigerverluste.

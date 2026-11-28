@@ -1,5 +1,5 @@
 /** Public default for development and tests; production sets its own so maps cannot be precomputed. */
-export const DEV_WORLD_SEED = 'orions-frontier-v7';
+export const DEV_WORLD_SEED = 'orions-frontier-v8';
 
 /** Read on use, not on import: index.ts loads .env only after this module is imported. */
 export function worldSeed(): string {

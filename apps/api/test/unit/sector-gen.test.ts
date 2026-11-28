@@ -121,3 +121,46 @@ test('every sector has 6 to 8 slots that leave room for a full starter pocket', 
   }
   assert.ok(counts.size > 1, 'the slot count varies between sectors');
 });
+
+test('one star per 2×2 block, inside its sector and clear of every slot', () => {
+  const { MAX_DIST } = WORLD_CONFIG.STARTER_POCKET;
+  const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
+  const classes = new Set<string>();
+  const starsPerBlock = new Map<string, number>();
+  for (const sector of sectors) {
+    const { star } = sector.features;
+    const block = `${Math.floor(sector.sectorX / 2)},${Math.floor(sector.sectorY / 2)}`;
+    starsPerBlock.set(block, (starsPerBlock.get(block) ?? 0) + Number(Boolean(star)));
+    if (!star) continue;
+    classes.add(star.starClass);
+    assert.ok(
+      Math.abs(star.x - sector.sectorX * WIDTH) + star.radius <= WIDTH / 2 &&
+        Math.abs(star.y - sector.sectorY * HEIGHT) + star.radius <= HEIGHT / 2,
+      `${sector.seed} star leaves the sector`
+    );
+    for (const rock of sector.asteroids) {
+      assert.ok(
+        Math.hypot(rock.x - star.x, rock.y - star.y) >= star.radius,
+        `${sector.seed} asteroid lies on the star`
+      );
+    }
+    for (const slot of sector.spawnSlots) {
+      assert.ok(
+        Math.hypot(slot.x - star.x, slot.y - star.y) >= MAX_DIST + star.radius,
+        `${sector.seed} star covers slot ${slot.slotIndex}`
+      );
+    }
+  }
+  // Blocks fully inside the -10..10 grid span block coordinates -5..4.
+  for (const [block, stars] of starsPerBlock) {
+    const [blockX = 0, blockY = 0] = block.split(',').map(Number);
+    if (Math.max(Math.abs(blockX + 0.5), Math.abs(blockY + 0.5)) <= 4.5) {
+      assert.equal(stars, 1, `block ${block}`);
+    }
+  }
+  assert.deepEqual(classes, new Set(['red', 'orange', 'yellow', 'white', 'blue']));
+  assert.deepEqual(
+    generateSector(3, -2, DEV_WORLD_SEED).features,
+    sectors.find((sector) => sector.sectorX === 3 && sector.sectorY === -2)?.features
+  );
+});

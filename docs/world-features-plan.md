@@ -1,7 +1,10 @@
 # Umsetzungsplan: Sterne, Planeten und Wracks
 
-Status: Plan für [Wracks und Planeten](./design-compass.md#wracks-und-planeten), noch nicht
-begonnen. Arbeitsweise, Testbefehle und Commit-Regeln wie im
+Status: Plan für [Wracks und Planeten](./design-compass.md#wracks-und-planeten). Scheiben 1
+(Weltbild) und 2 (Bergung auf dem Mining-Pfad) sind umgesetzt. Für Scheibe 1 fehlen nur noch die
+Sternbild aus Scheibe 6; bis dahin zeichnet die Karte eine Platzhalterscheibe. Planeten sind nach
+der zweiten Sichtprüfung vorerst entfernt: zu groß, und offen ist, ob sie zur Spielphilosophie
+passen. Arbeitsweise, Testbefehle und Commit-Regeln wie im
 [Sektor-Plan](./sector-expansion-plan.md#arbeitsweise-red--green--refactor): ein Red-Green-Refactor-
 Zyklus pro Schritt, am Ende jeder Scheibe `npm run check`, die Tests der Scheibe und
 `npm run verify`.
@@ -34,46 +37,54 @@ Bestätigt am 2026-11-27. Diese drei Punkte bestimmen den Plan.
    Regel: Größe sichtbar, Zusammensetzung erst gescannt. Kyber und Astatin bleiben wie bisher bis
    zur Forschung verborgen.
 
-## Scheibe 1: Sterne und Planeten (nur Optik)
+## Scheibe 1: Sterne (nur Optik)
 
 Neue Datei `apps/api/src/lib/world-gen/sector-features.ts`, Tests in
-`apps/api/test/unit/sector-gen.test.ts`.
+`apps/api/test/unit/sector-gen.test.ts`. Stil: Der Stern sieht aus wie die Asteroiden
+(halbrealistische 3D-Kugel, 128 px, weiche Schattierung). Der Stern leuchtet trotzdem, weil das
+Leuchten im Code entsteht und nicht im Bild.
 
-**1.1 Ein Stern pro Sektor**
+**1.1 Ein Stern pro 2×2-Sektorblock**
 
-- Red: `generateSector` liefert `features.star` mit Position innerhalb der Sektorgrenze und einer
-  Farbe aus fester Liste (z. B. gelb, orange, rot, blau, weiß). Derselbe Seed liefert dasselbe
-  Ergebnis, über viele Koordinaten kommen alle Farben vor.
-- Green: eigener RNG-Strang `${seed}:features`, damit Asteroiden und Plätze unverändert bleiben.
-  Bestehende Snapshot-Tests der Asteroiden müssen grün bleiben.
+- Umgesetzt, nach der ersten Sichtprüfung angepasst: Ein Stern pro Sektor leuchtete die Karte zu
+  voll aus. Jetzt wählt der eigene Seed eines 2×2-Blocks (`${worldSeed}:star:${bx}:${by}`) den
+  Sektor mit Stern, unabhängig davon, welcher Sektor zuerst entsteht. Keine Doppelsterne.
+- Farbe und Größe hängen zusammen und sind gewichtet: rot klein und häufig, orange und gelb
+  mittel, weiß und blau groß und selten.
+- Der Stern hält Abstand zu Feldern, Eckwolken und Startertaschen.
 
-**1.2 1–3 Planeten pro Sektor**
+**1.2 Planeten: vorerst entfernt**
 
-- Red: Jeder Sektor, auch in der Startwelt, hat 1–3 Planeten in `features.planets`, alle Zahlen
-  kommen vor. Die Art ist zufällig aus `ringed | ice | rock | lava`. Ein Ringplanet liegt genau im
-  Zentrum eines Wolkenfelds. Kein Planet liegt näher als `STARTER_POCKET.MAX_DIST` an einem
-  Stationsplatz, Planeten halten Abstand zueinander.
-- Green: Feldzentren aus dem `FieldPlan` an `generateSectorFeatures` übergeben. Die Wolke wird
-  um einen Ringplaneten optisch zum Ring, ohne neue Regel. Eis-, Fels- und Lavaplaneten sind bis
-  Scheibe 7 reine Optik.
+- Erst im leeren Raum, dann im Zentrum eines Felds getestet. Beide Male zu dominant; ob Planeten
+  zur Spielphilosophie passen, ist offen. Bis zur Entscheidung erzeugt der Generator keine.
 
 **1.3 Persistieren und ausliefern**
 
-- Migration `0030_sector_features.sql`: `features jsonb not null default '{}'`, Schema-Export.
-- Red (Integration): `ensureSector` speichert die Features; `GET /world/sectors` liefert pro
-  Sektor `features`. `SectorMapResponse.sectors` in `packages/shared` erweitern.
-- Green: `insertSectorIfAbsent` nimmt `features` mit, Route gibt sie durch.
+- Migration `0031_sector_features.sql` (0030 ist durch `0030_bot_callsigns` belegt):
+  `features jsonb not null default '{}'`, Schema-Export.
+- Red (Integration): `ensureSector` speichert die Features in derselben Transaktion;
+  `GET /world/sectors` liefert pro Sektor `features`. `SectorMapResponse.sectors` in
+  `packages/shared/src/world-mission.ts` erweitern, Typ `SectorFeatures` daneben.
+- Green: `insertSectorIfAbsent` nimmt `features` mit, Route gibt sie durch. Sterne sind öffentlich, keine Filterung nach Scanner.
 - `known-limit:` Sektoren aus der Zeit vor der Migration haben leere Features, bis die Welt neu
   erzeugt wird. Aufheben, falls vor dem ersten Deploy keine Neuerzeugung stattfindet.
 
-**1.4 Frontend**
+**1.4 Frontend: Stern**
 
-- `SectorLayer.ts` zeichnet den Stern als großes Glow-Sprite (`glowTexture`) in Sternfarbe, hinter
-  den Asteroiden. Planeten bekommen je Art ein Sprite (`planet-ringed.webp`, `planet-ice.webp`,
-  `planet-rock.webp`, `planet-lava.webp`), bis die Bilder da sind einen Glow mit Kreis.
-- Vitest: Sterne und Planeten werden für jeden bekannten Sektor einmal angelegt und beim
-  Neuladen der Karte nicht doppelt.
-- Sichtprüfung im Browser bei drei Zoomstufen.
+- `SectorLayer.ts` zeichnet den Stern hinter den Asteroiden aus drei Teilen:
+  - Körper: Sprite `star.webp` in Sternfarbe getönt, Größe nach `size`. Das Bild ist
+    selbstleuchtend: hell in der Mitte, dunklerer Rand, kein Licht von oben links.
+  - Korona: enges, helles `glowTexture`-Sprite, `blendMode: 'add'`, Sternfarbe.
+  - Halo: weites, schwaches `glowTexture`-Sprite, `blendMode: 'add'`. Es behält beim Herauszoomen
+    seine Bildschirmgröße bei und bleibt so als Orientierungspunkt sichtbar.
+- Bewegung: Korona pulsiert langsam um wenige Prozent, der Körper dreht sich kaum merklich. Beides
+  im vorhandenen Tick, kein eigener Timer.
+- Platzhalter bis zum Bild: heller Kreis in Sternfarbe mit demselben Glow.
+
+**1.5 Prüfung**
+
+- Sichtprüfung im Browser bei drei Zoomstufen: Stern ist herausgezoomt noch zu finden und verdeckt
+  hineingezoomt keine Asteroiden oder Stationen.
 
 ## Scheibe 2: Bergung auf den Mining-Pfad
 
@@ -223,14 +234,19 @@ aus Scheibe 2.
 Läuft parallel zu den Scheiben 1–4, blockiert nichts, weil jede Scheibe einen Platzhalter hat.
 
 - Prompts für das Bild-Tool wie besprochen (Basis-Prompt plus Objekt), transparent, 128 px; die
-  Megastruktur 512 px.
-- Dateien: `debris.webp`, `wreck1–4.webp`, `ruin.webp`, `megastructure.webp` und die vier
-  Planetenbilder in
-  `apps/frontend/public/assets/map/`.
+  Megastruktur 512 px. Der Basis-Prompt liegt nicht im Repo; er gehört bei der ersten Bildrunde
+  hierher.
+- Dateien in `apps/frontend/public/assets/map/`: `star.webp`,
+  `debris.webp`, `wreck1–4.webp`, `ruin.webp`, `megastructure.webp`.
+- Vorschlag für den Stern: „Semi-realistic 3D rendered star sphere, same style as a 128 px
+  asteroid sprite set: soft painterly shading, crisp silhouette, transparent background, no outer
+  glow, no lens flare. Self-luminous: brightest in the center, gentle limb darkening toward the
+  edge, visible surface granulation, two or three small dark sunspots, tiny prominences on the
+  rim. Pale warm white-yellow so it can be tinted in code. Centered, 128x128.“
 
-## Scheibe 7: Planeten als Dauerquelle (nach dem Playtest)
+## Scheibe 7: Planeten als Dauerquelle (zurückgestellt)
 
-Entschieden: Planeten sind Dauerquellen, geben aber weniger als Asteroiden. Eisplanet liefert
+Zurückgestellt, solange Planeten aus Scheibe 1 entfernt sind. Entschieden: Planeten sind Dauerquellen, geben aber weniger als Asteroiden. Eisplanet liefert
 Hydrogenium, Felsplanet Carbon, Lavaplanet Titanium. Begonnen wird nach Scheibe 5; vorher eigener
 Plan mit diesen Eckpunkten:
 
@@ -241,8 +257,6 @@ Plan mit diesen Eckpunkten:
   Ausnahme von „endliche Vorräte“ und kommt in `docs/world-generation.md`.
 - „Weniger“ heißt: geringere Abbaurate pro Zyklus, Startwert 25 % der normalen. Per Playtest
   prüfen, dass ein Planet nie besser ist als ein voller Asteroid gleicher Entfernung.
-- Eis-, Fels- und Lavaplaneten aus Scheibe 1 werden abbaubar: an ihrer Position entsteht ein
-  Asteroid `kind: 'planet'`. Damit gilt 1–3 Planeten pro Sektor, auch in der Startwelt.
 
 ## Nicht in diesem Plan
 

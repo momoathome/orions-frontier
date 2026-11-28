@@ -348,8 +348,31 @@ export async function stepEstablishColony(
       slotId,
       // known-limit: bots always load the least cargo; tune once playtests show starving colonies.
       cargo: { ...MIN_COLONY_CARGO },
-      name: `Colony ${sectorX}:${sectorY}`,
+      name: colonyName(_state.ownStations),
     },
     reason: `Founding colony at sector ${sectorX}:${sectorY}`,
   };
+}
+
+const ROMAN: [string, number][] = [
+  ['X', 10],
+  ['IX', 9],
+  ['V', 5],
+  ['IV', 4],
+  ['I', 1],
+];
+
+/**
+ * A bot's stations carry its callsign: "Pulsar-53", then "Pulsar-53 II", "Pulsar-53 III".
+ * known-limit: numbers count standing stations, so a lost colony's numeral is reused; fine until
+ * station names must be unique.
+ */
+export function colonyName(ownStations: { name: string }[]): string {
+  const callsign = ownStations[0]?.name.split(' ')[0] ?? 'Outpost';
+  let rest = ownStations.length + 1;
+  let numeral = '';
+  for (const [letter, value] of ROMAN) {
+    for (; rest >= value; rest -= value) numeral += letter;
+  }
+  return `${callsign} ${numeral}`;
 }

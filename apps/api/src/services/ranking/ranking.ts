@@ -37,6 +37,9 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
       username: owner.username,
       ownerType: owner.botUserId ? ('bot' as const) : ('player' as const),
       stationCount: 0,
+      // Owners come oldest first, so the first station seen is the home to focus on.
+      x: owner.x,
+      y: owner.y,
     };
     entry.stationCount += 1;
     entries.set(owner.userId, entry);

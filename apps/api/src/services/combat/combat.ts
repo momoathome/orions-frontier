@@ -81,7 +81,7 @@ const toReport = (
   viewerUserId: string,
   signatureAnalysis: boolean
 ): CombatReport => {
-  // The defender learns the composition only from a battle (winner set), or earlier with Signature Analysis.
+  // The defender learns composition and origin only from a battle (winner set), or earlier with Signature Analysis.
   const hidden = row.winner === null && viewerUserId !== row.userId && !signatureAnalysis;
   // Outsiders learn the integrity only from a wave that hit it, and then in coarse tiers.
   const defenderIntegrity =
@@ -101,8 +101,7 @@ const toReport = (
     defenderUserId,
     attackerFleet: hidden ? null : row.attackerFleet,
     attackerAmount: hidden ? null : row.attackerAmount,
-    // The defender learns where the wave came from only from the battle.
-    attacker: row.winner === null && viewerUserId !== row.userId ? null : attacker,
+    attacker: hidden ? null : attacker,
     defender,
     attackerLosses: row.attackerLosses,
     defenderLosses: row.defenderLosses,

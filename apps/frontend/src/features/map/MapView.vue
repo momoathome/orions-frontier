@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useAuthStore } from '../auth/index.js';
-import { TargetStationPanel } from '../combat/index.js';
+import { TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
@@ -20,7 +20,7 @@ import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
 import { WorldRenderer } from './world/WorldRenderer.js';
-import type { StationInfo, AssignedAsteroid } from './world/WorldRenderer.js';
+import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
 import type { ActiveMovement } from './world/TripLayer.js';
 import type {
@@ -75,6 +75,23 @@ const toStationInfo = (station: Station): StationInfo => ({
   visualProfile: station.visualProfile,
 });
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
+const combatStore = useCombatStore();
+const incomingAttacks = computed((): IncomingAttack[] =>
+  combatStore.state.combats.flatMap((report) => {
+    const target = stationStore.state.stations.find((s) => s.id === report.defenderStationId);
+    if (!target || report.status !== 'traveling') return [];
+    return [
+      {
+        id: report.id,
+        x: target.x,
+        y: target.y,
+        arrivesAt: new Date(report.arrivesAt).getTime(),
+        from: report.attacker && { x: report.attacker.x, y: report.attacker.y },
+      },
+    ];
+  })
+);
+watch(incomingAttacks, (attacks) => renderer?.setIncomingAttacks(attacks));
 const stationInfo = computed(
   () => stationStore.state.stations.find((station) => station.id === stationId.value) ?? null
 );
@@ -226,6 +243,11 @@ function openAccountModal(kind: 'logbook' | 'ranking') {
 const worldEl = useTemplateRef<HTMLDivElement>('worldRef');
 /** Set once mounted; `world` is the instance to destroy, also while it still mounts. */
 let renderer: WorldRenderer | null = null;
+
+function focusFromRanking(at: { x: number; y: number }): void {
+  accountModal.value = null;
+  renderer?.focusOn(at.x, at.y);
+}
 let world: WorldRenderer | null = null;
 
 let tripRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -346,6 +368,7 @@ onMounted(async () => {
     renderer.setScannerBypass(true);
   }
   renderer.setStationSelected(stationPanelOpen.value);
+  renderer.setIncomingAttacks(incomingAttacks.value);
   drawAssignments();
   await loadSectorMap();
   if (isDisposed()) return;
@@ -535,7 +558,7 @@ watch(canBypassScanner, (allowed) => {
       wide
       @close="accountModal = null"
     >
-      <RankingTab />
+      <RankingTab @focus="focusFromRanking" />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"
