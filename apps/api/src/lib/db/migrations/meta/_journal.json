@@ -225,6 +225,13 @@
       "when": 1785261600000,
       "tag": "0031_sector_features",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1785348000000,
+      "tag": "0032_wrecks",
+      "breakpoints": true
     }
   ]
 }

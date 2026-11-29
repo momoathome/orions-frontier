@@ -104,7 +104,8 @@ test('the start view holds no more than anyone sees outside scanner coverage', a
   const chunks = response.json<{ asteroids: { scanned: boolean; kind: string }[] }>();
   assert.ok(chunks.asteroids.length > 0);
   assert.ok(chunks.asteroids.every((rock) => !rock.scanned));
-  assert.ok(chunks.asteroids.every((rock) => rock.kind === 'asteroid'));
+  // Wrecks show their shape like rock; battle debris needs coverage.
+  assert.ok(chunks.asteroids.every((rock) => rock.kind !== 'debris'));
 });
 
 test('founding on a slot taken meanwhile answers with a conflict', async () => {

@@ -2,8 +2,11 @@ import type { ResourceKey, ResourceMap } from './resource.js';
 
 export type AsteroidSize = 'small' | 'medium' | 'large' | 'massive';
 
-/** Miners work asteroids; salvagers recover debris left by battles. */
-export type AsteroidKind = 'asteroid' | 'debris';
+/**
+ * Miners work asteroids; salvagers recover everything else: battle debris and the wrecks the world
+ * generates (freighters, station ruins and the megastructure, an ancient gate).
+ */
+export type AsteroidKind = 'asteroid' | 'debris' | 'freighter' | 'ruin' | 'megastructure';
 
 export type VeinType = 'primary' | 'secondary' | 'trace';
 

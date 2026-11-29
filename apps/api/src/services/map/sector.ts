@@ -93,6 +93,7 @@ export async function insertGeneratedAsteroids(
       chunkX: asteroid.chunkX,
       chunkY: asteroid.chunkY,
       size: asteroid.size,
+      kind: asteroid.kind,
       sectorId,
       createdAt: context.now,
       updatedAt: context.now,

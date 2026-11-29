@@ -4,7 +4,12 @@ Status: Plan für [Wracks und Planeten](./design-compass.md#wracks-und-planeten)
 (Weltbild) und 2 (Bergung auf dem Mining-Pfad) sind umgesetzt. Für Scheibe 1 fehlen nur noch die
 Sternbild aus Scheibe 6; bis dahin zeichnet die Karte eine Platzhalterscheibe. Planeten sind nach
 der zweiten Sichtprüfung vorerst entfernt: zu groß, und offen ist, ob sie zur Spielphilosophie
-passen. Arbeitsweise, Testbefehle und Commit-Regeln wie im
+passen. Scheiben 3–5 (Frachter, Ruine, Altes Tor, Weltbericht) sind umgesetzt. Frachter und Ruine sind
+Vektor-Platzhalter, das Tor ein im Canvas gezeichnetes Bild; der Innenring dreht sich, das Leuchten
+pulsiert, das Warnlicht der Ruine blinkt. Jede Art hat drei Varianten, gewählt aus der Position des Wracks (`wreckVariant`, nur Optik und Trefferradius; gleicher Seed, gleiches Aussehen, auch nach einem Zurücksetzen der Welt): Frachter als Containerschiff, Tanker oder Massengutfrachter; Ruinen als Ringstation (Radius 200), Kreuz-Außenposten (150) oder Spindel-Habitat (260); Superstrukturen als Ancient Gate (460), Derelict Ark (520, Lauflicht am Rumpf) oder Dyson Fragment (480, taumelt langsam). Abweichungen: Die seltene Ressource einer Ruine wird
+zufällig gewählt, nicht nach `rareResourceForSector`; das Tor liegt in 2 % der Sektoren. Messung
+über zehn Seeds mit Radius 8 (289 Sektoren): ~2 Frachter pro Sektor, Klassen ~70/23/5 %, 17–36
+Ruinen, 1–8 Tore; die nächste Ruine liegt im Ring 2–3, das nächste Tor im Ring 2–6. Admins finden Wracks über das Admin-Menü der Karte (`GET /admin/wrecks`, bis Ring 12 aus dem Seed); ein Klick schaltet außerhalb von Produktion den Sektor frei (`POST /admin/sectors`), schaltet den Scanner ab und öffnet das Wrack. Arbeitsweise, Testbefehle und Commit-Regeln wie im
 [Sektor-Plan](./sector-expansion-plan.md#arbeitsweise-red--green--refactor): ein Red-Green-Refactor-
 Zyklus pro Schritt, am Ende jeder Scheibe `npm run check`, die Tests der Scheibe und
 `npm run verify`.
@@ -34,8 +39,8 @@ Bestätigt am 2026-11-27. Diese drei Punkte bestimmen den Plan.
    persistiert, und den ganzen Sektor bei jeder Anfrage neu zu erzeugen wäre teuer. Die Daten
    entstehen in derselben Transaktion wie der Sektor in `ensureSector`.
 3. **Die Form ist von weitem sichtbar, die Klasse erst mit Scanner.** Das entspricht der heutigen
-   Regel: Größe sichtbar, Zusammensetzung erst gescannt. Kyber und Astatin bleiben wie bisher bis
-   zur Forschung verborgen.
+   Regel: Größe sichtbar, Zusammensetzung erst gescannt. Anders als bei Asteroiden zeigen Wracks
+   Kyber und Astatin auch ohne Forschung (Entscheidung nach dem ersten Playtest).
 
 ## Scheibe 1: Sterne (nur Optik)
 
@@ -204,7 +209,7 @@ aus Scheibe 2.
 
 **4.2 Megastruktur dünnt den Sektor aus**
 
-- Red: In etwa 1 % der Sektoren außerhalb der Startwelt liegt eine Megastruktur mit ~80.000
+- Red: In etwa 2 % der Sektoren außerhalb der Startwelt liegt eine Megastruktur mit ~80.000
   (~70 % selten). Der Sektor hat 1–2 Felder und halben Hintergrund. Ruine und Megastruktur kommen
   nie zusammen vor.
 - Green: Wurf vor der Feldzahl im `layoutRng`, damit die Feldzahl davon abhängen kann.

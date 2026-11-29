@@ -87,7 +87,7 @@ fasst alles zusammen; der Server liest die Stufen bei jeder Regelanwendung frisc
   unscannter Punkt. Die angezeigte Hauptressource ist die erste sichtbare Ader.
 - Miner bauen nur sichtbare Adern ab. Ein Auftrag endet, wenn die sichtbaren Adern leer sind. Der
   Asteroid wird erst gelöscht, wenn alle Adern leer sind.
-- Lager, Beute und Trümmerfelder werden nicht gefiltert.
+- Lager, Beute, Trümmer und Wracks werden nicht gefiltert: Salvager sehen und bergen jede Ader.
 
 ## Slots und Limits
 

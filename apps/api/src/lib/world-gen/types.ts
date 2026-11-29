@@ -1,4 +1,10 @@
-import type { AsteroidSize, ResourceKey, SectorFeatures, VeinType } from '@orions-frontier/shared';
+import type {
+  AsteroidKind,
+  AsteroidSize,
+  ResourceKey,
+  SectorFeatures,
+  VeinType,
+} from '@orions-frontier/shared';
 
 export type { AsteroidSize, VeinType };
 
@@ -14,6 +20,7 @@ export interface GeneratedAsteroid {
   chunkX: number;
   chunkY: number;
   size: AsteroidSize;
+  kind: AsteroidKind;
   veins: GeneratedVein[];
 }
 
@@ -27,7 +34,8 @@ export interface GeneratedSector {
   sectorX: number;
   sectorY: number;
   seed: string;
-  fieldCount: 3 | 4 | 5;
+  /** 3–5; a megastructure sector has 1–2. */
+  fieldCount: number;
   asteroids: GeneratedAsteroid[];
   spawnSlots: GeneratedSpawnSlot[];
   features: SectorFeatures;

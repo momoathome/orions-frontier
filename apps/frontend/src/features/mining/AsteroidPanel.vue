@@ -26,6 +26,7 @@ import {
   type OperationGroup,
 } from './miner-groups';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
+import { asteroidKindLabel } from '../../shared/lib/wrecks';
 import UiModal from '../../shared/ui/UiModal.vue';
 import CostList from '../../shared/ui/CostList.vue';
 import PanelShell from '../../shared/ui/PanelShell.vue';
@@ -280,13 +281,17 @@ const VEIN_TYPE_LABELS: Record<string, string> = {
 const primaryVein = computed<AsteroidVein | undefined>(() =>
   asteroid.value?.veins.find((v) => v.veinType === 'primary')
 );
-/** Debris is worked by salvagers, everything else by miners. */
-const isDebris = computed(() => asteroid.value?.kind === 'debris');
-const crew = computed(() => (isDebris.value ? 'salvagers' : 'miners'));
+const kindLabel = computed(() =>
+  asteroidKindLabel(asteroid.value?.kind ?? 'asteroid', asteroid.value ?? { x: 0, y: 0 })
+);
+/** Debris and wrecks are worked by salvagers, rock by miners. */
+const crew = computed(() =>
+  (asteroid.value?.kind ?? 'asteroid') === 'asteroid' ? 'miners' : 'salvagers'
+);
 
 const headerTitle = computed(() => {
   if (primaryVein.value) return resourceName(primaryVein.value.resourceKey);
-  return asteroid.value?.scanned === false ? 'Unscanned' : 'Asteroid';
+  return asteroid.value?.scanned === false ? 'Unscanned' : kindLabel.value;
 });
 
 function formatCoord(n: number) {
@@ -304,7 +309,7 @@ const PHASES = [
 <template>
   <PanelShell label="Asteroid details" @close="emit('close')">
     <template #eyebrow>
-      {{ isDebris ? 'Debris' : 'Asteroid'
+      {{ kindLabel
       }}<template v-if="asteroid"> ({{ SIZE_LABELS[asteroid.size] ?? asteroid.size }}) </template>
     </template>
     <template #title>
@@ -322,7 +327,7 @@ const PHASES = [
     </div>
 
     <div v-else-if="asteroid" class="flex flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
-      <p v-if="asteroid.size === 'massive'" class="text-[13px] text-ui-amber">
+      <p v-if="asteroid.size === 'massive' && crew === 'miners'" class="text-[13px] text-ui-amber">
         Massive asteroid: only large miners ({{ largeMinerNames }}) can mine it.
       </p>
       <!-- Reserve -->
@@ -391,9 +396,13 @@ const PHASES = [
           </ul>
           <p v-if="asteroid.veins.length === 0" class="text-ui-soft">No veins detected.</p>
         </template>
-        <p v-else class="text-ui-soft">
+        <p v-else-if="crew === 'miners'" class="text-ui-soft">
           Outside scanner range. Composition and reserve stay unknown until your miners return their
           first cargo, or until a scanner upgrade brings it into range.
+        </p>
+        <p v-else class="text-ui-soft">
+          Outside scanner range. Salvagers need it in scanner range; a scanner upgrade or a station
+          nearby reveals its cargo.
         </p>
       </section>
 
@@ -507,7 +516,7 @@ const PHASES = [
         <span class="font-semibold text-ui-bright">No {{ crew }} here yet</span>
         <span class="text-[13px] text-ui-soft">
           Assign {{ crew }} to see flight times, deliveries and depletion for this
-          {{ isDebris ? 'debris' : 'asteroid' }}.
+          {{ kindLabel.toLowerCase() }}.
         </span>
       </section>
 
@@ -532,7 +541,7 @@ const PHASES = [
       <button
         type="button"
         class="ui-btn ui-btn-primary flex-1"
-        :disabled="!stationId"
+        :disabled="!stationId || (crew === 'salvagers' && asteroid?.scanned === false)"
         @click="toggleAction('assign')"
       >
         {{ ownGroups.length > 0 ? `Assign more ${crew}` : `Assign ${crew}` }}

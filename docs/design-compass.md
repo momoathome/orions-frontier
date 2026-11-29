@@ -130,13 +130,13 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
   - **Stationsruine** (Ringsegmente, tote Solarflügel): in etwa 9 % der Sektoren außerhalb der
     Startwelt, ~20.000, davon etwa 70 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
     herum abgebaut: Im Radius von etwa 1.200 Einheiten entstehen keine Asteroiden.
-  - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 1 % der
+  - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 2 % der
     Sektoren außerhalb der Startwelt, ~80.000, davon etwa 70 % Kyber oder Astatin. Sie steht für
     sich: Der Sektor hat deutlich weniger Asteroiden, Vorschlag 1–2 Felder statt 3–5 und halber
     Hintergrund.
   - Ruine und Megastruktur schließen sich aus; Frachter kommen in jedem Sektor dazu.
   - Playtest: Über mehrere Seeds zählen, wie viele Ruinen und Megastrukturen entstehen und wie weit
-    sie von der Startwelt entfernt liegen. 1 % für Megastrukturen ist eher zu wenig.
+    sie von der Startwelt entfernt liegen. Nach der Messung von 1 % auf 2 % angehoben.
   - Optik wie bei Asteroiden: `webp`-Sprite mit Glow, beim Herauszoomen ein Feld-Leuchten. Etwa
     sechs neue Bilder.
     - Frachter: 3–4 Varianten (Rumpf in zwei Teilen, Containerblock, Triebwerk), kantig und
@@ -173,7 +173,11 @@ hier.
    lesbar ausliefern.
 4. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
    [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
-   (offen, ob sie zur Spielphilosophie passen). Weiter mit Wracks.
+   (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und
+   Superstrukturen (Ancient Gate, Derelict Ark, Dyson Fragment) mit je drei Varianten, Animation,
+   Bergung und Admin-Menü zum Finden.
+   - **Bilder für alle Wrackstrukturen:** Alle neun Varianten zeichnen noch Platzhalter (Vektor
+     oder Canvas-Textur in `wreck-shape.ts`) und brauchen gemalte Bilder (Scheibe 6).
    - **Sterne hübsch machen:** Die Karte zeichnet bis jetzt eine getönte Platzhalterscheibe.
      Entweder ein Bild `star.webp` (Prompt im Umsetzungsplan, Scheibe 6) oder guter generativer
      Code, der Oberfläche, Randverdunklung und Korona je Sternklasse zeichnet.

@@ -278,9 +278,9 @@ async function loadVisibleWorld(
   }
 
   const visible = [...visibleAsteroidsMap.values()];
-  // Salvagers work the debris, miners the asteroids; the goals keep them apart.
+  // Salvagers work debris and wrecks, miners the asteroids; the goals keep them apart.
   const visibleDebris = visible
-    .filter((target) => target.kind === 'debris')
+    .filter((target) => target.kind !== 'asteroid')
     .map(({ id, x, y, remainingByResource }) => ({ id, x, y, resources: remainingByResource }));
 
   return {

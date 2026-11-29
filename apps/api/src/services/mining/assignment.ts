@@ -78,7 +78,7 @@ export const createAsteroidAssignment = async (
       ErrorCode.VALIDATION_ERROR,
       asteroid.kind === 'asteroid'
         ? 'Only miners work asteroids; massive ones need a large miner'
-        : 'Only salvagers recover debris'
+        : 'Only salvagers recover debris and wrecks'
     );
   }
 

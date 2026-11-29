@@ -10,6 +10,8 @@ import {
 import { resourceColor } from '../../../shared/lib/resources.js';
 import { chunkKey } from './ChunkStreamer.js';
 import { glowTexture } from './glow.js';
+import { drawWreck, isWreck, MAX_WRECK_RADIUS, wreckRadius } from './wreck-shape.js';
+import { wreckSeed, wreckVariant } from '../../../shared/lib/wrecks.js';
 import type { ChunkKey } from './ChunkStreamer.js';
 
 // AsteroidLayer
@@ -18,8 +20,8 @@ import type { ChunkKey } from './ChunkStreamer.js';
 
 /** Below this zoom asteroids are a few pixels wide and the blur pass buys nothing. */
 const BLUR_MIN_ZOOM = 0.25;
-/** Sprites reach past their chunk edge by up to the largest drawn radius. */
-const CULL_PADDING = 80;
+/** Shapes reach past their chunk edge by up to the largest drawn radius (the ancient gate). */
+const CULL_PADDING = MAX_WRECK_RADIUS * 1.2;
 /** Zoomed out, asteroids fade into soft field glows between these zooms. */
 const CLUSTER_ZOOM = 0.08;
 const DETAIL_ZOOM = 0.16;
@@ -27,8 +29,11 @@ const DETAIL_ZOOM = 0.16;
 const CLUSTER_GLOW_SIZE = 1_300;
 const SCANNED_GLOW_ALPHA = 0.14;
 const UNSCANNED_GLOW_ALPHA = 0.025;
-/** Largest hit radius, so a large asteroid in a neighbouring chunk still counts. */
-const MAX_ASTEROID_RADIUS = Math.max(...Object.values(ASTEROID_SIZE_RADIUS));
+/** Largest hit radius, so a large target in a neighbouring chunk still counts. */
+const MAX_ASTEROID_RADIUS = Math.max(MAX_WRECK_RADIUS, ...Object.values(ASTEROID_SIZE_RADIUS));
+/** The gate shows from afar: its overview glow is wider and brighter than a rock's. */
+const GATE_GLOW_SCALE = 3;
+const GATE_GLOW_ALPHA = 0.4;
 
 export interface AsteroidHit {
   id: string;
@@ -37,9 +42,15 @@ export interface AsteroidHit {
   r: number;
 }
 
-/** Hit and ring radius; size is visible from afar, only the composition needs the scanner. */
-export const asteroidRadius = (size: string): number =>
-  ASTEROID_SIZE_RADIUS[size] ?? ASTEROID_DEFAULT_RADIUS;
+/** Hit and ring radius; size and kind are visible from afar, only the composition needs the scanner. */
+export const asteroidRadius = (
+  size: string,
+  kind = 'asteroid',
+  at: { x: number; y: number } = { x: 0, y: 0 }
+): number => {
+  const sizeRadius = ASTEROID_SIZE_RADIUS[size] ?? ASTEROID_DEFAULT_RADIUS;
+  return isWreck(kind) ? wreckRadius(kind, sizeRadius, wreckVariant(at)) : sizeRadius;
+};
 
 export class AsteroidLayer {
   /** Root container — add this to the world container */
@@ -49,6 +60,8 @@ export class AsteroidLayer {
   private unscannedRoot = new Container();
   private clusterRoot = new Container();
   private chunkContainers = new Map<ChunkKey, Container[]>();
+  /** Moving parts of the chunk's wrecks: the gate's ring and glow, the ruin's warning light. */
+  private chunkAnimations = new Map<ChunkKey, ((now: number) => void)[]>();
 
   // Hit-test data: per-chunk list and flat id→position map
   private chunkAsteroidData = new Map<ChunkKey, AsteroidHit[]>();
@@ -83,6 +96,13 @@ export class AsteroidLayer {
     }
   }
 
+  /** Moves the wrecks' animated parts; call each frame with the wall clock in ms. */
+  animate(now: number) {
+    for (const animations of this.chunkAnimations.values()) {
+      for (const animate of animations) animate(now);
+    }
+  }
+
   addChunk(key: ChunkKey, asteroids: VisibleAsteroid[]) {
     this.removeChunk(key); // idempotent
 
@@ -112,6 +132,7 @@ export class AsteroidLayer {
       CHUNK_SIZE + 2 * CLUSTER_GLOW_SIZE
     );
 
+    const animations: ((now: number) => void)[] = [];
     for (const a of asteroids) {
       const glow = new Sprite(glowTexture());
       glow.anchor.set(0.5);
@@ -122,7 +143,27 @@ export class AsteroidLayer {
       const known = a.scanned && a.primaryResourceKey;
       glow.alpha = known ? SCANNED_GLOW_ALPHA : UNSCANNED_GLOW_ALPHA;
       glow.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
+      if (a.kind === 'megastructure') {
+        glow.width = glow.height = CLUSTER_GLOW_SIZE * GATE_GLOW_SCALE;
+        glow.alpha = GATE_GLOW_ALPHA;
+      }
       clusterContainer.addChild(glow);
+
+      // Wrecks keep their outline outside coverage; the cargo colour needs the scanner.
+      if (isWreck(a.kind)) {
+        const { view: shape, animate } = drawWreck(
+          a.kind,
+          asteroidRadius(a.size, a.kind, a),
+          a.scanned && a.primaryResourceKey ? resourceColor(a.primaryResourceKey) : null,
+          wreckVariant(a)
+        );
+        shape.position.set(a.x, a.y);
+        shape.rotation = (((wreckSeed(a) >>> 8) % 4096) / 4096) * Math.PI * 2;
+        shape.alpha = a.scanned ? 0.6 + 0.4 * (a.remainingFraction ?? 1) : 0.7;
+        chunkContainer.addChild(shape);
+        if (animate) animations.push(animate);
+        continue;
+      }
 
       const sprite = new Sprite(this._textureFor(a.id));
       sprite.anchor.set(0.5, 0.5);
@@ -158,7 +199,7 @@ export class AsteroidLayer {
       id: a.id,
       x: a.x,
       y: a.y,
-      r: asteroidRadius(a.size),
+      r: asteroidRadius(a.size, a.kind, a),
     }));
     this.chunkAsteroidData.set(key, hitData);
     for (const h of hitData) {
@@ -166,6 +207,7 @@ export class AsteroidLayer {
     }
 
     this.chunkContainers.set(key, [chunkContainer, unscannedContainer, clusterContainer]);
+    if (animations.length > 0) this.chunkAnimations.set(key, animations);
     this.scannedRoot.addChild(chunkContainer);
     this.unscannedRoot.addChild(unscannedContainer);
     this.clusterRoot.addChild(clusterContainer);
@@ -177,6 +219,7 @@ export class AsteroidLayer {
     // Sprites share the asteroid textures, so destroying children never frees them.
     for (const part of existing) part.destroy({ children: true });
     this.chunkContainers.delete(key);
+    this.chunkAnimations.delete(key);
 
     // Clean up hit-test data for this chunk
     const hitData = this.chunkAsteroidData.get(key) ?? [];

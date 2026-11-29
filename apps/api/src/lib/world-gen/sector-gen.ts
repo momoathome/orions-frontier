@@ -1,4 +1,4 @@
-import type { ResourceKey, SectorFeatures } from '@orions-frontier/shared';
+import type { ResourceKey } from '@orions-frontier/shared';
 import { WORLD_CONFIG } from '../world-config.js';
 import { buildAsteroid, buildStarterAsteroid, pickWeighted } from './asteroid-gen.js';
 import type { SizeWeights } from './asteroid-gen.js';
@@ -6,10 +6,16 @@ import { SeededRng } from './rng.js';
 import { generateSectorFeatures } from './sector-features.js';
 import { sampleBelt, sampleCloud } from './shapes.js';
 import type { GeneratedAsteroid, GeneratedSector, GeneratedSpawnSlot } from './types.js';
+import { buildFreighter, buildLandmark, rollLandmark } from './wreck-gen.js';
 
 interface Point {
   x: number;
   y: number;
+}
+
+/** An area no generated asteroid enters: the star's body or a landmark's cleared surroundings. */
+interface KeepOut extends Point {
+  radius: number;
 }
 
 class SpatialGrid {
@@ -82,7 +88,8 @@ export function generateSpawnSlots(
   sectorX: number,
   sectorY: number,
   sectorSeed: string,
-  fields: readonly FieldPlan[]
+  fields: readonly FieldPlan[],
+  keepOut: readonly KeepOut[] = []
 ): GeneratedSpawnSlot[] {
   const { SLOTS, SAFE_SPAWN_RADIUS } = WORLD_CONFIG.SECTOR;
   const bounds = sectorBounds(sectorX, sectorY);
@@ -96,6 +103,10 @@ export function generateSpawnSlots(
     point.y <= bounds.maxY - SAFE_SPAWN_RADIUS &&
     slots.every(
       (slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= (SAFE_SPAWN_RADIUS * 2) ** 2
+    ) &&
+    // The starter pocket stays outside a landmark's cleared area.
+    keepOut.every(
+      (area) => Math.hypot(point.x - area.x, point.y - area.y) >= area.radius + SAFE_SPAWN_RADIUS
     ) &&
     // Corner fields stay whole: no starter zone reaches into them.
     [bounds.minX, bounds.maxX].every((cornerX) =>
@@ -147,14 +158,8 @@ function isOutsideSpawnZones(point: Point, slots: readonly Point[]): boolean {
   );
 }
 
-/** No asteroid lies on the star's body. */
-function isOutsideStar(point: Point, star: SectorFeatures['star']): boolean {
-  return (
-    !star ||
-    Math.hypot(star.x - point.x, star.y - point.y) >=
-      star.radius + WORLD_CONFIG.ASTEROID_MIN_DISTANCE
-  );
-}
+const isOutsideKeepOut = (point: Point, keepOut: readonly KeepOut[]): boolean =>
+  keepOut.every((area) => Math.hypot(area.x - point.x, area.y - point.y) >= area.radius);
 
 function addAsteroid(
   point: Point,
@@ -164,14 +169,14 @@ function addAsteroid(
   rng: SeededRng,
   bounds: ReturnType<typeof sectorBounds>,
   slots: GeneratedSpawnSlot[],
-  star: SectorFeatures['star'],
+  keepOut: readonly KeepOut[],
   grid: SpatialGrid,
   result: GeneratedAsteroid[]
 ): boolean {
   if (
     !isInsideSector(point, bounds) ||
     !isOutsideSpawnZones(point, slots) ||
-    !isOutsideStar(point, star) ||
+    !isOutsideKeepOut(point, keepOut) ||
     !grid.isClear(point)
   ) {
     return false;
@@ -265,6 +270,37 @@ export function generateCornerField(
   return result;
 }
 
+/**
+ * A landmark keeps its whole cleared area inside the sector and off the rare corner clouds; if no
+ * random spot fits, the sector center always does.
+ */
+function placeLandmark(
+  kind: 'ruin' | 'megastructure',
+  bounds: ReturnType<typeof sectorBounds>,
+  rng: SeededRng
+): KeepOut {
+  const { WRECKS, CORNER_FIELD } = WORLD_CONFIG;
+  const radius = kind === 'ruin' ? WRECKS.RUIN.CLEAR_RADIUS : WRECKS.MEGASTRUCTURE.CLEAR_RADIUS;
+  const corners = [bounds.minX, bounds.maxX].flatMap((x) =>
+    [bounds.minY, bounds.maxY].map((y) => ({ x, y }))
+  );
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const point = {
+      x: Math.round(rng.nextFloat(bounds.minX + radius, bounds.maxX - radius)),
+      y: Math.round(rng.nextFloat(bounds.minY + radius, bounds.maxY - radius)),
+    };
+    if (
+      corners.every(
+        (corner) =>
+          Math.hypot(corner.x - point.x, corner.y - point.y) >= radius + CORNER_FIELD.RADIUS
+      )
+    ) {
+      return { ...point, radius };
+    }
+  }
+  return { x: bounds.centerX, y: bounds.centerY, radius };
+}
+
 export function generateSector(
   sectorX: number,
   sectorY: number,
@@ -272,8 +308,16 @@ export function generateSector(
 ): GeneratedSector {
   const seed = `${worldSeed}:${sectorX}:${sectorY}`;
   const { ASTEROIDS_PER_FIELD, BACKGROUND_BY_FIELD_COUNT } = WORLD_CONFIG.DISTRIBUTION;
+  const { WRECKS } = WORLD_CONFIG;
   const layoutRng = new SeededRng(`${seed}:layout`);
-  const fieldCount = layoutRng.pick([3, 4, 5] as const);
+  const layoutFieldCount = layoutRng.pick([3, 4, 5] as const);
+  // Wrecks draw from their own strands, so sectors without a landmark stay as they were.
+  const startingWorld =
+    Math.max(Math.abs(sectorX), Math.abs(sectorY)) <= WORLD_CONFIG.INITIAL_SECTOR_RADIUS;
+  const landmarkRng = new SeededRng(`${seed}:landmark`);
+  const landmark = rollLandmark(landmarkRng, startingWorld);
+  const fieldCount =
+    landmark === 'megastructure' ? landmarkRng.pick(WRECKS.MEGASTRUCTURE.FIELDS) : layoutFieldCount;
 
   const rng = new SeededRng(seed);
   const bounds = sectorBounds(sectorX, sectorY);
@@ -290,18 +334,31 @@ export function generateSector(
     const width = rng.nextFloat(250, 500);
     return { center, extent: length / 2, shape: { kind: 'belt', length, width } };
   });
-  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields);
+  // The landmark goes before the slots so their starter pockets stay out of its cleared area.
+  const clearing = landmark ? placeLandmark(landmark, bounds, landmarkRng) : null;
+  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields, clearing ? [clearing] : []);
   // The star comes before the asteroids so they keep off it; its own seed strand leaves them as is.
   const features = generateSectorFeatures(
     sectorX,
     sectorY,
     worldSeed,
     bounds,
-    fields.map(({ center, extent, shape }) => ({ center, extent, kind: shape.kind })),
+    [...fields, ...(clearing ? [{ center: clearing, extent: clearing.radius }] : [])],
     spawnSlots
   );
+  const keepOut: KeepOut[] = [
+    ...(clearing ? [clearing] : []),
+    ...(features.star
+      ? [{ ...features.star, radius: features.star.radius + WORLD_CONFIG.ASTEROID_MIN_DISTANCE }]
+      : []),
+  ];
   const grid = new SpatialGrid(WORLD_CONFIG.ASTEROID_MIN_DISTANCE);
   const asteroids: GeneratedAsteroid[] = [];
+  if (landmark && clearing) {
+    const wreck = buildLandmark(landmark, clearing.x, clearing.y, landmarkRng);
+    grid.add(wreck);
+    asteroids.push(wreck);
+  }
 
   // Corner quarters go first so fields and background keep clear of them.
   for (const [cornerX, cornerY] of [
@@ -314,7 +371,7 @@ export function generateSector(
       if (
         !isInsideSector(rock, bounds) ||
         !isOutsideSpawnZones(rock, spawnSlots) ||
-        !isOutsideStar(rock, features.star)
+        !isOutsideKeepOut(rock, keepOut)
       ) {
         continue;
       }
@@ -341,7 +398,7 @@ export function generateSector(
           rng,
           bounds,
           spawnSlots,
-          features.star,
+          keepOut,
           grid,
           asteroids
         )
@@ -352,7 +409,11 @@ export function generateSector(
   });
 
   const backgroundRng = new SeededRng(`${seed}:background`);
-  for (let index = 0; index < BACKGROUND_BY_FIELD_COUNT[fieldCount]; index += 1) {
+  const backgroundCount =
+    landmark === 'megastructure'
+      ? WRECKS.MEGASTRUCTURE.BACKGROUND
+      : BACKGROUND_BY_FIELD_COUNT[layoutFieldCount];
+  for (let index = 0; index < backgroundCount; index += 1) {
     for (let attempt = 0; attempt < 32; attempt += 1) {
       const point = {
         x: backgroundRng.nextFloat(bounds.minX, bounds.maxX),
@@ -367,11 +428,33 @@ export function generateSector(
         backgroundRng,
         bounds,
         spawnSlots,
-        features.star,
+        keepOut,
         grid,
         asteroids
       );
       if (asteroids.length > before) break;
+    }
+  }
+
+  const wreckRng = new SeededRng(`${seed}:wrecks`);
+  const freighters = wreckRng.nextInt(WRECKS.FREIGHTERS.MIN, WRECKS.FREIGHTERS.MAX);
+  for (let index = 0; index < freighters; index += 1) {
+    for (let attempt = 0; attempt < 32; attempt += 1) {
+      const point = {
+        x: Math.round(wreckRng.nextFloat(bounds.minX, bounds.maxX)),
+        y: Math.round(wreckRng.nextFloat(bounds.minY, bounds.maxY)),
+      };
+      if (
+        !isInsideSector(point, bounds) ||
+        !isOutsideSpawnZones(point, spawnSlots) ||
+        !isOutsideKeepOut(point, keepOut) ||
+        !grid.isClear(point)
+      ) {
+        continue;
+      }
+      grid.add(point);
+      asteroids.push(buildFreighter(point.x, point.y, wreckRng, startingWorld));
+      break;
     }
   }
 

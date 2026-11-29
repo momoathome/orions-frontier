@@ -31,7 +31,7 @@ export const asteroids = pgTable(
     chunkY: integer('chunk_y').notNull(),
     /** Size category: determines its finite reserve range. */
     size: varchar('size', { length: 16 }).$type<AsteroidSize>().notNull(),
-    /** Asteroids are mined by miners, debris by salvagers. */
+    /** Asteroids are mined by miners, debris and wrecks by salvagers. */
     kind: varchar('kind', { length: 16 }).$type<AsteroidKind>().notNull().default('asteroid'),
     sectorId: uuid('sector_id')
       .notNull()
@@ -44,7 +44,10 @@ export const asteroids = pgTable(
     index('asteroids_chunk_x_idx').on(table.chunkX),
     index('asteroids_chunk_y_idx').on(table.chunkY),
     index('asteroids_sector_id_idx').on(table.sectorId),
-    check('asteroids_kind_valid', sql`${table.kind} IN ('asteroid', 'debris')`),
+    check(
+      'asteroids_kind_valid',
+      sql`${table.kind} IN ('asteroid', 'debris', 'freighter', 'ruin', 'megastructure')`
+    ),
   ]
 );
 

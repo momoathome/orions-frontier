@@ -15,10 +15,13 @@ import {
   type StationSection,
 } from '../station/index.js';
 import UiModal from '../../shared/ui/UiModal.vue';
-import { apiClient } from '../../shared/api/api-client';
+import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
+import AdminMenu, { type AdminWreck } from './AdminMenu.vue';
+import { CHUNK_SIZE } from './world/constants.js';
+import type { WorldChunk } from './world/ChunkStreamer.js';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
@@ -207,6 +210,8 @@ function openStation(id: string, section: StationSection | null) {
   if (section) stationSection.value = section;
   stationPanelOpen.value = true;
 }
+
+const focusMap = (x: number, y: number) => renderer?.focusOn(x, y);
 
 function openFromResearch(section: StationSection) {
   research.closeView();
@@ -421,6 +426,44 @@ function toggleScannerBypass() {
   void loadTrips();
 }
 
+const adminBusy = ref(false);
+const adminError = ref<string | null>(null);
+
+/** Admin: unlocks the wreck's sector if needed, drops the scanner and opens the wreck. */
+async function goToWreck(wreck: AdminWreck) {
+  if (!renderer) return;
+  adminBusy.value = true;
+  adminError.value = null;
+  try {
+    if (!wreck.discovered) {
+      await apiClient.post('/admin/sectors', { sectorX: wreck.sectorX, sectorY: wreck.sectorY });
+      wreck.discovered = true;
+      await loadSectorMap();
+    }
+    if (!scannerBypass.value) toggleScannerBypass();
+    renderer.focusOn(wreck.x, wreck.y);
+    // The id is random per world; look the wreck up by its position in its chunk.
+    const chunkX = Math.floor(wreck.x / CHUNK_SIZE);
+    const chunkY = Math.floor(wreck.y / CHUNK_SIZE);
+    const chunk = await apiClient.get<WorldChunk>('/world/chunks', {
+      params: {
+        minChunkX: chunkX,
+        maxChunkX: chunkX,
+        minChunkY: chunkY,
+        maxChunkY: chunkY,
+        scannerBypass: true,
+      },
+    });
+    const hit = chunk.asteroids.find((rock) => rock.x === wreck.x && rock.y === wreck.y);
+    if (hit) selectAsteroid(hit.id);
+    else adminError.value = 'Wreck not found in its chunk';
+  } catch (error) {
+    adminError.value = apiErrorMessage(error, 'Could not open the wreck');
+  } finally {
+    adminBusy.value = false;
+  }
+}
+
 watch(canBypassScanner, (allowed) => {
   if (!allowed && scannerBypass.value) toggleScannerBypass();
 });
@@ -448,6 +491,7 @@ watch(canBypassScanner, (allowed) => {
         v-if="stationId"
         :active-station-id="stationId"
         @open="openStation"
+        @focus="focusMap"
         @logbook="openAccountModal('logbook')"
       />
 
@@ -465,15 +509,14 @@ watch(canBypassScanner, (allowed) => {
             >
               Nearby asteroids
             </button>
-            <button
+            <AdminMenu
               v-if="canBypassScanner"
-              type="button"
-              class="ui-btn h-8 bg-ui-panel/80 px-3 text-xs"
-              :class="scannerBypass ? 'border-ui-amber text-ui-amber' : ''"
-              @click.stop="toggleScannerBypass"
-            >
-              Scanner {{ scannerBypass ? 'off' : 'on' }}
-            </button>
+              :scanner-bypass="scannerBypass"
+              :busy="adminBusy"
+              :error="adminError"
+              @toggle-scanner="toggleScannerBypass"
+              @go="goToWreck"
+            />
           </div>
           <ul
             v-if="asteroidList"
