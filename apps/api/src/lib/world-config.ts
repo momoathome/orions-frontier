@@ -58,6 +58,30 @@ export const WORLD_CONFIG = {
   /** One rare cloud on every point where four sectors meet; each sector keeps its quarter. */
   CORNER_FIELD: { RADIUS: 800, ASTEROIDS: { MIN: 6, MAX: 10 } },
 
+  /** Salvage targets the generator places; starting values, to be checked in playtests. */
+  WRECKS: {
+    /** Freighters per sector, also in the starting world, where they are always `normal`. */
+    FREIGHTERS: { MIN: 0, MAX: 4 },
+    FREIGHTER_SIZES: [
+      { size: 'small', weight: 60, amount: { min: 1_000, max: 3_000 } },
+      { size: 'medium', weight: 30, amount: { min: 3_000, max: 8_000 } },
+      { size: 'large', weight: 10, amount: { min: 8_000, max: 20_000 } },
+    ],
+    FREIGHTER_CLASSES: { normal: 70, rare: 25, very_rare: 5 },
+    /** Ruin and megastructure only lie outside the starting world and never together. */
+    RUIN: { CHANCE: 0.09, AMOUNT: { min: 18_000, max: 22_000 }, CLEAR_RADIUS: 1_200 },
+    MEGASTRUCTURE: {
+      CHANCE: 0.02,
+      AMOUNT: { min: 75_000, max: 85_000 },
+      CLEAR_RADIUS: 1_500,
+      /** The gate stands alone: its sector has 1–2 fields and half the background. */
+      FIELDS: [1, 2],
+      BACKGROUND: 24,
+    },
+    /** Share of a ruin's or megastructure's reserve in Kyber and Astatine. */
+    LANDMARK_RARE_SHARE: 0.7,
+  },
+
   TRAVEL_SPEED_FACTOR: 80,
 
   STARTER_POCKET: {

@@ -4,10 +4,10 @@ import { WORLD_CONFIG } from '../world-config.js';
 import { SeededRng } from './rng.js';
 import type { Point } from './shapes.js';
 
+/** Anything the star keeps clear of: a field, or the cleared area around a landmark wreck. */
 export interface FeatureField {
   center: Point;
   extent: number;
-  kind: 'cloud' | 'belt';
 }
 
 interface Bounds {

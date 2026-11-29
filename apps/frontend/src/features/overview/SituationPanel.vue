@@ -10,6 +10,7 @@ import { live } from '../../shared/lib/live.js';
 const { activeStationId } = defineProps<{ activeStationId: string }>();
 const emit = defineEmits<{
   open: [stationId: string, section: StationSection | null];
+  focus: [x: number, y: number];
   logbook: [];
 }>();
 const overview = useOverviewStore();
@@ -100,16 +101,44 @@ function queueLabel(stationId: string): string {
         {{ multiStation ? `Stations (${stationStore.state.stations.length})` : 'Station' }}
       </h2>
       <template v-for="station in stations" :key="station.id">
-        <!-- The active station gets the full card, others one compact row. -->
-        <button
+        <!-- The active station gets the full card, others one compact row. The card is a div
+             so the centre button can sit inside it; the name button opens it by keyboard. -->
+        <div
           v-if="station.id === activeStationId"
-          type="button"
-          class="ui-card text-left transition hover:border-ui-line-strong"
+          class="ui-card cursor-pointer text-left transition hover:border-ui-line-strong"
           :class="multiStation ? 'border-[#1f5b66]' : ''"
           @click="emit('open', station.id, null)"
         >
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="truncate text-base font-semibold text-ui-bright">{{ station.name }}</span>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-1">
+              <button
+                type="button"
+                class="truncate text-left text-base font-semibold text-ui-bright"
+                @click.stop="emit('open', station.id, null)"
+              >
+                {{ station.name }}
+              </button>
+              <button
+                type="button"
+                class="shrink-0 rounded p-1 text-ui-muted transition hover:bg-ui-panel hover:text-ui-bright"
+                :aria-label="`Center map on ${station.name}`"
+                :title="`Center map on ${station.name}`"
+                @click.stop="emit('focus', station.x, station.y)"
+              >
+                <svg
+                  class="size-3.5"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="8" cy="8" r="4.5" />
+                  <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
+                </svg>
+              </button>
+            </div>
             <span
               class="ui-num text-[13px]"
               :class="station.integrity < 100 ? 'text-ui-red' : 'text-ui-green'"
@@ -148,15 +177,42 @@ function queueLabel(stationId: string): string {
               </dd>
             </div>
           </dl>
-        </button>
-        <button
+        </div>
+        <div
           v-else
-          type="button"
-          class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5 text-left transition hover:border-ui-line-strong hover:bg-ui-card"
-          :title="`Switch to ${station.name}`"
+          class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5 text-left transition hover:border-ui-line-strong hover:bg-ui-card"
           @click="emit('open', station.id, null)"
         >
-          <span class="min-w-0 truncate">{{ station.name }}</span>
+          <div class="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              class="truncate text-left"
+              :title="`Switch to ${station.name}`"
+              @click.stop="emit('open', station.id, null)"
+            >
+              {{ station.name }}
+            </button>
+            <button
+              type="button"
+              class="shrink-0 rounded p-1 text-ui-muted transition hover:bg-ui-panel hover:text-ui-bright"
+              :aria-label="`Center map on ${station.name}`"
+              :title="`Center map on ${station.name}`"
+              @click.stop="emit('focus', station.x, station.y)"
+            >
+              <svg
+                class="size-3.5"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="8" cy="8" r="4.5" />
+                <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
+              </svg>
+            </button>
+          </div>
           <span
             class="ui-num shrink-0 text-[13px]"
             :class="
@@ -164,7 +220,7 @@ function queueLabel(stationId: string): string {
             "
             >{{ queueLabel(station.id) }}</span
           >
-        </button>
+        </div>
       </template>
       <button
         v-if="stationStore.state.stations.length > STATION_LIMIT"

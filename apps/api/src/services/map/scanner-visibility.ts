@@ -49,9 +49,12 @@ export const isAsteroidScanned = (
   asteroid: WorldPoint & { id: string }
 ): boolean => revealedIds.has(asteroid.id) || isPointVisible(coverages, asteroid);
 
-/** Debris exists for a viewer only once scanned; asteroids show their position everywhere. */
+/**
+ * Battle debris exists for a viewer only once scanned; asteroids and generated wrecks show their
+ * position and shape everywhere, their contents only in coverage.
+ */
 export const isAsteroidKnown = (kind: AsteroidKind, scanned: boolean): boolean =>
-  kind === 'asteroid' || scanned;
+  kind !== 'debris' || scanned;
 
 export function visibleChunkBounds(
   coverages: readonly ScannerCoverage[],

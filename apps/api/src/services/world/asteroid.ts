@@ -138,7 +138,8 @@ export const getAsteroidById = async (
       travelingTrips,
       userId,
       modifiers,
-      visibleResources,
+      // Salvage cargo shows in full, like the wreck's veins.
+      row.kind === 'asteroid' ? visibleResources : allResourceKeys,
       scanned,
       scannerBypass
     ),

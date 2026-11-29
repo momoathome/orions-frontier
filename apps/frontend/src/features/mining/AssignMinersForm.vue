@@ -39,7 +39,7 @@ const miners = computed(() => {
     : null;
 });
 const emptyTitle = computed(() => {
-  if (asteroidKind === 'debris') return 'No idle salvagers at this station';
+  if (asteroidKind !== 'asteroid') return 'No idle salvagers at this station';
   return asteroidSize === 'massive'
     ? 'No idle large miners at this station'
     : 'No idle miners at this station';
@@ -81,7 +81,7 @@ const availableAmount = computed(() =>
 
 const submitLabel = computed(() => {
   if (assigning.value) return 'Assigning…';
-  const crew = asteroidKind === 'debris' ? 'salvager' : 'miner';
+  const crew = asteroidKind !== 'asteroid' ? 'salvager' : 'miner';
   return `Assign ${assignAmount.value} ${crew}${assignAmount.value === 1 ? '' : 's'}`;
 });
 
@@ -156,14 +156,14 @@ async function submit() {
         {{ emptyTitle }}
       </span>
       <span class="text-ui-soft">
-        <template v-if="asteroidKind === 'debris'"
-          >Only salvagers recover debris. Build them in the Shipyard (Fleet).</template
-        >
-        <template v-else>
+        <template v-if="asteroidKind === 'asteroid'">
           <template v-if="asteroidSize === 'massive'"
             >Massive asteroids can only be mined by {{ largeMinerNames }}. </template
           >Build miners in the Shipyard (Fleet) or recall some from another asteroid.
         </template>
+        <template v-else
+          >Only salvagers recover debris and wrecks. Build them in the Shipyard (Fleet).</template
+        >
       </span>
     </div>
 

@@ -1,3 +1,4 @@
+export { type AdminWreck, listWorldWrecks, unlockSectorForDev } from './admin-wrecks.js';
 export {
   getUserRevealedAsteroidIds,
   isAsteroidKnown,

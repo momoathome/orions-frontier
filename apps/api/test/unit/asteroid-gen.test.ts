@@ -47,6 +47,8 @@ test('generates the same valid sector for the same seed', () => {
     assert.ok(asteroid.x >= -halfWidth && asteroid.x < halfWidth);
     assert.ok(asteroid.y >= -halfHeight && asteroid.y < halfHeight);
     assert.ok(asteroid.veins.every((vein) => vein.remainingAmount > 0));
+    // Wrecks have their own amounts, checked in sector-gen.test.ts.
+    if (asteroid.kind !== 'asteroid') continue;
     const total = asteroid.veins.reduce((sum, vein) => sum + vein.remainingAmount, 0);
     const range = WORLD_CONFIG.ASTEROID_RESOURCE_AMOUNT[asteroid.size];
     assert.ok(total >= range.min && total <= range.max);

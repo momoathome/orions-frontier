@@ -137,6 +137,7 @@ export function buildAsteroid(
     chunkX: base.chunkX,
     chunkY: base.chunkY,
     size,
+    kind: 'asteroid',
     veins,
   };
 }
@@ -155,6 +156,7 @@ export function buildStarterAsteroid(
     chunkX: base.chunkX,
     chunkY: base.chunkY,
     size: guaranteed.size,
+    kind: 'asteroid',
     veins: [
       {
         veinType: 'primary',

@@ -452,7 +452,7 @@ export class WorldRenderer {
       if (seen.has(a.asteroidId)) continue;
       seen.add(a.asteroidId);
 
-      const r = asteroidRadius(a.size);
+      const r = this.asteroidLayer.getAsteroidPosition(a.asteroidId)?.r ?? asteroidRadius(a.size);
 
       // Inner ring — solid
       g.circle(a.x, a.y, r + 6);
@@ -570,6 +570,7 @@ export class WorldRenderer {
     const now = Date.now();
     this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom, now);
     this.asteroidLayer.setZoom(this.camera.zoom);
+    this.asteroidLayer.animate(now);
     this.stationLayer.animate(now, this.camera.zoom);
     this.activeStationVisual?.animate(now, this.camera.zoom);
 

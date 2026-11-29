@@ -18,13 +18,22 @@ const sectors = grid(10).map(({ sectorX, sectorY }) =>
   generateSector(sectorX, sectorY, DEV_WORLD_SEED)
 );
 
+const hasLandmark = (sector: (typeof sectors)[number]) =>
+  sector.asteroids.some(
+    (asteroid) => asteroid.kind === 'ruin' || asteroid.kind === 'megastructure'
+  );
+
 test('the sector seed picks 3, 4 or 5 fields with the matching background count', () => {
   const { BACKGROUND_BY_FIELD_COUNT, ASTEROIDS_PER_FIELD } = WORLD_CONFIG.DISTRIBUTION;
-  assert.deepEqual(new Set(sectors.map((sector) => sector.fieldCount)), new Set([3, 4, 5]));
-  const kept = sectors.map((sector) => {
-    const planned =
-      sector.fieldCount * ASTEROIDS_PER_FIELD + BACKGROUND_BY_FIELD_COUNT[sector.fieldCount];
-    const own = sector.asteroids.filter((asteroid) => !RARE.has(asteroid.veins[0]!.resourceKey));
+  // A landmark clears or thins its sector; its own test covers those.
+  const plain = sectors.filter((sector) => !hasLandmark(sector));
+  assert.deepEqual(new Set(plain.map((sector) => sector.fieldCount)), new Set([3, 4, 5]));
+  const background: Record<number, number> = BACKGROUND_BY_FIELD_COUNT;
+  const kept = plain.map((sector) => {
+    const planned = sector.fieldCount * ASTEROIDS_PER_FIELD + (background[sector.fieldCount] ?? 0);
+    const own = sector.asteroids.filter(
+      (asteroid) => asteroid.kind === 'asteroid' && !RARE.has(asteroid.veins[0]!.resourceKey)
+    );
     assert.ok(own.length <= planned);
     return own.length / planned;
   });
@@ -38,8 +47,9 @@ test('the sector seed picks 3, 4 or 5 fields with the matching background count'
 test('every sector, the start world included, has Kyber and Astatine only from its corners', () => {
   const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
   for (const sector of sectors) {
-    const rare = sector.asteroids.filter((asteroid) =>
-      asteroid.veins.some((vein) => RARE.has(vein.resourceKey))
+    const rare = sector.asteroids.filter(
+      (asteroid) =>
+        asteroid.kind === 'asteroid' && asteroid.veins.some((vein) => RARE.has(vein.resourceKey))
     );
     const primaries = new Set(rare.map((asteroid) => asteroid.veins[0]!.resourceKey));
     assert.ok(primaries.has('kyber_crystal'), `${sector.seed} has no Kyber`);
@@ -163,4 +173,91 @@ test('one star per 2×2 block, inside its sector and clear of every slot', () =>
     generateSector(3, -2, DEV_WORLD_SEED).features,
     sectors.find((sector) => sector.sectorX === 3 && sector.sectorY === -2)?.features
   );
+});
+
+const wrecksOf = (sector: (typeof sectors)[number], kind: string) =>
+  sector.asteroids.filter((asteroid) => asteroid.kind === kind);
+const inStartingWorld = (sector: (typeof sectors)[number]) =>
+  Math.max(Math.abs(sector.sectorX), Math.abs(sector.sectorY)) <=
+  WORLD_CONFIG.INITIAL_SECTOR_RADIUS;
+const total = (asteroid: (typeof sectors)[number]['asteroids'][number]) =>
+  asteroid.veins.reduce((sum, vein) => sum + vein.remainingAmount, 0);
+
+test('0–4 freighters per sector, sized and classed by weight, only normal in the starting world', () => {
+  const { FREIGHTER_SIZES } = WORLD_CONFIG.WRECKS;
+  const counts = new Set<number>();
+  const classes = { normal: 0, rare: 0, very_rare: 0 };
+  for (const sector of sectors) {
+    const freighters = wrecksOf(sector, 'freighter');
+    counts.add(freighters.length);
+    for (const freighter of freighters) {
+      const range = FREIGHTER_SIZES.find((entry) => entry.size === freighter.size)!.amount;
+      assert.ok(total(freighter) >= range.min && total(freighter) <= range.max);
+      assert.ok(freighter.veins.every((vein) => vein.remainingAmount > 0));
+      const rare = freighter.veins.filter((vein) => RARE.has(vein.resourceKey)).length;
+      const freighterClass =
+        rare === 0 ? 'normal' : rare === freighter.veins.length ? 'very_rare' : 'rare';
+      // Normal holds all three base resources; rare always lacks one of them.
+      assert.equal(
+        freighter.veins.length - rare,
+        { normal: 3, rare: 2, very_rare: 0 }[freighterClass]
+      );
+      if (inStartingWorld(sector)) assert.equal(freighterClass, 'normal', sector.seed);
+      else classes[freighterClass] += 1;
+      for (const slot of sector.spawnSlots) {
+        assert.ok(
+          Math.hypot(slot.x - freighter.x, slot.y - freighter.y) >=
+            WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS
+        );
+      }
+    }
+  }
+  assert.deepEqual(counts, new Set([0, 1, 2, 3, 4]));
+  const all = classes.normal + classes.rare + classes.very_rare;
+  assert.ok(Math.abs(classes.normal / all - 0.7) < 0.06, JSON.stringify(classes));
+  assert.ok(Math.abs(classes.rare / all - 0.25) < 0.06, JSON.stringify(classes));
+  assert.ok(classes.very_rare > 0, JSON.stringify(classes));
+});
+
+test('ruins clear their surroundings and the megastructure thins its sector, never both', () => {
+  const { RUIN, MEGASTRUCTURE, LANDMARK_RARE_SHARE } = WORLD_CONFIG.WRECKS;
+  const outside = sectors.filter((sector) => !inStartingWorld(sector));
+  let ruins = 0;
+  let megastructures = 0;
+  for (const sector of sectors) {
+    const landmarks = [...wrecksOf(sector, 'ruin'), ...wrecksOf(sector, 'megastructure')];
+    assert.ok(landmarks.length <= 1, sector.seed);
+    const [landmark] = landmarks;
+    if (!landmark) continue;
+    assert.ok(!inStartingWorld(sector), `${sector.seed} has a landmark in the starting world`);
+    const config = landmark.kind === 'ruin' ? RUIN : MEGASTRUCTURE;
+    if (landmark.kind === 'ruin') ruins += 1;
+    else megastructures += 1;
+    assert.ok(total(landmark) >= config.AMOUNT.min && total(landmark) <= config.AMOUNT.max);
+    const rareShare =
+      landmark.veins
+        .filter((vein) => RARE.has(vein.resourceKey))
+        .reduce((sum, vein) => sum + vein.remainingAmount, 0) / total(landmark);
+    assert.ok(Math.abs(rareShare - LANDMARK_RARE_SHARE) < 0.01);
+    for (const rock of sector.asteroids) {
+      if (rock === landmark) continue;
+      assert.ok(
+        Math.hypot(rock.x - landmark.x, rock.y - landmark.y) >= config.CLEAR_RADIUS,
+        `${sector.seed} ${rock.kind} inside the ${landmark.kind} clearing`
+      );
+    }
+    for (const slot of sector.spawnSlots) {
+      assert.ok(
+        Math.hypot(slot.x - landmark.x, slot.y - landmark.y) >=
+          config.CLEAR_RADIUS + WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS,
+        `${sector.seed} slot ${slot.slotIndex} reaches into the clearing`
+      );
+    }
+    if (landmark.kind === 'megastructure') {
+      assert.ok(sector.fieldCount <= 2, sector.seed);
+      assert.ok(wrecksOf(sector, 'asteroid').length < 70, `${sector.seed} is not thinned out`);
+    }
+  }
+  assert.ok(Math.abs(ruins / outside.length - RUIN.CHANCE) < 0.03, `${ruins} ruins`);
+  assert.ok(megastructures >= 1, 'no megastructure in the test grid');
 });

@@ -1,4 +1,4 @@
-import { and, between, eq, exists, inArray, or, sql } from 'drizzle-orm';
+import { and, between, eq, exists, inArray, ne, or, sql } from 'drizzle-orm';
 import { required, type ResourceKey } from '@orions-frontier/shared';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments, asteroids, asteroidVeins } from '../../../lib/db/schema/asteroids.js';
@@ -16,7 +16,7 @@ export interface ChunkBounds {
   maxChunkY: number;
 }
 
-/** Resources a viewer's research reveals; veins of other resources stay hidden. */
+/** Resources a viewer's research reveals; veins of other resources stay hidden, except in wrecks. */
 type VisibleResources = readonly ResourceKey[];
 
 const visibleKeysSql = (resourceKeys: VisibleResources) =>
@@ -28,11 +28,22 @@ const visibleKeysSql = (resourceKeys: VisibleResources) =>
 // Drizzle renders columns unqualified in single-table selects, so `id` would bind to `v.id`.
 const outerAsteroidId = sql.raw('"asteroids"."id"');
 
+/** Vein `v` of the outer asteroid is visible: researched, or the asteroid is a wreck or debris. */
+const veinVisibleSql = (resourceKeys: VisibleResources) =>
+  sql`(v.resource_key IN (${visibleKeysSql(resourceKeys)}) OR ${sql.raw('"asteroids"."kind"')} <> 'asteroid')`;
+
+/** Same rule from the vein side: salvage shows and yields every resource it holds. */
+const veinRowVisible = (resourceKeys: VisibleResources) =>
+  or(
+    inArray(asteroidVeins.resourceKey, [...resourceKeys]),
+    sql`EXISTS (SELECT 1 FROM asteroids a WHERE a.id = ${sql.raw('"asteroid_veins"."asteroid_id"')} AND a.kind <> 'asteroid')`
+  );
+
 /** First visible vein by rank: primary, then secondary, then trace. */
 const visiblePrimaryResourceSql = (resourceKeys: VisibleResources) =>
   sql<ResourceKey>`(
     SELECT v.resource_key FROM asteroid_veins v
-    WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key IN (${visibleKeysSql(resourceKeys)})
+    WHERE v.asteroid_id = ${outerAsteroidId} AND ${veinVisibleSql(resourceKeys)}
     ORDER BY CASE v.vein_type WHEN 'primary' THEN 0 WHEN 'secondary' THEN 1 ELSE 2 END, v.id
     LIMIT 1
   )`;
@@ -41,7 +52,7 @@ const visiblePrimaryResourceSql = (resourceKeys: VisibleResources) =>
 const hasVisibleOreSql = (resourceKeys: VisibleResources) =>
   sql`EXISTS (
     SELECT 1 FROM asteroid_veins v
-    WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key IN (${visibleKeysSql(resourceKeys)})
+    WHERE v.asteroid_id = ${outerAsteroidId} AND ${veinVisibleSql(resourceKeys)}
       AND v.remaining_amount > 0
   )`;
 
@@ -93,7 +104,7 @@ export function listAsteroidSummariesInChunks(
       remainingFraction: sql<number>`(
         SELECT LEAST(1, COALESCE(SUM(v.remaining_amount)::float / NULLIF(SUM(v.initial_amount), 0), 1))
         FROM asteroid_veins v
-        WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key IN (${visibleKeysSql(resourceKeys)})
+        WHERE v.asteroid_id = ${outerAsteroidId} AND ${veinVisibleSql(resourceKeys)}
       )`,
     })
     .from(asteroids)
@@ -110,12 +121,7 @@ export function listAsteroidVeins(db: QueryDb, asteroidId: string, resourceKeys:
   return db
     .select()
     .from(asteroidVeins)
-    .where(
-      and(
-        eq(asteroidVeins.asteroidId, asteroidId),
-        inArray(asteroidVeins.resourceKey, [...resourceKeys])
-      )
-    );
+    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)));
 }
 
 /** Locks the asteroid's visible veins oldest first, so concurrent claims cannot deadlock. */
@@ -131,12 +137,7 @@ export function listAsteroidVeinsForUpdate(
       remainingAmount: asteroidVeins.remainingAmount,
     })
     .from(asteroidVeins)
-    .where(
-      and(
-        eq(asteroidVeins.asteroidId, asteroidId),
-        inArray(asteroidVeins.resourceKey, [...resourceKeys])
-      )
-    )
+    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)))
     .orderBy(asteroidVeins.createdAt, asteroidVeins.id)
     .for('update');
 }
@@ -157,7 +158,7 @@ export async function sumAsteroidRemainingAmount(
     .where(
       and(
         eq(asteroidVeins.asteroidId, asteroidId),
-        resourceKeys ? inArray(asteroidVeins.resourceKey, [...resourceKeys]) : undefined
+        resourceKeys ? veinRowVisible(resourceKeys) : undefined
       )
     );
   return reserve?.amount ?? 0;
@@ -233,7 +234,7 @@ export function listStationAssignmentsWithAsteroid(
       asteroidRemainingAmount: sql<number>`(
         SELECT COALESCE(SUM(v.remaining_amount), 0)::int
         FROM asteroid_veins v
-        WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key IN (${visibleKeysSql(resourceKeys)})
+        WHERE v.asteroid_id = ${outerAsteroidId} AND ${veinVisibleSql(resourceKeys)}
       )`,
     })
     .from(asteroidAssignments)
@@ -375,7 +376,7 @@ export function listAsteroidVeinsInChunks(
     .innerJoin(asteroidVeins, eq(asteroidVeins.asteroidId, asteroids.id))
     .where(
       and(
-        inArray(asteroidVeins.resourceKey, [...resourceKeys]),
+        or(inArray(asteroidVeins.resourceKey, [...resourceKeys]), ne(asteroids.kind, 'asteroid')),
         or(
           ...bounds.map((bound) =>
             and(

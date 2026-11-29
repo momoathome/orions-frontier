@@ -31,14 +31,15 @@ selbst aus.
 
 ## Sichtbarkeit nach Objekttyp
 
-| Objekt                  | Außerhalb der Abdeckung                     | Innerhalb der Abdeckung                        |
-| ----------------------- | ------------------------------------------- | ---------------------------------------------- |
-| Asteroid                | Position (`scanned: false`, Details `null`) | Größe, Adern und Restmengen                    |
-| Fremde Station          | Name, Position, Besitzerart, neutrales Bild | grobes `visualProfile` (Tiers 0–3)             |
-| Trümmer (`kind` debris) | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
-| Kampfflotte, Mission    | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
-| Fremder ziviler Verkehr | schwacher Punkt ohne Signatur               | Radarkontakt                                   |
-| Eigene Station, Reise   | vollständig                                 | vollständig                                    |
+| Objekt                       | Außerhalb der Abdeckung                     | Innerhalb der Abdeckung                        |
+| ---------------------------- | ------------------------------------------- | ---------------------------------------------- |
+| Asteroid                     | Position (`scanned: false`, Details `null`) | Größe, Adern und Restmengen                    |
+| Fremde Station               | Name, Position, Besitzerart, neutrales Bild | grobes `visualProfile` (Tiers 0–3)             |
+| Trümmer (`kind` debris)      | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
+| Wrack (Frachter, Ruine, Tor) | wie ein Asteroid: Position, Größe, Art      | wie ein Asteroid: Adern und Restmengen         |
+| Kampfflotte, Mission         | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
+| Fremder ziviler Verkehr      | schwacher Punkt ohne Signatur               | Radarkontakt                                   |
+| Eigene Station, Reise        | vollständig                                 | vollständig                                    |
 
 - Miner dürfen unscannte Asteroiden blind anfliegen. Zusammensetzung und Reserve werden für den
   Spieler sichtbar, sobald eine eigene Zuweisung dort ihre erste Ladung auf den Rückweg schickt.
@@ -49,6 +50,8 @@ selbst aus.
 - Trümmer, fremde Bewegungen und Bergung bleiben an die Abdeckung gebunden. Trümmer sind
   Asteroiden der Art `debris`; der Server filtert sie außerhalb der Abdeckung aus Liste und
   Detail, außer eine eigene Zuweisung hat sie schon aufgedeckt.
+- Wracks zeigen ihre Form überall, damit Ruinen und Tore als Ziele auffallen; ihr Inhalt und die
+  Zuweisung von Salvagern brauchen die Abdeckung.
 - Fremde Stationsintegrität ist nur in der Abdeckung sichtbar und dann grob in vier Stufen.
 - Ausnahme: Ein Angriff auf eine eigene Station ist sofort als eingehender Angriff mit Ankunftszeit
   sichtbar, auf der Karte als Markierung an der Station, ohne Zusammensetzung und Herkunft der
@@ -62,7 +65,8 @@ selbst aus.
   Fünf-Sekunden-Aktualisierungen.
 - Verliert ein Spieler eine Station, laufen eigene Aufträge weiter; die Abdeckung schrumpft sofort.
 - Kyber- und Astatine-Adern sind zusätzlich an Forschung gebunden (Spectral bzw. Deep Spectral
-  Analysis). Gefiltert wird pro Ader in SQL; ein Asteroid ohne sichtbare Ader fehlt ganz. Details in
+  Analysis). Gefiltert wird pro Ader in SQL; ein Asteroid ohne sichtbare Ader fehlt ganz. Wracks
+  und Trümmer sind davon ausgenommen: Sie zeigen und liefern jede Ressource. Details in
   `docs/research.md`.
 
 ## Umsetzung

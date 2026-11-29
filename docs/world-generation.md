@@ -54,6 +54,12 @@ Der aktive Generator besitzt genau einen Pfad:
 6. Kulisse aus eigenen Seed-Strängen setzen: ein Stern pro Block aus 2×2 Sektoren (Farbe und
    Größe gewichtet, rote Zwerge häufig, blaue Riesen selten). Er reicht in keine Startertasche.
    Die Kulisse liegt öffentlich in `sectors.features` und hat keine Spielwirkung.
+7. Wracks aus eigenen Strängen setzen (`WRECKS` in `world-config.ts`): 0–4 Frachter pro Sektor
+   (klein/mittel/groß, Inhalt normal/rare/very rare etwa 70/25/5, in der Startwelt nur normal).
+   Außerhalb der Startwelt höchstens ein Wahrzeichen: eine Stationsruine (~9 %, ~20.000, 70 %
+   selten), die ihren Umkreis von 1.200 räumt, oder ein Altes Tor (Megastruktur, ~2 %, ~80.000),
+   dessen Sektor nur 1–2 Felder und halben Hintergrund hat. Wracks sind Asteroiden mit eigener
+   `kind`; nur Salvager bergen sie, und sie zeigen und liefern alle Ressourcen auch ohne Forschung.
 
 Seed und Koordinaten bestimmen das Ergebnis vollständig. Persönlichkeiten, alternative
 Generatorvarianten, Feature Flags, Legacy-Fallbacks und persistierte Field-Objekte existieren
@@ -135,6 +141,8 @@ neue kleine Basisasteroiden mit erneut endlichem Vorrat.
 - Eine frische Welt enthält genau die konfigurierte zusammenhängende Sektormenge.
 - Jeder Sektor hat 6–8 Plätze mit Raum für eine Startertasche.
 - Jeder 2×2-Sektorblock hat genau einen Stern; er verdeckt keinen Platz.
+- Ruine und Tor liegen nie im selben Sektor und nie in der Startwelt; im Räumradius einer Ruine
+  liegt kein Gestein und kein Platz.
 - Ein Platz wird nie doppelt belegt oder reserviert, auch bei gleichzeitigen Gründungen.
 - Drohnen erzeugen nur angrenzende unbekannte Sektoren, jeden genau einmal, und kehren nicht zurück.
 - Sektorexistenz macht enthaltene Weltobjekte nicht ohne Scannerabdeckung sichtbar.
