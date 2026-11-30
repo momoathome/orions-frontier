@@ -120,6 +120,15 @@ export const RankingSchema = z
       .describe(
         "The requesting player's own row with its breakdown; null until they found a station."
       ),
+    myAlliance: z
+      .object({
+        entry: AllianceRankingEntrySchema.describe('The alliance row, ranked among all alliances.'),
+        members: z
+          .array(RankingEntrySchema)
+          .describe('Members with a station, by Influence, with their server-wide rank.'),
+      })
+      .nullable()
+      .describe("The requester's alliance; null without one or while no member has a station."),
     totalPlayers: z.number(),
   })
   .meta({ id: 'Ranking' });

@@ -27,8 +27,7 @@ function withRanks<T>(items: T[], value: (item: T) => number): (T & { rank: numb
 /** The player ranking's Influence summed per alliance; members without a station are not in it. */
 function rankAlliances(
   players: { userId: string; influence: number }[],
-  memberships: Awaited<ReturnType<typeof getAllianceMemberships>>,
-  limit: number
+  memberships: Awaited<ReturnType<typeof getAllianceMemberships>>
 ): AllianceRankingEntry[] {
   const sums = new Map<string, Omit<AllianceRankingEntry, 'rank' | 'averageInfluence'>>();
   for (const player of players) {
@@ -42,7 +41,7 @@ function rankAlliances(
   const sorted = [...sums.values()]
     .map((sum) => ({ ...sum, averageInfluence: Math.round(sum.influence / sum.members) }))
     .sort((a, b) => b.influence - a.influence || a.tag.localeCompare(b.tag));
-  return withRanks(sorted, (a) => a.influence).slice(0, limit);
+  return withRanks(sorted, (a) => a.influence);
 }
 
 /** Server-wide ranking by the Influence of every station and ship a player owns. */
@@ -111,18 +110,31 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
     })),
     (entry) => entry.influence
   );
-  const memberships = await getAllianceMemberships(db, userIds);
+  // The requester joins the lookup: their alliance counts even before they own a station.
+  const memberships = await getAllianceMemberships(db, [...userIds, userId]);
   const tagged = ranked.map((entry) => ({
     ...entry,
     allianceTag: memberships.get(entry.userId)?.tag ?? null,
   }));
   const own = tagged.find((entry) => entry.userId === userId);
+  // Other players see only the total, never how it splits into buildings, defense and fleet.
+  const publicEntry = ({ breakdown: _, ...entry }: (typeof tagged)[number]): RankingEntry => entry;
+  const alliances = rankAlliances(tagged, memberships);
+  const myAllianceId = memberships.get(userId)?.allianceId;
+  const myAllianceEntry = alliances.find((entry) => entry.allianceId === myAllianceId);
 
   return {
-    // Other players see only the total, never how it splits into buildings, defense and fleet.
-    top: tagged.slice(0, limit).map(({ breakdown: _, ...entry }): RankingEntry => entry),
-    alliances: rankAlliances(tagged, memberships, limit),
+    top: tagged.slice(0, limit).map(publicEntry),
+    alliances: alliances.slice(0, limit),
     me: own ?? null,
+    myAlliance: myAllianceEntry
+      ? {
+          entry: myAllianceEntry,
+          members: tagged
+            .filter((entry) => memberships.get(entry.userId)?.allianceId === myAllianceId)
+            .map(publicEntry),
+        }
+      : null,
     totalPlayers: tagged.length,
   };
 }

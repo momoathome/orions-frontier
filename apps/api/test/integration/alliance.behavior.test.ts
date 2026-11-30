@@ -315,4 +315,11 @@ test("the alliance ranking sums the members' Influence and ranks by the sum", as
   assert.equal(row.influence, influence);
   assert.equal(row.averageInfluence, Math.round(influence / 2));
   assert.equal(row.tag, alliance.tag);
+
+  // The member list carries the own alliance even outside the top `limit`, sorted by Influence.
+  const own = (await getRanking(b.id, 0)).myAlliance;
+  assert.deepEqual(own?.entry, row);
+  assert.deepEqual(own.members.map((m) => m.userId).sort(), [a.id, b.id].sort());
+  assert.ok(own.members[0]!.influence >= own.members[1]!.influence);
+  assert.ok(own.members.every((m) => !('breakdown' in m)));
 });
