@@ -3,7 +3,10 @@ import { computed, reactive, ref } from 'vue';
 import {
   colonyCargoProblem,
   defaultColonyCargo,
+  requireSpacecraft,
+  SETTLER_KEY,
   VOYAGER_DRONE,
+  warpCost,
 } from '@orions-frontier/game-config';
 import { entriesOf, type ResourceMap, type SectorMapResponse } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
@@ -11,6 +14,7 @@ import { formatDuration } from '../../shared/lib/format';
 import { resourceName } from '../../shared/lib/resources';
 import CostList from '../../shared/ui/CostList.vue';
 import UiModal from '../../shared/ui/UiModal.vue';
+import { WarpOption } from '../fleet/index.js';
 import { useStationStore } from '../station/index.js';
 import type { MissionLaunch } from './mission-launch.js';
 
@@ -55,6 +59,18 @@ const travelHours = computed(() =>
   launch.kind === 'drone' ? launch.target.travelHours : launch.slot.travelHours
 );
 
+const warp = ref(false);
+// One-way flights; the crewless drone warps like one crew place, as on the server.
+const warpFuel = computed(() =>
+  launch.kind === 'drone'
+    ? warpCost(launch.target.distance, 1, 1)
+    : warpCost(launch.slot.distance, requireSpacecraft(SETTLER_KEY).crew, 1)
+);
+// Warp fuel comes on top of the Hydrogenium the launch itself spends.
+const launchHydrogenium = computed(() =>
+  launch.kind === 'drone' ? VOYAGER_DRONE.costs.hydrogenium : (cargo.hydrogenium ?? 0)
+);
+
 async function send() {
   sending.value = true;
   error.value = null;
@@ -63,12 +79,14 @@ async function send() {
       await apiClient.post(`/stations/${stationId}/expeditions`, {
         sectorX: launch.target.sectorX,
         sectorY: launch.target.sectorY,
+        warp: warp.value,
       });
     } else {
       await apiClient.post(`/stations/${stationId}/colonies`, {
         slotId: launch.slot.id,
         cargo: { ...cargo },
         name: name.value.trim(),
+        warp: warp.value,
       });
     }
     emit('launched');
@@ -128,6 +146,13 @@ async function send() {
           travelHours === null ? 'no ship available' : formatDuration(travelHours)
         }}</span>
       </p>
+      <WarpOption
+        v-model="warp"
+        :flight-hours="travelHours"
+        :cost="warpFuel"
+        :reserved="launchHydrogenium"
+        :station-id="stationId"
+      />
       <p v-if="blocker" class="text-xs text-ui-amber">{{ blocker }}</p>
       <p v-if="error" class="ui-error">{{ error }}</p>
       <button

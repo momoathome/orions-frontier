@@ -15,10 +15,16 @@ import {
   findOwnedStation,
   findOwnedStationForUpdate,
   getUserScannerCoverages,
+  payRequestedWarp,
 } from '../station/index.js';
 import { AppError, ErrorCode, type StationMiningAssignment } from '@orions-frontier/shared';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
-import { canMineAsteroid, getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
+import {
+  canMineAsteroid,
+  getSpacecraft,
+  requireSpacecraft,
+  warpCost,
+} from '@orions-frontier/game-config';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
 import {
   createRealtimeExecutionContext,
@@ -38,6 +44,8 @@ export interface CreateAssignmentParams {
   stationId: string;
   spacecraftKey: string;
   assignedAmount: number;
+  /** Warp every leg while Hydrogenium lasts; the first round trip is paid now or refused. */
+  warp?: boolean;
 }
 
 export const createAsteroidAssignment = async (
@@ -116,6 +124,7 @@ export const createAsteroidAssignment = async (
         asteroid,
         amount: assignedAmount,
         departedAt,
+        warp: params.warp,
       },
       context
     );
@@ -133,10 +142,16 @@ export async function launchReservedMiners(
     asteroid: { id: string; x: number; y: number };
     amount: number;
     departedAt: Date;
+    // known-limit: rerouted and autonomous launches never warp; lift once players ask for it.
+    warp?: boolean;
   },
   context: GameExecutionContext
 ): Promise<string> {
   const { station, asteroid, departedAt } = params;
+  const warp = params.warp ?? false;
+  const distance = calcDistance(station, asteroid);
+  const { speed, crew } = requireSpacecraft(params.spacecraftKey);
+  if (warp) await payRequestedWarp(tx, station.id, warpCost(distance, crew * params.amount, 2));
   const assignmentId = await insertAsteroidAssignment(tx, {
     id: context.nextId('assignment'),
     asteroidId: asteroid.id,
@@ -145,11 +160,10 @@ export async function launchReservedMiners(
     assignedAmount: params.amount,
     assignedAt: departedAt,
     status: 'traveling_to_asteroid',
+    warp,
   });
 
   // The whole group launches together and fans out around the asteroid on the map.
-  const distance = calcDistance(station, asteroid);
-  const speed = requireSpacecraft(params.spacecraftKey).speed;
   const baseArrivesAt = calcArrivesAt(departedAt, distance, speed);
   await insertTrip(tx, {
     id: context.nextId('trip'),
@@ -165,8 +179,9 @@ export async function launchReservedMiners(
     toX: asteroid.x,
     toY: asteroid.y,
     departedAt,
-    arrivesAt: await applyTravelSpeed(tx, station.id, baseArrivesAt, departedAt),
+    arrivesAt: await applyTravelSpeed(tx, station.id, baseArrivesAt, departedAt, warp),
     purpose: 'mine',
+    warp,
     createdAt: departedAt,
   });
   return assignmentId;

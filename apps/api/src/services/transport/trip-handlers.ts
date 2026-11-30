@@ -12,10 +12,11 @@ import {
 import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
 import { assignIdleMiners, claimMiningCargo, largestResource } from '../mining/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
-import { requireSpacecraft } from '@orions-frontier/game-config';
+import { requireSpacecraft, WARP, warpCost } from '@orions-frontier/game-config';
 import {
   creditStationResources,
   findStationForUpdate,
+  payStationCosts,
   releaseSpacecraftClamped,
 } from '../station/index.js';
 import { applySpeed, getStationResearchModifiers } from '../research/index.js';
@@ -77,7 +78,9 @@ export async function handleMineArrival(
     { x: assignment.stationX, y: assignment.stationY }
   );
   const baseArrivesAt = calcArrivesAt(departedAt, distance, spacecraft.speed);
-  const arrivesAt = applySpeed(baseArrivesAt, departedAt, modifiers.speed);
+  // The outbound leg already paid for a warped way back.
+  const speed = modifiers.speed * (trip.warp ? WARP.SPEED : 1);
+  const arrivesAt = applySpeed(baseArrivesAt, departedAt, speed);
 
   await insertTrip(tx, {
     id: context.nextId('trip'),
@@ -95,6 +98,7 @@ export async function handleMineArrival(
     departedAt,
     arrivesAt,
     purpose: 'mining_return',
+    warp: trip.warp,
     cargoManifest: claim.claimedAmount > 0 ? withYield(claim.cargoManifest, modifiers.yield) : null,
     // Mining starts on arrival; the map orbits the asteroid from this moment.
     createdAt: trip.arrivesAt,
@@ -218,8 +222,30 @@ export async function handleMiningReturnArrival(
     { x: assignment.stationX, y: assignment.stationY },
     { x: assignment.asteroidX, y: assignment.asteroidY }
   );
+  // Each cycle prepays both legs; short of Hydrogenium it flies at normal speed and warps again
+  // once the stock allows. Only the switch to normal speed reaches the logbook.
+  const warp =
+    assignment.warp &&
+    !(await payStationCosts(tx, assignment.stationId, {
+      hydrogenium: warpCost(distance, spacecraft.crew * continuingAmount, 2),
+    }));
+  if (assignment.warp && !warp && trip.warp && station) {
+    events.push({
+      type: 'warp_skipped',
+      eventId: completionEventId('warp_skipped', trip.id),
+      occurredAt: departedAt,
+      userId: station.userId,
+      stationId: assignment.stationId,
+      spacecraftKey: assignment.spacecraftKey,
+      amount: continuingAmount,
+    });
+  }
   const baseArrivesAt = calcArrivesAt(departedAt, distance, spacecraft.speed);
-  const arrivesAt = applySpeed(baseArrivesAt, departedAt, modifiers.speed);
+  const arrivesAt = applySpeed(
+    baseArrivesAt,
+    departedAt,
+    modifiers.speed * (warp ? WARP.SPEED : 1)
+  );
   await insertTrip(tx, {
     id: context.nextId('trip'),
     stationSpacecraftId: trip.stationSpacecraftId,
@@ -236,6 +262,7 @@ export async function handleMiningReturnArrival(
     departedAt,
     arrivesAt,
     purpose: 'mine',
+    warp,
     createdAt: departedAt,
   });
 

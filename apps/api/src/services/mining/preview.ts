@@ -1,4 +1,4 @@
-import { getSpacecraft } from '@orions-frontier/game-config';
+import { getSpacecraft, WARP } from '@orions-frontier/game-config';
 import { AppError, ErrorCode, type MiningPreview } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { findMiningRoute, getUserScannerCoverages } from '../station/index.js';
@@ -19,6 +19,8 @@ export interface MiningPreviewInput {
   stationId: string;
   spacecraftKey: string;
   minerCount: number;
+  /** Flight times at warp speed; the preview charges nothing. */
+  warp?: boolean;
 }
 
 /** Mining cycle preview for a station's miners on an asteroid; the reserve stays hidden unless scanned. */
@@ -28,6 +30,7 @@ export async function getMiningPreview({
   stationId,
   spacecraftKey,
   minerCount,
+  warp = false,
 }: MiningPreviewInput): Promise<MiningPreview> {
   const db = getDb();
   const spacecraft = getSpacecraft(spacecraftKey);
@@ -63,7 +66,7 @@ export async function getMiningPreview({
   );
   const effectiveRate = spacecraft.miningRate * modifiers.miningRate;
   const effectiveCargo = spacecraft.cargo * modifiers.cargo;
-  const effectiveSpeed = spacecraft.speed * modifiers.speed;
+  const effectiveSpeed = spacecraft.speed * modifiers.speed * (warp ? WARP.SPEED : 1);
 
   const mined = calculateMiningCycle({
     distance,

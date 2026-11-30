@@ -7,6 +7,7 @@ import {
   jsonb,
   index,
   pgEnum,
+  boolean,
 } from 'drizzle-orm/pg-core';
 import { stationSpacecrafts } from './station-spacecrafts.js';
 import { asteroidAssignments } from './asteroids.js';
@@ -55,6 +56,8 @@ export const spacecraftTrips = pgTable(
     purpose: tripPurposeEnum('purpose').notNull(),
     cargoManifest: jsonb('cargo_manifest').$type<CargoManifest>(),
     status: tripStatusEnum('status').notNull().default('traveling'),
+    /** Flew at warp speed; the outbound leg paid for the way back too. */
+    warp: boolean('warp').notNull().default(false),
     /** Failed settle attempts; each one pushes `retryAt` further out. */
     settleFailures: integer('settle_failures').notNull().default(0),
     retryAt: timestamp('retry_at'),

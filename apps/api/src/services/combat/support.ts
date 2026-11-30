@@ -1,5 +1,5 @@
 import { AppError, ErrorCode, required, type Garrison } from '@orions-frontier/shared';
-import { requireSpacecraft } from '@orions-frontier/game-config';
+import { requireSpacecraft, warpCost } from '@orions-frontier/game-config';
 import { getDb, type Tx } from '../../lib/db/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import {
@@ -15,6 +15,7 @@ import {
   findStation,
   listStationSpacecraftIdsByKeys,
   releaseSpacecraft,
+  payRequestedWarp,
   removeLockedSpacecraft,
 } from '../station/index.js';
 import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
@@ -56,16 +57,20 @@ export async function listGarrisons(userId: string): Promise<Garrison[]> {
   }));
 }
 
-// known-limit: holding a garrison costs nothing; charge fuel once Hydrogenium fuel (backlog 11) exists.
+// known-limit: holding a garrison costs nothing, only a warped departure costs Hydrogenium; charge
+// per hour stationed if garrisons prove too cheap.
 /** Sends fighters and bombers to defend an ally's station until recalled. */
 export async function startSupport(params: {
   userId: string;
   stationId: string;
   targetStationId: string;
   fleet: Record<string, number>;
+  /** Warps the way out only: the stay is open-ended, so the recall flies at normal speed. */
+  warp?: boolean;
   context?: GameExecutionContext;
 }): Promise<Garrison[]> {
-  const { groups, slowestKey: slowest, totalAmount } = parseAttackFleet(params.fleet);
+  const warp = params.warp ?? false;
+  const { groups, slowestKey: slowest, totalAmount, crew } = parseAttackFleet(params.fleet);
   const context = resolveGameExecutionContext(params.context);
   await getDb().transaction(async (tx) => {
     const home = await findOwnedStationForUpdate(tx, params.stationId, params.userId);
@@ -80,11 +85,14 @@ export async function startSupport(params: {
     }
     const rowIdByKey = await reserveFleet(tx, home.id, groups);
     const departedAt = context.now;
+    const distance = calcDistance(home, host);
+    if (warp) await payRequestedWarp(tx, home.id, warpCost(distance, crew, 1));
     const arrivesAt = await applyTravelSpeed(
       tx,
       home.id,
-      calcArrivesAt(departedAt, calcDistance(home, host), requireSpacecraft(slowest).speed),
-      departedAt
+      calcArrivesAt(departedAt, distance, requireSpacecraft(slowest).speed),
+      departedAt,
+      warp
     );
     const tripId = await insertTrip(tx, {
       id: context.nextId('trip'),
@@ -101,6 +109,7 @@ export async function startSupport(params: {
       departedAt,
       arrivesAt,
       purpose: 'support',
+      warp,
       cargoManifest: null,
       createdAt: departedAt,
     });

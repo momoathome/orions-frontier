@@ -6,7 +6,11 @@ import { defineRoute, stationParams, errorResponses } from '../../../../lib/rout
 
 // Far beyond any world; larger values would overflow the integer sector columns.
 const sectorCoord = z.number().int().min(-1_000_000).max(1_000_000);
-const BodySchema = z.object({ sectorX: sectorCoord, sectorY: sectorCoord });
+const BodySchema = z.object({
+  sectorX: sectorCoord,
+  sectorY: sectorCoord,
+  warp: z.boolean().default(false),
+});
 
 export default defineRoute(async (app) => {
   app.post(

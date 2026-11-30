@@ -23,7 +23,11 @@ export function parseAttackFleet(fleet: Record<string, number>) {
       : best
   );
   const totalAmount = groups.reduce((sum, [, amount]) => sum + amount, 0);
-  return { groups, slowestKey, totalAmount };
+  const crew = groups.reduce(
+    (sum, [key, amount]) => sum + amount * (spacecraftByKey.get(key)?.crew ?? 0),
+    0
+  );
+  return { groups, slowestKey, totalAmount, crew };
 }
 
 /**

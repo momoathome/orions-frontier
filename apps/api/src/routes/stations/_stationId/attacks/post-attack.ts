@@ -7,6 +7,7 @@ import { defineRoute, shipAmount, stationParams, errorResponses } from '../../..
 const BodySchema = z.object({
   targetStationId: z.uuid(),
   fleet: z.record(z.string().min(1), shipAmount),
+  warp: z.boolean().default(false),
 });
 
 export default defineRoute(async (app) => {

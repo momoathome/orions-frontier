@@ -4,6 +4,7 @@ import {
   isResearchKey,
   researchModifiers,
   type ResearchModifiers,
+  WARP,
 } from '@orions-frontier/game-config';
 import type { ResearchLevels } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
@@ -37,18 +38,16 @@ export async function getStationResearchModifiers(
 export const applySpeed = (arrivesAt: Date, departedAt: Date, speed: number): Date =>
   new Date(departedAt.getTime() + Math.round((arrivesAt.getTime() - departedAt.getTime()) / speed));
 
-/** `applySpeed` with the speed of the station's owner. */
+/** `applySpeed` with the speed of the station's owner, doubled again by a paid warp. */
 export async function applyTravelSpeed(
   db: QueryDb,
   stationId: string,
   arrivesAt: Date,
-  departedAt: Date
+  departedAt: Date,
+  warp = false
 ): Promise<Date> {
-  return applySpeed(
-    arrivesAt,
-    departedAt,
-    (await getStationResearchModifiers(db, stationId)).speed
-  );
+  const { speed } = await getStationResearchModifiers(db, stationId);
+  return applySpeed(arrivesAt, departedAt, speed * (warp ? WARP.SPEED : 1));
 }
 
 /** Duration factor of building and defense upgrades: Core and Construction Robotics add up. */

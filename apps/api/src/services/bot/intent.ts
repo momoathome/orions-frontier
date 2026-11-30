@@ -82,6 +82,7 @@ export async function executeBotIntent(
   const context = resolveGameExecutionContext(contextOrNow);
   try {
     switch (intent.type) {
+      // known-limit: bots never warp; lift once the bot strategy weighs Hydrogenium against time.
       case 'assign_miner':
         await createAsteroidAssignment(
           {

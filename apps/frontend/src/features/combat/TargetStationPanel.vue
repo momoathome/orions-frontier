@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { TRAVEL_SPEED_FACTOR, warpCost } from '@orions-frontier/game-config';
 import type { AttackForecast, VisibleStation } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { resourceName } from '../../shared/lib/resources';
+import { WarpOption } from '../fleet/index.js';
+import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { scoutingSummary } from './scouting.js';
 import { useCombatStore } from './store.js';
@@ -43,16 +46,36 @@ const fleet = computed(() =>
   Object.fromEntries(Object.entries(amounts.value).filter(([, amount]) => amount > 0))
 );
 const hasShips = computed(() => Object.keys(fleet.value).length > 0);
+const research = useResearchStore();
+const warp = ref(false);
+const selected = computed(() =>
+  fighters.value.filter((entry) => fleet.value[entry.definition.key])
+);
+// The fleet flies at its slowest ship; an attack prepays the way home, support stays open-ended.
+const flightHours = computed(() => {
+  const speed = Math.min(...selected.value.map((entry) => entry.definition.speed));
+  return distance.value === null || !Number.isFinite(speed)
+    ? null
+    : distance.value / (speed * TRAVEL_SPEED_FACTOR * research.modifiers.speed);
+});
+const warpFuel = computed(() =>
+  warpCost(
+    distance.value ?? 0,
+    selected.value.reduce(
+      (sum, entry) => sum + (fleet.value[entry.definition.key] ?? 0) * entry.definition.crew,
+      0
+    ),
+    allied ? 1 : 2
+  )
+);
 const feedback = ref<string | null>(null);
 const sending = ref(false);
 
-watch(
-  () => [origin?.id, station.id] as const,
-  () => {
-    amounts.value = {};
-    feedback.value = null;
-  }
-);
+// Separate sources: a fresh array would reset the amounts on every station data refresh.
+watch([() => origin?.id, () => station.id], () => {
+  amounts.value = {};
+  feedback.value = null;
+});
 
 const forecast = ref<AttackForecast | null>(null);
 const chanceLabel = { high: 'High', medium: 'Medium', low: 'Low' } as const;
@@ -103,6 +126,7 @@ async function send() {
     await apiClient.post(`/stations/${origin.id}/${support ? 'support' : 'attacks'}`, {
       targetStationId: station.id,
       fleet: fleet.value,
+      warp: warp.value,
     });
     feedback.value = support ? 'Support fleet sent.' : 'Attack launched.';
     amounts.value = {};
@@ -198,6 +222,14 @@ async function send() {
             Estimated from the scanned station defense; docked ships and research stay unseen.
           </p>
         </dl>
+        <WarpOption
+          v-if="origin && hasShips"
+          v-model="warp"
+          :flight-hours="flightHours"
+          :cost="warpFuel"
+          :station-id="origin.id"
+          :round-trip="!allied"
+        />
         <p v-if="feedback" class="text-ui-soft">{{ feedback }}</p>
       </section>
     </div>

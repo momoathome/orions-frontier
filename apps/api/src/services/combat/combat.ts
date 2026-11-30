@@ -14,6 +14,7 @@ import {
   integrityWaveDamage,
   isAttackProtected,
   requireSpacecraft,
+  warpCost,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
@@ -57,6 +58,7 @@ import {
   getStationVisualProfiles,
   getUserScannerCoverages,
   listStationResources,
+  payRequestedWarp,
 } from '../station/index.js';
 import {
   applyTravelSpeed,
@@ -170,10 +172,13 @@ export async function startAttack(params: {
   targetStationId: string;
   /** Ships per spacecraft key; fighters and bombers travel together. */
   fleet: Record<string, number>;
+  /** Paid both ways at departure; the survivors fly home at warp too. */
+  warp?: boolean;
   now?: Date;
   context?: GameExecutionContext;
 }): Promise<CombatReport> {
-  const { groups, slowestKey, totalAmount } = parseAttackFleet(params.fleet);
+  const warp = params.warp ?? false;
+  const { groups, slowestKey, totalAmount, crew } = parseAttackFleet(params.fleet);
   const context = resolveGameExecutionContext(params.context ?? params.now);
   const db = getDb();
   const mission = await db.transaction(async (tx) => {
@@ -189,12 +194,10 @@ export async function startAttack(params: {
     const rowIdByKey = await reserveFleet(tx, attacker.id, groups);
 
     const departedAt = context.now;
-    const baseArrivesAt = calcArrivesAt(
-      departedAt,
-      calcDistance(attacker, defender),
-      requireSpacecraft(slowestKey).speed
-    );
-    const arrivesAt = await applyTravelSpeed(tx, attacker.id, baseArrivesAt, departedAt);
+    const distance = calcDistance(attacker, defender);
+    if (warp) await payRequestedWarp(tx, attacker.id, warpCost(distance, crew, 2));
+    const baseArrivesAt = calcArrivesAt(departedAt, distance, requireSpacecraft(slowestKey).speed);
+    const arrivesAt = await applyTravelSpeed(tx, attacker.id, baseArrivesAt, departedAt, warp);
     const tripId = await insertTrip(tx, {
       id: context.nextId('trip'),
       stationSpacecraftId: required(rowIdByKey.get(slowestKey), 'slowest group'),
@@ -210,6 +213,7 @@ export async function startAttack(params: {
       departedAt,
       arrivesAt,
       purpose: 'combat',
+      warp,
       createdAt: context.now,
     });
     const created = await insertCombatMission(tx, {
@@ -485,6 +489,7 @@ async function sendSurvivorsHome(
   slowest: AttackerGroup,
   outcome: CombatOutcome,
   departedAt: Date,
+  warp: boolean,
   context: GameExecutionContext
 ): Promise<string> {
   const attackerStation = await findStation(tx, mission.attackerStationId);
@@ -498,7 +503,8 @@ async function sendSurvivorsHome(
     tx,
     mission.attackerStationId,
     baseArrivesAt,
-    departedAt
+    departedAt,
+    warp
   );
   return insertTrip(tx, {
     id: context.nextId('trip'),
@@ -515,6 +521,7 @@ async function sendSurvivorsHome(
     departedAt,
     arrivesAt,
     purpose: 'combat_return',
+    warp,
     cargoManifest: outcome.loot,
     createdAt: departedAt,
   });
@@ -666,6 +673,8 @@ async function resolveOutboundCombat(
     slowest,
     outcome,
     trip.arrivesAt,
+    // known-limit: the prepaid way back is not refunded when ships die; lift if players feel cheated.
+    trip.warp,
     context
   );
   await updateCombatMission(tx, mission.id, { ...outcome, returnTripId, status: 'returning' });

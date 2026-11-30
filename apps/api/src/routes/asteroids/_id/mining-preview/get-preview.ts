@@ -8,6 +8,7 @@ const QuerySchema = z.object({
   stationId: z.uuid(),
   spacecraftKey: z.string().min(1),
   minerCount: shipAmountQuery.default(1),
+  warp: z.stringbool().default(false),
 });
 
 export default defineRoute(async (app) => {
@@ -18,7 +19,7 @@ export default defineRoute(async (app) => {
       schema: {
         summary: 'Preview a mining assignment',
         description:
-          'Flight, mining and delivery times for the given miners; reserve fields are null for unscanned asteroids.',
+          'Flight, mining and delivery times for the given miners, with or without warp; reserve fields are null for unscanned asteroids.',
         params: idParams,
         querystring: QuerySchema,
         response: { 200: MiningPreviewSchema, ...errorResponses },

@@ -16,6 +16,7 @@ export default defineRoute(async (app) => {
           stationId: z.uuid(),
           spacecraftKey: z.string().min(1),
           assignedAmount: shipAmount.default(1),
+          warp: z.boolean().default(false),
         }),
         response: { 201: z.object({ assignmentId: z.string() }), ...errorResponses },
       },

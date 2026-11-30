@@ -1,3 +1,5 @@
+import { TRAVEL_SPEED_FACTOR } from '@orions-frontier/game-config';
+
 /** Public default for development and tests; production sets its own so maps cannot be precomputed. */
 export const DEV_WORLD_SEED = 'orions-frontier-v8';
 
@@ -84,7 +86,7 @@ export const WORLD_CONFIG = {
     ASTATINE_WEIGHT: 0.4,
   },
 
-  TRAVEL_SPEED_FACTOR: 80,
+  TRAVEL_SPEED_FACTOR,
 
   STARTER_POCKET: {
     MIN_DIST: 180,

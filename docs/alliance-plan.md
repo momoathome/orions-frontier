@@ -262,8 +262,8 @@ zurückruft.
   Fälligkeitsabfrage).
 - Stationierte Schiffe zählen nicht zur Crew und zum Hangar des Gastgebers, aber zur Influence
   ihres Besitzers.
-- Kosten: vorerst keine Haltekosten. `known-limit:` Mit Hydrogenium als Treibstoff (Backlog 11)
-  kostet auch das Halten Treibstoff, wie in OGame.
+- Kosten: keine Haltekosten, nur ein Warp beim Abflug kostet Hydrogenium. `known-limit:`
+  Stundenkosten fürs Stationieren erst, wenn Garnisonen sich als zu billig erweisen.
 - Red (Integration): Angriff auf eine Station mit Garnison; Verluste korrekt auf Gastgeber und
   Unterstützer verteilt; beide bekommen den Bericht. Zweiter Test: Austritt während des Hinflugs,
   die Flotte kehrt ohne Kampf um.

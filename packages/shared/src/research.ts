@@ -13,6 +13,7 @@ export const researchKeys = [
   'long_range_survey',
   'signature_analysis',
   'linked_alliance_scanner',
+  'warp_drive',
   'colony_logistics',
   'deep_spectral_analysis',
   'frontier_charter',

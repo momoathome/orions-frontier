@@ -353,6 +353,7 @@ export async function findAssignmentRouteForUpdate(tx: Tx, id: string) {
       asteroidX: asteroids.x,
       asteroidY: asteroids.y,
       recallRequestedAmount: asteroidAssignments.recallRequestedAmount,
+      warp: asteroidAssignments.warp,
     })
     .from(asteroidAssignments)
     .innerJoin(stations, eq(asteroidAssignments.stationId, stations.id))

@@ -194,25 +194,10 @@ hier.
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
 10. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
     Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
-11. **Warp-Antrieb statt Pflicht-Treibstoff** (ersetzt „jeder Flug kostet Hydrogenium“):
-    - Normale Flüge bleiben kostenlos. Neue Forschung **Warp Drive** (Lane Navigation and Sensors)
-      schaltet eine Option beim Abflug frei: Warp kostet Hydrogenium pro Schiff (nach Entfernung
-      und Hüllengröße) und verkürzt die Flugzeit.
-    - Im Abflugdialog (Mining-Zuweisung, Mission, Angriff, Support) ist Warp ab einer Flugzeit von
-      x Minuten automatisch angehakt, manuell abwählbar. Der Dialog zeigt Kosten und gesparte Zeit.
-    - Warp gilt für Hin- und Rückflug. Die Kosten für beide Richtungen werden einmal beim Abflug
-      berechnet und in derselben Transaktion abgebucht, auch bei jedem neuen Zyklus eines Miners.
-    - Reicht Hydrogenium nicht, zeigt der Dialog einen Hinweis; der Spieler entscheidet, ob er
-      trotzdem fliegt. Dann fliegt er ohne Warp mit der vollen Flugzeit. Kein stilles Abbrechen.
-      Bots wählen über denselben Dienst. Ion Propulsion und Warp multiplizieren sich.
-    - Offen: Faktor der Verkürzung, Schwelle x; was passiert bei automatischen Miner-Zyklen ohne
-      genug Hydrogenium (Vorschlag: Zyklus startet ohne Warp, Logbuch-Eintrag statt Dialog).
-    - Fertig, wenn ein Integrationstest Abbuchung, Verkürzung und den Fall „zu wenig Hydrogenium“
-      prüft. Danach den `known-limit:` in `combat/support.ts` (Haltekosten) neu bewerten.
-12. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
-13. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
+11. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
+12. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
     als Nachschub für die Welt.
-14. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
+13. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
     der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
     Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
 

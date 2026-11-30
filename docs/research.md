@@ -42,12 +42,12 @@ Gespeichert wird in `user_research`: eine Zeile pro Account und Technologie, mit
 
 ## Baum
 
-| Ast                    | T1                                 | T2                                 | T3                                                            | T4                     | T5                      |
-| ---------------------- | ---------------------------------- | ---------------------------------- | ------------------------------------------------------------- | ---------------------- | ----------------------- |
-| Extraction             | Extraction Algorithms, Cargo Comp. |                                    | Autonomous Rerouting                                          | Deep Core Drilling     | Autonomous Mining Fleet |
-| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv | Signature Analysis, Colony Logistics, Linked Alliance Scanner | Deep Spectral Analysis | Frontier Charter        |
-| Engineering            | Construction Robotics              | Fabrication Lines                  | Parallel Construction                                         | Research Network       | Nanite Assembly         |
-| Military               | Weapons, Armor                     | Shields                            |                                                               |                        | Fleet Coordination      |
+| Ast                    | T1                                 | T2                                 | T3                                                                        | T4                     | T5                      |
+| ---------------------- | ---------------------------------- | ---------------------------------- | ------------------------------------------------------------------------- | ---------------------- | ----------------------- |
+| Extraction             | Extraction Algorithms, Cargo Comp. |                                    | Autonomous Rerouting                                                      | Deep Core Drilling     | Autonomous Mining Fleet |
+| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv | Signature Analysis, Colony Logistics, Linked Alliance Scanner, Warp Drive | Deep Spectral Analysis | Frontier Charter        |
+| Engineering            | Construction Robotics              | Fabrication Lines                  | Parallel Construction                                                     | Research Network       | Nanite Assembly         |
+| Military               | Weapons, Armor                     | Shields                            |                                                                           |                        | Fleet Coordination      |
 
 Die genauen Voraussetzungen und Maximalstufen stehen in `researchDefinitions`.
 
@@ -76,11 +76,31 @@ Die genauen Voraussetzungen und Maximalstufen stehen in `researchDefinitions`.
 | Deep Spectral Analysis  | Astatine-Adern sichtbar und abbaubar                               |
 | Signature Analysis      | Zusammensetzung und Herkunft anrückender Flotten sichtbar          |
 | Linked Alliance Scanner | Allianz-Radar: Scannerabdeckung aller Mitglieder sichtbar          |
+| Warp Drive              | Warp beim Abflug: halbe Flugzeit gegen Hydrogenium (siehe unten)   |
 | Autonomous Rerouting    | Miner fliegen bei leerem Asteroiden den nächsten passenden an      |
 | Autonomous Mining Fl.   | Neue und freie Miner werden automatisch zugewiesen                 |
 
 Bau- und Schiffsbauzeit sind auf höchstens 75 % Verkürzung begrenzt. `researchModifiers(levels)`
 fasst alles zusammen; der Server liest die Stufen bei jeder Regelanwendung frisch aus der Datenbank.
+
+## Warp Drive
+
+- Normale Flüge bleiben kostenlos. Mit Warp Drive (Ion Propulsion 4) bietet jeder Abflugdialog
+  (Mining, Mission, Angriff, Support) Warp an: Flugzeit ÷ 2, multipliziert mit Ion Propulsion.
+- Kosten: 3 Hydrogenium pro Crew-Platz und 1.000 Einheiten einer Strecke, aufgerundet
+  (`warpCost`). Die Voyager-Drohne zählt als ein Crew-Platz. Bei 1 H brachte ein Hydrogenium im
+  Mining 5–9 Ressourcen mehr, Warp lief dann praktisch immer.
+- Der Dialog nennt beide Flugzeiten und die Kosten; beim Mining auch die Kosten pro Stunde.
+  Fracht und Startkosten einer Mission zählen beim Prüfen des Vorrats mit.
+- Angriffe und Mining-Zyklen zahlen Hin- und Rückflug beim Abflug in derselben Transaktion. Der
+  Rückflug ist vorbezahlt und wird nicht erstattet, wenn Schiffe fallen. Missionen sind
+  Einwegflüge. Support warpt nur den Hinweg, denn der Rückruf ist offen.
+- Ab 15 Minuten einfacher Flugzeit hakt der Dialog Warp vor. Fehlt Hydrogenium, zeigt er einen
+  Hinweis und der Flug geht ohne Warp. Eine Anfrage mit Warp ohne Forschung oder Treibstoff lehnt
+  der Server ab.
+- Ein Mining-Auftrag merkt sich die Wahl: Jeder Zyklus zahlt neu. Fehlt Hydrogenium, fliegt der
+  Zyklus normal, das Logbuch meldet den Wechsel einmal, und Warp läuft wieder, sobald der Vorrat
+  reicht. Umgeleitete und automatisch zugewiesene Miner sowie Bots warpen nicht.
 
 ## Sichtbarkeit von Kyber und Astatine
 

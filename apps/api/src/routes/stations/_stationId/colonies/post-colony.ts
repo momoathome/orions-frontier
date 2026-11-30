@@ -9,6 +9,7 @@ const BodySchema = z.object({
   slotId: z.uuid(),
   cargo: z.record(z.string(), z.number().int().min(0).max(1_000_000)),
   name: z.string().trim().min(1).max(128),
+  warp: z.boolean().default(false),
 });
 
 export default defineRoute(async (app) => {

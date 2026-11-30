@@ -206,6 +206,17 @@ export const researchDefinitions: ResearchDefinition[] = [
     effect: null,
   },
   {
+    key: 'warp_drive',
+    name: 'Warp Drive',
+    description: 'Ships may warp at departure: half the flight time for Hydrogenium.',
+    lane: 'sensors',
+    tier: 3,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { ion_propulsion: 4 } },
+    effect: null,
+  },
+  {
     key: 'colony_logistics',
     name: 'Colony Logistics',
     description: 'Each level allows one more colony besides the home station.',

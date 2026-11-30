@@ -65,6 +65,7 @@ Die Lieferung lagert höchstens den freien Platz im Warehouse ein; der Rest verf
 Abbauzeit       = Ladungsmenge / Abbaurate
 Flugzeit        = Entfernung / (Geschwindigkeit × 80)
 Rundlaufzeit    = Abbauzeit + 2 × Flugzeit
+mit Warp        = Flugzeit ÷ 2, siehe docs/research.md
 Lieferleistung  = Ladungsmenge / Rundlaufzeit
 ```
 

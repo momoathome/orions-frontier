@@ -84,6 +84,16 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(event, event.type, `${event.amount}× ${name} ${verb} to a ${resource} asteroid`),
       ];
     }
+    case 'warp_skipped': {
+      const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
+      return [
+        entry(
+          event,
+          event.type,
+          `${event.amount}× ${name} flew without warp: not enough Hydrogenium`
+        ),
+      ];
+    }
     case 'research_completed': {
       const name = getResearchDefinition(event.technologyKey)?.name ?? event.technologyKey;
       return [entry(event, event.type, `Research completed: ${name} ${event.newLevel}`)];

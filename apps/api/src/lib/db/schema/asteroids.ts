@@ -9,6 +9,7 @@ import {
   index,
   pgEnum,
   check,
+  boolean,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { stations } from './stations.js';
@@ -101,6 +102,8 @@ export const asteroidAssignments = pgTable(
     recallRequestedAt: timestamp('recall_requested_at'),
     /** Number of ships that stop at the station after the current round trip. */
     recallRequestedAmount: integer('recall_requested_amount').notNull().default(0),
+    /** The player chose warp: every cycle warps while Hydrogenium lasts. */
+    warp: boolean('warp').notNull().default(false),
   },
   (table) => [
     index('asteroid_assignments_asteroid_id_idx').on(table.asteroidId),

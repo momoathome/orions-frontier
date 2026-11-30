@@ -52,7 +52,10 @@ export const FrontierResponseSchema = z.object(frontierFields).meta({
 });
 export type FrontierResponse = z.infer<typeof FrontierResponseSchema>;
 
-export const SectorSlotSchema = SlotViewSchema.extend({ travelHours: z.number() }).meta({
+export const SectorSlotSchema = SlotViewSchema.extend({
+  distance: z.number(),
+  travelHours: z.number(),
+}).meta({
   id: 'SectorSlot',
   description: "A slot on the sector map with the settler's travel time from the viewing station.",
 });

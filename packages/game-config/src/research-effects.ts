@@ -28,6 +28,8 @@ export interface ResearchModifiers {
   signatureAnalysis: boolean;
   /** Sees through the scanners of every alliance member (alliance radar). */
   allianceRadar: boolean;
+  /** May warp at departure (see warp.ts). */
+  warpDrive: boolean;
   autoReroute: boolean;
   autonomousFleet: boolean;
 }
@@ -63,6 +65,7 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
     ],
     signatureAnalysis: level('signature_analysis') > 0,
     allianceRadar: level('linked_alliance_scanner') > 0,
+    warpDrive: level('warp_drive') > 0,
     autoReroute: level('auto_reroute') > 0,
     autonomousFleet: level('autonomous_fleet') > 0,
   };

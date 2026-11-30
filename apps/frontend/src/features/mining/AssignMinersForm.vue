@@ -6,8 +6,11 @@ import {
   canMineAsteroid,
   MASSIVE_ASTEROID_MINERS,
   requireSpacecraft,
+  WARP,
+  warpCost,
 } from '@orions-frontier/game-config';
 import type { AsteroidKind, AsteroidSize, MiningPreview } from '@orions-frontier/shared';
+import { WarpOption } from '../fleet/index.js';
 import { useStationStore } from '../station/index.js';
 
 const { asteroidId, asteroidSize, asteroidKind, stationId } = defineProps<{
@@ -52,6 +55,26 @@ const previewLoading = ref(false);
 const previewError = ref<string | null>(null);
 
 const preview = ref<MiningPreview | null>(null);
+const warp = ref(false);
+// Whether the shown forecast is the warped one; the warp option needs the normal flight time.
+const previewWarp = ref(false);
+const normalFlightHours = computed(() =>
+  preview.value ? preview.value.oneWayTravelHours * (previewWarp.value ? WARP.SPEED : 1) : null
+);
+// Every cycle prepays both legs for the whole group.
+const warpFuel = computed(() =>
+  warpCost(
+    preview.value?.distance ?? 0,
+    (selectedMiner.value?.definition.crew ?? 0) * assignAmount.value,
+    2
+  )
+);
+// The fuel comes due once per warped cycle: both legs at warp speed plus the mining time.
+const warpFuelPerHour = computed(() =>
+  preview.value && normalFlightHours.value !== null
+    ? warpFuel.value / ((2 * normalFlightHours.value) / WARP.SPEED + preview.value.miningHours)
+    : null
+);
 
 // Fresh idle counts for the form; keep a valid selection when they change.
 onMounted(() => void stationStore.refreshStation(stationId));
@@ -85,8 +108,8 @@ watch([assignAmount, availableAmount], ([amount, available]) => {
 
 let previewRequest = 0;
 watch(
-  [selectedSpacecraftKey, assignAmount],
-  async ([spacecraftKey, minerCount]) => {
+  [selectedSpacecraftKey, assignAmount, warp],
+  async ([spacecraftKey, minerCount, withWarp]) => {
     const requestId = ++previewRequest;
     previewError.value = null;
     // Keep the last forecast on screen while the next one loads, so the modal keeps its size.
@@ -100,9 +123,12 @@ watch(
     try {
       const response = await apiClient.get<MiningPreview>(
         `/asteroids/${asteroidId}/mining-preview`,
-        { params: { stationId, spacecraftKey, minerCount } }
+        { params: { stationId, spacecraftKey, minerCount, warp: withWarp } }
       );
-      if (requestId === previewRequest) preview.value = response;
+      if (requestId === previewRequest) {
+        preview.value = response;
+        previewWarp.value = withWarp;
+      }
     } catch (error) {
       if (requestId === previewRequest) {
         previewError.value = apiErrorMessage(error, 'Preview unavailable');
@@ -131,6 +157,7 @@ async function submit() {
       stationId,
       spacecraftKey: selectedSpacecraftKey.value,
       assignedAmount: assignAmount.value,
+      warp: warp.value,
     });
     emit('done');
   } catch (error) {
@@ -258,6 +285,15 @@ async function submit() {
         </dl>
         <span v-else-if="previewLoading" class="animate-pulse text-ui-muted">Calculating…</span>
       </section>
+
+      <WarpOption
+        v-model="warp"
+        :flight-hours="normalFlightHours"
+        :cost="warpFuel"
+        :station-id="stationId"
+        round-trip
+        :per-hour="warpFuelPerHour"
+      />
 
       <p v-if="assignError" class="text-ui-red">{{ assignError }}</p>
     </template>
