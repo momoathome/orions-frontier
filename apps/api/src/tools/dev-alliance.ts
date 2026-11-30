@@ -4,7 +4,8 @@
  * 1–3 colonies each, scanner levels 7–12. Rerunning reuses what exists.
  *
  * Run in the api container: `docker exec orions-frontier-api-1 npx tsx src/tools/dev-alliance.ts`
- * Log in as `radar01@dev.test` … `radar20@dev.test`, password `dev-radar-password`.
+ * Log in as `radar01@dev.test` … `radar20@dev.test`, password `dev-radar-password`. The account
+ * from ADMIN_EMAIL takes the last member's seat (an alliance holds 20), so the admin sees it too.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
@@ -17,6 +18,7 @@ import {
   applyToAlliance,
   createAlliance,
   getMyAlliance,
+  removeAllianceMember,
   touchAllianceCoverage,
 } from '../services/alliance/index.js';
 import { findUserByEmail, registerUser } from '../services/auth/index.js';
@@ -91,7 +93,14 @@ const alliance = required(
     (await createAlliance(founderId, { tag: 'RDR', name: 'Radar Test' })).alliance,
   'test alliance'
 );
-for (const userId of others) {
+const admin = process.env['ADMIN_EMAIL'] && (await findUserByEmail(db, process.env['ADMIN_EMAIL']));
+const joining = admin ? [...others.slice(0, -1), admin.id] : others;
+for (const userId of others.filter((id) => !joining.includes(id))) {
+  if ((await getMyAlliance(userId)).alliance?.id === alliance.id) {
+    await removeAllianceMember(founderId, alliance.id, userId);
+  }
+}
+for (const userId of joining) {
   if ((await getMyAlliance(userId)).alliance) continue;
   await applyToAlliance(userId, alliance.id, '');
   const request = (await getMyAlliance(founderId)).requests.find((r) => r.userId === userId);
@@ -111,5 +120,7 @@ for (const [index, { id }] of owned.entries()) {
 }
 await db.transaction((tx) => touchAllianceCoverage(tx, founderId));
 
-console.log(`Alliance ${alliance.tag}: ${userIds.length} members, ${owned.length} stations`);
+console.log(
+  `Alliance ${alliance.tag}: ${joining.length + 1} members, ${owned.length} test stations`
+);
 await closeDb();

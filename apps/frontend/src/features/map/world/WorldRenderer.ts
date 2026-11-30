@@ -1,16 +1,7 @@
 // Pixi compiles uniform uploads with new Function; this swaps in eval-free versions for the CSP.
 import 'pixi.js/unsafe-eval';
 import type { Texture } from 'pixi.js';
-import {
-  AlphaFilter,
-  Application,
-  Assets,
-  Container,
-  CullerPlugin,
-  extensions,
-  Graphics,
-  Text,
-} from 'pixi.js';
+import { Application, Assets, Container, CullerPlugin, extensions, Graphics, Text } from 'pixi.js';
 import { Camera } from './Camera.js';
 import { ChunkStreamer } from './ChunkStreamer.js';
 import { AsteroidLayer, asteroidRadius, type AsteroidHit } from './AsteroidLayer.js';
@@ -71,7 +62,15 @@ extensions.add(CullerPlugin);
 
 const SCANNER_GLOW_STEPS = 5;
 /** Alliance radar, in the violet of alliance members' station labels. */
-const ALLIED_SCANNER_COLOR = 0xc4b5fd;
+const BACKGROUND_COLOR = 0x070b14;
+/** Violet 0xc4b5fd at the given opacity over the background, as one opaque colour. */
+const overBackground = (alpha: number) =>
+  [16, 8, 0].reduce((rgb, shift) => {
+    const [bg, fg] = [(BACKGROUND_COLOR >> shift) & 0xff, (0xc4b5fd >> shift) & 0xff];
+    return rgb | (Math.round(bg + (fg - bg) * alpha) << shift);
+  }, 0);
+const ALLIED_RADAR_FILL = overBackground(0.035);
+const ALLIED_RADAR_LINE = overBackground(0.35);
 /** ProMotion displays tick at 120 Hz; the map gains nothing visible from more than 60. */
 const MAX_FPS = 60;
 
@@ -125,13 +124,10 @@ export class WorldRenderer {
   // station rings + label
   private stationRingsG!: Graphics;
   /**
-   * The alliance radar as one shape: each group is drawn opaque, then faded as a whole, so dozens
-   * of overlapping circles give one even tint and one outer outline instead of stacked rings.
+   * The alliance radar as one opaque shape below everything, colours pre-mixed with the background:
+   * dozens of overlapping circles give one even tint and one outer outline, with no filter pass.
    */
-  private alliedFillG = new Graphics();
-  private alliedLineG = new Graphics();
-  private alliedHoleG = new Graphics({ blendMode: 'erase' });
-  private alliedRadar = new Container();
+  private alliedRadarG = new Graphics();
   private stationRingLabel!: Text;
   /** Scanner circles only change with their stations, not with the camera. */
   private stationRingsDirty = true;
@@ -217,7 +213,7 @@ export class WorldRenderer {
     await app.init({
       width: w,
       height: h,
-      backgroundColor: 0x070b14,
+      backgroundColor: BACKGROUND_COLOR,
       // WebGPU where the browser has it, WebGL otherwise.
       preference: 'webgpu',
       // Retina pixels already smooth edges; MSAA on top would quadruple the fill cost.
@@ -242,6 +238,9 @@ export class WorldRenderer {
     this.asteroidLayer.setTextures(asteroidTextures);
     void this._loadStarTexture();
 
+    // Below the grid, which would vanish under the opaque radar.
+    this.app.stage.addChild(this.alliedRadarG);
+
     // Screen-space layer (no camera transform)
     this.screenContainer = new Container();
     this.app.stage.addChild(this.screenContainer);
@@ -264,12 +263,7 @@ export class WorldRenderer {
 
     // Scanner coverage — a soft glow below everything it covers
     this.stationRingsG = new Graphics();
-    const fill = new Container({ filters: [new AlphaFilter({ alpha: 0.035 })] });
-    fill.addChild(this.alliedFillG);
-    const outline = new Container({ filters: [new AlphaFilter({ alpha: 0.35 })] });
-    outline.addChild(this.alliedLineG, this.alliedHoleG);
-    this.alliedRadar.addChild(fill, outline);
-    this.worldContainer.addChild(this.alliedRadar, this.stationRingsG);
+    this.worldContainer.addChild(this.stationRingsG);
 
     // Asteroid layer lives in world space
     this.worldContainer.addChild(this.asteroidLayer.container);
@@ -524,11 +518,11 @@ export class WorldRenderer {
     if (this.scannerBypass || !this.stationInfo || this.scannerStations.length === 0) {
       if (this.stationRingsDirty) g.clear();
       this.stationRingsDirty = false;
-      this.alliedRadar.visible = false;
+      this.alliedRadarG.visible = false;
       this.stationRingLabel.visible = false;
       return;
     }
-    this.alliedRadar.visible = true;
+    this.alliedRadarG.visible = true;
     if (this.stationRingsDirty) {
       g.clear();
       for (const station of this.scannerStations) {
@@ -541,16 +535,13 @@ export class WorldRenderer {
         g.circle(station.x, station.y, station.scannerRange);
         g.stroke({ color: 0x35d8ff, alpha: active ? 0.16 : 0.08, width: 1 });
       }
-      const [fill, line, hole] = [
-        this.alliedFillG.clear(),
-        this.alliedLineG.clear(),
-        this.alliedHoleG.clear(),
-      ];
+      const radar = this.alliedRadarG.clear();
       for (const { x, y, range } of this.alliedScanners) {
-        fill.circle(x, y, range).fill(ALLIED_SCANNER_COLOR);
-        line.circle(x, y, range).stroke({ color: ALLIED_SCANNER_COLOR, pixelLine: true });
-        // Erasing just inside every circle leaves only the outline of the union.
-        hole.circle(x, y, range * 0.995).fill(0xffffff);
+        radar.circle(x, y, range).stroke({ color: ALLIED_RADAR_LINE, pixelLine: true });
+      }
+      // Discs drawn over all outlines cover every arc inside the union, leaving its contour.
+      for (const { x, y, range } of this.alliedScanners) {
+        radar.circle(x, y, range * 0.995).fill(ALLIED_RADAR_FILL);
       }
       this.stationRingsDirty = false;
     }
@@ -601,6 +592,7 @@ export class WorldRenderer {
   private _tick() {
     // Apply camera transform to the world container
     this.camera.applyToContainer(this.worldContainer);
+    this.camera.applyToContainer(this.alliedRadarG);
 
     // Redraw dynamic screen-space layers
     this._drawGrid();
