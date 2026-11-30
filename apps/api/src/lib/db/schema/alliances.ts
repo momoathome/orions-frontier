@@ -1,7 +1,12 @@
-import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
+import type {
+  AllianceRelationKind,
+  AllianceRequestKind,
+  AllianceRole,
+} from '@orions-frontier/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   index,
   pgTable,
   timestamp,
@@ -85,5 +90,30 @@ export const alliancePosts = pgTable(
   },
   (table) => [
     index('alliance_posts_alliance_created_idx').on(table.allianceId, table.createdAt.desc()),
+  ]
+);
+
+/** Diplomacy between two alliances, one row per pair with `allianceA < allianceB`. */
+export const allianceRelations = pgTable(
+  'alliance_relations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    allianceA: uuid('alliance_a')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    allianceB: uuid('alliance_b')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 8 }).$type<AllianceRelationKind>().notNull(),
+    status: varchar('status', { length: 8 }).$type<'proposed' | 'active'>().notNull(),
+    proposedBy: uuid('proposed_by')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('alliance_relations_pair_unique').on(table.allianceA, table.allianceB),
+    index('alliance_relations_b_idx').on(table.allianceB),
+    check('alliance_relations_ordered', sql`${table.allianceA} < ${table.allianceB}`),
   ]
 );

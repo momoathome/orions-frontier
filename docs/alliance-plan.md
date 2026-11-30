@@ -277,8 +277,14 @@ zurückruft.
 - Wirkung nur in Darstellung: Kartenfarbe verbündet oder Feind, Diplomatieliste im Profil,
   Logbuch an alle Mitglieder beider Seiten.
 - Kriegsstand: aus den Kampfberichten zwischen beiden Allianzen seit Kriegsbeginn berechnet
-  (vernichtete Influence, gesenkte Integrität, vernichtete Stationen). Keine eigene Zähltabelle.
-- Grenze: höchstens 3 Bündnisse pro Allianz (wie Travian), NAP und Krieg unbegrenzt.
+  (vernichtete Schiffe, gesenkte Integrität, vernichtete Stationen). Keine eigene Zähltabelle;
+  `combat/war-score.ts` zählt über die aktuellen Mitglieder (known-limit).
+- Grenze: höchstens 3 Bündnisse pro Allianz (wie Travian), NAP und Krieg unbegrenzt. Eigene
+  Bündnisvorschläge zählen mit, eingehende nicht.
+- Diplomatie führen Gründer und Offiziere (Recht `diplomacy`). Vorschläge sehen nur die Mitglieder
+  der beiden Allianzen, aktive Beziehungen alle. Umgesetzt: `GET|POST /alliances/:id/relations`,
+  `POST .../relations/:relationId/accept`, `DELETE .../relations/:relationId`; Kartenlabels in
+  Grün (Bündnis), Gelb (NAP), Rot (Krieg).
 
 ## Scheibe 6: Allianz-Radar
 

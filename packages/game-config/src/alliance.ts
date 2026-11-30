@@ -20,6 +20,10 @@ export const ALLIANCE = {
   /** Older posts are deleted when a new one is written. */
   POSTS_KEPT: 200,
   CIRCULAR_COOLDOWN_MS: 60 * 60 * 1_000,
+  /** Active and proposed ally relations per alliance; NAP and war are unlimited. */
+  MAX_ALLY_RELATIONS: 3,
+  /** A declared war can be ended only after this. */
+  WAR_MIN_MS: 48 * 60 * 60 * 1_000,
 } as const;
 
 export type AllianceAction =
@@ -29,6 +33,7 @@ export type AllianceAction =
   | 'edit_profile'
   | 'moderate_posts'
   | 'circular'
+  | 'diplomacy'
   | 'transfer_founder'
   | 'disband';
 
@@ -45,6 +50,7 @@ export const canAllianceAction = (
     case 'edit_profile':
     case 'moderate_posts':
     case 'circular':
+    case 'diplomacy':
       return RANK[role] >= RANK.officer;
     case 'kick':
       return target !== undefined && RANK[role] >= RANK.officer && RANK[role] > RANK[target];

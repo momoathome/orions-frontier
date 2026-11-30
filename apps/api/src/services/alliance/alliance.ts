@@ -7,6 +7,8 @@ import {
 import {
   AppError,
   ErrorCode,
+  type AllianceRelation,
+  type AllianceRelationKind,
   type AlliancePost,
   type AllianceProfile,
   type AllianceRole,
@@ -18,6 +20,14 @@ import { gameNow } from '../../lib/game-execution-context.js';
 import { findUserById, findUserByUsername, findUserForUpdate, updateUser } from '../auth/index.js';
 import { recordAllianceEntries } from '../logbook/index.js';
 import {
+  activateRelation,
+  countAllyRelations,
+  deleteRelation,
+  findRelationBetween,
+  findRelationForUpdate,
+  insertRelation,
+  listRelations,
+  orderedPair,
   countMembers,
   deleteAlliance,
   deleteMember,
@@ -608,4 +618,176 @@ export async function deleteAlliancePost(
     await deletePost(tx, postId);
   });
   return getAllianceBoard(userId, allianceId);
+}
+
+/** The alliance's member ids, for reports between alliances (war score). */
+export async function listAllianceMemberIds(db: QueryDb, allianceId: string): Promise<string[]> {
+  return (await listMembers(db, allianceId)).map((m) => m.userId);
+}
+
+const RELATION_LABEL: Record<AllianceRelationKind, string> = {
+  ally: 'an alliance pact',
+  nap: 'a non-aggression pact',
+  war: 'war',
+};
+
+/** One logbook entry for every member of both alliances. */
+async function notifyBoth(
+  tx: Tx,
+  allianceIds: string[],
+  event: string,
+  summary: string,
+  now: Date
+) {
+  const members = (await Promise.all(allianceIds.map((id) => listMembers(tx, id)))).flat();
+  await recordAllianceEntries(
+    tx,
+    members.map((m) => entry(m.userId, event, summary, now))
+  );
+}
+
+/** Both alliances locked in id order, so two diplomats never deadlock. */
+async function lockPair(tx: Tx, allianceX: string, allianceY: string) {
+  const [first, second] = orderedPair(allianceX, allianceY);
+  const a = await lockAlliance(tx, first);
+  const b = await lockAlliance(tx, second);
+  return a.id === allianceX ? ([a, b] as const) : ([b, a] as const);
+}
+
+async function requireAllyRoom(tx: Tx, alliance: AllianceRow, extra: number) {
+  if ((await countAllyRelations(tx, alliance.id)) + extra > ALLIANCE.MAX_ALLY_RELATIONS) {
+    fail(
+      ErrorCode.VALIDATION_ERROR,
+      `${label(alliance)} already has ${ALLIANCE.MAX_ALLY_RELATIONS} alliance pacts`
+    );
+  }
+}
+
+/**
+ * Proposes an alliance pact or NAP, which the other side accepts, or declares war, active at once.
+ * One relation per pair: an existing one must be ended first.
+ */
+export async function proposeRelation(
+  actorId: string,
+  allianceId: string,
+  input: { targetAllianceId: string; kind: AllianceRelationKind },
+  now = gameNow()
+): Promise<void> {
+  if (input.targetAllianceId === allianceId) {
+    fail(ErrorCode.VALIDATION_ERROR, 'An alliance has no relation with itself');
+  }
+  await getDb().transaction(async (tx) => {
+    const [own, target] = await lockPair(tx, allianceId, input.targetAllianceId);
+    await requireRight(tx, actorId, allianceId, 'diplomacy');
+    if (await findRelationBetween(tx, own.id, target.id)) {
+      fail(ErrorCode.VALIDATION_ERROR, 'End the current relation with this alliance first');
+    }
+    if (input.kind === 'ally') await requireAllyRoom(tx, own, 1);
+    const war = input.kind === 'war';
+    await insertRelation(tx, {
+      allianceIds: [own.id, target.id],
+      kind: input.kind,
+      status: war ? 'active' : 'proposed',
+      proposedBy: own.id,
+      createdAt: now,
+    });
+    const summary = war
+      ? `${label(own)} declared war on ${label(target)}`
+      : `${label(own)} proposed ${RELATION_LABEL[input.kind]} to ${label(target)}`;
+    await notifyBoth(tx, [own.id, target.id], `${own.id}:${target.id}:${input.kind}`, summary, now);
+  });
+}
+
+/** The proposed-to side accepts; the pact limit is checked for both under the pair lock. */
+export async function acceptRelation(
+  actorId: string,
+  allianceId: string,
+  relationId: string,
+  now = gameNow()
+): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const found = await findRelationForUpdate(tx, relationId);
+    if (!found || (found.allianceA !== allianceId && found.allianceB !== allianceId)) {
+      return fail(ErrorCode.NOT_FOUND, 'Relation not found');
+    }
+    const otherId = found.allianceA === allianceId ? found.allianceB : found.allianceA;
+    const [own, other] = await lockPair(tx, allianceId, otherId);
+    await requireRight(tx, actorId, allianceId, 'diplomacy');
+    if (found.status !== 'proposed' || found.proposedBy === allianceId) {
+      fail(ErrorCode.VALIDATION_ERROR, 'Only the other alliance can accept this proposal');
+    }
+    // The proposer already counts its proposal; the accepting side gains one pact.
+    if (found.kind === 'ally') {
+      await requireAllyRoom(tx, own, 1);
+      await requireAllyRoom(tx, other, 0);
+    }
+    await activateRelation(tx, relationId);
+    await notifyBoth(
+      tx,
+      [own.id, other.id],
+      `${relationId}:active`,
+      `${label(own)} and ${label(other)} entered ${RELATION_LABEL[found.kind]}`,
+      now
+    );
+  });
+}
+
+/** Either side ends a relation or withdraws or declines a proposal; a war only after 48 hours. */
+export async function endRelation(
+  actorId: string,
+  allianceId: string,
+  relationId: string,
+  now = gameNow()
+): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const found = await findRelationForUpdate(tx, relationId);
+    if (!found || (found.allianceA !== allianceId && found.allianceB !== allianceId)) {
+      return fail(ErrorCode.NOT_FOUND, 'Relation not found');
+    }
+    const otherId = found.allianceA === allianceId ? found.allianceB : found.allianceA;
+    const [own, other] = await lockPair(tx, allianceId, otherId);
+    await requireRight(tx, actorId, allianceId, 'diplomacy');
+    if (found.kind === 'war' && now.getTime() < found.createdAt.getTime() + ALLIANCE.WAR_MIN_MS) {
+      fail(ErrorCode.VALIDATION_ERROR, 'A war can be ended 48 hours after the declaration');
+    }
+    await deleteRelation(tx, relationId);
+    const summary =
+      found.status === 'proposed'
+        ? `${label(own)} withdrew or declined ${RELATION_LABEL[found.kind]} with ${label(other)}`
+        : `${label(own)} ended ${RELATION_LABEL[found.kind]} with ${label(other)}`;
+    await notifyBoth(tx, [own.id, other.id], `${relationId}:ended`, summary, now);
+  });
+}
+
+/**
+ * The alliance's diplomacy. Everyone sees active relations; proposals only the two alliances'
+ * members. `warScore` is filled in by the combat module.
+ */
+export async function listAllianceRelations(
+  viewerId: string,
+  allianceId: string
+): Promise<AllianceRelation[]> {
+  const db = getDb();
+  if (!(await findAlliance(db, allianceId))) return fail(ErrorCode.NOT_FOUND, 'Alliance not found');
+  const viewerAlliance = (await findMembership(db, viewerId))?.allianceId;
+  const rows = await listRelations(db, allianceId);
+  return rows
+    .filter(
+      ({ relation, other }) =>
+        relation.status === 'active' || viewerAlliance === allianceId || viewerAlliance === other.id
+    )
+    .map(({ relation, other }) => ({
+      id: relation.id,
+      allianceId: other.id,
+      tag: other.tag,
+      name: other.name,
+      kind: relation.kind,
+      status: relation.status,
+      proposedByUs: relation.proposedBy === allianceId,
+      createdAt: relation.createdAt.toISOString(),
+      endableAt: new Date(
+        relation.createdAt.getTime() + (relation.kind === 'war' ? ALLIANCE.WAR_MIN_MS : 0)
+      ).toISOString(),
+      warScore: null,
+    }));
 }

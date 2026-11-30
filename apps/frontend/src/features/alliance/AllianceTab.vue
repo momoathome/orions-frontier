@@ -5,6 +5,7 @@ import type { AllianceMember, AllianceProfile, MyAlliance } from '@orions-fronti
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { useAuthStore } from '../auth/index.js';
 import AllianceBoard from './AllianceBoard.vue';
+import AllianceDiplomacy from './AllianceDiplomacy.vue';
 import AllianceSituation from './AllianceSituation.vue';
 import { useAllianceStore } from './store.js';
 
@@ -288,6 +289,7 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
       </section>
 
       <AllianceSituation />
+      <AllianceDiplomacy v-if="role" :alliance-id="alliance.id" :role="role" />
       <AllianceBoard v-if="role" :alliance-id="alliance.id" :role="role" />
 
       <div v-if="can('disband')" class="flex justify-end">

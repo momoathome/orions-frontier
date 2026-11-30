@@ -1,9 +1,10 @@
 import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
-import { and, asc, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import {
   allianceMembers,
   alliancePosts,
+  allianceRelations,
   allianceRequests,
   alliances,
 } from '../../../lib/db/schema/alliances.js';
@@ -261,4 +262,81 @@ export async function findPost(db: QueryDb, id: string) {
 
 export async function deletePost(tx: Tx, id: string) {
   await tx.delete(alliancePosts).where(eq(alliancePosts.id, id));
+}
+
+export type AllianceRelationRow = typeof allianceRelations.$inferSelect;
+
+/** A pair in stored order, smaller id first. */
+export const orderedPair = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
+
+/** The relation of a pair, whichever order the ids come in. */
+export async function findRelationBetween(db: QueryDb, allianceX: string, allianceY: string) {
+  const [a, b] = orderedPair(allianceX, allianceY);
+  const [row] = await db
+    .select()
+    .from(allianceRelations)
+    .where(and(eq(allianceRelations.allianceA, a), eq(allianceRelations.allianceB, b)));
+  return row;
+}
+
+export async function findRelationForUpdate(tx: Tx, id: string) {
+  const [row] = await tx
+    .select()
+    .from(allianceRelations)
+    .where(eq(allianceRelations.id, id))
+    .for('update');
+  return row;
+}
+
+export async function insertRelation(
+  tx: Tx,
+  values: Omit<typeof allianceRelations.$inferInsert, 'allianceA' | 'allianceB'> & {
+    allianceIds: [string, string];
+  }
+) {
+  const { allianceIds, ...rest } = values;
+  const [allianceA, allianceB] = orderedPair(...allianceIds);
+  await tx.insert(allianceRelations).values({ ...rest, allianceA, allianceB });
+}
+
+export async function activateRelation(tx: Tx, id: string) {
+  await tx.update(allianceRelations).set({ status: 'active' }).where(eq(allianceRelations.id, id));
+}
+
+export async function deleteRelation(tx: Tx, id: string) {
+  await tx.delete(allianceRelations).where(eq(allianceRelations.id, id));
+}
+
+const involves = (allianceId: string) =>
+  or(eq(allianceRelations.allianceA, allianceId), eq(allianceRelations.allianceB, allianceId));
+
+/** Active alliance pacts plus the pacts this alliance proposed; incoming proposals do not count. */
+export async function countAllyRelations(db: QueryDb, allianceId: string) {
+  const [row] = await db
+    .select({ value: count() })
+    .from(allianceRelations)
+    .where(
+      and(
+        involves(allianceId),
+        eq(allianceRelations.kind, 'ally'),
+        or(eq(allianceRelations.status, 'active'), eq(allianceRelations.proposedBy, allianceId))
+      )
+    );
+  return row?.value ?? 0;
+}
+
+/** The alliance's relations, with the other alliance's tag and name, oldest first. */
+export function listRelations(db: QueryDb, allianceId: string) {
+  return db
+    .select({
+      relation: allianceRelations,
+      other: { id: alliances.id, tag: alliances.tag, name: alliances.name },
+    })
+    .from(allianceRelations)
+    .innerJoin(
+      alliances,
+      sql`${alliances.id} = case when ${allianceRelations.allianceA} = ${allianceId} then ${allianceRelations.allianceB} else ${allianceRelations.allianceA} end`
+    )
+    .where(involves(allianceId))
+    .orderBy(asc(allianceRelations.createdAt), asc(allianceRelations.id));
 }

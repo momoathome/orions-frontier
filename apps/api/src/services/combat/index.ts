@@ -6,6 +6,7 @@ export {
   startAttack,
 } from './combat.js';
 export { estimateDefenseScore } from './forecast.js';
+export { listDiplomacy } from './war-score.js';
 export { handleRelocateArrival } from './destruction.js';
 export {
   handleSupportArrival,

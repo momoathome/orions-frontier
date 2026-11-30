@@ -88,3 +88,40 @@ export const AlliancePostSchema = z
   })
   .meta({ id: 'AlliancePost', description: 'One post on the alliance board, members only.' });
 export type AlliancePost = z.infer<typeof AlliancePostSchema>;
+
+export const allianceRelationKinds = ['ally', 'nap', 'war'] as const;
+export const AllianceRelationKindSchema = z.enum(allianceRelationKinds);
+export type AllianceRelationKind = z.infer<typeof AllianceRelationKindSchema>;
+
+const WarSideSchema = z.object({
+  shipsDestroyed: z.number().int(),
+  integrityDamage: z.number().int(),
+  stationsDestroyed: z.number().int(),
+});
+
+export const AllianceRelationSchema = z
+  .object({
+    id: z.string(),
+    allianceId: z.string().describe('The other alliance.'),
+    tag: z.string(),
+    name: z.string(),
+    kind: AllianceRelationKindSchema,
+    status: z.enum(['proposed', 'active']),
+    proposedByUs: z.boolean().describe('Proposed or declared by the alliance whose list this is.'),
+    createdAt: z.iso.datetime(),
+    endableAt: z.iso
+      .datetime()
+      .describe('A war can be ended from this time on; for other kinds the creation time.'),
+    warScore: z
+      .object({ ours: WarSideSchema, theirs: WarSideSchema })
+      .nullable()
+      .describe(
+        "Active wars: what each side did to the other's current members since the declaration."
+      ),
+  })
+  .meta({
+    id: 'AllianceRelation',
+    description:
+      'Diplomacy between two alliances. Proposals are visible to the two alliances only.',
+  });
+export type AllianceRelation = z.infer<typeof AllianceRelationSchema>;
