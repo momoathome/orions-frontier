@@ -1,11 +1,11 @@
 /**
  * Seeds a full test alliance into the local dev database to judge how the alliance radar reads on
- * the map: 20 members who joined over time (early ones in the 3x3 start, later ones further out),
- * 1–3 colonies each, scanner levels 7–12. Rerunning reuses what exists.
+ * the map: 19 test members who joined over time (early ones in the 3x3 start, later ones further
+ * out), 1–3 colonies each, scanner levels 7–12, plus the ADMIN_EMAIL account as the 20th member, so
+ * the admin sees it in the browser. Rerunning reuses what exists.
  *
- * Run in the api container: `docker exec orions-frontier-api-1 npx tsx src/tools/dev-alliance.ts`
- * Log in as `radar01@dev.test` … `radar20@dev.test`, password `dev-radar-password`. The account
- * from ADMIN_EMAIL takes the last member's seat (an alliance holds 20), so the admin sees it too.
+ * Run: `docker exec -w /app/apps/api orions-frontier-api-1 npx tsx src/tools/dev-alliance.ts`
+ * Log in as `radar01@dev.test` … `radar19@dev.test`, password `dev-radar-password`.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
@@ -18,7 +18,6 @@ import {
   applyToAlliance,
   createAlliance,
   getMyAlliance,
-  removeAllianceMember,
   touchAllianceCoverage,
 } from '../services/alliance/index.js';
 import { findUserByEmail, registerUser } from '../services/auth/index.js';
@@ -49,7 +48,6 @@ const HOMES: [number, number][] = [
   [2, 2],
   [-3, 0],
   [0, -3],
-  [3, 0],
 ];
 const NEIGHBOURS: [number, number][] = [
   [1, 0],
@@ -93,13 +91,11 @@ const alliance = required(
     (await createAlliance(founderId, { tag: 'RDR', name: 'Radar Test' })).alliance,
   'test alliance'
 );
-const admin = process.env['ADMIN_EMAIL'] && (await findUserByEmail(db, process.env['ADMIN_EMAIL']));
-const joining = admin ? [...others.slice(0, -1), admin.id] : others;
-for (const userId of others.filter((id) => !joining.includes(id))) {
-  if ((await getMyAlliance(userId)).alliance?.id === alliance.id) {
-    await removeAllianceMember(founderId, alliance.id, userId);
-  }
-}
+const admin = required(
+  await findUserByEmail(db, required(process.env['ADMIN_EMAIL'], 'ADMIN_EMAIL')),
+  'admin account (start the api once so it is seeded)'
+);
+const joining = [...others, admin.id];
 for (const userId of joining) {
   if ((await getMyAlliance(userId)).alliance) continue;
   await applyToAlliance(userId, alliance.id, '');

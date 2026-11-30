@@ -4,10 +4,13 @@ import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceMember, AllianceProfile, MyAlliance } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { useAuthStore } from '../auth/index.js';
+import AllianceAttacks from './AllianceAttacks.vue';
 import AllianceBoard from './AllianceBoard.vue';
 import AllianceDiplomacy from './AllianceDiplomacy.vue';
 import AllianceSituation from './AllianceSituation.vue';
 import { useAllianceStore } from './store.js';
+
+defineEmits<{ support: [station: { x: number; y: number }] }>();
 
 const store = useAllianceStore();
 const auth = useAuthStore();
@@ -173,6 +176,9 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
           </p>
         </template>
       </section>
+
+      <!-- First, so the alliance badge in the top bar leads straight to it. -->
+      <AllianceAttacks @support="$emit('support', $event)" />
 
       <section>
         <h4 class="ui-label mb-1">Members</h4>

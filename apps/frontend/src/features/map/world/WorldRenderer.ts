@@ -148,6 +148,8 @@ export class WorldRenderer {
   private scannerStations: StationInfo[] = [];
   /** Alliance members' scanner circles (alliance radar); drawn fainter than the own. */
   private alliedScanners: { x: number; y: number; range: number }[] = [];
+  /** A station to select once its chunk arrives (focusStation from a list). */
+  private pendingStation: { x: number; y: number } | null = null;
   private scannerBypass = false;
   /** Half the active station visual size in world units — used for hover hit-test */
   private activeStationRadius = 50;
@@ -185,6 +187,7 @@ export class WorldRenderer {
     this.streamer.onChunkLoaded = (key, chunk) => {
       this.asteroidLayer.addChunk(key, chunk.asteroids);
       this.stationLayer.addChunk(key, chunk.stations);
+      this._selectPendingStation();
     };
     this.streamer.onChunkUnloaded = (key) => {
       this.asteroidLayer.removeChunk(key);
@@ -579,6 +582,21 @@ export class WorldRenderer {
     this.streamer.scheduleUpdate(this.camera);
   }
 
+  /** Centers on the station at this point and selects it, now or once its chunk has loaded. */
+  focusStation(x: number, y: number) {
+    this.focusOn(x, y);
+    this.pendingStation = { x, y };
+    this._selectPendingStation();
+  }
+
+  private _selectPendingStation() {
+    if (!this.pendingStation) return;
+    const station = this.stationLayer.hitTest(this.pendingStation.x, this.pendingStation.y, 0);
+    if (!station) return;
+    this.pendingStation = null;
+    this.onForeignStationClick?.(station);
+  }
+
   refreshVisibleChunks() {
     this.streamer.refresh(this.camera);
   }
@@ -826,6 +844,7 @@ export class WorldRenderer {
 
   /** The station selection follows the panel through `setStationSelected`. */
   private _onClick(pick: Pick) {
+    this.pendingStation = null; // the player's own click wins over a jump still loading
     if (pick.asteroid) this.onAsteroidClick?.(pick.asteroid.id);
     else if (pick.ownStation) this.onStationClick?.();
     else if (pick.foreignStation) this.onForeignStationClick?.(pick.foreignStation);

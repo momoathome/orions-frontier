@@ -5,7 +5,7 @@ import { resourceKeys } from '@orions-frontier/shared';
 import { useAuthStore } from '../auth/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { useRankingStore } from '../ranking/index.js';
-import { useAllianceStore } from '../alliance/index.js';
+import { useAllianceCombats, useAllianceStore } from '../alliance/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { formatAmount, formatCountdown } from '../../shared/lib/format.js';
@@ -20,6 +20,7 @@ const rankingStore = useRankingStore();
 const allianceStore = useAllianceStore();
 void allianceStore.refreshAlliance();
 const allianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
+const { incoming: memberAttacks } = useAllianceCombats();
 const research = useResearchStore();
 
 const summary = computed(() => stationStore.state.details[stationId]?.resources ?? null);
@@ -164,6 +165,12 @@ const runningResearch = computed(() => {
         <button type="button" class="ui-btn" title="Alliance" @click="emit('alliance')">
           <span v-if="allianceTag" class="ui-num text-violet-300">[{{ allianceTag }}]</span>
           <span v-else>Alliance</span>
+          <span
+            v-if="memberAttacks.length > 0"
+            class="ui-num rounded-full bg-rose-500/20 px-1.5 py-0.5 text-xs text-rose-300"
+          >
+            {{ memberAttacks.length }}<span class="sr-only"> members under attack</span>
+          </span>
         </button>
         <button
           type="button"

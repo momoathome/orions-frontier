@@ -275,6 +275,11 @@ function focusFromRanking(at: { x: number; y: number }): void {
   accountModal.value = null;
   renderer?.focusOn(at.x, at.y);
 }
+/** From the alliance's attack list to the member's station, selected so Support is one click. */
+function supportFromAlliance(at: { x: number; y: number }): void {
+  accountModal.value = null;
+  renderer?.focusStation(at.x, at.y);
+}
 let world: WorldRenderer | null = null;
 
 let tripRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -643,7 +648,7 @@ watch(canBypassScanner, (allowed) => {
       wide
       @close="accountModal = null"
     >
-      <AllianceTab />
+      <AllianceTab @support="supportFromAlliance" />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"
