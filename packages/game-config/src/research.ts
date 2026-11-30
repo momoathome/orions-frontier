@@ -195,6 +195,17 @@ export const researchDefinitions: ResearchDefinition[] = [
     effect: null,
   },
   {
+    key: 'linked_alliance_scanner',
+    name: 'Linked Alliance Scanner',
+    description: 'Taps into the scanners of every alliance member: you see what they scan.',
+    lane: 'sensors',
+    tier: 3,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { sensor_arrays: 3 }, buildings: { scanner: 4 } },
+    effect: null,
+  },
+  {
     key: 'colony_logistics',
     name: 'Colony Logistics',
     description: 'Each level allows one more colony besides the home station.',

@@ -26,6 +26,8 @@ export interface ResearchModifiers {
   /** Resources scanners reveal and miners can extract. */
   visibleResources: ResourceKey[];
   signatureAnalysis: boolean;
+  /** Sees through the scanners of every alliance member (alliance radar). */
+  allianceRadar: boolean;
   autoReroute: boolean;
   autonomousFleet: boolean;
 }
@@ -60,6 +62,7 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
       ...(level('deep_spectral_analysis') > 0 ? (['astatine'] as const) : []),
     ],
     signatureAnalysis: level('signature_analysis') > 0,
+    allianceRadar: level('linked_alliance_scanner') > 0,
     autoReroute: level('auto_reroute') > 0,
     autonomousFleet: level('autonomous_fleet') > 0,
   };

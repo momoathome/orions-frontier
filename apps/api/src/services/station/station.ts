@@ -112,18 +112,13 @@ export const createStation = async (
     const scannerRange = async () =>
       calculateScannerRange(1) * (await getResearchModifiers(userId, tx)).scannerRange;
     await lockStationCreation(tx);
+    let restart = false;
     if (kind === 'player') {
       const owned = await listStationDestroyedAtByUser(tx, userId);
       if (owned.some((station) => !station.destroyedAt)) {
         throw new AppError(ErrorCode.ALREADY_EXISTS, 'User already has an initial station');
       }
-      // A restart after losing every station renews the attack protection.
-      if (owned.length > 0) {
-        await updateUser(tx, userId, {
-          protectedUntil: new Date(context.now.getTime() + ATTACK_PROTECTION_DURATION_MS),
-          attackProtectionBrokenAt: null,
-        });
-      }
+      restart = owned.length > 0;
     } else if (data.sectorId) {
       const existing = await findOwnedStationInSector(tx, userId, data.sectorId);
       if (existing) return toStation(existing, await scannerRange());
@@ -147,6 +142,14 @@ export const createStation = async (
       { userId, name: data.name, sectorId: slot.slot.sectorId, x: slot.slot.x, y: slot.slot.y },
       context
     );
+    // A restart after losing every station renews the attack protection. After the station, so
+    // the user row is locked after the alliance row, in the order removeAllianceMember locks them.
+    if (restart) {
+      await updateUser(tx, userId, {
+        protectedUntil: new Date(context.now.getTime() + ATTACK_PROTECTION_DURATION_MS),
+        attackProtectionBrokenAt: null,
+      });
+    }
     await assignSpawnSlot(tx, slot.slot.id, station.id);
     await seedStationSpacecrafts(station.id, tx, context);
     await insertGeneratedAsteroids(

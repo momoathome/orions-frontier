@@ -12,6 +12,7 @@ import { required } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../lib/db/index.js';
 import { stationBuildings } from '../lib/db/schema/station-buildings.js';
 import { stations } from '../lib/db/schema/stations.js';
+import { userResearch } from '../lib/db/schema/user-research.js';
 import { createRealtimeExecutionContext } from '../lib/game-execution-context.js';
 import {
   acceptRequest,
@@ -115,6 +116,20 @@ for (const [index, { id }] of owned.entries()) {
     .where(and(eq(stationBuildings.stationId, id), eq(stationBuildings.buildingKey, 'scanner')));
 }
 await db.transaction((tx) => touchAllianceCoverage(tx, founderId));
+// Without Linked Alliance Scanner a member sees only their own coverage.
+await db
+  .insert(userResearch)
+  .values(
+    [founderId, ...joining].map((userId) => ({
+      userId,
+      technologyKey: 'linked_alliance_scanner',
+      level: 1,
+    }))
+  )
+  .onConflictDoUpdate({
+    target: [userResearch.userId, userResearch.technologyKey],
+    set: { level: 1 },
+  });
 
 console.log(
   `Alliance ${alliance.tag}: ${joining.length + 1} members, ${owned.length} test stations`

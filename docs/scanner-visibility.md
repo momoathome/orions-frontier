@@ -23,11 +23,16 @@ gescannt(p) = eigenes Objekt
   keine Berechtigung.
 - Ein Auftrag darf jedes Ziel verwenden, das irgendeine eigene Station erfasst. Das Wissen wird im
   eigenen Stationsnetz geteilt, Entfernung und Reisezeit bleiben die Kosten.
-- **Allianz-Radar:** Mit Allianz sind die „eigenen Stationen“ die Stationen aller Mitglieder.
+- **Allianz-Radar:** Mit Allianz und der Forschung Linked Alliance Scanner sind die „eigenen
+  Stationen“ die Stationen aller Mitglieder; ohne die Forschung nur die eigenen. Es zählt die
+  Forschung des Betrachters, nicht die der Mitglieder, deren Stationen er sieht.
   Jede Station nutzt ihr Scannerlevel und die Sensor-Arrays-Forschung ihres Besitzers. Die Regel
   gilt für Sicht und Aufträge gleichermaßen. Persönlich bleiben die von eigenen Schiffen
   bearbeiteten Asteroiden außerhalb der Abdeckung und die Forschungssperre der Adern. Nach Austritt
   oder Rauswurf gilt sofort wieder nur das eigene Netz.
+- **Ressourcensuche** (`GET /world/resource-search`): listet Asteroiden, Wracks und Trümmer mit
+  einer Ressource nur innerhalb der Abdeckung, mit derselben Adern-Forschungssperre wie die Karte,
+  nächste zuerst und auf 50 begrenzt.
 - Die Karte zeichnet die Allianzabdeckung als eine Fläche mit einer Außenkontur; Lücken im Netz
   erscheinen als eigene Kontur. Testdaten: `apps/api/src/tools/dev-alliance.ts`.
 

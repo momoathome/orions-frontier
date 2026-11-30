@@ -22,26 +22,38 @@ async function ownCoverages(db: QueryDb, userId: string): Promise<OwnedCoverage[
 }
 
 // known-limit: one entry per alliance, never evicted; bound it with an LRU once memory demands it.
-const allianceCoverages = new Map<string, { version: number; coverages: OwnedCoverage[] }>();
+const allianceCoverages = new Map<
+  string,
+  { version: number; loadedAt: number; coverages: OwnedCoverage[] }
+>();
+/** Bounds a missed version bump (e.g. a scanner finishing while its owner joins) to a minute. */
+const ALLIANCE_COVERAGE_TTL_MS = 60_000;
 
 /**
- * Scanner circles the user sees through: their own stations, or with an alliance every member's
- * (alliance radar). The alliance list is cached per process and checked against the version in
- * PostgreSQL on every call, so it is never stale; map holds the visibility math, station the data.
+ * Scanner circles the user sees through: their own stations, or with an alliance and Linked
+ * Alliance Scanner every member's (alliance radar). The alliance list is cached per process,
+ * checked against the version in PostgreSQL on every call and reloaded after a minute at the
+ * latest; map holds the visibility math, station the data.
  */
 export async function getUserScannerCoverages(
   userId: string,
   db: QueryDb = getDb()
 ): Promise<OwnedCoverage[]> {
   const key = await getAllianceCoverageKey(db, userId);
-  if (!key) return ownCoverages(db, userId);
+  // The viewer's Linked Alliance Scanner gates the radar; the cache stays per alliance.
+  if (!key || !(await getResearchModifiers(userId, db)).allianceRadar) {
+    return ownCoverages(db, userId);
+  }
   const cached = allianceCoverages.get(key.allianceId);
-  if (cached?.version === key.version) return cached.coverages;
+  const now = Date.now();
+  if (cached?.version === key.version && now - cached.loadedAt < ALLIANCE_COVERAGE_TTL_MS) {
+    return cached.coverages;
+  }
   const coverages: OwnedCoverage[] = [];
   for (const memberId of await listAllianceMemberIds(db, key.allianceId)) {
     coverages.push(...(await ownCoverages(db, memberId)));
   }
-  allianceCoverages.set(key.allianceId, { version: key.version, coverages });
+  allianceCoverages.set(key.allianceId, { version: key.version, loadedAt: now, coverages });
   return coverages;
 }
 

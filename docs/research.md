@@ -42,41 +42,42 @@ Gespeichert wird in `user_research`: eine Zeile pro Account und Technologie, mit
 
 ## Baum
 
-| Ast                    | T1                                 | T2                                 | T3                                   | T4                     | T5                      |
-| ---------------------- | ---------------------------------- | ---------------------------------- | ------------------------------------ | ---------------------- | ----------------------- |
-| Extraction             | Extraction Algorithms, Cargo Comp. |                                    | Autonomous Rerouting                 | Deep Core Drilling     | Autonomous Mining Fleet |
-| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv | Signature Analysis, Colony Logistics | Deep Spectral Analysis | Frontier Charter        |
-| Engineering            | Construction Robotics              | Fabrication Lines                  | Parallel Construction                | Research Network       | Nanite Assembly         |
-| Military               | Weapons, Armor                     | Shields                            |                                      |                        | Fleet Coordination      |
+| Ast                    | T1                                 | T2                                 | T3                                                            | T4                     | T5                      |
+| ---------------------- | ---------------------------------- | ---------------------------------- | ------------------------------------------------------------- | ---------------------- | ----------------------- |
+| Extraction             | Extraction Algorithms, Cargo Comp. |                                    | Autonomous Rerouting                                          | Deep Core Drilling     | Autonomous Mining Fleet |
+| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv | Signature Analysis, Colony Logistics, Linked Alliance Scanner | Deep Spectral Analysis | Frontier Charter        |
+| Engineering            | Construction Robotics              | Fabrication Lines                  | Parallel Construction                                         | Research Network       | Nanite Assembly         |
+| Military               | Weapons, Armor                     | Shields                            |                                                               |                        | Fleet Coordination      |
 
 Die genauen Voraussetzungen und Maximalstufen stehen in `researchDefinitions`.
 
 ## Wirkungen
 
-| Forschung              | Wirkung pro Stufe                                                  |
-| ---------------------- | ------------------------------------------------------------------ |
-| Extraction Algorithms  | +5 % Abbaurate                                                     |
-| Cargo Compression      | +5 % Laderaum (Mining, Salvage, Beute)                             |
-| Deep Core Drilling     | +6 % Lieferung, der Asteroid verliert nur die abgebaute Menge      |
-| Ion Propulsion         | Flugdauer ÷ (1 + 0,05 × Stufe)                                     |
-| Sensor Arrays          | +5 % Scannerreichweite                                             |
-| Weapons                | +5 % Angriff eigener Schiffe, nicht der Stationsverteidigung       |
-| Armor                  | +5 % Verteidigung eigener Schiffe                                  |
-| Shields                | +5 % Verteidigung der Station                                      |
-| Fleet Coordination     | +5 % Crew-Slots                                                    |
-| Construction Robotics  | −3 % Bauzeit von Gebäuden und Verteidigung, addiert zum Core-Bonus |
-| Fabrication Lines      | −3 % Schiffsbauzeit, addiert zum Shipyard-Bonus                    |
-| Nanite Assembly        | −4 % Gebäudekosten                                                 |
-| Parallel Construction  | +1 Bau-Slot (Basis 1)                                              |
-| Research Network       | +1 Forschungs-Slot                                                 |
-| Colony Logistics       | +1 Station, ab Stufe 1 Settler (mit Shipyard 4)                    |
-| Frontier Charter       | +1 Station und +1 gleichzeitige Expedition                         |
-| Long-Range Survey      | Voyager-Drohnen möglich                                            |
-| Spectral Analysis      | Kyber-Adern sichtbar und abbaubar                                  |
-| Deep Spectral Analysis | Astatine-Adern sichtbar und abbaubar                               |
-| Signature Analysis     | Zusammensetzung und Herkunft anrückender Flotten sichtbar          |
-| Autonomous Rerouting   | Miner fliegen bei leerem Asteroiden den nächsten passenden an      |
-| Autonomous Mining Fl.  | Neue und freie Miner werden automatisch zugewiesen                 |
+| Forschung               | Wirkung pro Stufe                                                  |
+| ----------------------- | ------------------------------------------------------------------ |
+| Extraction Algorithms   | +5 % Abbaurate                                                     |
+| Cargo Compression       | +5 % Laderaum (Mining, Salvage, Beute)                             |
+| Deep Core Drilling      | +6 % Lieferung, der Asteroid verliert nur die abgebaute Menge      |
+| Ion Propulsion          | Flugdauer ÷ (1 + 0,05 × Stufe)                                     |
+| Sensor Arrays           | +5 % Scannerreichweite                                             |
+| Weapons                 | +5 % Angriff eigener Schiffe, nicht der Stationsverteidigung       |
+| Armor                   | +5 % Verteidigung eigener Schiffe                                  |
+| Shields                 | +5 % Verteidigung der Station                                      |
+| Fleet Coordination      | +5 % Crew-Slots                                                    |
+| Construction Robotics   | −3 % Bauzeit von Gebäuden und Verteidigung, addiert zum Core-Bonus |
+| Fabrication Lines       | −3 % Schiffsbauzeit, addiert zum Shipyard-Bonus                    |
+| Nanite Assembly         | −4 % Gebäudekosten                                                 |
+| Parallel Construction   | +1 Bau-Slot (Basis 1)                                              |
+| Research Network        | +1 Forschungs-Slot                                                 |
+| Colony Logistics        | +1 Station, ab Stufe 1 Settler (mit Shipyard 4)                    |
+| Frontier Charter        | +1 Station und +1 gleichzeitige Expedition                         |
+| Long-Range Survey       | Voyager-Drohnen möglich                                            |
+| Spectral Analysis       | Kyber-Adern sichtbar und abbaubar                                  |
+| Deep Spectral Analysis  | Astatine-Adern sichtbar und abbaubar                               |
+| Signature Analysis      | Zusammensetzung und Herkunft anrückender Flotten sichtbar          |
+| Linked Alliance Scanner | Allianz-Radar: Scannerabdeckung aller Mitglieder sichtbar          |
+| Autonomous Rerouting    | Miner fliegen bei leerem Asteroiden den nächsten passenden an      |
+| Autonomous Mining Fl.   | Neue und freie Miner werden automatisch zugewiesen                 |
 
 Bau- und Schiffsbauzeit sind auf höchstens 75 % Verkürzung begrenzt. `researchModifiers(levels)`
 fasst alles zusammen; der Server liest die Stufen bei jeder Regelanwendung frisch aus der Datenbank.

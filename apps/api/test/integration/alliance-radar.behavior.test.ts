@@ -29,6 +29,7 @@ import {
   createTestStation,
   createTestUser,
   deleteTestData,
+  grantResearch,
 } from '../helpers/fixtures.js';
 
 const userIds: string[] = [];
@@ -73,7 +74,7 @@ async function setup() {
 const circles = async (userId: string) =>
   (await getUserScannerCoverages(userId)).map((c) => `${c.stationId}:${Math.round(c.range)}`);
 
-test('a member sees debris only an ally scans, and loses it the moment they are removed', async () => {
+test('a member sees debris only an ally scans with Linked Alliance Scanner, and loses it on removal', async () => {
   const { founderId, playerId, sector, alliance, join } = await setup();
   const debrisId = randomUUID();
   await getDb().insert(asteroids).values({
@@ -95,6 +96,8 @@ test('a member sees debris only an ally scans, and loses it the moment they are 
 
   assert.equal(await getAsteroidById(debrisId, founderId), null, 'no alliance, no radar');
   await join();
+  assert.equal(await getAsteroidById(debrisId, founderId), null, 'alliance without research');
+  await grantResearch(founderId, { linked_alliance_scanner: 1 });
   assert.equal((await getAsteroidById(debrisId, founderId))?.scanned, true);
   await removeAllianceMember(founderId, alliance.id, playerId);
   assert.equal(await getAsteroidById(debrisId, founderId), null);
@@ -103,6 +106,7 @@ test('a member sees debris only an ally scans, and loses it the moment they are 
 test('every coverage change reaches the cached alliance radar at once', async () => {
   const { founderId, playerId, sector, own, far, alliance, join } = await setup();
   const context = resolveGameExecutionContext();
+  await grantResearch(founderId, { linked_alliance_scanner: 1 });
   assert.deepEqual(await circles(founderId), [`${own.id}:1000`]);
 
   await join();
