@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
@@ -20,12 +20,25 @@ const defenderUsers = alias(users, 'defender_user');
 
 /**
  * Missions the user flew or defended against, newest first, with both sides' station and player
- * names and the arrival time; `id` narrows it to one mission.
+ * names and the arrival time; `id` narrows it to one mission. `shared` adds the missions of these
+ * users created from `since` on (the alliance's reports during the viewer's membership).
  */
 export function listCombatMissionsByUser(
   db: QueryDb,
   userId: string,
-  { since, limit, offset, id }: { since?: Date; limit: number; offset: number; id?: string }
+  {
+    since,
+    limit,
+    offset,
+    id,
+    shared,
+  }: {
+    since?: Date;
+    limit: number;
+    offset: number;
+    id?: string;
+    shared?: { userIds: string[]; since: Date } | null;
+  }
 ) {
   return (
     db
@@ -54,7 +67,19 @@ export function listCombatMissionsByUser(
       .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
       .where(
         and(
-          or(eq(combatMissions.userId, userId), eq(stations.userId, userId)),
+          or(
+            eq(combatMissions.userId, userId),
+            eq(stations.userId, userId),
+            shared
+              ? and(
+                  gte(combatMissions.createdAt, shared.since),
+                  or(
+                    inArray(combatMissions.userId, shared.userIds),
+                    inArray(stations.userId, shared.userIds)
+                  )
+                )
+              : undefined
+          ),
           since ? gte(combatMissions.createdAt, since) : undefined,
           id ? eq(combatMissions.id, id) : undefined
         )

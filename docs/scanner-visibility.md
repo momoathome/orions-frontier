@@ -57,6 +57,9 @@ selbst aus.
   sichtbar, auf der Karte als Markierung an der Station, ohne Zusammensetzung und Herkunft der
   Flotte. Mit Signature Analysis sieht der Verteidiger beides vorab, auf der Karte als Flugbahn. Nach dem Kampf zeigt der Kampfbericht im Logbuch dem
   Verteidiger Angreifer, Herkunftsstation und Koordinaten.
+- Allianz: Eingehende Angriffe auf Mitglieder und Kampfberichte von Mitgliedern sehen alle
+  aktuellen Mitglieder mit genau den Feldern des betroffenen Mitglieds (dessen Signature Analysis,
+  nicht die eigene), aber nur ab dem eigenen Beitritt. Austritt oder Rauswurf entzieht sie sofort.
 - Der Angreifer sieht Verteidigung, angedockte Schiffe und deren Verluste nur, wenn mindestens ein
   Schiff heimkehrt; sonst nur die Gesamtzahl der Verteidigerverluste.
 - `visualProfile` enthält keine exakten Gebäudelevel, Flottenzahlen, Fracht- oder Auftragsdaten.

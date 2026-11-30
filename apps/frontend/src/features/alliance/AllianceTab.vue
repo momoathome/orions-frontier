@@ -4,6 +4,8 @@ import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceMember, AllianceProfile, MyAlliance } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { useAuthStore } from '../auth/index.js';
+import AllianceBoard from './AllianceBoard.vue';
+import AllianceSituation from './AllianceSituation.vue';
 import { useAllianceStore } from './store.js';
 
 const store = useAllianceStore();
@@ -284,6 +286,9 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
           <button type="submit" class="ui-btn" :disabled="busy || !invite.trim()">Invite</button>
         </form>
       </section>
+
+      <AllianceSituation />
+      <AllianceBoard v-if="role" :alliance-id="alliance.id" :role="role" />
 
       <div v-if="can('disband')" class="flex justify-end">
         <button

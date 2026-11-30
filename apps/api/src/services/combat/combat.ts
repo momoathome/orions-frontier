@@ -16,7 +16,7 @@ import {
   isAttackProtected,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
-import { getDb, type Tx } from '../../lib/db/index.js';
+import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
   findLatestScouting,
   findReturningCombatMissionForUpdate,
@@ -28,7 +28,7 @@ import {
 } from './repositories/combat-missions.js';
 import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
 import { findUserForUpdate, updateUser } from '../auth/index.js';
-import { areAllied, getAllianceTags } from '../alliance/index.js';
+import { areAllied, getAllianceTags, getSharingScope } from '../alliance/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { lootFromStock, resolveBattle } from './battle.js';
 import { forecastAttack, forecastFromScouting } from './forecast.js';
@@ -77,6 +77,10 @@ type Trip = TripRow;
 
 type CombatMissionListRow = Awaited<ReturnType<typeof listCombatMissionsByUser>>[number];
 
+/**
+ * `viewerUserId` is the side the report is seen from: the viewer, or for a shared report the ally
+ * who fought, with that ally's Signature Analysis. Allies see what that member sees, never more.
+ */
 const toReport = (
   { mission: row, defenderUserId, arrivesAt, ...parties }: CombatMissionListRow,
   viewerUserId: string,
@@ -104,6 +108,7 @@ const toReport = (
     defenderStationId: row.defenderStationId,
     attackerUserId: row.userId,
     defenderUserId,
+    side: viewerUserId === row.userId ? 'attacker' : 'defender',
     attackerFleet: hidden ? null : row.attackerFleet,
     attackerAmount: hidden ? null : row.attackerAmount,
     attacker: hidden ? null : attacker,
@@ -255,11 +260,15 @@ export async function startAttack(params: {
     });
     return { mission: created, defenderUserId: defender.userId, arrivesAt };
   });
-  publishUserEvent(mission.defenderUserId, 'incoming_attack', {
-    missionId: mission.mission.id,
-    defenderStationId: mission.mission.defenderStationId,
-    arrivesAt: mission.arrivesAt.toISOString(),
-  });
+  // The defender's alliance shares the warning (same payload, its lists filter by membership).
+  const allies = (await getSharingScope(getDb(), mission.defenderUserId))?.memberIds ?? [];
+  for (const recipient of new Set([mission.defenderUserId, ...allies])) {
+    publishUserEvent(recipient, 'incoming_attack', {
+      missionId: mission.mission.id,
+      defenderStationId: mission.mission.defenderStationId,
+      arrivesAt: mission.arrivesAt.toISOString(),
+    });
+  }
   return getUserCombatReport(params.userId, mission.mission.id);
 }
 
@@ -309,33 +318,64 @@ export async function getAttackForecast(params: {
   );
 }
 
-/** Newest first, one page at a time; incoming attacks are always on the first page. */
+/**
+ * The rows as reports, each seen from the viewer's side or, for an alliance report, from the side
+ * of the member who fought (attacker first; allies never fight each other).
+ */
+async function toReports(
+  db: QueryDb,
+  rows: CombatMissionListRow[],
+  userId: string,
+  memberIds: string[]
+): Promise<CombatReport[]> {
+  const members = new Set(memberIds);
+  const sideOf = (row: CombatMissionListRow) =>
+    row.mission.userId === userId || row.defenderUserId === userId
+      ? userId
+      : members.has(row.mission.userId)
+        ? row.mission.userId
+        : row.defenderUserId;
+  const sides = [...new Set(rows.map(sideOf))];
+  const [tags, modifiers] = await Promise.all([
+    getAllianceTags(
+      db,
+      rows.flatMap((row) => [row.mission.userId, row.defenderUserId])
+    ),
+    Promise.all(sides.map((side) => getResearchModifiers(side, db))),
+  ]);
+  const signature = new Map(
+    sides.map((side, i) => [side, modifiers[i]?.signatureAnalysis === true])
+  );
+  return rows.map((row) => {
+    const side = sideOf(row);
+    return toReport(row, side, signature.get(side) === true, tags);
+  });
+}
+
+/**
+ * Newest first, one page at a time; incoming attacks are always on the first page. Includes the
+ * alliance's reports from the viewer's membership on; leaving or a kick hides them at once.
+ */
 export async function getUserCombatReports(
   userId: string,
   { since, limit = 100, offset = 0 }: { since?: Date; limit?: number; offset?: number } = {}
 ): Promise<CombatReport[]> {
   const db = getDb();
-  const [rows, modifiers] = await Promise.all([
-    listCombatMissionsByUser(db, userId, { since, limit, offset }),
-    getResearchModifiers(userId, db),
-  ]);
-  const tags = await getAllianceTags(
-    db,
-    rows.flatMap((row) => [row.mission.userId, row.defenderUserId])
-  );
-  return rows.map((row) => toReport(row, userId, modifiers.signatureAnalysis, tags));
+  const scope = await getSharingScope(db, userId);
+  const shared = scope && { userIds: scope.memberIds, since: scope.since };
+  const rows = await listCombatMissionsByUser(db, userId, { since, limit, offset, shared });
+  return toReports(db, rows, userId, scope?.memberIds ?? []);
 }
 
-/** One report the user flew or defended against; 404 for anyone else. */
+/** One report the user or their alliance flew or defended against; 404 for anyone else. */
 export async function getUserCombatReport(userId: string, id: string): Promise<CombatReport> {
   const db = getDb();
-  const [[row], modifiers] = await Promise.all([
-    listCombatMissionsByUser(db, userId, { id, limit: 1, offset: 0 }),
-    getResearchModifiers(userId, db),
-  ]);
-  if (!row) throw new AppError(ErrorCode.NOT_FOUND, 'Combat report not found');
-  const tags = await getAllianceTags(db, [row.mission.userId, row.defenderUserId]);
-  return toReport(row, userId, modifiers.signatureAnalysis, tags);
+  const scope = await getSharingScope(db, userId);
+  const shared = scope && { userIds: scope.memberIds, since: scope.since };
+  const rows = await listCombatMissionsByUser(db, userId, { id, limit: 1, offset: 0, shared });
+  if (rows.length === 0) throw new AppError(ErrorCode.NOT_FOUND, 'Combat report not found');
+  const [report] = await toReports(db, rows, userId, scope?.memberIds ?? []);
+  return required(report, 'report');
 }
 
 /** Attacking groups with their station fleet rows, slowest first. */

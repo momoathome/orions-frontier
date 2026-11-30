@@ -1218,6 +1218,7 @@ const combatReport = (
   defenderStationId: 'defender-station',
   attackerUserId,
   defenderUserId,
+  side: 'defender',
   attackerFleet: null,
   attackerAmount: null,
   attacker: null,

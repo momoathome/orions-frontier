@@ -14,12 +14,19 @@ import {
   acceptRequest,
   applyToAlliance,
   createAlliance,
+  createAlliancePost,
   getAlliance,
+  getAllianceBoard,
   getMyAlliance,
   removeAllianceMember,
   setAllianceRole,
 } from '../../src/services/alliance/index.js';
-import { getAttackForecast, startAttack } from '../../src/services/combat/combat.js';
+import {
+  getAttackForecast,
+  getUserCombatReport,
+  getUserCombatReports,
+  startAttack,
+} from '../../src/services/combat/combat.js';
 import { recordLogbookEvents } from '../../src/services/logbook/index.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import {
@@ -234,4 +241,59 @@ test('allies cannot attack each other; an attack in flight turns back on arrival
     .from(logbookEntries)
     .where(and(eq(logbookEntries.userId, attacker.id), eq(logbookEntries.type, 'combat_resolved')));
   assert.match(entry!.summary, /now an ally/);
+});
+
+test('the alliance shares incoming attacks, reports and board only during membership', async () => {
+  const [founder, member, outsider] = [await player(), await player(), await player()];
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  const [targetStation, outsiderStation] = await Promise.all([
+    createTestStation({ userId: founder.id, sectorId: sector.id, name: 'F' }),
+    createTestStation({ userId: outsider.id, sectorId: sector.id, name: 'O', x: 1 }),
+  ]);
+  await getDb()
+    .insert(stationSpacecrafts)
+    .values({ stationId: outsiderStation.id, spacecraftKey: 'merlin', amount: 2 });
+  const alliance = await allianceOf(founder.id);
+  await join(alliance.id, member.id, founder.id);
+
+  const attack = await startAttack({
+    userId: outsider.id,
+    stationId: outsiderStation.id,
+    targetStationId: targetStation.id,
+    fleet: { merlin: 2 },
+  });
+  // The ally sees the founder's view: target and arrival, the attacker hidden without Signature Analysis.
+  const shared = await getUserCombatReport(member.id, attack.id);
+  assert.equal(shared.side, 'defender');
+  assert.equal(shared.status, 'traveling');
+  assert.equal(shared.attacker, null);
+  assert.equal(shared.attackerFleet, null);
+  assert.ok((await getUserCombatReports(member.id)).some((r) => r.id === attack.id));
+
+  await createAlliancePost(founder.id, alliance.id, { body: 'Hold the line', circular: true });
+  await rejects(
+    createAlliancePost(founder.id, alliance.id, { body: 'Again', circular: true }),
+    /once per hour|one circular/i
+  );
+  await rejects(
+    createAlliancePost(member.id, alliance.id, { body: 'Me too', circular: true }),
+    /rank/
+  );
+  assert.equal((await getAllianceBoard(member.id, alliance.id))[0]?.body, 'Hold the line');
+  const circulars = await getDb()
+    .select()
+    .from(logbookEntries)
+    .where(and(eq(logbookEntries.userId, member.id), eq(logbookEntries.type, 'alliance')));
+  assert.ok(circulars.some((e) => e.summary.includes('Hold the line')));
+
+  // A newcomer sees nothing from before joining.
+  const newcomer = await player();
+  await join(alliance.id, newcomer.id, founder.id);
+  await rejects(getUserCombatReport(newcomer.id, attack.id), /not found/);
+
+  await removeAllianceMember(founder.id, alliance.id, member.id);
+  await rejects(getUserCombatReport(member.id, attack.id), /not found/);
+  assert.ok(!(await getUserCombatReports(member.id)).some((r) => r.id === attack.id));
+  await rejects(getAllianceBoard(member.id, alliance.id), /not found/);
 });

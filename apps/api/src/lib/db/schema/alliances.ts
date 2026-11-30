@@ -1,6 +1,14 @@
 import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
 import { sql } from 'drizzle-orm';
-import { index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  pgTable,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
 export const alliances = pgTable(
@@ -11,6 +19,7 @@ export const alliances = pgTable(
     name: varchar('name', { length: 32 }).notNull(),
     description: varchar('description', { length: 2000 }).notNull().default(''),
     createdAt: timestamp('created_at').notNull(),
+    lastCircularAt: timestamp('last_circular_at'),
   },
   (table) => [
     uniqueIndex('alliances_tag_lower_unique').on(sql`lower(${table.tag})`),
@@ -57,5 +66,24 @@ export const allianceRequests = pgTable(
   (table) => [
     uniqueIndex('alliance_requests_alliance_user_unique').on(table.allianceId, table.userId),
     index('alliance_requests_user_idx').on(table.userId),
+  ]
+);
+
+export const alliancePosts = pgTable(
+  'alliance_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    allianceId: uuid('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: varchar('body', { length: 2000 }).notNull(),
+    circular: boolean('circular').notNull().default(false),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (table) => [
+    index('alliance_posts_alliance_created_idx').on(table.allianceId, table.createdAt.desc()),
   ]
 );

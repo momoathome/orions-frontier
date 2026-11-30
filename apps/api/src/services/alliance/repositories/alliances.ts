@@ -1,7 +1,12 @@
 import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
-import { and, asc, count, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
-import { allianceMembers, allianceRequests, alliances } from '../../../lib/db/schema/alliances.js';
+import {
+  allianceMembers,
+  alliancePosts,
+  allianceRequests,
+  alliances,
+} from '../../../lib/db/schema/alliances.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type AllianceRow = typeof alliances.$inferSelect;
@@ -27,7 +32,7 @@ export async function findAllianceForUpdate(tx: Tx, id: string) {
 export async function updateAlliance(
   tx: Tx,
   id: string,
-  values: Partial<Pick<AllianceRow, 'tag' | 'name' | 'description'>>
+  values: Partial<Pick<AllianceRow, 'tag' | 'name' | 'description' | 'lastCircularAt'>>
 ) {
   const [row] = await tx
     .update(alliances)
@@ -205,4 +210,50 @@ export function listOpenRequests(
     .innerJoin(users, eq(users.id, allianceRequests.userId))
     .where(and(owner, gt(allianceRequests.expiresAt, now)))
     .orderBy(asc(allianceRequests.createdAt), asc(allianceRequests.id));
+}
+
+export async function insertPost(tx: Tx, values: typeof alliancePosts.$inferInsert) {
+  await tx.insert(alliancePosts).values(values);
+}
+
+/** Deletes all but the newest `keep` posts of the alliance. */
+export async function prunePosts(tx: Tx, allianceId: string, keep: number) {
+  const newest = tx
+    .select({ id: alliancePosts.id })
+    .from(alliancePosts)
+    .where(eq(alliancePosts.allianceId, allianceId))
+    .orderBy(desc(alliancePosts.createdAt), desc(alliancePosts.id))
+    .limit(keep);
+  await tx
+    .delete(alliancePosts)
+    .where(
+      and(eq(alliancePosts.allianceId, allianceId), sql`${alliancePosts.id} not in (${newest})`)
+    );
+}
+
+/** Newest first, with the author's name. */
+export function listPosts(db: QueryDb, allianceId: string, limit: number) {
+  return db
+    .select({
+      id: alliancePosts.id,
+      userId: alliancePosts.userId,
+      username: users.username,
+      body: alliancePosts.body,
+      circular: alliancePosts.circular,
+      createdAt: alliancePosts.createdAt,
+    })
+    .from(alliancePosts)
+    .innerJoin(users, eq(users.id, alliancePosts.userId))
+    .where(eq(alliancePosts.allianceId, allianceId))
+    .orderBy(desc(alliancePosts.createdAt), desc(alliancePosts.id))
+    .limit(limit);
+}
+
+export async function findPost(db: QueryDb, id: string) {
+  const [row] = await db.select().from(alliancePosts).where(eq(alliancePosts.id, id)).limit(1);
+  return row;
+}
+
+export async function deletePost(tx: Tx, id: string) {
+  await tx.delete(alliancePosts).where(eq(alliancePosts.id, id));
 }

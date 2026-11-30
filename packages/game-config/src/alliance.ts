@@ -16,10 +16,21 @@ export const ALLIANCE = {
   NAME_MAX: 32,
   DESCRIPTION_MAX: 2_000,
   MESSAGE_MAX: 500,
+  POST_MAX: 2_000,
+  /** Older posts are deleted when a new one is written. */
+  POSTS_KEPT: 200,
+  CIRCULAR_COOLDOWN_MS: 60 * 60 * 1_000,
 } as const;
 
 export type AllianceAction =
-  'manage_requests' | 'kick' | 'set_role' | 'edit_profile' | 'transfer_founder' | 'disband';
+  | 'manage_requests'
+  | 'kick'
+  | 'set_role'
+  | 'edit_profile'
+  | 'moderate_posts'
+  | 'circular'
+  | 'transfer_founder'
+  | 'disband';
 
 const RANK: Record<AllianceRole, number> = { founder: 2, officer: 1, member: 0 };
 
@@ -32,6 +43,8 @@ export const canAllianceAction = (
   switch (action) {
     case 'manage_requests':
     case 'edit_profile':
+    case 'moderate_posts':
+    case 'circular':
       return RANK[role] >= RANK.officer;
     case 'kick':
       return target !== undefined && RANK[role] >= RANK.officer && RANK[role] > RANK[target];

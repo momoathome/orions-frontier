@@ -24,6 +24,7 @@ const makeReport = (overrides: Partial<CombatReport> & { id: string }): CombatRe
   defenderStationId: 'd-station',
   attackerUserId: attackerId,
   defenderUserId: defenderId,
+  side: 'defender',
   attackerFleet: { merlin: 5 },
   attackerAmount: 5,
   attacker: { userName: 'Pilot', allianceTag: null, stationName: 'Station', x: 0, y: 0 },

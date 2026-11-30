@@ -4,10 +4,8 @@ import { getSpacecraft } from '@orions-frontier/game-config';
 import type { CombatParty, CombatReport } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { resourceName } from '../../shared/lib/resources';
-import { useAuthStore } from '../auth/index.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
-const auth = useAuthStore();
 const report = ref<CombatReport | null>(null);
 const error = ref<string | null>(null);
 
@@ -25,7 +23,8 @@ watch(
   { immediate: true }
 );
 
-const isAttack = computed(() => report.value?.attackerUserId === auth.user?.id);
+// Shared alliance reports read from the fighting ally's side.
+const isAttack = computed(() => report.value?.side === 'attacker');
 const outcome = computed(() => {
   const current = report.value;
   if (!current) return '';

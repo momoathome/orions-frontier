@@ -81,14 +81,14 @@ const toStationInfo = (station: Station): StationInfo => ({
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
 const combatStore = useCombatStore();
 const incomingAttacks = computed((): IncomingAttack[] =>
+  // Attacks on the own stations and, shared by the alliance, on the members' stations.
   combatStore.state.combats.flatMap((report) => {
-    const target = stationStore.state.stations.find((s) => s.id === report.defenderStationId);
-    if (!target || report.status !== 'traveling') return [];
+    if (report.status !== 'traveling' || report.side !== 'defender') return [];
     return [
       {
         id: report.id,
-        x: target.x,
-        y: target.y,
+        x: report.defender.x,
+        y: report.defender.y,
         arrivesAt: new Date(report.arrivesAt).getTime(),
         from: report.attacker && { x: report.attacker.x, y: report.attacker.y },
       },

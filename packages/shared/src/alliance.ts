@@ -76,3 +76,15 @@ export const MyAllianceSchema = z
   })
   .meta({ id: 'MyAlliance', description: "The requesting player's alliance state." });
 export type MyAlliance = z.infer<typeof MyAllianceSchema>;
+
+export const AlliancePostSchema = z
+  .object({
+    id: z.string(),
+    userId: z.string(),
+    username: z.string(),
+    body: z.string(),
+    circular: z.boolean().describe('Also sent to every member as a logbook entry.'),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'AlliancePost', description: 'One post on the alliance board, members only.' });
+export type AlliancePost = z.infer<typeof AlliancePostSchema>;

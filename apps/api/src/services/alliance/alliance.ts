@@ -7,6 +7,7 @@ import {
 import {
   AppError,
   ErrorCode,
+  type AlliancePost,
   type AllianceProfile,
   type AllianceRole,
   type AllianceSummary,
@@ -20,18 +21,23 @@ import {
   countMembers,
   deleteAlliance,
   deleteMember,
+  deletePost,
   deleteRequest,
   deleteRequestsOfUser,
   findAlliance,
   findAllianceForUpdate,
   findMembership,
+  findPost,
   findRequest,
   insertAlliance,
   insertMember,
+  insertPost,
   listAlliancesWithMemberCount,
   listMembers,
   listOpenRequests,
+  listPosts,
   listTagsByUserIds,
+  prunePosts,
   setMemberRole,
   updateAlliance,
   upsertRequest,
@@ -499,4 +505,98 @@ export async function getAllianceTags(
 export async function areAllied(db: QueryDb, userA: string, userB: string): Promise<boolean> {
   const [a, b] = await Promise.all([findMembership(db, userA), findMembership(db, userB)]);
   return a !== undefined && a.allianceId === b?.allianceId;
+}
+
+/**
+ * The members whose combat reports and incoming attacks the player shares, and the start of the
+ * player's membership: nothing from before it. Null without an alliance.
+ */
+export async function getSharingScope(
+  db: QueryDb,
+  userId: string
+): Promise<{ memberIds: string[]; since: Date } | null> {
+  const membership = await findMembership(db, userId);
+  if (!membership) return null;
+  const members = await listMembers(db, membership.allianceId);
+  return { memberIds: members.map((m) => m.userId), since: membership.joinedAt };
+}
+
+/** Shared alliance information answers like an unknown id to anyone outside the alliance. */
+async function requireMember(db: QueryDb, userId: string, allianceId: string) {
+  const membership = await findMembership(db, userId);
+  if (membership?.allianceId !== allianceId) return fail(ErrorCode.NOT_FOUND, 'Alliance not found');
+  return membership;
+}
+
+export async function getAllianceBoard(
+  userId: string,
+  allianceId: string
+): Promise<AlliancePost[]> {
+  const db = getDb();
+  await requireMember(db, userId, allianceId);
+  const posts = await listPosts(db, allianceId, ALLIANCE.POSTS_KEPT);
+  return posts.map((p) => ({ ...p, createdAt: p.createdAt.toISOString() }));
+}
+
+/** Any member posts; a circular (founder or officer) also reaches every member's logbook. */
+export async function createAlliancePost(
+  userId: string,
+  allianceId: string,
+  input: { body: string; circular?: boolean },
+  now = gameNow()
+): Promise<AlliancePost[]> {
+  const body = input.body.trim();
+  if (body.length === 0 || body.length > ALLIANCE.POST_MAX) {
+    fail(ErrorCode.VALIDATION_ERROR, `Post must be 1–${ALLIANCE.POST_MAX} characters`);
+  }
+  const circular = input.circular === true;
+  await getDb().transaction(async (tx) => {
+    const alliance = await lockAlliance(tx, allianceId);
+    const membership = await requireMember(tx, userId, allianceId);
+    if (circular) {
+      if (!canAllianceAction(membership.role, 'circular')) {
+        fail(ErrorCode.FORBIDDEN, 'Your rank does not allow this');
+      }
+      const last = alliance.lastCircularAt?.getTime() ?? -Infinity;
+      if (now.getTime() - last < ALLIANCE.CIRCULAR_COOLDOWN_MS) {
+        fail(ErrorCode.VALIDATION_ERROR, 'Only one circular per hour');
+      }
+      await updateAlliance(tx, allianceId, { lastCircularAt: now });
+      const author = await findUserById(userId);
+      const preview = body.length > 120 ? `${body.slice(0, 119)}…` : body;
+      const members = await listMembers(tx, allianceId);
+      await recordAllianceEntries(
+        tx,
+        members.map((m) =>
+          entry(
+            m.userId,
+            `${allianceId}:circular`,
+            `Circular of ${label(alliance)} from ${author?.username ?? 'an officer'}: ${preview}`,
+            now
+          )
+        )
+      );
+    }
+    await insertPost(tx, { allianceId, userId, body, circular, createdAt: now });
+    await prunePosts(tx, allianceId, ALLIANCE.POSTS_KEPT);
+  });
+  return getAllianceBoard(userId, allianceId);
+}
+
+/** Authors delete their own posts, founder and officers anyone's. */
+export async function deleteAlliancePost(
+  userId: string,
+  allianceId: string,
+  postId: string
+): Promise<AlliancePost[]> {
+  await getDb().transaction(async (tx) => {
+    const membership = await requireMember(tx, userId, allianceId);
+    const post = await findPost(tx, postId);
+    if (post?.allianceId !== allianceId) return fail(ErrorCode.NOT_FOUND, 'Post not found');
+    if (post.userId !== userId && !canAllianceAction(membership.role, 'moderate_posts')) {
+      fail(ErrorCode.FORBIDDEN, 'Your rank does not allow this');
+    }
+    await deletePost(tx, postId);
+  });
+  return getAllianceBoard(userId, allianceId);
 }

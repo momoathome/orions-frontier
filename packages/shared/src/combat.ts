@@ -33,6 +33,11 @@ export const CombatReportSchema = z
     defenderStationId: z.string(),
     attackerUserId: z.string(),
     defenderUserId: z.string(),
+    side: z
+      .enum(['attacker', 'defender'])
+      .describe(
+        "Whose view the report shows: the viewer's own side, or the side of their ally for a shared report."
+      ),
     attackerFleet: ShipCountsSchema.nullable().describe(
       'Sent fleet; null for the defender while the attack is still incoming.'
     ),
