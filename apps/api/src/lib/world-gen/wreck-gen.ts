@@ -24,11 +24,12 @@ const shuffled = <T>(items: readonly T[], rng: SeededRng): T[] => {
   return result;
 };
 
-/** Splits `amount` by the weights; the last vein takes the rounding rest. */
+/** Splits `amount` by the weights, largest vein first; the last vein takes the rounding rest. */
 const veinsFor = (
   amount: number,
-  split: readonly { resourceKey: ResourceKey; weight: number }[]
+  weights: readonly { resourceKey: ResourceKey; weight: number }[]
 ): GeneratedVein[] => {
+  const split = [...weights].sort((a, b) => b.weight - a.weight);
   const total = split.reduce((sum, entry) => sum + entry.weight, 0);
   let allocated = 0;
   return split.map(({ resourceKey, weight }, index) => {
@@ -43,9 +44,13 @@ const veinsFor = (
   });
 };
 
-/** Falling weights n, n-1, …, 1: the last vein still holds a real share, unlike a trace vein. */
+/** Falling weights n, n-1, …, 1: the last vein still holds a real share, unlike a trace vein.
+ *  Astatine, the scarcest resource, keeps only a fraction of its slot's weight. */
 const falling = (resources: readonly ResourceKey[]) =>
-  resources.map((resourceKey, index) => ({ resourceKey, weight: resources.length - index }));
+  resources.map((resourceKey, index) => ({
+    resourceKey,
+    weight: (resources.length - index) * (resourceKey === 'astatine' ? WRECKS.ASTATINE_WEIGHT : 1),
+  }));
 
 const chunkOf = (x: number, y: number) => ({
   chunkX: Math.floor(x / WORLD_CONFIG.CHUNK_SIZE),

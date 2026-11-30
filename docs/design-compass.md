@@ -56,8 +56,8 @@ Zielwerte, an denen sich das Balancing misst (für die Startphase, per Playtest 
 - Die zweite Station ist für einen gelegentlichen Spieler nach 1–2 Tagen erreichbar.
 - Ein kleiner Asteroid trägt einen Start-Miner mindestens eine Nacht, ein großer eine Woche oder
   länger.
-- Ein Salvager füllt seinen Laderaum wie ein Miner seiner Stufe in höchstens 15 Minuten: Collector
-  250 bei 1.500/h (10 min), Reclaimer 800 bei 4.000/h (12 min).
+- Ein Salvager baut langsamer ab als der Miner seiner Stufe, weil Wracks reicher sind: Collector
+  500/h (Mole 600, Laderaum 250 in 30 min), Reclaimer 1.400/h (Titan 1.600, 800 in 34 min).
 
 Stand: Eine Mole bringt 100 pro Rundlauf von etwa 13–18 Minuten im Startbereich (cargo 100,
 miningRate 600/h, 10 Minuten Abbau). Kern Stufe 3 kostet 338 Carbon und 225 Titanium, eine Lieferung
@@ -128,10 +128,10 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
     behält.
 
   - **Stationsruine** (Ringsegmente, tote Solarflügel): in etwa 9 % der Sektoren außerhalb der
-    Startwelt, ~20.000, davon etwa 70 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
+    Startwelt, ~20.000, davon etwa 50 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
     herum abgebaut: Im Radius von etwa 1.200 Einheiten entstehen keine Asteroiden.
   - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 2 % der
-    Sektoren außerhalb der Startwelt, ~80.000, davon etwa 70 % Kyber oder Astatin. Sie steht für
+    Sektoren außerhalb der Startwelt, ~80.000, davon etwa 50 % Kyber oder Astatin. Sie steht für
     sich: Der Sektor hat deutlich weniger Asteroiden, Vorschlag 1–2 Felder statt 3–5 und halber
     Hintergrund.
   - Ruine und Megastruktur schließen sich aus; Frachter kommen in jedem Sektor dazu.
@@ -194,8 +194,21 @@ hier.
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
 10. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
     Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
-11. **Hydrogenium als Treibstoff:** Jeder Flug verbraucht Hydrogenium nach Entfernung, für
-    Spieler und Bots gleich.
+11. **Warp-Antrieb statt Pflicht-Treibstoff** (ersetzt „jeder Flug kostet Hydrogenium“):
+    - Normale Flüge bleiben kostenlos. Neue Forschung **Warp Drive** (Lane Navigation and Sensors)
+      schaltet eine Option beim Abflug frei: Warp kostet Hydrogenium pro Schiff (nach Entfernung
+      und Hüllengröße) und verkürzt die Flugzeit.
+    - Im Abflugdialog (Mining-Zuweisung, Mission, Angriff, Support) ist Warp ab einer Flugzeit von
+      x Minuten automatisch angehakt, manuell abwählbar. Der Dialog zeigt Kosten und gesparte Zeit.
+    - Warp gilt für Hin- und Rückflug. Die Kosten für beide Richtungen werden einmal beim Abflug
+      berechnet und in derselben Transaktion abgebucht, auch bei jedem neuen Zyklus eines Miners.
+    - Reicht Hydrogenium nicht, zeigt der Dialog einen Hinweis; der Spieler entscheidet, ob er
+      trotzdem fliegt. Dann fliegt er ohne Warp mit der vollen Flugzeit. Kein stilles Abbrechen.
+      Bots wählen über denselben Dienst. Ion Propulsion und Warp multiplizieren sich.
+    - Offen: Faktor der Verkürzung, Schwelle x; was passiert bei automatischen Miner-Zyklen ohne
+      genug Hydrogenium (Vorschlag: Zyklus startet ohne Warp, Logbuch-Eintrag statt Dialog).
+    - Fertig, wenn ein Integrationstest Abbuchung, Verkürzung und den Fall „zu wenig Hydrogenium“
+      prüft. Danach den `known-limit:` in `combat/support.ts` (Haltekosten) neu bewerten.
 12. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
 13. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
     als Nachschub für die Welt.
@@ -205,6 +218,11 @@ hier.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
+- **Core-Items aus Wracks (Ersatzbank, Konzept offen):** Jedes Wrack enthält ein Item in
+  Raritätsstufen, das in den Core eingesetzt die Station stärkt (z. B. Bauzeit −20 %,
+  Verteidigung +50 %). Offene Fragen: wer das Item beim Bergen bekommt, Station oder Account,
+  tauschbar, Verlust bei Zerstörung, Anzahl Slots. Items würden über die vorhandenen Boni wirken,
+  keine zweite Rechenstrecke; Obergrenzen gelten weiter.
 - Rückmeldung ohne Toasts: Das Ergebnis einer Aktion erscheint schön und sichtbar dort, wo sie
   passiert ist (Station, Karte, Panel), statt als Einblendung am Rand.
 - Ranking: eigener Rang mit Nachbarn ±3 und Aufstieg der letzten drei Tage.

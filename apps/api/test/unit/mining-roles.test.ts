@@ -16,9 +16,16 @@ test('massive asteroids still need the Titan', () => {
   assert.equal(canMineAsteroid('titan', 'massive', 'asteroid'), true);
 });
 
-test('every salvager fills its hold within 15 minutes, like the miners', () => {
-  for (const spacecraft of spacecrafts.filter(({ role }) => role === 'salvager')) {
-    const fillMinutes = (spacecraft.cargo / spacecraft.miningRate) * 60;
-    assert.ok(fillMinutes <= 15, `${spacecraft.key} needs ${fillMinutes} min`);
+test('every salvager mines slower than the miner of its tier: wrecks are rich enough', () => {
+  const rate = (key: string) =>
+    spacecrafts.find((spacecraft) => spacecraft.key === key)!.miningRate;
+  for (const [salvager, miner] of [
+    ['collector', 'mole'],
+    ['reclaimer', 'titan'],
+  ] as const) {
+    assert.ok(
+      rate(salvager) < rate(miner),
+      `${salvager} ${rate(salvager)} vs ${miner} ${rate(miner)}`
+    );
   }
 });
