@@ -19,7 +19,10 @@ import { destroyStation } from '../../src/services/combat/destruction.js';
 import { completeDueBuildings } from '../../src/services/station/completion.js';
 import { completeDueResearch } from '../../src/services/station/research-queue.js';
 import { creditStationResources, insertSeededStation } from '../../src/services/station/index.js';
-import { getUserScannerCoverages } from '../../src/services/station/scanner-coverage.js';
+import {
+  getUserScannerCoverages,
+  listScannerCircles,
+} from '../../src/services/station/scanner-coverage.js';
 import { getAsteroidById } from '../../src/services/world/asteroid.js';
 import {
   createTestSector,
@@ -104,6 +107,12 @@ test('every coverage change reaches the cached alliance radar at once', async ()
 
   await join();
   assert.deepEqual((await circles(founderId)).sort(), [`${own.id}:1000`, `${far.id}:1000`].sort());
+  // The map draws the members' circles apart from the own ones.
+  const drawn = await listScannerCircles(founderId);
+  assert.deepEqual(
+    drawn.map((c) => `${c.stationId}:${c.own}`).sort(),
+    [`${own.id}:true`, `${far.id}:false`].sort()
+  );
 
   await getDb()
     .update(stationBuildings)

@@ -61,6 +61,8 @@ export interface AssignedAsteroid {
 extensions.add(CullerPlugin);
 
 const SCANNER_GLOW_STEPS = 5;
+/** Alliance radar, in the violet of alliance members' station labels. */
+const ALLIED_SCANNER_COLOR = 0xc4b5fd;
 /** ProMotion displays tick at 120 Hz; the map gains nothing visible from more than 60. */
 const MAX_FPS = 60;
 
@@ -131,6 +133,8 @@ export class WorldRenderer {
   /** destroy() can run while mount() still awaits Pixi or textures. */
   private destroyed = false;
   private scannerStations: StationInfo[] = [];
+  /** Alliance members' scanner circles (alliance radar); drawn fainter than the own. */
+  private alliedScanners: { x: number; y: number; range: number }[] = [];
   private scannerBypass = false;
   /** Half the active station visual size in world units — used for hover hit-test */
   private activeStationRadius = 50;
@@ -395,12 +399,21 @@ export class WorldRenderer {
     this._syncStationOverlay();
   }
 
+  setAlliedScanners(circles: { x: number; y: number; range: number }[]): void {
+    this.alliedScanners = circles;
+    this.stationRingsDirty = true;
+    this._syncTripScanner();
+  }
+
   /** In bypass every identified contact is visible, so the trip layer gets no scanner limit. */
   private _syncTripScanner() {
     this.tripLayer.setScannerCircles(
       this.scannerBypass
         ? null
-        : this.scannerStations.map((entry) => ({ ...entry, range: entry.scannerRange }))
+        : [
+            ...this.scannerStations.map((entry) => ({ ...entry, range: entry.scannerRange })),
+            ...this.alliedScanners,
+          ]
     );
   }
 
@@ -503,6 +516,12 @@ export class WorldRenderer {
         }
         g.circle(station.x, station.y, station.scannerRange);
         g.stroke({ color: 0x35d8ff, alpha: active ? 0.16 : 0.08, width: 1 });
+      }
+      // One faint disc each, no glow: a full alliance brings dozens of circles.
+      for (const circle of this.alliedScanners) {
+        g.circle(circle.x, circle.y, circle.range);
+        g.fill({ color: ALLIED_SCANNER_COLOR, alpha: 0.006 });
+        g.stroke({ color: ALLIED_SCANNER_COLOR, alpha: 0.07, width: 1 });
       }
       this.stationRingsDirty = false;
     }

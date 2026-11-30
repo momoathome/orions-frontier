@@ -50,6 +50,18 @@ export const VisibleStationSchema = z
   .meta({ id: 'VisibleStation' });
 export type VisibleStation = z.infer<typeof VisibleStationSchema>;
 
+/** One scanner circle the viewer sees through: an own station's or, via the alliance radar, a member's. */
+export const ScannerCircleSchema = z
+  .object({
+    stationId: z.string(),
+    x: z.number(),
+    y: z.number(),
+    range: z.number().describe('Scanner range in world units, with the owner’s Sensor Arrays.'),
+    own: z.boolean().describe('False for an alliance member’s station.'),
+  })
+  .meta({ id: 'ScannerCircle' });
+export type ScannerCircle = z.infer<typeof ScannerCircleSchema>;
+
 export const InfluenceBreakdownSchema = z
   .object({
     buildings: z.number(),

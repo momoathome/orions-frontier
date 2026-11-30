@@ -31,7 +31,7 @@ export {
   toResourceMap,
 } from './research-queue.js';
 export type { ResearchQueueHooks } from './research-queue.js';
-export { getUserScannerCoverages } from './scanner-coverage.js';
+export { getUserScannerCoverages, listScannerCircles } from './scanner-coverage.js';
 export { createStation, getUserStations, insertSeededStation, ownStation } from './station.js';
 export { getStationVisualProfiles, starterStationVisualProfile } from './visual.js';
 

@@ -22,7 +22,7 @@ import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import { CHUNK_SIZE } from './world/constants.js';
-import type { AdminWreck, WorldChunkResponse } from '@orions-frontier/shared';
+import type { AdminWreck, ScannerCircle, WorldChunkResponse } from '@orions-frontier/shared';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
@@ -180,6 +180,25 @@ watch(
   }
 );
 
+// Alliance radar: members' circles come from the server, the same list it filters the map with.
+let alliedScannerKey = '';
+async function loadAlliedScanners(): Promise<void> {
+  const circles = await apiClient.get<ScannerCircle[]>('/me/scanner-coverage').catch(() => null);
+  if (!circles || !renderer) return;
+  const allied = circles.filter((circle) => !circle.own);
+  const key = allied.map((c) => `${c.stationId}:${c.x}:${c.y}:${c.range}`).join();
+  if (key === alliedScannerKey) return;
+  alliedScannerKey = key;
+  renderer.setAlliedScanners(allied);
+  renderer.refreshVisibleChunks();
+  void loadTrips();
+}
+// Joining, leaving or a kick changes the members.
+watch(
+  () => allianceStore.state.mine?.alliance?.id,
+  () => void loadAlliedScanners()
+);
+
 // Trips settle one event each; reload once per burst instead of once per trip.
 const scheduleMiningRefresh = debounced(loadTrips, 500);
 const scheduleChunkRefresh = debounced(() => renderer?.refreshVisibleChunks(), 1000);
@@ -260,6 +279,7 @@ let world: WorldRenderer | null = null;
 
 let tripRefreshInterval: ReturnType<typeof setInterval> | null = null;
 let chunkRefreshInterval: ReturnType<typeof setInterval> | null = null;
+let alliedScannerInterval: ReturnType<typeof setInterval> | null = null;
 // Registered at once so an unmount during the bootstrap below still removes them.
 const unsubscribers = [
   // A settled trip can change the visible phase and the assignment, and it is the only event for
@@ -384,6 +404,9 @@ onMounted(async () => {
   if (isDisposed()) return;
   // Time-lapse flights last seconds; poll often enough to see them.
   tripRefreshInterval = setInterval(() => void loadTrips(), timeLapse ? 1_000 : 5_000);
+  void loadAlliedScanners();
+  // Members' stations and scanner upgrades send this player no event.
+  alliedScannerInterval = setInterval(() => void loadAlliedScanners(), 30_000);
   // Other players' new stations and sectors send no event; let the time-lapse show the map grow.
   if (timeLapse) chunkRefreshInterval = setInterval(() => renderer?.refreshVisibleChunks(), 5_000);
 });
@@ -411,6 +434,7 @@ onUnmounted(() => {
   for (const unsubscribe of unsubscribers) unsubscribe();
   if (tripRefreshInterval) clearInterval(tripRefreshInterval);
   if (chunkRefreshInterval) clearInterval(chunkRefreshInterval);
+  if (alliedScannerInterval) clearInterval(alliedScannerInterval);
   world?.destroy();
   world = renderer = null;
   deselect();
