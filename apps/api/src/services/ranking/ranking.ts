@@ -11,6 +11,7 @@ import {
   listActiveStationOwners,
 } from '../station/index.js';
 import { listUserResearchByUsers } from '../research/index.js';
+import { getAllianceTags } from '../alliance/index.js';
 
 /** Server-wide ranking by the Influence of every station and ship a player owns. */
 export async function getRanking(userId: string, limit: number): Promise<Ranking> {
@@ -30,7 +31,7 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
 
   const ownerByStation = new Map(owners.map((owner) => [owner.stationId, owner.userId]));
   const inputs = new Map<string, InfluenceInput>();
-  const entries = new Map<string, Omit<RankingEntry, 'rank' | 'influence'>>();
+  const entries = new Map<string, Omit<RankingEntry, 'rank' | 'influence' | 'allianceTag'>>();
   for (const owner of owners) {
     const entry = entries.get(owner.userId) ?? {
       userId: owner.userId,
@@ -78,12 +79,14 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
     previousTotal = influence.total;
     return { rank, ...entry, influence: influence.total, breakdown: influence };
   });
-  const own = ranked.find((entry) => entry.userId === userId);
+  const tags = await getAllianceTags(db, userIds);
+  const tagged = ranked.map((entry) => ({ ...entry, allianceTag: tags.get(entry.userId) ?? null }));
+  const own = tagged.find((entry) => entry.userId === userId);
 
   return {
     // Other players see only the total, never how it splits into buildings, defense and fleet.
-    top: ranked.slice(0, limit).map(({ breakdown: _, ...entry }): RankingEntry => entry),
+    top: tagged.slice(0, limit).map(({ breakdown: _, ...entry }): RankingEntry => entry),
     me: own ?? null,
-    totalPlayers: ranked.length,
+    totalPlayers: tagged.length,
   };
 }

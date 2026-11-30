@@ -34,6 +34,7 @@ export const VisibleStationSchema = z
     chunkY: z.number(),
     ownerType: OwnerTypeSchema,
     ownerId: z.string(),
+    allianceTag: z.string().nullable().describe("Tag of the owner's alliance; null without one."),
     isOwn: z.boolean(),
     scanned: z
       .boolean()
@@ -68,6 +69,7 @@ export const RankingEntrySchema = z
     rank: z.number(),
     userId: z.string(),
     username: z.string(),
+    allianceTag: z.string().nullable(),
     ownerType: OwnerTypeSchema,
     stationCount: z.number(),
     x: z.number().describe('Oldest standing station; public like any foreign station position.'),

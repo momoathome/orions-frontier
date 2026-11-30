@@ -14,3 +14,4 @@ export * from './combat-missions.js';
 export * from './user-research.js';
 export * from './logbook-entries.js';
 export * from './queued-jobs.js';
+export * from './alliances.js';

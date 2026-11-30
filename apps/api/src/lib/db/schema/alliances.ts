@@ -1,0 +1,61 @@
+import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
+import { sql } from 'drizzle-orm';
+import { index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { users } from './users.js';
+
+export const alliances = pgTable(
+  'alliances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tag: varchar('tag', { length: 5 }).notNull(),
+    name: varchar('name', { length: 32 }).notNull(),
+    description: varchar('description', { length: 2000 }).notNull().default(''),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('alliances_tag_lower_unique').on(sql`lower(${table.tag})`),
+    uniqueIndex('alliances_name_lower_unique').on(sql`lower(${table.name})`),
+  ]
+);
+
+export const allianceMembers = pgTable(
+  'alliance_members',
+  {
+    /** Primary key: a player belongs to at most one alliance. */
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    allianceId: uuid('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    role: varchar('role', { length: 16 }).$type<AllianceRole>().notNull(),
+    joinedAt: timestamp('joined_at').notNull(),
+  },
+  (table) => [
+    index('alliance_members_alliance_idx').on(table.allianceId),
+    uniqueIndex('alliance_members_one_founder')
+      .on(table.allianceId)
+      .where(sql`${table.role} = 'founder'`),
+  ]
+);
+
+export const allianceRequests = pgTable(
+  'alliance_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    allianceId: uuid('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 16 }).$type<AllianceRequestKind>().notNull(),
+    message: varchar('message', { length: 500 }).notNull().default(''),
+    createdAt: timestamp('created_at').notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('alliance_requests_alliance_user_unique').on(table.allianceId, table.userId),
+    index('alliance_requests_user_idx').on(table.userId),
+  ]
+);

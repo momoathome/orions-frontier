@@ -7,6 +7,7 @@ import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
+import { AllianceTab } from '../alliance/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
 import {
   FoundStationForm,
@@ -46,7 +47,7 @@ const scannerBypass = ref(localStorage.getItem('dev_scanner_bypass') === 'true')
 const stationId = ref<string | null>(null);
 const stationPanelOpen = ref(false);
 const stationSection = ref<StationSection>('buildings');
-const accountModal = ref<'logbook' | 'ranking' | null>(null);
+const accountModal = ref<'logbook' | 'ranking' | 'alliance' | null>(null);
 const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stationStore = useStationStore();
@@ -240,7 +241,7 @@ function selectAsteroid(id: string) {
   selectedEntity.value = { type: 'asteroid', id };
 }
 
-function openAccountModal(kind: 'logbook' | 'ranking') {
+function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance') {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
 }
@@ -484,6 +485,7 @@ watch(canBypassScanner, (allowed) => {
       :station-id="stationId"
       @logbook="openAccountModal('logbook')"
       @ranking="openAccountModal('ranking')"
+      @alliance="openAccountModal('alliance')"
     />
 
     <div class="flex min-h-0 flex-1">
@@ -602,6 +604,15 @@ watch(canBypassScanner, (allowed) => {
       @close="accountModal = null"
     >
       <RankingTab @focus="focusFromRanking" />
+    </UiModal>
+    <UiModal
+      v-if="accountModal === 'alliance'"
+      title="Alliance"
+      eyebrow="Account"
+      wide
+      @close="accountModal = null"
+    >
+      <AllianceTab />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"

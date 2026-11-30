@@ -12,6 +12,7 @@ export const logbookEntryTypes = [
   'combat_resolved',
   'combat_defended',
   'loot_delivered',
+  'alliance',
 ] as const;
 export const LogbookEntryTypeSchema = z.enum(logbookEntryTypes);
 export type LogbookEntryType = z.infer<typeof LogbookEntryTypeSchema>;

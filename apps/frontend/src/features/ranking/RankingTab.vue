@@ -62,6 +62,9 @@ const breakdownRows = (influence: InfluenceBreakdown) => [
                 :title="`${entry.username} auf der Karte zeigen`"
                 @click="$emit('focus', { x: entry.x, y: entry.y })"
               >
+                <span v-if="entry.allianceTag" class="text-violet-300"
+                  >[{{ entry.allianceTag }}]</span
+                >
                 {{ entry.username }}
               </button>
               <span

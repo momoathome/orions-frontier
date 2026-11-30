@@ -185,8 +185,10 @@ hier.
    belohnt (Miner zuweisen, erstes Upgrade, Forschung, Werft, Trümmer bergen, Allianz).
 6. **Private Nachrichten** zwischen Spielern, mit Blockieren.
 7. **Allianzen:** Mitglieder, Ränge, Bewerbungen. Darauf aufbauend: Flüge und Spionageberichte
-   mit der Allianz teilen und Flotten zur Verteidigung bei Verbündeten stationieren.
-8. **Diplomatie** zwischen Allianzen: Bündnis, Nichtangriffspakt, Krieg.
+   mit der Allianz teilen und Flotten zur Verteidigung bei Verbündeten stationieren. Entwurf im
+   [Umsetzungsplan](./alliance-plan.md).
+8. **Diplomatie** zwischen Allianzen: Bündnis, Nichtangriffspakt, Krieg (Scheibe 5 im
+   [Allianz-Plan](./alliance-plan.md)).
 9. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
@@ -211,7 +213,8 @@ hier.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
 - Handel, Betriebskosten.
-- Radar: Tarnung, Allianz-Radar, Radarlog (siehe `docs/scanner-visibility.md`).
+- Radar: Tarnung, Radarlog (siehe `docs/scanner-visibility.md`). Das Allianz-Radar ist Scheibe 6
+  im [Allianz-Plan](./alliance-plan.md).
 - Adressbuch, verteilt statt als eigene Liste: Spielernamen überall (Allianz, Nachrichten,
   Kampfberichte) klickbar, die Kamera fährt zur Station auf der Karte.
 - Wurmlöcher als schnelle Verbindung zwischen fernen Sektoren.

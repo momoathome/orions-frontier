@@ -5,6 +5,7 @@ import { resourceKeys } from '@orions-frontier/shared';
 import { useAuthStore } from '../auth/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { useRankingStore } from '../ranking/index.js';
+import { useAllianceStore } from '../alliance/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { formatAmount, formatCountdown } from '../../shared/lib/format.js';
@@ -12,10 +13,13 @@ import { live } from '../../shared/lib/live.js';
 import { resourceColor } from '../../shared/lib/resources.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
-const emit = defineEmits<{ logbook: []; ranking: [] }>();
+const emit = defineEmits<{ logbook: []; ranking: []; alliance: [] }>();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 const rankingStore = useRankingStore();
+const allianceStore = useAllianceStore();
+void allianceStore.refreshAlliance();
+const allianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 const research = useResearchStore();
 
 const summary = computed(() => stationStore.state.details[stationId]?.resources ?? null);
@@ -156,6 +160,10 @@ const runningResearch = computed(() => {
           >
             {{ logbook.unseenLogbook.length }}<span class="sr-only"> new</span>
           </span>
+        </button>
+        <button type="button" class="ui-btn" title="Alliance" @click="emit('alliance')">
+          <span v-if="allianceTag" class="ui-num text-violet-300">[{{ allianceTag }}]</span>
+          <span v-else>Alliance</span>
         </button>
         <button
           type="button"

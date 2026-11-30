@@ -1,11 +1,13 @@
 import bcrypt from 'bcrypt';
 import { getDb } from '../../lib/db/index.js';
+import { gameNow } from '../../lib/game-execution-context.js';
 import {
   findUser,
   findUserByEmail,
   hasUserWithEmail,
   hasUserWithUsername,
   insertUser,
+  updateUser,
   type UserRow,
 } from './repositories/users.js';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
@@ -28,6 +30,14 @@ export const toAuthenticatedUser = (user: UserRow): AuthenticatedUser => ({
 export const findUserById = async (id: string) => {
   const user = await findUser(getDb(), id);
   return user ?? null;
+};
+
+const LAST_SEEN_THROTTLE_MS = 10 * 60 * 1_000;
+
+/** Keeps `lastSeenAt` within ten minutes without a write on every request. */
+export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void> => {
+  if (user.lastSeenAt && now.getTime() - user.lastSeenAt.getTime() < LAST_SEEN_THROTTLE_MS) return;
+  await updateUser(getDb(), user.id, { lastSeenAt: now });
 };
 
 // Login: validate credentials, return authenticated user

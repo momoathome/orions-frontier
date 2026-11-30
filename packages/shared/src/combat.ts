@@ -16,7 +16,13 @@ export const CombatScoutingSchema = z
 export type CombatScouting = z.infer<typeof CombatScoutingSchema>;
 
 export const CombatPartySchema = z
-  .object({ userName: z.string(), stationName: z.string(), x: z.number(), y: z.number() })
+  .object({
+    userName: z.string(),
+    allianceTag: z.string().nullable(),
+    stationName: z.string(),
+    x: z.number(),
+    y: z.number(),
+  })
   .meta({ id: 'CombatParty', description: 'One side of a combat as the report names it.' });
 export type CombatParty = z.infer<typeof CombatPartySchema>;
 

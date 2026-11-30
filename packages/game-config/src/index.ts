@@ -64,3 +64,5 @@ export type { ResearchModifiers } from './research-effects.js';
 export { calculateInfluence, investedUpgradeCosts } from './influence.js';
 export type { InfluenceInput } from './influence.js';
 export { colonyCargoProblem, defaultColonyCargo, SETTLER_KEY } from './colony.js';
+export { ALLIANCE, canAllianceAction, MAX_ALLIANCE_MEMBERS } from './alliance.js';
+export type { AllianceAction } from './alliance.js';

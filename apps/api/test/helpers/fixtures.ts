@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { entriesOf, type ResearchLevels, type ResourceMap } from '@orions-frontier/shared';
 import { getDb } from '../../src/lib/db/index.js';
+import { allianceMembers, alliances } from '../../src/lib/db/schema/alliances.js';
 import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
@@ -186,5 +187,17 @@ export async function deleteTestData({
   await db.delete(asteroids).where(inArray(asteroids.sectorId, sectorIds));
   await db.delete(spawnSlots).where(inArray(spawnSlots.sectorId, sectorIds));
   await db.delete(sectors).where(inArray(sectors.id, sectorIds));
+  // Member rows cascade with the users; the alliances they leave behind go first.
+  await db
+    .delete(alliances)
+    .where(
+      inArray(
+        alliances.id,
+        db
+          .select({ id: allianceMembers.allianceId })
+          .from(allianceMembers)
+          .where(inArray(allianceMembers.userId, userIds))
+      )
+    );
   await db.delete(users).where(inArray(users.id, userIds));
 }

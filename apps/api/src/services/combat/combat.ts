@@ -28,6 +28,7 @@ import {
 } from './repositories/combat-missions.js';
 import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
 import { findUserForUpdate, updateUser } from '../auth/index.js';
+import { areAllied, getAllianceTags } from '../alliance/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { lootFromStock, resolveBattle } from './battle.js';
 import { forecastAttack, forecastFromScouting } from './forecast.js';
@@ -77,10 +78,14 @@ type Trip = TripRow;
 type CombatMissionListRow = Awaited<ReturnType<typeof listCombatMissionsByUser>>[number];
 
 const toReport = (
-  { mission: row, defenderUserId, arrivesAt, attacker, defender }: CombatMissionListRow,
+  { mission: row, defenderUserId, arrivesAt, ...parties }: CombatMissionListRow,
   viewerUserId: string,
-  signatureAnalysis: boolean
+  signatureAnalysis: boolean,
+  tags: Map<string, string>
 ): CombatReport => {
+  // known-limit: the current tag, not the one at battle time; store it on the mission if reports need history.
+  const attacker = { ...parties.attacker, allianceTag: tags.get(row.userId) ?? null };
+  const defender = { ...parties.defender, allianceTag: tags.get(defenderUserId) ?? null };
   // The defender learns composition and origin only from a battle (winner set), or earlier with Signature Analysis.
   const hidden = row.winner === null && viewerUserId !== row.userId && !signatureAnalysis;
   // Outsiders learn the integrity only from a wave that hit it, and then in coarse tiers.
@@ -166,6 +171,9 @@ async function lockUsersAndCheckProtection(
   ]);
   const attUser = sortedIds[0] === attackerUserId ? userA : userB;
   const defUser = sortedIds[0] === defenderUserId ? userA : userB;
+  if (await areAllied(tx, attackerUserId, defenderUserId)) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, 'Cannot attack a member of your alliance');
+  }
   if (defUser && isAttackProtected(defUser, now)) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'Target account is protected from attacks');
   }
@@ -270,6 +278,9 @@ export async function getAttackForecast(params: {
   if (!defender || defender.userId === params.userId) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'Invalid attack target');
   }
+  if (await areAllied(db, params.userId, defender.userId)) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, 'Cannot attack a member of your alliance');
+  }
   const coverages = await getUserScannerCoverages(params.userId, db);
   if (!isPointVisible(coverages, defender)) {
     // Outside the scanner only the user's own last combat report tells anything about the target.
@@ -308,7 +319,11 @@ export async function getUserCombatReports(
     listCombatMissionsByUser(db, userId, { since, limit, offset }),
     getResearchModifiers(userId, db),
   ]);
-  return rows.map((row) => toReport(row, userId, modifiers.signatureAnalysis));
+  const tags = await getAllianceTags(
+    db,
+    rows.flatMap((row) => [row.mission.userId, row.defenderUserId])
+  );
+  return rows.map((row) => toReport(row, userId, modifiers.signatureAnalysis, tags));
 }
 
 /** One report the user flew or defended against; 404 for anyone else. */
@@ -319,7 +334,8 @@ export async function getUserCombatReport(userId: string, id: string): Promise<C
     getResearchModifiers(userId, db),
   ]);
   if (!row) throw new AppError(ErrorCode.NOT_FOUND, 'Combat report not found');
-  return toReport(row, userId, modifiers.signatureAnalysis);
+  const tags = await getAllianceTags(db, [row.mission.userId, row.defenderUserId]);
+  return toReport(row, userId, modifiers.signatureAnalysis, tags);
 }
 
 /** Attacking groups with their station fleet rows, slowest first. */
@@ -402,7 +418,8 @@ function combatEvents(
   defenderUserId: string,
   at: Date,
   outcome: CombatOutcome,
-  debris: { id: string; resources: ResourceMap } | null
+  debris: { id: string; resources: ResourceMap } | null,
+  allied: boolean
 ): PlaytestCompletionEvent[] {
   const base = {
     occurredAt: at,
@@ -418,7 +435,7 @@ function combatEvents(
       eventId: completionEventId('combat_resolved', mission.id),
       defenderStationId: mission.defenderStationId,
       defenderUserId,
-      winner: outcome.winner ?? 'none',
+      winner: outcome.winner ?? (allied ? 'allied' : 'none'),
       attackerLosses,
       defenderLosses,
       integrityDamage: outcome.integrityDamage,
@@ -530,8 +547,9 @@ async function resolveOutboundCombat(
   };
   let debrisResources: ResourceMap = {};
 
-  // A wave that arrives at a destroyed station finds nothing to fight and turns around.
-  if (!defenderStation.destroyedAt) {
+  // A wave that arrives at a destroyed station, or at an ally after a join in flight, turns around.
+  const allied = await areAllied(tx, mission.userId, defenderStation.userId);
+  if (!defenderStation.destroyedAt && !allied) {
     const [attackerResearch, defenderResearch] = await Promise.all([
       getStationResearchModifiers(tx, mission.attackerStationId),
       getStationResearchModifiers(tx, mission.defenderStationId),
@@ -616,7 +634,14 @@ async function resolveOutboundCombat(
     debrisResources
   );
   outcome.attackerSurvivors = Object.fromEntries(survivors);
-  const events = combatEvents(mission, defenderStation.userId, trip.arrivesAt, outcome, debris);
+  const events = combatEvents(
+    mission,
+    defenderStation.userId,
+    trip.arrivesAt,
+    outcome,
+    debris,
+    allied
+  );
 
   const slowest = groups.find((group) => (survivors.get(group.key) ?? 0) > 0);
   if (!slowest) {

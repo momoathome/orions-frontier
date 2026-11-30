@@ -1,3 +1,4 @@
+import { useAllianceStore } from '../../alliance/index.js';
 import { Container, Text } from 'pixi.js';
 import type { VisibleStation } from '@orions-frontier/shared';
 import type { ChunkKey } from './ChunkStreamer.js';
@@ -5,7 +6,7 @@ import { createStationVisual, stationVisualRadius, type StationVisual } from './
 
 /** Below this zoom only own and hovered stations keep their name. */
 const LABEL_MIN_ZOOM = 0.15;
-const LABEL_COLORS = { own: 0x67d8ef, bot: 0x8193ab, player: 0xb9c4d2 } as const;
+const LABEL_COLORS = { own: 0x67d8ef, ally: 0xc4b5fd, bot: 0x8193ab, player: 0xb9c4d2 } as const;
 
 export class StationLayer {
   readonly container = new Container();
@@ -40,16 +41,27 @@ export class StationLayer {
       visuals.push(visual);
       chunk.addChild(visual.container);
 
+      const ownTag = useAllianceStore().state.mine?.alliance?.tag;
+      const allied = !station.isOwn && !!ownTag && station.allianceTag === ownTag;
+      const prefix = station.isOwn
+        ? '[OWN] '
+        : station.ownerType === 'bot'
+          ? '[BOT] '
+          : station.allianceTag
+            ? `[${station.allianceTag}] `
+            : '';
       const label = new Text({
-        text: `${station.isOwn ? '[OWN] ' : station.ownerType === 'bot' ? '[BOT] ' : ''}${station.name}`,
+        text: `${prefix}${station.name}`,
         style: {
           fontFamily: 'monospace',
           fontSize: 10,
           fill: station.isOwn
             ? LABEL_COLORS.own
-            : station.ownerType === 'bot'
-              ? LABEL_COLORS.bot
-              : LABEL_COLORS.player,
+            : allied
+              ? LABEL_COLORS.ally
+              : station.ownerType === 'bot'
+                ? LABEL_COLORS.bot
+                : LABEL_COLORS.player,
         },
       });
       label.anchor.set(0.5, 1);

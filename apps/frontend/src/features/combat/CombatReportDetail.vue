@@ -36,7 +36,9 @@ const outcome = computed(() => {
 
 const shipName = (key: string) => getSpacecraft(key)?.name ?? key;
 const party = (side: CombatParty | null) =>
-  side ? `${side.userName}, ${side.stationName} (${side.x} / ${side.y})` : 'Unknown';
+  side
+    ? `${side.allianceTag ? `[${side.allianceTag}] ` : ''}${side.userName}, ${side.stationName} (${side.x} / ${side.y})`
+    : 'Unknown';
 
 /** Ships per key with the number lost; `null` losses stay unseen, a missing key lost none. */
 function shipRows(ships: Record<string, number> | null, losses: Record<string, number> | null) {
