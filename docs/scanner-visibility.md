@@ -28,9 +28,12 @@ gescannt(p) = eigenes Objekt
   gilt für Sicht und Aufträge gleichermaßen. Persönlich bleiben die von eigenen Schiffen
   bearbeiteten Asteroiden außerhalb der Abdeckung und die Forschungssperre der Adern. Nach Austritt
   oder Rauswurf gilt sofort wieder nur das eigene Netz.
+- Die Karte zeichnet die Allianzabdeckung als eine Fläche mit einer Außenkontur; Lücken im Netz
+  erscheinen als eigene Kontur. Testdaten: `apps/api/src/tools/dev-alliance.ts`.
 
 Die Scannerreichweite liegt ausschließlich in `@orions-frontier/game-config` (`scanner_range`:
-Level 0 = 0, Level 1 = 1.000, je Level +500, Level 15 = 8.000, mal Sensor Arrays). API, Bots und
+Level 0 = 0, Level 1 = 1.000, bis Level 4 je +500, danach je +200, Level 15 = 4.700, mal Sensor
+Arrays). API, Bots und
 UI verwenden denselben berechneten Wert. `GET /stations` liefert ihn als `scannerRange`; das Frontend rechnet ihn nicht
 selbst aus.
 

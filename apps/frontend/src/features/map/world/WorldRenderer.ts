@@ -1,7 +1,16 @@
 // Pixi compiles uniform uploads with new Function; this swaps in eval-free versions for the CSP.
 import 'pixi.js/unsafe-eval';
 import type { Texture } from 'pixi.js';
-import { Application, Assets, Container, CullerPlugin, extensions, Graphics, Text } from 'pixi.js';
+import {
+  AlphaFilter,
+  Application,
+  Assets,
+  Container,
+  CullerPlugin,
+  extensions,
+  Graphics,
+  Text,
+} from 'pixi.js';
 import { Camera } from './Camera.js';
 import { ChunkStreamer } from './ChunkStreamer.js';
 import { AsteroidLayer, asteroidRadius, type AsteroidHit } from './AsteroidLayer.js';
@@ -115,6 +124,14 @@ export class WorldRenderer {
   private assignmentRingsG!: Graphics;
   // station rings + label
   private stationRingsG!: Graphics;
+  /**
+   * The alliance radar as one shape: each group is drawn opaque, then faded as a whole, so dozens
+   * of overlapping circles give one even tint and one outer outline instead of stacked rings.
+   */
+  private alliedFillG = new Graphics();
+  private alliedLineG = new Graphics();
+  private alliedHoleG = new Graphics({ blendMode: 'erase' });
+  private alliedRadar = new Container();
   private stationRingLabel!: Text;
   /** Scanner circles only change with their stations, not with the camera. */
   private stationRingsDirty = true;
@@ -247,7 +264,12 @@ export class WorldRenderer {
 
     // Scanner coverage — a soft glow below everything it covers
     this.stationRingsG = new Graphics();
-    this.worldContainer.addChild(this.stationRingsG);
+    const fill = new Container({ filters: [new AlphaFilter({ alpha: 0.035 })] });
+    fill.addChild(this.alliedFillG);
+    const outline = new Container({ filters: [new AlphaFilter({ alpha: 0.35 })] });
+    outline.addChild(this.alliedLineG, this.alliedHoleG);
+    this.alliedRadar.addChild(fill, outline);
+    this.worldContainer.addChild(this.alliedRadar, this.stationRingsG);
 
     // Asteroid layer lives in world space
     this.worldContainer.addChild(this.asteroidLayer.container);
@@ -502,9 +524,11 @@ export class WorldRenderer {
     if (this.scannerBypass || !this.stationInfo || this.scannerStations.length === 0) {
       if (this.stationRingsDirty) g.clear();
       this.stationRingsDirty = false;
+      this.alliedRadar.visible = false;
       this.stationRingLabel.visible = false;
       return;
     }
+    this.alliedRadar.visible = true;
     if (this.stationRingsDirty) {
       g.clear();
       for (const station of this.scannerStations) {
@@ -517,11 +541,16 @@ export class WorldRenderer {
         g.circle(station.x, station.y, station.scannerRange);
         g.stroke({ color: 0x35d8ff, alpha: active ? 0.16 : 0.08, width: 1 });
       }
-      // One faint disc each, no glow: a full alliance brings dozens of circles.
-      for (const circle of this.alliedScanners) {
-        g.circle(circle.x, circle.y, circle.range);
-        g.fill({ color: ALLIED_SCANNER_COLOR, alpha: 0.006 });
-        g.stroke({ color: ALLIED_SCANNER_COLOR, alpha: 0.07, width: 1 });
+      const [fill, line, hole] = [
+        this.alliedFillG.clear(),
+        this.alliedLineG.clear(),
+        this.alliedHoleG.clear(),
+      ];
+      for (const { x, y, range } of this.alliedScanners) {
+        fill.circle(x, y, range).fill(ALLIED_SCANNER_COLOR);
+        line.circle(x, y, range).stroke({ color: ALLIED_SCANNER_COLOR, pixelLine: true });
+        // Erasing just inside every circle leaves only the outline of the union.
+        hole.circle(x, y, range * 0.995).fill(0xffffff);
       }
       this.stationRingsDirty = false;
     }
