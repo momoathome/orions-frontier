@@ -62,3 +62,36 @@ export const combatMissions = pgTable(
     index('combat_missions_status_idx').on(table.status),
   ]
 );
+
+/**
+ * A fleet sent to defend an allied station. Its ships stay locked in the home station's fleet rows
+ * (they count for the owner, not the host) until the return leg releases them; `tripId` is the
+ * current leg, null while stationed.
+ */
+export const stationGarrisons = pgTable(
+  'station_garrisons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    homeStationId: uuid('home_station_id')
+      .notNull()
+      .references(() => stations.id),
+    hostStationId: uuid('host_station_id')
+      .notNull()
+      .references(() => stations.id),
+    fleet: jsonb('fleet').$type<Record<string, number>>().notNull(),
+    status: varchar('status', { length: 16 })
+      .$type<'outbound' | 'stationed' | 'returning'>()
+      .notNull(),
+    tripId: uuid('trip_id').references(() => spacecraftTrips.id),
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (table) => [
+    index('station_garrisons_host_idx').on(table.hostStationId),
+    index('station_garrisons_owner_idx').on(table.ownerUserId),
+    index('station_garrisons_home_idx').on(table.homeStationId),
+    uniqueIndex('station_garrisons_trip_unique').on(table.tripId),
+  ]
+);

@@ -37,8 +37,8 @@ Daten wie Spieler.
 | `fleet`    | `spacecraft_trips`                                                                                                    |
 | `station`  | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
 | `missions` | `world_missions`                                                                                                      |
-| `combat`   | `combat_missions`                                                                                                     |
-| `alliance` | `alliances`, `alliance_members`, `alliance_requests`                                                                  |
+| `combat`   | `combat_missions`, `station_garrisons`                                                                                |
+| `alliance` | `alliances`, `alliance_members`, `alliance_requests`, `alliance_posts`                                                |
 | `bot`      | `bot_controllers`                                                                                                     |
 
 Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die

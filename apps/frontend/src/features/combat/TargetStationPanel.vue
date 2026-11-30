@@ -8,9 +8,11 @@ import { scoutingSummary } from './scouting.js';
 import { useCombatStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
 
-const { origin, station } = defineProps<{
+const { origin, station, allied } = defineProps<{
   station: VisibleStation;
   origin: { id: string; x: number; y: number } | null;
+  /** An alliance member's station: attacks are blocked, the same ships can defend it instead. */
+  allied: boolean;
 }>();
 
 const emit = defineEmits<{ close: []; launched: [] }>();
@@ -65,7 +67,14 @@ watch(
     clearTimeout(forecastTimer);
     const request = ++forecastRequest;
     forecast.value = null;
-    if (!originId || (!station.scanned && !scouting) || Object.keys(selected).length === 0) return;
+    if (
+      !originId ||
+      allied ||
+      (!station.scanned && !scouting) ||
+      Object.keys(selected).length === 0
+    ) {
+      return;
+    }
     forecastTimer = setTimeout(async () => {
       try {
         const result = await apiClient.post<AttackForecast>(
@@ -80,20 +89,29 @@ watch(
   }
 );
 
-async function attack() {
+const sendLabel = computed(() => {
+  if (sending.value) return 'Sending…';
+  return allied ? 'Send support' : 'Launch attack';
+});
+
+async function send() {
   if (!origin || !hasShips.value) return;
   sending.value = true;
   feedback.value = null;
+  const support = allied;
   try {
-    await apiClient.post(`/stations/${origin.id}/attacks`, {
+    await apiClient.post(`/stations/${origin.id}/${support ? 'support' : 'attacks'}`, {
       targetStationId: station.id,
       fleet: fleet.value,
     });
-    feedback.value = 'Attack launched.';
+    feedback.value = support ? 'Support fleet sent.' : 'Attack launched.';
     amounts.value = {};
     emit('launched');
   } catch (error) {
-    feedback.value = apiErrorMessage(error, 'Attack could not be launched');
+    feedback.value = apiErrorMessage(
+      error,
+      support ? 'Support could not be sent' : 'Attack could not be launched'
+    );
   } finally {
     sending.value = false;
   }
@@ -126,8 +144,12 @@ async function attack() {
       </dl>
 
       <section class="flex flex-col gap-3">
-        <h3 class="ui-label">Attack</h3>
-        <p v-if="lastScouting" class="text-xs text-ui-muted">
+        <h3 class="ui-label">{{ allied ? 'Support' : 'Attack' }}</h3>
+        <p v-if="allied" class="text-xs text-ui-muted">
+          Alliance member: your ships defend this station until you recall them. They count as yours
+          and fight with your research.
+        </p>
+        <p v-else-if="lastScouting" class="text-xs text-ui-muted">
           Last report: {{ scoutingSummary(lastScouting) }}
         </p>
         <template v-if="fighters.length > 0">
@@ -155,7 +177,10 @@ async function attack() {
         <p v-else class="text-ui-soft">
           No fighter or bomber is ready. Build them in the Shipyard (Fleet).
         </p>
-        <p v-if="!station.scanned && !lastScouting && hasShips" class="text-sm text-ui-soft">
+        <p
+          v-if="!allied && !station.scanned && !lastScouting && hasShips"
+          class="text-sm text-ui-soft"
+        >
           Win chance unknown: the station is outside your scanner, so the fleet flies blind.
           Survivors report what they saw.
         </p>
@@ -186,10 +211,10 @@ async function attack() {
       <button
         type="button"
         :disabled="sending || !hasShips"
-        class="ui-btn ui-btn-danger w-full"
-        @click="attack"
+        :class="['ui-btn w-full', allied ? 'ui-btn-primary' : 'ui-btn-danger']"
+        @click="send"
       >
-        {{ sending ? 'Launching…' : 'Launch attack' }}
+        {{ sendLabel }}
       </button>
     </div>
   </PanelShell>

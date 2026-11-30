@@ -121,6 +121,8 @@ export const WorldTripPurposeSchema = z.enum([
   'expedition',
   'colonization',
   'relocate',
+  'support',
+  'support_return',
 ]);
 export type WorldTripPurpose = z.infer<typeof WorldTripPurposeSchema>;
 

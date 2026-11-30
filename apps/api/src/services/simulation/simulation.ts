@@ -33,6 +33,7 @@ import { completeDueWorldMissions, findNextWorldMissionDueAt } from '../missions
 import { findNextResearchDueAt } from '../research/index.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import { assignIdleMiners } from '../mining/index.js';
+import { returnOrphanedGarrisons } from '../combat/index.js';
 
 const logger = rootLogger.child({ name: 'simulation' });
 const MAX_DRAIN_PASSES = 10_000;
@@ -285,6 +286,7 @@ export async function runWorldTick(
 ): Promise<WorldTickResult> {
   const context = resolveGameExecutionContext(contextOrNow);
   const drained = await drainDueWork(context);
+  await returnOrphanedGarrisons(context);
   const botDecisions = await runBotDecisionTick(context, botLimit);
   return {
     now: context.now,

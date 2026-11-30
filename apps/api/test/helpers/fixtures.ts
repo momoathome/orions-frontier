@@ -4,7 +4,7 @@ import { entriesOf, type ResearchLevels, type ResourceMap } from '@orions-fronti
 import { getDb } from '../../src/lib/db/index.js';
 import { allianceMembers, alliances } from '../../src/lib/db/schema/alliances.js';
 import { asteroids } from '../../src/lib/db/schema/asteroids.js';
-import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
+import { combatMissions, stationGarrisons } from '../../src/lib/db/schema/combat-missions.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftBuildOrders } from '../../src/lib/db/schema/spacecraft-build-orders.js';
 import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
@@ -161,6 +161,15 @@ export async function deleteTestData({
         inArray(combatMissions.userId, userIds),
         inArray(combatMissions.attackerStationId, allStationIds),
         inArray(combatMissions.defenderStationId, allStationIds)
+      )
+    );
+  await db
+    .delete(stationGarrisons)
+    .where(
+      or(
+        inArray(stationGarrisons.ownerUserId, userIds),
+        inArray(stationGarrisons.homeStationId, allStationIds),
+        inArray(stationGarrisons.hostStationId, allStationIds)
       )
     );
   await db

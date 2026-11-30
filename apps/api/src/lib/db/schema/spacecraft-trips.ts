@@ -19,6 +19,8 @@ export const tripPurposeEnum = pgEnum('trip_purpose', [
   'combat',
   'combat_return',
   'relocate',
+  'support',
+  'support_return',
 ]);
 
 export const tripStatusEnum = pgEnum('trip_status', ['traveling', 'arrived', 'cancelled']);

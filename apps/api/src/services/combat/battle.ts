@@ -17,6 +17,8 @@ export function resolveBattle(
     spacecraftKey: string;
     amount: number;
     lockedAmount: number;
+    /** An allied garrison brings its owner's ship research; defaults to the defender's. */
+    shipDefense?: number;
   }[],
   stationDefense: number,
   attackerResearch: Pick<ResearchModifiers, 'attack'>,
@@ -25,7 +27,9 @@ export function resolveBattle(
   const fleets = defenderFleets.map((fleet) => ({
     id: fleet.id,
     docked: Math.max(0, fleet.amount - fleet.lockedAmount),
-    defense: requireSpacecraft(fleet.spacecraftKey).defense * defenderResearch.shipDefense,
+    defense:
+      requireSpacecraft(fleet.spacecraftKey).defense *
+      (fleet.shipDefense ?? defenderResearch.shipDefense),
   }));
   const defenderPower =
     fleets.reduce((sum, fleet) => sum + fleet.docked * fleet.defense, 0) +

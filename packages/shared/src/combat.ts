@@ -91,3 +91,27 @@ export const AttackForecastSchema = z
     description: 'Before an attack: what the own scanner lets the server predict about the fight.',
   });
 export type AttackForecast = z.infer<typeof AttackForecastSchema>;
+
+export const GarrisonSchema = z
+  .object({
+    id: z.string(),
+    ownerUserId: z.string(),
+    ownerName: z.string(),
+    homeStationId: z.string(),
+    hostStationId: z.string(),
+    hostUserId: z.string(),
+    hostName: z.string(),
+    hostStationName: z.string(),
+    fleet: ShipCountsSchema,
+    status: z.enum(['outbound', 'stationed', 'returning']),
+    arrivesAt: z.iso
+      .datetime()
+      .nullable()
+      .describe('End of the current flight; null while stationed.'),
+  })
+  .meta({
+    id: 'Garrison',
+    description:
+      "Ships defending an allied station. They count for their owner and fight with the owner's research.",
+  });
+export type Garrison = z.infer<typeof GarrisonSchema>;

@@ -11,7 +11,6 @@ import {
   calculateProtectedStorage,
   coarseIntegrity,
   currentIntegrity,
-  getSpacecraft,
   integrityWaveDamage,
   isAttackProtected,
   requireSpacecraft,
@@ -31,6 +30,8 @@ import { findUserForUpdate, updateUser } from '../auth/index.js';
 import { areAllied, getAllianceTags, getSharingScope } from '../alliance/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { lootFromStock, resolveBattle } from './battle.js';
+import { loadGarrisonDefense } from './support.js';
+import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
 import { forecastAttack, forecastFromScouting } from './forecast.js';
 import { createDebrisFromLosses } from './debris.js';
 import { destroyStation } from './destruction.js';
@@ -47,7 +48,6 @@ import {
   releaseSpacecraft,
   removeLockedSpacecraft,
   removeSpacecraft,
-  reserveSpacecraft,
   findActiveStation,
   findOwnedStation,
   findOwnedStationForUpdate,
@@ -136,29 +136,6 @@ const toReport = (
   };
 };
 
-/** Validates the requested ships: groups in key order, the slowest key and the total amount. */
-function parseAttackFleet(fleet: Record<string, number>) {
-  const groups = Object.entries(fleet)
-    .filter(([, amount]) => amount !== 0)
-    .sort(([a], [b]) => a.localeCompare(b));
-  if (groups.length === 0 || groups.some(([, amount]) => !Number.isInteger(amount) || amount < 1)) {
-    throw new AppError(ErrorCode.VALIDATION_ERROR, 'Amount must be a positive integer');
-  }
-  const spacecraftByKey = new Map(groups.map(([key]) => [key, getSpacecraft(key)]));
-  for (const spacecraft of spacecraftByKey.values()) {
-    if (!spacecraft || !['fighter', 'bomber'].includes(spacecraft.role) || spacecraft.speed <= 0) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Selected spacecraft cannot attack');
-    }
-  }
-  const [slowestKey] = groups.reduce((best, group) =>
-    (spacecraftByKey.get(group[0])?.speed ?? 0) < (spacecraftByKey.get(best[0])?.speed ?? 0)
-      ? group
-      : best
-  );
-  const totalAmount = groups.reduce((sum, [, amount]) => sum + amount, 0);
-  return { groups, slowestKey, totalAmount };
-}
-
 /**
  * Locks both accounts, rejects a protected defender and ends the attacker's own protection. The
  * user rows lock in stable ID order to prevent deadlocks.
@@ -209,20 +186,7 @@ export async function startAttack(params: {
     // Any station on the map is a target, like a blind mining run; only the forecast needs the scanner.
     await lockUsersAndCheckProtection(tx, params.userId, defender.userId, context.now);
 
-    const rows = await listStationSpacecraftIdsByKeys(
-      tx,
-      attacker.id,
-      groups.map(([key]) => key)
-    );
-    const rowIdByKey = new Map(rows.map((row) => [row.spacecraftKey, row.id]));
-    // All groups lock in one transaction, in key order; one short group aborts the whole attack.
-    for (const [key, amount] of groups) {
-      const rowId = rowIdByKey.get(key);
-      const locked = rowId ? await reserveSpacecraft(tx, rowId, amount) : false;
-      if (!locked) {
-        throw new AppError(ErrorCode.VALIDATION_ERROR, 'Not enough spacecraft available');
-      }
-    }
+    const rowIdByKey = await reserveFleet(tx, attacker.id, groups);
 
     const departedAt = context.now;
     const baseArrivesAt = calcArrivesAt(
@@ -595,10 +559,12 @@ async function resolveOutboundCombat(
       getStationResearchModifiers(tx, mission.defenderStationId),
     ]);
     const defenderRows = await listStationSpacecraftsForUpdate(tx, mission.defenderStationId);
+    const garrisons = await loadGarrisonDefense(tx, defenderStation);
+    const defenderFleets = [...defenderRows, ...garrisons.fleets];
     const stationDefense = await getStationDefenseScore(tx, mission.defenderStationId);
     const battle = resolveBattle(
       groups,
-      defenderRows,
+      defenderFleets,
       stationDefense,
       attackerResearch,
       defenderResearch
@@ -607,11 +573,11 @@ async function resolveOutboundCombat(
     // Stored for both sides; the report shows it to the attacker only if a ship flew home.
     outcome.scouting = {
       stationDefense: Math.round(stationDefense * defenderResearch.stationDefense),
-      dockedShips: Object.fromEntries(
-        defenderRows
-          .map((row) => [row.spacecraftKey, row.amount - row.lockedAmount] as const)
-          .filter(([, docked]) => docked > 0)
-      ),
+      dockedShips: defenderFleets.reduce<Record<string, number>>((docked, row) => {
+        const amount = row.amount - row.lockedAmount;
+        if (amount > 0) docked[row.spacecraftKey] = (docked[row.spacecraftKey] ?? 0) + amount;
+        return docked;
+      }, {}),
     };
     const defenderShipLosses: Record<string, number> = {};
     outcome.defenderShipLosses = defenderShipLosses;
@@ -625,14 +591,15 @@ async function resolveOutboundCombat(
     }
     for (const [rowId, losses] of battle.defenderLosses) {
       const row = required(
-        defenderRows.find((candidate) => candidate.id === rowId),
+        defenderFleets.find((candidate) => candidate.id === rowId),
         'defender fleet'
       );
       outcome.defenderLosses += losses;
       defenderShipLosses[row.spacecraftKey] = (defenderShipLosses[row.spacecraftKey] ?? 0) + losses;
       addDestroyed(row.spacecraftKey, losses);
-      await removeSpacecraft(tx, rowId, losses);
+      if (defenderRows.some((own) => own.id === rowId)) await removeSpacecraft(tx, rowId, losses);
     }
+    await garrisons.applyLosses(battle.defenderLosses);
 
     if (outcome.winner === 'attacker') {
       // Whole units only: Cargo Compression makes the capacity fractional, resources are bigint.

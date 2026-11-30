@@ -1,0 +1,281 @@
+import { AppError, ErrorCode, required, type Garrison } from '@orions-frontier/shared';
+import { requireSpacecraft } from '@orions-frontier/game-config';
+import { getDb, type Tx } from '../../lib/db/index.js';
+import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
+import {
+  resolveGameExecutionContext,
+  type GameExecutionContext,
+} from '../../lib/game-execution-context.js';
+import { insertTrip, type TripRow } from '../fleet/index.js';
+import { areAllied } from '../alliance/index.js';
+import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
+import {
+  findActiveStation,
+  findOwnedStationForUpdate,
+  findStation,
+  listStationSpacecraftIdsByKeys,
+  releaseSpacecraft,
+  removeLockedSpacecraft,
+} from '../station/index.js';
+import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
+import {
+  deleteGarrison,
+  findGarrisonByTripForUpdate,
+  findGarrisonForUpdate,
+  insertGarrison,
+  listGarrisonsOfUser,
+  listOrphanedGarrisonIds,
+  listStationedGarrisonsForUpdate,
+  updateGarrison,
+  type GarrisonRow,
+} from './repositories/garrisons.js';
+
+const slowestKey = (fleet: Record<string, number>) =>
+  required(
+    Object.entries(fleet)
+      .filter(([, amount]) => amount > 0)
+      .map(([key]) => key)
+      .sort(
+        (a, b) => requireSpacecraft(a).speed - requireSpacecraft(b).speed || a.localeCompare(b)
+      )[0],
+    'garrison fleet'
+  );
+
+/** Garrisons the user sent and those defending the user's stations. */
+export async function listGarrisons(userId: string): Promise<Garrison[]> {
+  const rows = await listGarrisonsOfUser(getDb(), userId);
+  return rows.map(({ garrison: g, arrivesAt, ...names }) => ({
+    id: g.id,
+    ownerUserId: g.ownerUserId,
+    homeStationId: g.homeStationId,
+    hostStationId: g.hostStationId,
+    fleet: g.fleet,
+    status: g.status,
+    arrivesAt: g.status === 'stationed' ? null : (arrivesAt?.toISOString() ?? null),
+    ...names,
+  }));
+}
+
+// known-limit: holding a garrison costs nothing; charge fuel once Hydrogenium fuel (backlog 11) exists.
+/** Sends fighters and bombers to defend an ally's station until recalled. */
+export async function startSupport(params: {
+  userId: string;
+  stationId: string;
+  targetStationId: string;
+  fleet: Record<string, number>;
+  context?: GameExecutionContext;
+}): Promise<Garrison[]> {
+  const { groups, slowestKey: slowest, totalAmount } = parseAttackFleet(params.fleet);
+  const context = resolveGameExecutionContext(params.context);
+  await getDb().transaction(async (tx) => {
+    const home = await findOwnedStationForUpdate(tx, params.stationId, params.userId);
+    if (!home) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
+    const host = await findActiveStation(tx, params.targetStationId);
+    if (
+      !host ||
+      host.userId === params.userId ||
+      !(await areAllied(tx, params.userId, host.userId))
+    ) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, "Support only goes to an ally's station");
+    }
+    const rowIdByKey = await reserveFleet(tx, home.id, groups);
+    const departedAt = context.now;
+    const arrivesAt = await applyTravelSpeed(
+      tx,
+      home.id,
+      calcArrivesAt(departedAt, calcDistance(home, host), requireSpacecraft(slowest).speed),
+      departedAt
+    );
+    const tripId = await insertTrip(tx, {
+      id: context.nextId('trip'),
+      stationSpacecraftId: required(rowIdByKey.get(slowest), 'slowest group'),
+      groupSize: totalAmount,
+      fromType: 'station',
+      fromId: home.id,
+      fromX: home.x,
+      fromY: home.y,
+      toType: 'station',
+      toId: host.id,
+      toX: host.x,
+      toY: host.y,
+      departedAt,
+      arrivesAt,
+      purpose: 'support',
+      cargoManifest: null,
+      createdAt: departedAt,
+    });
+    await insertGarrison(tx, {
+      ownerUserId: params.userId,
+      homeStationId: home.id,
+      hostStationId: host.id,
+      fleet: Object.fromEntries(groups),
+      status: 'outbound',
+      tripId,
+      createdAt: departedAt,
+    });
+  });
+  return listGarrisons(params.userId);
+}
+
+/** Starts the flight home from the host station; the ships stay locked until they land. */
+async function sendHome(
+  tx: Tx,
+  garrison: GarrisonRow,
+  departedAt: Date,
+  context: GameExecutionContext
+) {
+  const [home, host] = await Promise.all([
+    findStation(tx, garrison.homeStationId),
+    findStation(tx, garrison.hostStationId),
+  ]);
+  if (!home || !host) throw new Error('Garrison station no longer exists');
+  const key = slowestKey(garrison.fleet);
+  const [row] = await listStationSpacecraftIdsByKeys(tx, home.id, [key]);
+  const arrivesAt = await applyTravelSpeed(
+    tx,
+    home.id,
+    calcArrivesAt(departedAt, calcDistance(host, home), requireSpacecraft(key).speed),
+    departedAt
+  );
+  const tripId = await insertTrip(tx, {
+    id: context.nextId('trip'),
+    stationSpacecraftId: required(row, 'home fleet row').id,
+    groupSize: Object.values(garrison.fleet).reduce((sum, amount) => sum + amount, 0),
+    fromType: 'station',
+    fromId: host.id,
+    fromX: host.x,
+    fromY: host.y,
+    toType: 'station',
+    toId: home.id,
+    toX: home.x,
+    toY: home.y,
+    departedAt,
+    arrivesAt,
+    purpose: 'support_return',
+    cargoManifest: null,
+    createdAt: departedAt,
+  });
+  await updateGarrison(tx, garrison.id, { status: 'returning', tripId });
+}
+
+/** The owner calls a stationed fleet home at any time. */
+export async function recallGarrison(
+  userId: string,
+  garrisonId: string,
+  context?: GameExecutionContext
+): Promise<Garrison[]> {
+  const ctx = resolveGameExecutionContext(context);
+  await getDb().transaction(async (tx) => {
+    const garrison = await findGarrisonForUpdate(tx, garrisonId);
+    if (garrison?.ownerUserId !== userId) {
+      throw new AppError(ErrorCode.NOT_FOUND, 'Garrison not found');
+    }
+    // known-limit: a fleet still flying out turns back only on arrival; add a mid-flight turnaround if players ask.
+    if (garrison.status !== 'stationed') {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Only a stationed fleet can be recalled');
+    }
+    await sendHome(tx, garrison, ctx.now, ctx);
+  });
+  return listGarrisons(userId);
+}
+
+/**
+ * Sends home the garrisons whose host station was destroyed or whose owner left or was removed
+ * from the host's alliance. Run every tick; the checks under the row lock make a rerun a no-op.
+ */
+export async function returnOrphanedGarrisons(context: GameExecutionContext): Promise<number> {
+  const db = getDb();
+  let sent = 0;
+  for (const { id } of await listOrphanedGarrisonIds(db)) {
+    await db.transaction(async (tx) => {
+      const garrison = await findGarrisonForUpdate(tx, id);
+      if (garrison?.status !== 'stationed') return;
+      const host = await findStation(tx, garrison.hostStationId);
+      if (host && !host.destroyedAt && (await areAllied(tx, garrison.ownerUserId, host.userId))) {
+        return;
+      }
+      await sendHome(tx, garrison, context.now, context);
+      sent += 1;
+    });
+  }
+  return sent;
+}
+
+/**
+ * Outbound: stations the fleet, or turns it home without a fight when the host is gone or no longer
+ * an ally. Return: releases the ships at home and ends the garrison.
+ */
+export async function handleSupportArrival(
+  tx: Tx,
+  trip: TripRow,
+  context: GameExecutionContext
+): Promise<void> {
+  const garrison = await findGarrisonByTripForUpdate(tx, trip.id);
+  if (!garrison) return;
+  if (trip.purpose === 'support') {
+    const host = await findStation(tx, garrison.hostStationId);
+    const welcome =
+      host !== undefined &&
+      !host.destroyedAt &&
+      (await areAllied(tx, garrison.ownerUserId, host.userId));
+    if (welcome) await updateGarrison(tx, garrison.id, { status: 'stationed', tripId: null });
+    else await sendHome(tx, garrison, trip.arrivesAt, context);
+    return;
+  }
+  const keys = Object.keys(garrison.fleet);
+  for (const row of await listStationSpacecraftIdsByKeys(tx, garrison.homeStationId, keys)) {
+    const amount = garrison.fleet[row.spacecraftKey] ?? 0;
+    if (amount > 0) await releaseSpacecraft(tx, row.id, amount);
+  }
+  await deleteGarrison(tx, garrison.id);
+}
+
+/**
+ * The allied garrisons at a station as extra defending fleets, each with its owner's ship research,
+ * and how to book the battle's losses on them (home fleet rows and garrison).
+ */
+export async function loadGarrisonDefense(tx: Tx, station: { id: string; userId: string }) {
+  const garrisons: { garrison: GarrisonRow; shipDefense: number }[] = [];
+  for (const garrison of await listStationedGarrisonsForUpdate(tx, station.id)) {
+    // Not yet sent home after a leave or kick: the fleet stays out of the fight.
+    if (!(await areAllied(tx, garrison.ownerUserId, station.userId))) continue;
+    const research = await getStationResearchModifiers(tx, garrison.homeStationId);
+    garrisons.push({ garrison, shipDefense: research.shipDefense });
+  }
+  const fleets = garrisons.flatMap(({ garrison, shipDefense }) =>
+    Object.entries(garrison.fleet)
+      .filter(([, amount]) => amount > 0)
+      .map(([spacecraftKey, amount]) => ({
+        id: `garrison:${garrison.id}:${spacecraftKey}`,
+        spacecraftKey,
+        amount,
+        lockedAmount: 0,
+        shipDefense,
+      }))
+  );
+
+  /** Books the losses of the garrison fleets; ids that are not garrison fleets are skipped. */
+  async function applyLosses(losses: Map<string, number>) {
+    for (const { garrison } of garrisons) {
+      const fleet = { ...garrison.fleet };
+      const homeRows = await listStationSpacecraftIdsByKeys(
+        tx,
+        garrison.homeStationId,
+        Object.keys(fleet)
+      );
+      for (const row of homeRows) {
+        const lost = losses.get(`garrison:${garrison.id}:${row.spacecraftKey}`) ?? 0;
+        if (lost === 0) continue;
+        fleet[row.spacecraftKey] = (fleet[row.spacecraftKey] ?? 0) - lost;
+        await removeLockedSpacecraft(tx, row.id, lost);
+      }
+      const left: Record<string, number> = Object.fromEntries(
+        Object.entries(fleet).filter(([, amount]) => amount > 0)
+      );
+      if (Object.keys(left).length === 0) await deleteGarrison(tx, garrison.id);
+      else await updateGarrison(tx, garrison.id, { fleet: left });
+    }
+  }
+
+  return { fleets, applyLosses };
+}

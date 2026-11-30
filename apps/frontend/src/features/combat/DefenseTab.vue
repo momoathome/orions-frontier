@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref } from 'vue';
 import { getSpacecraft } from '@orions-frontier/game-config';
 import type {
   CombatReport,
+  Garrison,
   StationDefenseResponse,
   StationDefenseUpgradeWithDefinition,
 } from '@orions-frontier/shared';
@@ -56,10 +57,36 @@ const defenseScore = computed(() =>
   )
 );
 
+// Fleets this station sent to allies, and allied fleets defending it.
+const garrisons = ref<Garrison[]>([]);
+const sentGarrisons = computed(() => garrisons.value.filter((g) => g.homeStationId === stationId));
+const hostedGarrisons = computed(() =>
+  garrisons.value.filter((g) => g.hostStationId === stationId)
+);
+const garrisonStatus = { outbound: 'en route', stationed: 'stationed', returning: 'returning' };
+
+function fleetSummary(fleet: Record<string, number>): string {
+  return Object.entries(fleet)
+    .map(([key, amount]) => `${amount}× ${getSpacecraft(key)?.name ?? key}`)
+    .join(', ');
+}
+
+async function recall(garrison: Garrison): Promise<void> {
+  try {
+    garrisons.value = await apiClient.post<Garrison[]>(`/garrisons/${garrison.id}/recall`);
+  } catch (cause) {
+    error.value = apiErrorMessage(cause, 'Fleet could not be recalled');
+  }
+}
+
 async function load(): Promise<void> {
   try {
-    const response = await apiClient.get<StationDefenseResponse>(`/stations/${stationId}/defense`);
+    const [response, garrisonList] = await Promise.all([
+      apiClient.get<StationDefenseResponse>(`/stations/${stationId}/defense`),
+      apiClient.get<Garrison[]>('/me/garrisons'),
+    ]);
     upgrades.value = response.upgrades;
+    garrisons.value = garrisonList;
     error.value = null;
   } catch (cause) {
     error.value = apiErrorMessage(cause, 'Defense data could not be loaded');
@@ -98,6 +125,41 @@ onUnmounted(() => {
       >
         <span>Hostile fleet inbound, {{ incomingComposition(report) }}</span>
         <span class="ui-num font-semibold">{{ arrivesIn(report) }}</span>
+      </div>
+    </template>
+
+    <template v-if="hostedGarrisons.length > 0">
+      <h3 class="ui-label mt-2">Allied defenders</h3>
+      <div
+        v-for="garrison in hostedGarrisons"
+        :key="garrison.id"
+        class="flex justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
+      >
+        <span>{{ garrison.ownerName }}: {{ fleetSummary(garrison.fleet) }}</span>
+        <span class="text-ui-muted">{{ garrisonStatus[garrison.status] }}</span>
+      </div>
+    </template>
+
+    <template v-if="sentGarrisons.length > 0">
+      <h3 class="ui-label mt-2">Support sent</h3>
+      <div
+        v-for="garrison in sentGarrisons"
+        :key="garrison.id"
+        class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
+      >
+        <span>
+          {{ fleetSummary(garrison.fleet) }} at {{ garrison.hostStationName }} ({{
+            garrison.hostName
+          }}), {{ garrisonStatus[garrison.status] }}
+        </span>
+        <button
+          v-if="garrison.status === 'stationed'"
+          type="button"
+          class="ui-btn"
+          @click="recall(garrison)"
+        >
+          Recall
+        </button>
       </div>
     </template>
 

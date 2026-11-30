@@ -246,8 +246,14 @@ Ziel: Mitglieder wissen, was ihren Verbündeten passiert. Das ist der größte N
 Ziel: Ein Spieler schickt Kampfschiffe zu einem Mitglied; sie verteidigen dort, bis er sie
 zurückruft.
 
-- Neuer Reisezweck `support` und `support_return`. Bei Ankunft wandern die Schiffe in
-  `station_garrisons` (station_id, owner_user_id, home_station_id, spacecraft_key, amount).
+- Neuer Reisezweck `support` und `support_return`. Eine Zeile in `station_garrisons`
+  (owner_user_id, home_station_id, host_station_id, fleet, status outbound|stationed|returning,
+  trip_id) begleitet die Flotte vom Start bis zur Landung zu Hause. Die Schiffe bleiben in den
+  Flottenzeilen der Heimatstation gesperrt (`locked_amount`), wie bei einem Angriff.
+- Umgesetzt: `POST /stations/:stationId/support`, `GET /me/garrisons`,
+  `POST /garrisons/:id/recall`; Zielpanel zeigt bei Mitgliedern „Send support“, der
+  Verteidigungstab Garnisonen mit Rückruf. Fällt die Heimatstation, zieht die Garnison auf die
+  nächste eigene Station um; fällt der Gastgeber, fliegt sie heim.
 - Kampf: Verteidigungskraft = Station + angedockte Schiffe + stationierte Schiffe, jeweils mit der
   Forschung des Besitzers. Verluste treffen stationierte Schiffe anteilig wie angedockte. Heute zählt
   die Verteidigung eines Schiffs „nur zu Hause“; das wird zu „zu Hause oder stationiert“.

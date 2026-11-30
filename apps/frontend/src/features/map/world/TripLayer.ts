@@ -61,6 +61,8 @@ const PURPOSE_COLOR: Record<Exclude<ActiveTrip['purpose'], 'mine' | 'mining_retu
   expedition: 0xaa88ff,
   colonization: 0xffcc66,
   relocate: 0x88ccaa,
+  support: 0x66aaff,
+  support_return: 0x88bbff,
 };
 
 // known-limit: cap per-trip dots; switch to batched sprites if exact larger formations matter.

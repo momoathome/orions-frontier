@@ -7,7 +7,7 @@ import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
-import { AllianceTab } from '../alliance/index.js';
+import { AllianceTab, useAllianceStore } from '../alliance/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
 import {
   FoundStationForm,
@@ -80,6 +80,8 @@ const toStationInfo = (station: Station): StationInfo => ({
 });
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
 const combatStore = useCombatStore();
+const allianceStore = useAllianceStore();
+const myAllianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 const incomingAttacks = computed((): IncomingAttack[] =>
   // Attacks on the own stations and, shared by the alliance, on the members' stations.
   combatStore.state.combats.flatMap((report) => {
@@ -564,6 +566,11 @@ watch(canBypassScanner, (allowed) => {
             v-else-if="selectedEntity?.type === 'station'"
             :station="selectedEntity.station"
             :origin="stationInfo"
+            :allied="
+              !selectedEntity.station.isOwn &&
+              myAllianceTag !== null &&
+              selectedEntity.station.allianceTag === myAllianceTag
+            "
             @close="deselect()"
             @launched="onMiningChanged"
           />
