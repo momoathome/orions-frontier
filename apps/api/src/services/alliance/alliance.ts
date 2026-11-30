@@ -21,6 +21,8 @@ import { findUserById, findUserByUsername, findUserForUpdate, updateUser } from 
 import { recordAllianceEntries } from '../logbook/index.js';
 import {
   activateRelation,
+  bumpCoverageVersion,
+  findCoverageVersion,
   countAllyRelations,
   deleteRelation,
   findRelationBetween,
@@ -357,6 +359,7 @@ export async function acceptRequest(
       role: 'member',
       joinedAt: now,
     });
+    await bumpCoverageVersion(tx, alliance.id);
     await deleteRequestsOfUser(tx, request.userId);
     await recordAllianceEntries(tx, [
       entry(request.userId, `${alliance.id}:joined`, `You joined ${label(alliance)}`, now),
@@ -462,6 +465,7 @@ export async function removeAllianceMember(
         await deleteAlliance(tx, allianceId);
       } else {
         await deleteMember(tx, actorId);
+        await bumpCoverageVersion(tx, allianceId);
       }
       await updateUser(tx, actorId, { allianceLeftAt: now });
       await recordAllianceEntries(tx, [
@@ -474,6 +478,7 @@ export async function removeAllianceMember(
       fail(ErrorCode.FORBIDDEN, 'Your rank does not allow this');
     }
     await deleteMember(tx, targetUserId);
+    await bumpCoverageVersion(tx, allianceId);
     await updateUser(tx, targetUserId, { allianceLeftAt: now });
     await recordAllianceEntries(tx, [
       entry(targetUserId, `${allianceId}:kicked`, `You were removed from ${label(alliance)}`, now),
@@ -620,7 +625,20 @@ export async function deleteAlliancePost(
   return getAllianceBoard(userId, allianceId);
 }
 
-/** The alliance's member ids, for reports between alliances (war score). */
+/**
+ * Marks the shared scanner coverage of the user's alliance as changed (alliance radar). Call it in
+ * the transaction that founds or destroys a station, raises a scanner or researches Sensor Arrays.
+ */
+export async function touchAllianceCoverage(tx: Tx, userId: string): Promise<void> {
+  const membership = await findMembership(tx, userId);
+  if (membership) await bumpCoverageVersion(tx, membership.allianceId);
+}
+
+/** The user's alliance and its coverage version, the key of the radar cache. */
+export const getAllianceCoverageKey = (db: QueryDb, userId: string) =>
+  findCoverageVersion(db, userId);
+
+/** The alliance's member ids, for reports between alliances (war score) and the radar. */
 export async function listAllianceMemberIds(db: QueryDb, allianceId: string): Promise<string[]> {
   return (await listMembers(db, allianceId)).map((m) => m.userId);
 }

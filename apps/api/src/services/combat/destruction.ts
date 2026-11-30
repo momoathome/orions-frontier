@@ -24,6 +24,7 @@ import {
 } from '../../lib/travel.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { applyTravelSpeed } from '../research/index.js';
+import { touchAllianceCoverage } from '../alliance/index.js';
 import {
   creditStationResources,
   deleteStationQueue,
@@ -232,6 +233,7 @@ export async function destroyStation(
 
   await clearStationSpacecrafts(tx, station.id, now);
   await deleteStationBuildings(tx, station.id);
+  await touchAllianceCoverage(tx, station.userId);
   await deleteStationQueue(tx, station.id);
   await deleteStationResources(tx, station.id);
   await deleteBuildOrders(tx, station.id);

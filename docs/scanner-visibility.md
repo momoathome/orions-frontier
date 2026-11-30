@@ -23,6 +23,11 @@ gescannt(p) = eigenes Objekt
   keine Berechtigung.
 - Ein Auftrag darf jedes Ziel verwenden, das irgendeine eigene Station erfasst. Das Wissen wird im
   eigenen Stationsnetz geteilt, Entfernung und Reisezeit bleiben die Kosten.
+- **Allianz-Radar:** Mit Allianz sind die „eigenen Stationen“ die Stationen aller Mitglieder.
+  Jede Station nutzt ihr Scannerlevel und die Sensor-Arrays-Forschung ihres Besitzers. Die Regel
+  gilt für Sicht und Aufträge gleichermaßen. Persönlich bleiben die von eigenen Schiffen
+  bearbeiteten Asteroiden außerhalb der Abdeckung und die Forschungssperre der Adern. Nach Austritt
+  oder Rauswurf gilt sofort wieder nur das eigene Netz.
 
 Die Scannerreichweite liegt ausschließlich in `@orions-frontier/game-config` (`scanner_range`:
 Level 0 = 0, Level 1 = 1.000, je Level +500, Level 15 = 8.000, mal Sensor Arrays). API, Bots und
@@ -92,6 +97,15 @@ keine zweite Distanzformel in SQL, Bots oder Frontend.
   bestimmt SQL über die vier Nachbarn jedes Sektors (`NOT EXISTS`, nächste 32 Ziele). Drohne und
   Settler hängen nicht von der Objektsichtbarkeit ab.
 
+`getUserScannerCoverages` (`services/station/scanner-coverage.ts`) hält die Kreisliste jeder
+Allianz im Speicher des API-Prozesses. Jede Anfrage liest `alliances.coverage_version` per
+Primärschlüssel und lädt neu, wenn die Version nicht passt. Die Version kommt aus einer Sequenz und
+ändert sich in derselben Transaktion wie die Abdeckung: Station gegründet oder vernichtet, Scanner
+fertig, Sensor Arrays fertig, Mitglied beigetreten, ausgetreten oder entfernt
+(`touchAllianceCoverage`). Gemessen mit 20 Mitgliedern × 4 Stationen und 20.000 Asteroiden:
+`GET /world/chunks` 57 ms p95 für ein Mitglied, 87 ms ohne Allianz. Überlappende Chunkbereiche
+werden deshalb nicht zusammengelegt.
+
 Eine materialisierte aktuelle Reiseposition, eine `VALUES`-CTE für viele Stationen, GiST oder PostGIS
 kommen erst, wenn Messungen es verlangen: mehr als 10.000 aktive Reisen, `GET /world/trips` über
 100 ms p95 oder ein dominanter Reisescan in `EXPLAIN ANALYZE`.
@@ -99,6 +113,5 @@ kommen erst, wenn Messungen es verlangen: mehr als 10.000 aktive Reisen, `GET /w
 ## Bewusst vertagt
 
 - Tarnung, Sensorsignaturen und unterschiedliche Erkennungsqualität;
-- gemeinsame Radarfreigabe zwischen verbündeten Spielern;
 - historische Kontakte oder ein persistentes Radarlog;
 - Radarstörungen, Nebel und sektorabhängige Modifikatoren.

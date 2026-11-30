@@ -176,7 +176,7 @@ sichtbar; Mitglieder greifen einander nicht an.
 - Routen: `GET /alliances`, `POST /alliances`, `GET /alliances/:id` (öffentliches Profil mit
   Mitgliederliste und Rang), `PATCH /alliances/:id` (Tag, Name, Beschreibung),
   `DELETE /alliances/:id` (auflösen). Influence pro Mitglied kommt mit Scheibe 3: `ranking` liegt
-  in Schicht 4, `alliance` in Schicht 2.
+  in Schicht 5, `alliance` in Schicht 2.
 
 **1.2 Bewerbung und Einladung**
 
@@ -338,6 +338,14 @@ einer Stelle, keine zweite Regel.
   nächsten Anfrage sichtbar ist.
 - `known-limit:` Der Cache wächst mit der Zahl der Allianzen ohne Verdrängung. Eine Obergrenze mit
   LRU erst, wenn der Speicher es verlangt.
+
+**Umgesetzt:** `alliance` liegt jetzt eine Schicht unter `station` (Schicht 2 und 3), damit die
+Scanner-Abdeckung die Mitglieder lesen kann. Die Version kommt aus der Sequenz
+`alliance_coverage_version_seq`. Ein zurückgerollter Bump wird so nie wiederverwendet, und der
+Cache kann keine Liste unter einer gültigen Version halten. Messung (20 × 4 Stationen, 20.000
+Asteroiden): `GET /world/chunks` 57 ms p95, unter der Schwelle. Das Zusammenlegen der Chunkbereiche
+entfällt. Kein Miner-Test für die Zuweisung: Normale Asteroiden dürfen ohnehin blind abgebaut
+werden. Der Test prüft Trümmer über das Asteroiddetail.
 
 ## Entscheidungen
 

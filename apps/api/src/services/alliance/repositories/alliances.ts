@@ -24,6 +24,24 @@ export async function findAlliance(db: QueryDb, id: string) {
   return row;
 }
 
+/** The user's alliance and its coverage version, or undefined without an alliance. */
+export async function findCoverageVersion(db: QueryDb, userId: string) {
+  const [row] = await db
+    .select({ allianceId: alliances.id, version: alliances.coverageVersion })
+    .from(allianceMembers)
+    .innerJoin(alliances, eq(alliances.id, allianceMembers.allianceId))
+    .where(eq(allianceMembers.userId, userId))
+    .limit(1);
+  return row;
+}
+
+export async function bumpCoverageVersion(tx: Tx, allianceId: string) {
+  await tx
+    .update(alliances)
+    .set({ coverageVersion: sql`nextval('alliance_coverage_version_seq')` })
+    .where(eq(alliances.id, allianceId));
+}
+
 export async function findAllianceForUpdate(tx: Tx, id: string) {
   const [row] = await tx.select().from(alliances).where(eq(alliances.id, id)).for('update');
   return row;

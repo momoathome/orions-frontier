@@ -8,6 +8,7 @@ import {
   lockStationCreation,
   type StationRow,
 } from './repositories/stations.js';
+import { touchAllianceCoverage } from '../alliance/index.js';
 import { updateUser } from '../auth/index.js';
 import { seedStationResources } from './resources.js';
 import { seedStationBuildings } from './buildings.js';
@@ -90,6 +91,7 @@ export async function insertSeededStation(
   await seedStationResources(station.id, tx, resources);
   await seedStationBuildings(station.id, tx, context);
   await seedStationDefenseUpgrades(station.id, tx, context);
+  await touchAllianceCoverage(tx, values.userId);
   return station;
 }
 

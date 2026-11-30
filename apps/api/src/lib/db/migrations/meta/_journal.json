@@ -260,6 +260,13 @@
       "when": 1785693600000,
       "tag": "0036_alliance_relations",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1785780000000,
+      "tag": "0037_alliance_coverage_version",
+      "breakpoints": true
     }
   ]
 }

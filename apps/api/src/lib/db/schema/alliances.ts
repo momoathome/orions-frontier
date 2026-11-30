@@ -5,9 +5,11 @@ import type {
 } from '@orions-frontier/shared';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   index,
+  pgSequence,
   pgTable,
   timestamp,
   uniqueIndex,
@@ -15,6 +17,8 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
+
+export const allianceCoverageVersionSeq = pgSequence('alliance_coverage_version_seq');
 
 export const alliances = pgTable(
   'alliances',
@@ -25,6 +29,8 @@ export const alliances = pgTable(
     description: varchar('description', { length: 2000 }).notNull().default(''),
     createdAt: timestamp('created_at').notNull(),
     lastCircularAt: timestamp('last_circular_at'),
+    /** Changes whenever the members' shared scanner coverage changes; keys the radar cache. */
+    coverageVersion: bigint('coverage_version', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     uniqueIndex('alliances_tag_lower_unique').on(sql`lower(${table.tag})`),

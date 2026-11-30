@@ -10,6 +10,7 @@ export {
   disbandAlliance,
   endRelation,
   getAlliance,
+  getAllianceCoverageKey,
   getAllianceBoard,
   getAllianceMemberships,
   getAllianceTags,
@@ -22,5 +23,6 @@ export {
   proposeRelation,
   removeAllianceMember,
   setAllianceRole,
+  touchAllianceCoverage,
   updateAllianceProfile,
 } from './alliance.js';
