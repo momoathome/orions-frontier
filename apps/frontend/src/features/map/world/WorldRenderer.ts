@@ -13,6 +13,7 @@ import { StationLayer } from './StationLayer.js';
 import { SectorLayer } from './SectorLayer.js';
 import type {
   FrontierTarget,
+  ResourceSearchHit,
   SectorMapResponse,
   SectorSlot,
   StationVisualProfile,
@@ -139,6 +140,10 @@ export class WorldRenderer {
 
   private hoverRingG!: Graphics;
   private selectionRingG!: Graphics;
+  /** Resource search hits, ringed in the resource's color. */
+  private searchHitsG = new Graphics();
+  private _searchHits: { x: number; y: number; r: number }[] = [];
+  private _searchColor = 0xffffff;
   private _selectedAsteroidId: string | null = null;
   private _hoveredAsteroidId: string | null = null;
 
@@ -302,6 +307,7 @@ export class WorldRenderer {
     this.worldContainer.addChild(this.hoverRingG);
     this.selectionRingG = new Graphics();
     this.worldContainer.addChild(this.selectionRingG);
+    this.worldContainer.addChild(this.searchHitsG);
 
     this._bindInput(el);
 
@@ -346,6 +352,16 @@ export class WorldRenderer {
   /** Loaded asteroids nearest to a world point; the keyboard alternative to clicking. */
   nearestAsteroids(x: number, y: number, count: number): AsteroidHit[] {
     return this.asteroidLayer.nearest(x, y, count);
+  }
+
+  /** Rings the hits of a resource search; an empty list clears them. */
+  setSearchHits(hits: ResourceSearchHit[], color: number): void {
+    this._searchHits = hits.map((hit) => ({
+      x: hit.x,
+      y: hit.y,
+      r: asteroidRadius(hit.size, hit.kind, hit),
+    }));
+    this._searchColor = color;
   }
 
   /** Set the currently selected asteroid (redraws selection ring). Pass null to clear. */
@@ -496,6 +512,17 @@ export class WorldRenderer {
     }
   }
 
+  // Sized in screen pixels, so hits stay findable when zoomed out over a whole scan radius.
+  private _redrawSearchHits() {
+    const g = this.searchHitsG;
+    g.clear();
+    const zoom = this.camera.zoom;
+    for (const hit of this._searchHits) {
+      g.circle(hit.x, hit.y, Math.max(hit.r + 6, 9 / zoom));
+      g.stroke({ color: this._searchColor, alpha: 0.95, width: 2 / zoom });
+    }
+  }
+
   private _drawIncomingAttacks() {
     const g = this.attackG;
     g.clear();
@@ -518,14 +545,24 @@ export class WorldRenderer {
 
   private _drawStationRings() {
     const g = this.stationRingsG;
+    // The radar stands on its own: a player without stations still sees through the alliance.
+    this.alliedRadarG.visible = !this.scannerBypass;
+    if (this.stationRingsDirty) {
+      const radar = this.alliedRadarG.clear();
+      for (const { x, y, range } of this.alliedScanners) {
+        radar.circle(x, y, range).stroke({ color: ALLIED_RADAR_LINE, pixelLine: true });
+      }
+      // Discs drawn over all outlines cover every arc inside the union, leaving its contour.
+      for (const { x, y, range } of this.alliedScanners) {
+        radar.circle(x, y, range * 0.995).fill(ALLIED_RADAR_FILL);
+      }
+    }
     if (this.scannerBypass || !this.stationInfo || this.scannerStations.length === 0) {
       if (this.stationRingsDirty) g.clear();
       this.stationRingsDirty = false;
-      this.alliedRadarG.visible = false;
       this.stationRingLabel.visible = false;
       return;
     }
-    this.alliedRadarG.visible = true;
     if (this.stationRingsDirty) {
       g.clear();
       for (const station of this.scannerStations) {
@@ -537,14 +574,6 @@ export class WorldRenderer {
         }
         g.circle(station.x, station.y, station.scannerRange);
         g.stroke({ color: 0x35d8ff, alpha: active ? 0.16 : 0.08, width: 1 });
-      }
-      const radar = this.alliedRadarG.clear();
-      for (const { x, y, range } of this.alliedScanners) {
-        radar.circle(x, y, range).stroke({ color: ALLIED_RADAR_LINE, pixelLine: true });
-      }
-      // Discs drawn over all outlines cover every arc inside the union, leaving its contour.
-      for (const { x, y, range } of this.alliedScanners) {
-        radar.circle(x, y, range * 0.995).fill(ALLIED_RADAR_FILL);
       }
       this.stationRingsDirty = false;
     }
@@ -634,6 +663,7 @@ export class WorldRenderer {
 
     // Redraw assignment rings with pulse
     this._redrawAssignmentRings();
+    this._redrawSearchHits();
 
     // Draw station rings (world-space) + update label (screen-space)
     this._drawStationRings();

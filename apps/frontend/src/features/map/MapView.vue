@@ -22,7 +22,15 @@ import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import { CHUNK_SIZE } from './world/constants.js';
-import type { AdminWreck, ScannerCircle, WorldChunkResponse } from '@orions-frontier/shared';
+import {
+  resourceKeys,
+  type AdminWreck,
+  type ResourceKey,
+  type ResourceSearchResponse,
+  type ScannerCircle,
+  type WorldChunkResponse,
+} from '@orions-frontier/shared';
+import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
@@ -242,7 +250,7 @@ function openFromResearch(section: StationSection) {
 
 const NEAREST_ASTEROIDS = 10;
 const asteroidList = ref<AsteroidHit[] | null>(null);
-const distanceTo = (asteroid: AsteroidHit) =>
+const distanceTo = (asteroid: { x: number; y: number }) =>
   stationInfo.value
     ? Math.round(Math.hypot(asteroid.x - stationInfo.value.x, asteroid.y - stationInfo.value.y))
     : 0;
@@ -254,6 +262,44 @@ function toggleAsteroidList() {
     asteroidList.value || !renderer || !origin
       ? null
       : renderer.nearestAsteroids(origin.x, origin.y, NEAREST_ASTEROIDS);
+}
+
+// Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
+// known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
+const searchResource = ref<ResourceKey | ''>('');
+const searchResult = ref<ResourceSearchResponse | null>(null);
+const searchError = ref<string | null>(null);
+
+async function runResourceSearch() {
+  const resource = searchResource.value;
+  const origin = stationInfo.value;
+  searchError.value = null;
+  if (!resource || !origin) {
+    clearResourceSearch();
+    return;
+  }
+  asteroidList.value = null;
+  try {
+    const result = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
+      params: { resource, x: origin.x, y: origin.y },
+    });
+    if (searchResource.value !== resource) return;
+    searchResult.value = result;
+    renderer?.setSearchHits(result.hits, Number.parseInt(resourceColor(resource).slice(1), 16));
+  } catch (error) {
+    searchError.value = apiErrorMessage(error, 'Search failed');
+  }
+}
+
+function clearResourceSearch() {
+  searchResource.value = '';
+  searchResult.value = null;
+  renderer?.setSearchHits([], 0);
+}
+
+function openSearchHit(hit: { id: string; x: number; y: number }) {
+  focusMap(hit.x, hit.y);
+  selectAsteroid(hit.id);
 }
 
 function selectAsteroid(id: string) {
@@ -542,6 +588,18 @@ watch(canBypassScanner, (allowed) => {
             >
               Nearby asteroids
             </button>
+            <select
+              v-model="searchResource"
+              class="ui-input h-8 w-auto bg-ui-panel/80 text-xs"
+              aria-label="Find a resource in scanner range"
+              @click.stop
+              @change="runResourceSearch"
+            >
+              <option value="">Find resource…</option>
+              <option v-for="key in resourceKeys" :key="key" :value="key">
+                {{ resourceName(key) }}
+              </option>
+            </select>
             <AdminMenu
               v-if="canBypassScanner"
               :scanner-bypass="scannerBypass"
@@ -566,6 +624,43 @@ watch(canBypassScanner, (allowed) => {
               </button>
             </li>
           </ul>
+          <p v-if="searchError" class="ui-error text-xs" role="alert">{{ searchError }}</p>
+          <div
+            v-if="searchResult && searchResource"
+            class="flex max-h-80 w-64 cursor-default flex-col gap-1 rounded-md border border-ui-line bg-ui-panel/90 p-2 text-xs backdrop-blur-sm"
+          >
+            <div class="flex items-center justify-between gap-2 px-1">
+              <span class="text-ui-soft">
+                {{ resourceName(searchResource) }} · {{ searchResult.hits.length
+                }}{{ searchResult.truncated ? '+' : '' }} in scanner range
+              </span>
+              <button
+                type="button"
+                class="ui-btn h-6 px-2"
+                aria-label="Clear resource search"
+                @click.stop="clearResourceSearch"
+              >
+                ×
+              </button>
+            </div>
+            <p v-if="searchResult.hits.length === 0" class="px-1 text-ui-muted">
+              Nothing in scanner range.
+            </p>
+            <ul class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+              <li v-for="hit in searchResult.hits" :key="hit.id">
+                <button
+                  type="button"
+                  class="ui-btn h-7 w-full justify-between gap-2 px-2 text-left"
+                  @click.stop="openSearchHit(hit)"
+                >
+                  <span class="capitalize">{{ hit.kind }}</span>
+                  <span class="tabular-nums text-ui-muted"
+                    >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
+                  >
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
 
         <div
@@ -626,34 +721,20 @@ watch(canBypassScanner, (allowed) => {
     <UiModal
       v-if="accountModal === 'logbook' && stationId"
       title="Logbook"
-      eyebrow="Account"
       wide
       @close="accountModal = null"
     >
       <LogbookTab :station-id="stationId" />
     </UiModal>
-    <UiModal
-      v-if="accountModal === 'ranking'"
-      title="Ranking"
-      eyebrow="Server"
-      wide
-      @close="accountModal = null"
-    >
+    <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
       <RankingTab @focus="focusFromRanking" />
     </UiModal>
-    <UiModal
-      v-if="accountModal === 'alliance'"
-      title="Alliance"
-      eyebrow="Account"
-      wide
-      @close="accountModal = null"
-    >
-      <AllianceTab @support="supportFromAlliance" />
+    <UiModal v-if="accountModal === 'alliance'" title="Alliance" full @close="accountModal = null">
+      <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"
       title="Research"
-      eyebrow="Account"
       full
       @close="research.closeView()"
     >

@@ -71,6 +71,26 @@ export const VisibleAsteroidSchema = z
   .meta({ id: 'VisibleAsteroid' });
 export type VisibleAsteroid = z.infer<typeof VisibleAsteroidSchema>;
 
+export const ResourceSearchHitSchema = z
+  .object({
+    id: z.string(),
+    x: z.number(),
+    y: z.number(),
+    size: AsteroidSizeSchema,
+    kind: AsteroidKindSchema,
+    remainingAmount: z.number().describe('What is left of the searched resource.'),
+  })
+  .meta({ id: 'ResourceSearchHit' });
+export type ResourceSearchHit = z.infer<typeof ResourceSearchHitSchema>;
+
+export const ResourceSearchResponseSchema = z
+  .object({
+    hits: z.array(ResourceSearchHitSchema).describe('Nearest to the given point first.'),
+    truncated: z.boolean().describe('More hits exist than the list holds.'),
+  })
+  .meta({ id: 'ResourceSearchResponse' });
+export type ResourceSearchResponse = z.infer<typeof ResourceSearchResponseSchema>;
+
 export const AsteroidDetailAssignmentSchema = z
   .object({
     id: z.string(),

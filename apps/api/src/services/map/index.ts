@@ -34,6 +34,7 @@ export {
   listAsteroidAssignmentsWithOwner,
   listAsteroidPositionsInSector,
   listAsteroidSummariesInChunks,
+  listAsteroidsWithResourceInChunks,
   listAsteroidVeins,
   listAsteroidVeinsForUpdate,
   listAsteroidVeinsInChunks,

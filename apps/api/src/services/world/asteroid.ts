@@ -6,7 +6,9 @@ import {
   resourceKeys as allResourceKeys,
   type ResourceKey,
   type ResourceMap,
+  type ResourceSearchResponse,
 } from '@orions-frontier/shared';
+import { WORLD_CONFIG } from '../../lib/world-config.js';
 import type {
   AsteroidDetail,
   AsteroidDetailAssignment,
@@ -22,7 +24,10 @@ import {
   findVisibleAsteroid,
   listAsteroidAssignmentsWithOwner,
   listAsteroidSummariesInChunks,
+  listAsteroidsWithResourceInChunks,
   listAsteroidVeins,
+  isPointVisible,
+  scannerChunkBounds,
 } from '../map/index.js';
 import { getResearchModifiers } from '../research/index.js';
 import { getUserScannerCoverages } from '../station/index.js';
@@ -86,6 +91,41 @@ export const getVisibleChunkAsteroids = async (
           }
     );
 };
+
+const RESOURCE_SEARCH_LIMIT = 50;
+
+/**
+ * Asteroids, wrecks and debris inside the viewer's scanner coverage that hold `resource`, nearest
+ * to `origin` first. Same coverage and vein research rules as the map; nothing outside is listed.
+ */
+export async function searchVisibleResource(
+  userId: string,
+  resource: ResourceKey,
+  origin: { x: number; y: number }
+): Promise<ResourceSearchResponse> {
+  const db = getDb();
+  const [coverages, modifiers] = await Promise.all([
+    getUserScannerCoverages(userId, db),
+    getResearchModifiers(userId, db),
+  ]);
+  const bounds = scannerChunkBounds(coverages, WORLD_CONFIG.CHUNK_SIZE);
+  if (bounds.length === 0) return { hits: [], truncated: false };
+  const rows = await listAsteroidsWithResourceInChunks(
+    db,
+    bounds,
+    resource,
+    modifiers.visibleResources
+  );
+  const distance = (row: { x: number; y: number }) =>
+    Math.hypot(row.x - origin.x, row.y - origin.y);
+  const hits = rows
+    .filter((row) => isPointVisible(coverages, row))
+    .sort((a, b) => distance(a) - distance(b));
+  return {
+    hits: hits.slice(0, RESOURCE_SEARCH_LIMIT),
+    truncated: hits.length > RESOURCE_SEARCH_LIMIT,
+  };
+}
 
 export const getAsteroidById = async (
   id: string,
