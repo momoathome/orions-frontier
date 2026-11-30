@@ -493,13 +493,22 @@ export async function disbandAlliance(
   return getMyAlliance(actorId, now);
 }
 
+/** Alliance per allied user, one query for a whole list (ranking). */
+export async function getAllianceMemberships(
+  db: QueryDb,
+  userIds: string[]
+): Promise<Map<string, { allianceId: string; tag: string; name: string }>> {
+  const rows = await listTagsByUserIds(db, [...new Set(userIds)]);
+  return new Map(rows.map(({ userId, ...alliance }) => [userId, alliance]));
+}
+
 /** Tag per allied user, one query for a whole list (ranking, map, reports). */
 export async function getAllianceTags(
   db: QueryDb,
   userIds: string[]
 ): Promise<Map<string, string>> {
-  const rows = await listTagsByUserIds(db, [...new Set(userIds)]);
-  return new Map(rows.map((r) => [r.userId, r.tag]));
+  const memberships = await getAllianceMemberships(db, userIds);
+  return new Map([...memberships].map(([userId, m]) => [userId, m.tag]));
 }
 
 export async function areAllied(db: QueryDb, userA: string, userB: string): Promise<boolean> {

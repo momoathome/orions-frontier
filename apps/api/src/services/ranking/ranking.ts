@@ -3,7 +3,7 @@ import {
   isResearchKey,
   type InfluenceInput,
 } from '@orions-frontier/game-config';
-import type { Ranking, RankingEntry } from '@orions-frontier/shared';
+import type { AllianceRankingEntry, Ranking, RankingEntry } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import {
   listBuildingLevelsByStations,
@@ -11,7 +11,39 @@ import {
   listActiveStationOwners,
 } from '../station/index.js';
 import { listUserResearchByUsers } from '../research/index.js';
-import { getAllianceTags } from '../alliance/index.js';
+import { getAllianceMemberships } from '../alliance/index.js';
+
+/** Equal values share a rank (1, 2, 2, 4); `items` must be sorted by value, highest first. */
+function withRanks<T>(items: T[], value: (item: T) => number): (T & { rank: number })[] {
+  let rank = 0;
+  let previous = Number.NaN;
+  return items.map((item, index) => {
+    if (value(item) !== previous) rank = index + 1;
+    previous = value(item);
+    return { ...item, rank };
+  });
+}
+
+/** The player ranking's Influence summed per alliance; members without a station are not in it. */
+function rankAlliances(
+  players: { userId: string; influence: number }[],
+  memberships: Awaited<ReturnType<typeof getAllianceMemberships>>,
+  limit: number
+): AllianceRankingEntry[] {
+  const sums = new Map<string, Omit<AllianceRankingEntry, 'rank' | 'averageInfluence'>>();
+  for (const player of players) {
+    const membership = memberships.get(player.userId);
+    if (!membership) continue;
+    const sum = sums.get(membership.allianceId) ?? { ...membership, members: 0, influence: 0 };
+    sum.members += 1;
+    sum.influence += player.influence;
+    sums.set(membership.allianceId, sum);
+  }
+  const sorted = [...sums.values()]
+    .map((sum) => ({ ...sum, averageInfluence: Math.round(sum.influence / sum.members) }))
+    .sort((a, b) => b.influence - a.influence || a.tag.localeCompare(b.tag));
+  return withRanks(sorted, (a) => a.influence).slice(0, limit);
+}
 
 /** Server-wide ranking by the Influence of every station and ship a player owns. */
 export async function getRanking(userId: string, limit: number): Promise<Ranking> {
@@ -71,21 +103,25 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
       ),
     }))
     .sort((a, b) => b.influence.total - a.influence.total || a.username.localeCompare(b.username));
-  // Equal Influence shares a rank (1, 2, 2, 4).
-  let rank = 0;
-  let previousTotal = Number.NaN;
-  const ranked = sorted.map(({ influence, ...entry }, index) => {
-    if (influence.total !== previousTotal) rank = index + 1;
-    previousTotal = influence.total;
-    return { rank, ...entry, influence: influence.total, breakdown: influence };
-  });
-  const tags = await getAllianceTags(db, userIds);
-  const tagged = ranked.map((entry) => ({ ...entry, allianceTag: tags.get(entry.userId) ?? null }));
+  const ranked = withRanks(
+    sorted.map(({ influence, ...entry }) => ({
+      ...entry,
+      influence: influence.total,
+      breakdown: influence,
+    })),
+    (entry) => entry.influence
+  );
+  const memberships = await getAllianceMemberships(db, userIds);
+  const tagged = ranked.map((entry) => ({
+    ...entry,
+    allianceTag: memberships.get(entry.userId)?.tag ?? null,
+  }));
   const own = tagged.find((entry) => entry.userId === userId);
 
   return {
     // Other players see only the total, never how it splits into buildings, defense and fleet.
     top: tagged.slice(0, limit).map(({ breakdown: _, ...entry }): RankingEntry => entry),
+    alliances: rankAlliances(tagged, memberships, limit),
     me: own ?? null,
     totalPlayers: tagged.length,
   };

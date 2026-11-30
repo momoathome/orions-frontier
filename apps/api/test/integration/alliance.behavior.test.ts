@@ -28,6 +28,7 @@ import {
   startAttack,
 } from '../../src/services/combat/combat.js';
 import { recordLogbookEvents } from '../../src/services/logbook/index.js';
+import { getRanking } from '../../src/services/ranking/index.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import {
   createTestSector,
@@ -296,4 +297,22 @@ test('the alliance shares incoming attacks, reports and board only during member
   await rejects(getUserCombatReport(member.id, attack.id), /not found/);
   assert.ok(!(await getUserCombatReports(member.id)).some((r) => r.id === attack.id));
   await rejects(getAllianceBoard(member.id, alliance.id), /not found/);
+});
+
+test("the alliance ranking sums the members' Influence and ranks by the sum", async () => {
+  const [a, b] = [await player(), await player()];
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  await createTestStation({ userId: a.id, sectorId: sector.id, name: 'A' });
+  await createTestStation({ userId: b.id, sectorId: sector.id, name: 'B', x: 1 });
+  const alliance = await allianceOf(a.id);
+  await join(alliance.id, b.id, a.id);
+
+  const ranking = await getRanking(a.id, 100);
+  const row = ranking.alliances.find((entry) => entry.allianceId === alliance.id);
+  const influence = (ranking.me?.influence ?? 0) + ((await getRanking(b.id, 1)).me?.influence ?? 0);
+  assert.equal(row?.members, 2);
+  assert.equal(row.influence, influence);
+  assert.equal(row.averageInfluence, Math.round(influence / 2));
+  assert.equal(row.tag, alliance.tag);
 });

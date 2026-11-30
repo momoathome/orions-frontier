@@ -84,9 +84,25 @@ export const RankingEntrySchema = z
   });
 export type RankingEntry = z.infer<typeof RankingEntrySchema>;
 
+export const AllianceRankingEntrySchema = z
+  .object({
+    rank: z.number(),
+    allianceId: z.string(),
+    tag: z.string(),
+    name: z.string(),
+    members: z.number().describe('Members with at least one station.'),
+    influence: z.number().describe("Sum of the members' Influence; the ranking sorts by it."),
+    averageInfluence: z.number(),
+  })
+  .meta({ id: 'AllianceRankingEntry', description: 'One alliance in the alliance ranking.' });
+export type AllianceRankingEntry = z.infer<typeof AllianceRankingEntrySchema>;
+
 export const RankingSchema = z
   .object({
     top: z.array(RankingEntrySchema),
+    alliances: z
+      .array(AllianceRankingEntrySchema)
+      .describe('Top alliances by the same Influence, summed per alliance.'),
     me: RankingEntrySchema.extend({ breakdown: InfluenceBreakdownSchema })
       .nullable()
       .describe(

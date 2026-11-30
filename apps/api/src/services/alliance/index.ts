@@ -9,6 +9,7 @@ export {
   disbandAlliance,
   getAlliance,
   getAllianceBoard,
+  getAllianceMemberships,
   getAllianceTags,
   getMyAlliance,
   getSharingScope,

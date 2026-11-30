@@ -131,7 +131,12 @@ export async function deleteMember(tx: Tx, userId: string) {
 export function listTagsByUserIds(db: QueryDb, userIds: string[]) {
   if (userIds.length === 0) return Promise.resolve([]);
   return db
-    .select({ userId: allianceMembers.userId, tag: alliances.tag })
+    .select({
+      userId: allianceMembers.userId,
+      allianceId: alliances.id,
+      tag: alliances.tag,
+      name: alliances.name,
+    })
     .from(allianceMembers)
     .innerJoin(alliances, eq(alliances.id, allianceMembers.allianceId))
     .where(inArray(allianceMembers.userId, userIds));

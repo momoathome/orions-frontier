@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { InfluenceBreakdown } from '@orions-frontier/shared';
 import { useRankingStore } from './store.js';
 
@@ -8,6 +8,7 @@ defineEmits<{ focus: [position: { x: number; y: number }] }>();
 const rankingStore = useRankingStore();
 void rankingStore.refreshRanking(true);
 const ranking = computed(() => rankingStore.state.ranking);
+const view = ref<'players' | 'alliances'>('players');
 
 // The own row is pinned below the list when the player is outside the top entries.
 const meOutsideTop = computed(() => {
@@ -27,7 +28,50 @@ const breakdownRows = (influence: InfluenceBreakdown) => [
 
 <template>
   <div class="flex flex-col text-sm">
-    <template v-if="ranking">
+    <div v-if="ranking" class="mb-3 flex gap-1.5" role="tablist" aria-label="Ranking">
+      <button
+        v-for="option in ['players', 'alliances'] as const"
+        :key="option"
+        type="button"
+        role="tab"
+        class="ui-btn h-7 px-3 text-xs capitalize"
+        :class="view === option ? 'ui-btn-primary' : ''"
+        :aria-selected="view === option"
+        @click="view = option"
+      >
+        {{ option }}
+      </button>
+    </div>
+    <template v-if="ranking && view === 'alliances'">
+      <p v-if="ranking.alliances.length === 0" class="text-ui-muted">No alliance ranked yet.</p>
+      <table v-else class="w-full border-collapse text-left">
+        <thead class="text-left text-xs uppercase tracking-[0.08em] text-ui-dim">
+          <tr>
+            <th class="w-12 pb-1 pl-3 font-normal">#</th>
+            <th class="pb-1 font-normal">Alliance</th>
+            <th class="w-20 pb-1 text-right font-normal">Members</th>
+            <th class="w-24 pb-1 text-right font-normal">Average</th>
+            <th class="w-24 pb-1 pr-3 text-right font-normal">Influence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="entry in ranking.alliances"
+            :key="entry.allianceId"
+            class="border-t border-ui-line text-ui-text"
+          >
+            <td class="py-2 pl-3 tabular-nums text-ui-muted">{{ entry.rank }}</td>
+            <td class="py-2">
+              <span class="text-violet-300">[{{ entry.tag }}]</span> {{ entry.name }}
+            </td>
+            <td class="py-2 text-right tabular-nums">{{ entry.members }}</td>
+            <td class="py-2 text-right tabular-nums">{{ entry.averageInfluence }}</td>
+            <td class="py-2 pr-3 text-right tabular-nums">{{ entry.influence }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
+    <template v-else-if="ranking">
       <div class="mb-3 flex items-baseline justify-between text-ui-muted">
         <span class="text-xs uppercase tracking-[0.08em]">Server ranking by influence</span>
         <span v-if="ranking.me" class="tabular-nums">

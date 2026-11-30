@@ -11,7 +11,8 @@ export default defineRoute(async (app) => {
       onRequest: [authenticate],
       schema: {
         summary: 'Get the ranking',
-        description: 'Server-wide ranking by Influence, plus the own rank.',
+        description:
+          'Server-wide ranking by Influence, plus the own rank and the alliances by summed Influence.',
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }),
         response: { 200: RankingSchema, ...errorResponses },
       },
