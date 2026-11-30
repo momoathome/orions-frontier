@@ -119,12 +119,7 @@ async function send() {
 </script>
 
 <template>
-  <PanelShell
-    label="Target station"
-    :eyebrow="`Target station (${station.ownerType})`"
-    :title="station.name"
-    @close="emit('close')"
-  >
+  <PanelShell label="Target station" :title="station.name" @close="emit('close')">
     <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
       <dl class="grid grid-cols-3 gap-2 text-xs text-ui-muted">
         <div class="flex flex-col gap-0.5">

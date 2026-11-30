@@ -84,7 +84,6 @@ async function send() {
 <template>
   <UiModal
     :title="launch.kind === 'drone' ? 'Launch voyager drone' : 'Found a colony'"
-    eyebrow="Frontier"
     @close="emit('close')"
   >
     <div class="space-y-4">

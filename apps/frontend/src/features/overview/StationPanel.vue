@@ -38,7 +38,6 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
 <template>
   <PanelShell
     label="Station details"
-    eyebrow="Station"
     :title="stationStore.stationName(stationId)"
     wide
     @close="emit('close')"

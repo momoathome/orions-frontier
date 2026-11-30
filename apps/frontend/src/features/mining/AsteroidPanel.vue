@@ -265,13 +265,6 @@ const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(k
   ', '
 );
 
-const SIZE_LABELS: Record<string, string> = {
-  small: 'Small',
-  medium: 'Medium',
-  large: 'Large',
-  massive: 'Massive',
-};
-
 const VEIN_TYPE_LABELS: Record<string, string> = {
   primary: 'Primary',
   secondary: 'Secondary',
@@ -308,10 +301,6 @@ const PHASES = [
 
 <template>
   <PanelShell label="Asteroid details" @close="emit('close')">
-    <template #eyebrow>
-      {{ kindLabel
-      }}<template v-if="asteroid"> ({{ SIZE_LABELS[asteroid.size] ?? asteroid.size }}) </template>
-    </template>
     <template #title>
       <span
         class="mr-2 inline-block h-3 w-3 rounded-full align-middle"
@@ -559,7 +548,6 @@ const PHASES = [
     <UiModal
       v-if="action === 'assign' && stationId"
       :title="`Assign ${crew} to ${headerTitle}`"
-      eyebrow="Mining"
       @close="action = null"
     >
       <AssignMinersForm
@@ -574,7 +562,6 @@ const PHASES = [
     <UiModal
       v-if="action === 'recall'"
       :title="`Recall ${crew} from ${headerTitle}`"
-      eyebrow="Mining"
       @close="action = null"
     >
       <RecallMinersForm
