@@ -19,9 +19,9 @@ import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
-import AdminMenu, { type AdminWreck } from './AdminMenu.vue';
+import AdminMenu from './AdminMenu.vue';
 import { CHUNK_SIZE } from './world/constants.js';
-import type { WorldChunk } from './world/ChunkStreamer.js';
+import type { AdminWreck, WorldChunkResponse } from '@orions-frontier/shared';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
@@ -445,7 +445,7 @@ async function goToWreck(wreck: AdminWreck) {
     // The id is random per world; look the wreck up by its position in its chunk.
     const chunkX = Math.floor(wreck.x / CHUNK_SIZE);
     const chunkY = Math.floor(wreck.y / CHUNK_SIZE);
-    const chunk = await apiClient.get<WorldChunk>('/world/chunks', {
+    const chunk = await apiClient.get<WorldChunkResponse>('/world/chunks', {
       params: {
         minChunkX: chunkX,
         maxChunkX: chunkX,

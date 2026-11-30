@@ -620,3 +620,58 @@ test('world visibility tables expose the required candidate indexes', async () =
     'stations_chunk_idx',
   ]);
 });
+
+test('over HTTP a contact outside coverage carries only its radar fields', async () => {
+  const blipId = randomUUID();
+  const realNow = Date.now();
+  await getDb()
+    .insert(spacecraftTrips)
+    .values({
+      id: blipId,
+      stationSpacecraftId: targetFleetId,
+      groupSize: 1,
+      fromType: 'station',
+      fromId: visibleTargetStationId,
+      fromX: 2_500,
+      fromY: 0,
+      toType: 'station',
+      toId: hiddenTargetStationId,
+      toX: -2_500,
+      toY: 0,
+      departedAt: new Date(realNow - 5_000),
+      arrivesAt: new Date(realNow + 3_600_000),
+      purpose: 'mining_return',
+      cargoManifest: { carbon: 10 },
+    });
+  const app = await buildTestApp();
+  try {
+    const query = 'minChunkX=-2&maxChunkX=14&minChunkY=-2&maxChunkY=2';
+    const headers = {
+      authorization: `Bearer ${app.jwt.sign({ userId: viewerId, role: 'player' })}`,
+    };
+    const trips = await app.inject({ url: `/api/world/trips?${query}`, headers });
+    assert.equal(trips.statusCode, 200);
+    const blip = trips.json<{ id: string }[]>().find(({ id }) => id === blipId);
+    assert.deepEqual(Object.keys(blip ?? {}).sort(), [
+      'id',
+      'kind',
+      'observedAt',
+      'signature',
+      'velocityX',
+      'velocityY',
+      'x',
+      'y',
+    ]);
+
+    const chunks = await app.inject({ url: `/api/world/chunks?${query}`, headers });
+    assert.equal(chunks.statusCode, 200);
+    const hidden = chunks
+      .json<{ stations: { id: string; scanned: boolean; integrity: number | null }[] }>()
+      .stations.find(({ id }) => id === hiddenTargetStationId);
+    assert.equal(hidden?.scanned, false);
+    assert.equal(hidden.integrity, null);
+  } finally {
+    await app.close();
+    await getDb().delete(spacecraftTrips).where(eq(spacecraftTrips.id, blipId));
+  }
+});

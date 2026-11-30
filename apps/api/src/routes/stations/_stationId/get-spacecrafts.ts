@@ -1,3 +1,4 @@
+import { StationSpacecraftsResponseSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../../middleware/auth.js';
 import {
   getStationHangar,
@@ -5,17 +6,20 @@ import {
   getStationSpacecrafts,
   ownStation,
 } from '../../../services/station/index.js';
-import { defineRoute, stationParams } from '../../../lib/route.js';
+import { defineRoute, stationParams, errorResponses } from '../../../lib/route.js';
 
-/**
- * GET /api/stations/:stationId/spacecrafts
- * Returns the fleet of a station owned by the authenticated user,
- * including definition data and resource costs.
- */
 export default defineRoute(async (app) => {
   app.get(
     '/spacecrafts',
-    { onRequest: [authenticate], schema: { params: stationParams } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'List station spacecraft',
+        description: 'Fleet, build orders and the definitions with costs.',
+        params: stationParams,
+        response: { 200: StationSpacecraftsResponseSchema, ...errorResponses },
+      },
+    },
     async (request) => {
       const { stationId } = request.params;
       const ownedStationId = await ownStation(request.user.userId, stationId);

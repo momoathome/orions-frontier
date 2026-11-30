@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { ErrorResponseSchema } from '@orions-frontier/shared';
 
 const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`;
 
@@ -20,19 +20,14 @@ export const expireSession = () => {
   sessionExpired();
 };
 
-const errorBodySchema = z.object({
-  error: z.object({ message: z.string().optional() }).optional(),
-  message: z.string().optional(),
-});
-
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly data: unknown,
     statusText: string
   ) {
-    const body = errorBodySchema.safeParse(data);
-    super((body.success && (body.data.error?.message ?? body.data.message)) || statusText);
+    const body = ErrorResponseSchema.safeParse(data);
+    super((body.success && body.data.error.message) || statusText);
     this.name = 'ApiError';
   }
 }
@@ -63,7 +58,7 @@ async function request<T>(method: string, path: string, body?: object, params?: 
     throw new ApiError(response.status, data, response.statusText);
   }
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Antwort folgt dem API-Vertrag; die Route prüft ihr Schema serverseitig.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- T ist der shared-Typ aus dem Antwort-Schema der Route; der Server kodiert jede Antwort damit.
   return data as T;
 }
 

@@ -1,8 +1,19 @@
+import { SlotMapResponseSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../../middleware/auth.js';
 import { getSlotMap } from '../../../services/map/index.js';
-import { defineRoute } from '../../../lib/route.js';
+import { defineRoute, errorResponses } from '../../../lib/route.js';
 
-/** GET /api/world/spawn-slots: sectors and slots for the start choice and the map. */
 export default defineRoute(async (app) => {
-  app.get('/', { onRequest: [authenticate] }, async () => getSlotMap());
+  app.get(
+    '/',
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'List spawn slots',
+        description: 'Sectors and slots for the start choice and the map.',
+        response: { 200: SlotMapResponseSchema, ...errorResponses },
+      },
+    },
+    async () => getSlotMap()
+  );
 });

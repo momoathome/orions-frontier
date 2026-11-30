@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const logbookEntryTypes = [
   'building_completed',
   'defense_completed',
@@ -11,15 +13,20 @@ export const logbookEntryTypes = [
   'combat_defended',
   'loot_delivered',
 ] as const;
-export type LogbookEntryType = (typeof logbookEntryTypes)[number];
+export const LogbookEntryTypeSchema = z.enum(logbookEntryTypes);
+export type LogbookEntryType = z.infer<typeof LogbookEntryTypeSchema>;
 
-/** One persisted, player-facing game event (GET /api/me/logbook), newest first. */
-export interface LogbookEntry {
-  id: string;
-  type: LogbookEntryType;
-  stationId: string | null;
-  summary: string;
-  occurredAt: string;
-  /** The combat report behind a combat or loot entry. */
-  combatId: string | null;
-}
+export const LogbookEntrySchema = z
+  .object({
+    id: z.string(),
+    type: LogbookEntryTypeSchema,
+    stationId: z.string().nullable(),
+    summary: z.string(),
+    occurredAt: z.iso.datetime(),
+    combatId: z.string().nullable().describe('The combat report behind a combat or loot entry.'),
+  })
+  .meta({
+    id: 'LogbookEntry',
+    description: 'One persisted, player-facing game event, newest first.',
+  });
+export type LogbookEntry = z.infer<typeof LogbookEntrySchema>;

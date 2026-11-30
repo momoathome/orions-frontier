@@ -2,9 +2,7 @@ import { z } from 'zod';
 import { authenticate } from '../../../../middleware/auth.js';
 import { createAsteroidAssignment } from '../../../../services/mining/index.js';
 import { publishUserEvent } from '../../../../lib/realtime.js';
-import { defineRoute, idParams, shipAmount } from '../../../../lib/route.js';
-
-// POST /api/asteroids/:id/assignments
+import { defineRoute, idParams, shipAmount, errorResponses } from '../../../../lib/route.js';
 
 export default defineRoute(async (app) => {
   app.post(
@@ -12,12 +10,14 @@ export default defineRoute(async (app) => {
     {
       onRequest: [authenticate],
       schema: {
+        summary: 'Assign miners to an asteroid',
         params: idParams,
         body: z.object({
           stationId: z.uuid(),
           spacecraftKey: z.string().min(1),
           assignedAmount: shipAmount.default(1),
         }),
+        response: { 201: z.object({ assignmentId: z.string() }), ...errorResponses },
       },
     },
     async (request, reply) => {

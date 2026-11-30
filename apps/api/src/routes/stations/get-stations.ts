@@ -1,13 +1,21 @@
+import { z } from 'zod';
+import { StationSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../middleware/auth.js';
 import { getUserStations } from '../../services/station/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
-/**
- * GET /stations
- * Returns all stations belonging to the authenticated user.
- */
 export default defineRoute(async (app) => {
-  app.get('/', { onRequest: [authenticate] }, async (request) => {
-    return getUserStations(request.user.userId);
-  });
+  app.get(
+    '/',
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'List own stations',
+        response: { 200: z.array(StationSchema), ...errorResponses },
+      },
+    },
+    async (request) => {
+      return getUserStations(request.user.userId);
+    }
+  );
 });

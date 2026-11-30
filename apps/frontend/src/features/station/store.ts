@@ -10,6 +10,9 @@ import {
   type Station,
   type StationIncome,
   type StationBuildingWithDefinition,
+  type StationBuildingsResponse,
+  type StationMiningAssignment,
+  type StationMiningAssignmentsResponse,
   type StationSpacecraftsResponse,
   type UserResourceSummary,
 } from '@orions-frontier/shared';
@@ -18,21 +21,13 @@ import { wsClient } from '../../shared/api/ws-client.js';
 import { guarded, live } from '../../shared/lib/live.js';
 import { useResearchStore } from '../research/index.js';
 
-/** Row of GET /stations/:id/mining-assignments. */
-export interface MiningAssignment {
-  asteroidId: string;
-  asteroidX: number;
-  asteroidY: number;
-  asteroidSize: string;
-}
-
 export interface StationDetail {
   resources: UserResourceSummary | null;
   buildings: StationBuildingWithDefinition[];
   buildSlots: BuildSlots | null;
   fleet: StationSpacecraftsResponse | null;
   income: StationIncome | null;
-  assignments: MiningAssignment[];
+  assignments: StationMiningAssignment[];
 }
 
 export const stationSections = ['buildings', 'fleet', 'logistics', 'frontier', 'defense'] as const;
@@ -52,8 +47,8 @@ const stationName = (id: string) => state.stations.find((s) => s.id === id)?.nam
 // regularly mine more than a handful of asteroids.
 async function loadStationIncome(
   id: string
-): Promise<{ income: StationIncome; assignments: MiningAssignment[] }> {
-  const { assignments } = await apiClient.get<{ assignments: MiningAssignment[] }>(
+): Promise<{ income: StationIncome; assignments: StationMiningAssignment[] }> {
+  const { assignments } = await apiClient.get<StationMiningAssignmentsResponse>(
     `/stations/${id}/mining-assignments`
   );
   const asteroidIds = [...new Set(assignments.map((assignment) => assignment.asteroidId))];
@@ -79,9 +74,7 @@ async function loadStationDetail(id: string): Promise<void> {
   const request = (stationRequests[id] = (stationRequests[id] ?? 0) + 1);
   const [resources, buildings, fleet, mining] = await Promise.all([
     apiClient.get<UserResourceSummary>('/me/resources', { params: { stationId: id } }),
-    apiClient.get<{ buildings: StationBuildingWithDefinition[]; buildSlots: BuildSlots }>(
-      `/stations/${id}/buildings`
-    ),
+    apiClient.get<StationBuildingsResponse>(`/stations/${id}/buildings`),
     apiClient.get<StationSpacecraftsResponse>(`/stations/${id}/spacecrafts`),
     loadStationIncome(id),
   ]);

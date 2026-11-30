@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { getSpacecraft } from '@orions-frontier/game-config';
-import type { CombatReport, StationDefenseUpgradeWithDefinition } from '@orions-frontier/shared';
+import type {
+  CombatReport,
+  StationDefenseResponse,
+  StationDefenseUpgradeWithDefinition,
+} from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { formatCountdown } from '../../shared/lib/format';
@@ -54,9 +58,7 @@ const defenseScore = computed(() =>
 
 async function load(): Promise<void> {
   try {
-    const response = await apiClient.get<{ upgrades: StationDefenseUpgradeWithDefinition[] }>(
-      `/stations/${stationId}/defense`
-    );
+    const response = await apiClient.get<StationDefenseResponse>(`/stations/${stationId}/defense`);
     upgrades.value = response.upgrades;
     error.value = null;
   } catch (cause) {

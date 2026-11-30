@@ -21,8 +21,8 @@ export const toAuthenticatedUser = (user: UserRow): AuthenticatedUser => ({
   email: user.email,
   role: user.role,
   status: user.status,
-  createdAt: user.createdAt,
-  updatedAt: user.updatedAt,
+  createdAt: user.createdAt.toISOString(),
+  updatedAt: user.updatedAt.toISOString(),
 });
 
 export const findUserById = async (id: string) => {

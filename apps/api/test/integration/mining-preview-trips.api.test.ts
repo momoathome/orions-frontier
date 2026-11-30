@@ -108,15 +108,22 @@ test('mining preview shows the reserve only for scanned asteroids', async () => 
 test('mining preview rejects foreign stations, unknown ships and too many miners', async () => {
   const foreign = await preview(nearAsteroidId, 'spacecraftKey=mole', otherUserId);
   assert.equal(foreign.statusCode, 404);
-  assert.deepEqual(foreign.json(), { message: 'Station, miner or asteroid not found' });
+  assert.deepEqual(foreign.json(), {
+    error: { code: 'NOT_FOUND', message: 'Station, miner or asteroid not found' },
+  });
 
   const unknown = await preview(nearAsteroidId, 'spacecraftKey=nope');
   assert.equal(unknown.statusCode, 404);
-  assert.deepEqual(unknown.json(), { message: 'Spacecraft not found' });
+  assert.deepEqual(unknown.json(), {
+    error: { code: 'NOT_FOUND', message: 'Spacecraft not found' },
+  });
 
   const tooMany = await preview(nearAsteroidId, 'spacecraftKey=mole&minerCount=99');
   assert.equal(tooMany.statusCode, 400);
-  assert.match(tooMany.json<{ message: string }>().message, /^Only \d+ miners available$/);
+  assert.match(
+    tooMany.json<{ error: { message: string } }>().error.message,
+    /^Only \d+ miners available$/
+  );
 });
 
 test('preview of an asteroid with only hidden ore left is 404', async () => {

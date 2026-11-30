@@ -1,4 +1,5 @@
 import { getSpacecraft } from '@orions-frontier/game-config';
+import { AppError, ErrorCode, type MiningPreview } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { findMiningRoute, getUserScannerCoverages } from '../station/index.js';
 import { calculateMiningCycle } from '../../lib/mining-cycle.js';
@@ -27,10 +28,10 @@ export async function getMiningPreview({
   stationId,
   spacecraftKey,
   minerCount,
-}: MiningPreviewInput) {
+}: MiningPreviewInput): Promise<MiningPreview> {
   const db = getDb();
   const spacecraft = getSpacecraft(spacecraftKey);
-  if (!spacecraft) return { ok: false, status: 404, message: 'Spacecraft not found' } as const;
+  if (!spacecraft) throw new AppError(ErrorCode.NOT_FOUND, 'Spacecraft not found');
   const modifiers = await getStationResearchModifiers(db, stationId);
   const [row, visibleAsteroid, coverages, revealedIds] = await Promise.all([
     findMiningRoute(db, { stationId, userId, spacecraftKey, asteroidId }),
@@ -42,17 +43,13 @@ export async function getMiningPreview({
 
   const scanned = !!visibleAsteroid && isAsteroidScanned(coverages, revealedIds, visibleAsteroid);
   if (!row || !visibleAsteroid || !isAsteroidKnown(visibleAsteroid.kind, scanned)) {
-    return { ok: false, status: 404, message: 'Station, miner or asteroid not found' } as const;
+    throw new AppError(ErrorCode.NOT_FOUND, 'Station, miner or asteroid not found');
   }
   if (spacecraft.speed <= 0 || spacecraft.miningRate <= 0 || spacecraft.cargo <= 0) {
-    return {
-      ok: false,
-      status: 400,
-      message: 'Selected spacecraft cannot perform mining trips',
-    } as const;
+    throw new AppError(ErrorCode.INVALID_INPUT, 'Selected spacecraft cannot perform mining trips');
   }
   if (minerCount > row.available) {
-    return { ok: false, status: 400, message: `Only ${row.available} miners available` } as const;
+    throw new AppError(ErrorCode.INVALID_INPUT, `Only ${row.available} miners available`);
   }
 
   const remainingAmount = await sumAsteroidRemainingAmount(
@@ -103,5 +100,5 @@ export async function getMiningPreview({
         estimatedDepletionHours: null,
         finalBatchAmount: null,
       };
-  return { ok: true, preview } as const;
+  return preview;
 }

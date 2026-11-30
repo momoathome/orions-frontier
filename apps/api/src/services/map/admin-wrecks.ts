@@ -1,19 +1,9 @@
-import { AppError, ErrorCode, type AsteroidKind } from '@orions-frontier/shared';
+import { AppError, ErrorCode, type AdminWreck } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { worldSeed } from '../../lib/world-config.js';
 import { generateSector } from '../../lib/world-gen/sector-gen.js';
 import { listSectorCoordinates } from './repositories/sectors.js';
 import { ensureSector } from './sector.js';
-
-export interface AdminWreck {
-  kind: Exclude<AsteroidKind, 'asteroid' | 'debris'>;
-  x: number;
-  y: number;
-  sectorX: number;
-  sectorY: number;
-  ring: number;
-  discovered: boolean;
-}
 
 /**
  * Every wreck the world seed places within `radius` rings, discovered or not. Generation is

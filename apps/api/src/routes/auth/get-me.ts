@@ -1,14 +1,14 @@
 import { authenticate } from '../../middleware/auth.js';
-import { AppError, ErrorCode } from '@orions-frontier/shared';
+import { AppError, AuthenticatedUserSchema, ErrorCode } from '@orions-frontier/shared';
 import { findUserById, toAuthenticatedUser } from '../../services/auth/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
-/**
- * GET /api/auth/me
- * Returns the currently authenticated user.
- */
 export default defineRoute(async (app) => {
-  app.get('/me', { onRequest: [authenticate] }, async (request) => {
+  const schema = {
+    summary: 'Get the current user',
+    response: { 200: AuthenticatedUserSchema, ...errorResponses },
+  };
+  app.get('/me', { onRequest: [authenticate], schema }, async (request) => {
     const user = await findUserById(request.user.userId);
 
     if (!user) {

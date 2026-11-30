@@ -169,8 +169,8 @@ hier.
 1. **Admin-Panel:** zuerst die Bots (wo sie stehen, was sie verfolgen, was sie geschafft haben),
    danach Spieler, Welt und Events wie Meteoritenschauer.
 2. **Erster Deploy** nach `deploy/README.md`.
-3. **API mit OpenAPI-Doku** für den Bewerbungsprozess: Routen als OpenAPI-Spec beschreiben und
-   lesbar ausliefern.
+3. **API-Vertrag mit OpenAPI-Doku** nach dem [Umsetzungsplan](./api-contract-plan.md):
+   Antwort-Schemas für alle Routen als eine Quelle für Server, Frontend und lesbare Doku.
 4. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
    [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
    (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und

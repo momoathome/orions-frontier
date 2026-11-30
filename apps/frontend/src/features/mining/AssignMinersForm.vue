@@ -7,7 +7,7 @@ import {
   MASSIVE_ASTEROID_MINERS,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
-import type { AsteroidKind, AsteroidSize, MiningCycleEstimate } from '@orions-frontier/shared';
+import type { AsteroidKind, AsteroidSize, MiningPreview } from '@orions-frontier/shared';
 import { useStationStore } from '../station/index.js';
 
 const { asteroidId, asteroidSize, asteroidKind, stationId } = defineProps<{
@@ -51,13 +51,6 @@ const assigning = ref(false);
 const previewLoading = ref(false);
 const previewError = ref<string | null>(null);
 
-/** Reserve fields are null for unscanned asteroids (blind mining). */
-type MiningPreview = Omit<MiningCycleEstimate, 'estimatedDepletionHours' | 'finalBatchAmount'> & {
-  distance: number;
-  remainingAmount: number | null;
-  estimatedDepletionHours: number | null;
-  finalBatchAmount: number | null;
-};
 const preview = ref<MiningPreview | null>(null);
 
 // Fresh idle counts for the form; keep a valid selection when they change.

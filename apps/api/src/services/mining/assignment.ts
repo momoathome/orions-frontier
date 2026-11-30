@@ -16,7 +16,7 @@ import {
   findOwnedStationForUpdate,
   getUserScannerCoverages,
 } from '../station/index.js';
-import { AppError, ErrorCode, type AsteroidSize } from '@orions-frontier/shared';
+import { AppError, ErrorCode, type StationMiningAssignment } from '@orions-frontier/shared';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { canMineAsteroid, getSpacecraft, requireSpacecraft } from '@orions-frontier/game-config';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
@@ -193,25 +193,6 @@ export const requestAsteroidAssignmentRecall = async (
     requestedAt: context.now,
   });
 };
-
-export interface StationMiningAssignment {
-  id: string;
-  asteroidId: string;
-  asteroidX: number;
-  asteroidY: number;
-  /** Size, resource and reserve stay null unless the asteroid is scanned; blind mining is allowed. */
-  asteroidSize: AsteroidSize;
-  asteroidPrimaryResourceKey: string | null;
-  asteroidRemainingAmount: number | null;
-  spacecraftKey: string;
-  spacecraftName: string;
-  spacecraftMiningRate: number;
-  assignedAmount: number;
-  assignedAt: string;
-  status: 'traveling_to_asteroid' | 'traveling_to_station';
-  recallRequestedAt: string | null;
-  recallRequestedAmount: number;
-}
 
 export const getStationMiningAssignments = async (
   stationId: string,

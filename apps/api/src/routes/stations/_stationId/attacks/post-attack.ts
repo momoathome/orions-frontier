@@ -1,7 +1,8 @@
+import { CombatReportSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../../../middleware/auth.js';
 import { startAttack } from '../../../../services/combat/index.js';
-import { defineRoute, shipAmount, stationParams } from '../../../../lib/route.js';
+import { defineRoute, shipAmount, stationParams, errorResponses } from '../../../../lib/route.js';
 
 const BodySchema = z.object({
   targetStationId: z.uuid(),
@@ -11,7 +12,15 @@ const BodySchema = z.object({
 export default defineRoute(async (app) => {
   app.post(
     '/',
-    { onRequest: [authenticate], schema: { params: stationParams, body: BodySchema } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Launch an attack',
+        params: stationParams,
+        body: BodySchema,
+        response: { 201: CombatReportSchema, ...errorResponses },
+      },
+    },
     async (request, reply) => {
       const { stationId } = request.params;
       const report = await startAttack({

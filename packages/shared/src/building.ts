@@ -1,6 +1,5 @@
-import type { ResourceKey } from './resource.js';
-
-// Building Keys
+import { z } from 'zod';
+import { ResourceKeySchema } from './resource.js';
 
 export const buildingKeys = [
   'core',
@@ -11,85 +10,108 @@ export const buildingKeys = [
   'laboratory',
 ] as const;
 
-export type BuildingKey = (typeof buildingKeys)[number];
+export const BuildingKeySchema = z.enum(buildingKeys);
+export type BuildingKey = z.infer<typeof BuildingKeySchema>;
 
-// Building Effect Types
+export const BuildingEffectTypeSchema = z.enum([
+  'construction_speed',
+  'hangar_capacity',
+  'production_slots',
+  'spacecraft_production_bonus',
+  'storage_capacity',
+  'protected_storage',
+  'scanner_range',
+  'research_speed',
+]);
+export type BuildingEffectType = z.infer<typeof BuildingEffectTypeSchema>;
 
-export type BuildingEffectType =
-  | 'construction_speed'
-  | 'hangar_capacity'
-  | 'production_slots'
-  | 'spacecraft_production_bonus'
-  | 'storage_capacity'
-  | 'protected_storage'
-  | 'scanner_range'
-  | 'research_speed';
+/** Static game config of a building. */
+export const BuildingDefinitionSchema = z
+  .object({
+    key: BuildingKeySchema,
+    name: z.string(),
+    description: z.string(),
+    image: z.string().nullable(),
+    baseBuildTime: z.number(),
+    maxLevel: z.number(),
+    effectType: BuildingEffectTypeSchema,
+  })
+  .meta({ id: 'BuildingDefinition' });
+export type BuildingDefinition = z.infer<typeof BuildingDefinitionSchema>;
 
-// Building Definition (static game config)
+/** Amount of one resource an upgrade, ship or research level costs. */
+export const ResourceCostSchema = z
+  .object({ resourceKey: ResourceKeySchema, amount: z.number() })
+  .meta({ id: 'ResourceCost' });
+export type BuildingUpgradeCost = z.infer<typeof ResourceCostSchema>;
 
-export interface BuildingDefinition {
-  key: BuildingKey;
-  name: string;
-  description: string;
-  image: string | null;
-  baseBuildTime: number;
-  maxLevel: number;
-  effectType: BuildingEffectType;
-}
-
-// Upgrade Cost
-
-export interface BuildingUpgradeCost {
-  resourceKey: ResourceKey;
-  amount: number;
-}
-
-// Building Effect (calculated)
-
-export interface BuildingEffect {
-  type: BuildingEffectType;
-  value: number;
-}
-
-// Full station building with computed data
-
-/** Build slots of a station; building and defense upgrades share them. */
-export interface BuildSlots {
-  used: number;
-  total: number;
-  /** Building and defense jobs waiting for a slot, in order. */
-  queue: QueuedJob[];
-}
-
-export interface StationBuildingWithDefinition {
-  definition: BuildingDefinition;
-  level: number;
-  upgradeEndsAt: string | null;
-  isUpgrading: boolean;
-  effects: BuildingEffect[];
-  nextLevelEffects: BuildingEffect[] | null;
-  /** Level once the running upgrade and the queued jobs are done. */
-  queuedLevel: number;
-  /** Cost of the next level to order, `queuedLevel + 1`. */
-  upgradeCosts: BuildingUpgradeCost[];
-  unlockMilestones: Record<number, string[]>;
-}
+export const BuildingEffectSchema = z
+  .object({ type: BuildingEffectTypeSchema, value: z.number() })
+  .meta({ id: 'BuildingEffect' });
+export type BuildingEffect = z.infer<typeof BuildingEffectSchema>;
 
 export const queuedJobKinds = ['building', 'defense', 'research'] as const;
-export type QueuedJobKind = (typeof queuedJobKinds)[number];
+export const QueuedJobKindSchema = z.enum(queuedJobKinds);
+export type QueuedJobKind = z.infer<typeof QueuedJobKindSchema>;
 
-/**
- * A paid upgrade or research level waiting for a free slot. Building and defense jobs queue per
- * station, research per account; `stationId` is the station that paid.
- */
-export interface QueuedJob {
-  id: string;
-  kind: QueuedJobKind;
-  key: string;
-  targetLevel: number;
-  stationId: string;
-  paidCost: BuildingUpgradeCost[];
-}
+export const QueuedJobSchema = z
+  .object({
+    id: z.string(),
+    kind: QueuedJobKindSchema,
+    key: z.string(),
+    targetLevel: z.number(),
+    stationId: z.string(),
+    paidCost: z.array(ResourceCostSchema),
+  })
+  .meta({
+    id: 'QueuedJob',
+    description:
+      'A paid upgrade or research level waiting for a free slot. Building and defense jobs queue per station, research per account; `stationId` is the station that paid.',
+  });
+export type QueuedJob = z.infer<typeof QueuedJobSchema>;
+
+export const BuildSlotsSchema = z
+  .object({
+    used: z.number(),
+    total: z.number(),
+    queue: z
+      .array(QueuedJobSchema)
+      .describe('Building and defense jobs waiting for a slot, in order.'),
+  })
+  .meta({
+    id: 'BuildSlots',
+    description: 'Build slots of a station; building and defense upgrades share them.',
+  });
+export type BuildSlots = z.infer<typeof BuildSlotsSchema>;
+
+export const StationBuildingWithDefinitionSchema = z
+  .object({
+    definition: BuildingDefinitionSchema,
+    level: z.number(),
+    upgradeEndsAt: z.iso.datetime().nullable(),
+    isUpgrading: z.boolean(),
+    effects: z.array(BuildingEffectSchema),
+    nextLevelEffects: z.array(BuildingEffectSchema).nullable(),
+    queuedLevel: z
+      .number()
+      .describe('Level once the running upgrade and the queued jobs are done.'),
+    upgradeCosts: z
+      .array(ResourceCostSchema)
+      .describe('Cost of the next level to order, `queuedLevel + 1`.'),
+    unlockMilestones: z
+      .record(z.string(), z.array(z.string()))
+      .describe('What each building level unlocks, keyed by level.'),
+  })
+  .meta({ id: 'StationBuilding' });
+export type StationBuildingWithDefinition = z.infer<typeof StationBuildingWithDefinitionSchema>;
+
+/** Response of `GET /api/stations/:stationId/buildings`. */
+export const StationBuildingsResponseSchema = z.object({
+  stationId: z.string(),
+  buildings: z.array(StationBuildingWithDefinitionSchema),
+  buildSlots: BuildSlotsSchema,
+});
+export type StationBuildingsResponse = z.infer<typeof StationBuildingsResponseSchema>;
 
 /** At most this many waiting jobs per station queue and per research queue. */
 export const QUEUE_LIMIT = 10;

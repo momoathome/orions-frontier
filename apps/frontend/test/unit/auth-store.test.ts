@@ -8,8 +8,8 @@ const player: AuthenticatedUser = {
   email: 'pilot@example.test',
   role: 'player',
   status: 'active',
-  createdAt: new Date('2026-11-01T10:00:00.000Z'),
-  updatedAt: new Date('2026-11-01T10:00:00.000Z'),
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 /** Answers each API call in order; the test sees which paths and tokens were used. */
@@ -53,7 +53,7 @@ test('a stored token is sent once and a 401 ends the session', async () => {
   localStorage.setItem('auth_token', 'expired');
   const fetchMock = serveResponses({
     status: 401,
-    body: { error: { message: 'Authentication required' } },
+    body: { error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
   });
 
   await auth.restoreSession();
@@ -74,7 +74,10 @@ test('a network error keeps the stored token for the next load', async () => {
 });
 
 test('a failed login shows the server message and stores nothing', async () => {
-  serveResponses({ status: 401, body: { error: { message: 'Invalid credentials' } } });
+  serveResponses({
+    status: 401,
+    body: { error: { code: 'INVALID_CREDENTIALS', message: 'Invalid credentials' } },
+  });
 
   await expect(auth.login({ email: player.email, password: 'wrong-password' })).rejects.toThrow();
 

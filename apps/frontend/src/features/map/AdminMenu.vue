@@ -1,17 +1,8 @@
 <script setup lang="ts">
+import type { AdminWreck } from '@orions-frontier/shared';
 import { computed, ref } from 'vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { SUPERSTRUCTURE_NAMES, wreckVariant } from '../../shared/lib/wrecks.js';
-
-export interface AdminWreck {
-  kind: 'freighter' | 'ruin' | 'megastructure';
-  x: number;
-  y: number;
-  sectorX: number;
-  sectorY: number;
-  ring: number;
-  discovered: boolean;
-}
 
 defineProps<{ scannerBypass: boolean; busy: boolean; error: string | null }>();
 const emit = defineEmits<{ toggleScanner: []; go: [wreck: AdminWreck] }>();
