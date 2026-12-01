@@ -14,6 +14,7 @@ export {
   getStationStorageCapacity,
 } from './resources.js';
 export {
+  addRewardSpacecraft,
   assertKnownSpacecraftKeys,
   buildSpacecrafts,
   cancelBuildOrder,
@@ -25,6 +26,7 @@ export {
   cancelResearch,
   completeDueResearch,
   getResearchState,
+  highestBuildingLevels,
   recheckResearchQueue,
   removeQueuedResearch,
   startResearch,

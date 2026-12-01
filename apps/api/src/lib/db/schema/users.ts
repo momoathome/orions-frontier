@@ -22,6 +22,8 @@ export const users = pgTable(
     lastSeenAt: timestamp('last_seen_at'),
     /** Start of the join cooldown after leaving or being removed from an alliance. */
     allianceLeftAt: timestamp('alliance_left_at'),
+    /** Set when the player hides the beginner missions. */
+    onboardingHiddenAt: timestamp('onboarding_hidden_at'),
   },
   // Bob and bob are one name.
   (table) => [uniqueIndex('users_username_lower_unique').on(sql`lower(${table.username})`)]

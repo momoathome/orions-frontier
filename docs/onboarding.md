@@ -39,8 +39,9 @@ Zwei Kapitel, dreizehn Missionen, ungefähr die ersten 1–2 Tage.
    Belohnung: eine Mole, mit dem Hinweis, sie auf die dritte Ressource zu schicken. Bis hier etwa
    30–60 Minuten.
 5. Die erste Forschung starten: Extraction Algorithms (Tier 1, braucht nur Labor 1).
-6. Werft auf Stufe 2. Erklärt: Höhere Werftstufen schalten neue Schiffsklassen frei, auf Stufe 2
-   den Merlin und den Collector.
+6. Werft auf Stufe 2. Erklärt: Höhere Werftstufen schalten neue Schiffsklassen frei. Auf Stufe 2
+   kommen der Merlin (braucht zusätzlich Weapons 1) und der Collector (braucht zusätzlich Cargo
+   Compression 1) dazu.
 7. Scanner auf Stufe 3. Erklärt: Mehr Reichweite zeigt mehr Asteroiden und Wracks und sieht
    Angreifer früher.
 8. Verteidigung: Weapons 1 erforschen und den ersten Merlin bauen. Daneben steht der Countdown bis
@@ -92,7 +93,7 @@ liegen. Nicht Teil der festen Kette.
 - Tabelle `user_onboarding(user_id, mission_key, claimed_at)` mit Primärschlüssel (user, key).
   Abholen prüft in einer Transaktion die Bedingung, schreibt die Zeile und bucht die Belohnung; so
   wird jede Mission höchstens einmal ausgezahlt.
-- Abholen nur für Nutzer ohne Bot-Controller.
+- Abholen nur für Menschen (`users.role` ist nicht `bot`, wie bei den Allianzen).
 - Neuer Service-Ordner `onboarding` (`missions` sind die Weltmissionen), über `station` und
   `missions` eingeordnet.
 - Tests: Unit-Tests für die Bedingungen, ein Integrationstest für gleichzeitiges Abholen.

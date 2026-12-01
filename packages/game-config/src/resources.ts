@@ -46,7 +46,7 @@ export const MIN_COLONY_CARGO = STARTING_RESOURCES;
 export const ATTACK_PROTECTION_DURATION_MS = 24 * 60 * 60 * 1_000;
 
 /** Protection ends 24h after registration or at the renewed end after a restart. */
-const attackProtectionEndsAt = (createdAt: Date, protectedUntil: Date | null): Date =>
+export const attackProtectionEndsAt = (createdAt: Date, protectedUntil: Date | null): Date =>
   new Date(
     Math.max(createdAt.getTime() + ATTACK_PROTECTION_DURATION_MS, protectedUntil?.getTime() ?? 0)
   );

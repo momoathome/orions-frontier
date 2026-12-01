@@ -89,6 +89,7 @@ const runningResearch = computed(() => {
     </div>
 
     <ul
+      data-resource-bar
       class="flex min-w-0 flex-1 items-center gap-6"
       :aria-label="`Stock at ${stationStore.stationName(stationId)}`"
     >

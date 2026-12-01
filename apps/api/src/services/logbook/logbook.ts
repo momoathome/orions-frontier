@@ -172,6 +172,8 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
     }
     case 'loot_delivered':
       return [entry(event, event.type, `Loot delivered: ${resourceList(event.credited)}`)];
+    case 'onboarding_chapter_completed':
+      return [entry(event, event.type, `Beginner missions: chapter ${event.chapter} complete`)];
     default:
       return [];
   }

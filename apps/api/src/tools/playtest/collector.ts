@@ -215,6 +215,9 @@ function normalizeCompletion(
         resources: event.resources,
       });
       break;
+    case 'onboarding_chapter_completed':
+      Object.assign(details, { chapter: event.chapter });
+      break;
   }
   return {
     kind: 'completion',

@@ -28,18 +28,19 @@ exportiert dort die Funktionen, die andere brauchen, mit fachlichem Namen (`payS
 `reserveSpacecraft`, `listUserResearch`, …), nie das Repository selbst. Bots lesen so dieselben
 Daten wie Spieler.
 
-| Modul      | Tabellen                                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `auth`     | `users`                                                                                                               |
-| `research` | `user_research`                                                                                                       |
-| `map`      | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`                                       |
-| `logbook`  | `logbook_entries`                                                                                                     |
-| `fleet`    | `spacecraft_trips`                                                                                                    |
-| `station`  | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
-| `missions` | `world_missions`                                                                                                      |
-| `combat`   | `combat_missions`, `station_garrisons`                                                                                |
-| `alliance` | `alliances`, `alliance_members`, `alliance_requests`, `alliance_posts`                                                |
-| `bot`      | `bot_controllers`                                                                                                     |
+| Modul        | Tabellen                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `auth`       | `users`                                                                                                               |
+| `research`   | `user_research`                                                                                                       |
+| `map`        | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`                                       |
+| `logbook`    | `logbook_entries`                                                                                                     |
+| `fleet`      | `spacecraft_trips`                                                                                                    |
+| `station`    | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
+| `missions`   | `world_missions`                                                                                                      |
+| `combat`     | `combat_missions`, `station_garrisons`                                                                                |
+| `alliance`   | `alliances`, `alliance_members`, `alliance_requests`, `alliance_posts`                                                |
+| `bot`        | `bot_controllers`                                                                                                     |
+| `onboarding` | `user_onboarding`                                                                                                     |
 
 Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die
 Schichten erreichen. Reisen liegen deshalb in `fleet` (Schicht 1), nicht in `transport`: Abbau,
@@ -76,16 +77,16 @@ darf sie dabei lesen, schreiben nur die eigenen.
 
 ## Schichten
 
-| Schicht | Ordner                                        | Inhalt                                                                                                                         |
-| ------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 0       | `lib/`                                        | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                   |
-| 1       | `auth`, `research`, `map`, `logbook`, `fleet` | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen                                   |
-| 2       | `alliance`                                    | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung                                              |
-| 3       | `station`                                     | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar) |
-| 4       | `missions`                                    | Weltmissionen (Expedition, Kolonie)                                                                                            |
-| 5       | `world`, `mining`, `combat`, `ranking`        | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste                        |
-| 6       | `transport`                                   | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben                                                     |
-| 7       | `bot`                                         | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                      |
-| 8       | `simulation`                                  | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                          |
+| Schicht | Ordner                                               | Inhalt                                                                                                                         |
+| ------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0       | `lib/`                                               | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                   |
+| 1       | `auth`, `research`, `map`, `logbook`, `fleet`        | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen                                   |
+| 2       | `alliance`                                           | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung                                              |
+| 3       | `station`                                            | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar) |
+| 4       | `missions`                                           | Weltmissionen (Expedition, Kolonie)                                                                                            |
+| 5       | `world`, `mining`, `combat`, `ranking`, `onboarding` | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen     |
+| 6       | `transport`                                          | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben                                                     |
+| 7       | `bot`                                                | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                      |
+| 8       | `simulation`                                         | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                          |
 
 Neuer Ordner: in `LAYERS` in `.dependency-cruiser.cjs` und in diese Tabelle eintragen.

@@ -508,6 +508,11 @@ export class PlaytestAggregator {
     }
   }
 
+  consumeOnboardingChapter(userId: string, chapter: number, at: Date): void {
+    if (chapter === 1)
+      recordMilestone(this.bot(userId).metrics.milestones, 'onboardingChapter1', at);
+  }
+
   consumeWorldTick(tick: WorldTickResult): void {
     if (this.finalizedAt !== null) throw new Error('Cannot aggregate after finalization');
     for (const event of tick.events) this.consumeCompletion(event);

@@ -27,6 +27,7 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   combat_defended: { label: 'Defense', dot: 'bg-rose-500' },
   loot_delivered: { label: 'Loot', dot: 'bg-orange-400' },
   alliance: { label: 'Alliance', dot: 'bg-violet-400' },
+  onboarding_chapter_completed: { label: 'Briefing', dot: 'bg-emerald-400' },
 };
 
 const FILTERS = {

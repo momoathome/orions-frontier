@@ -67,7 +67,8 @@ export const toBuildingLevels = (rows: { buildingKey: string; level: number }[])
   return levels;
 };
 
-const highestBuildingLevels = async (db: QueryDb, userId: string) =>
+/** Highest level per building over the user's active stations. */
+export const highestBuildingLevels = async (db: QueryDb, userId: string) =>
   toBuildingLevels(await listHighestBuildingLevelsByUser(db, userId));
 
 /** "Requires Laboratory 5 and Weapons 3", for API errors. */

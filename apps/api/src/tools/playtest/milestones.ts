@@ -3,6 +3,7 @@ export const milestoneKeys = [
   'stableInitialStation',
   'threeMolesAndTitan',
   'firstResearch',
+  'onboardingChapter1',
   'spectralAnalysis',
   'firstExpedition',
   'firstColony',

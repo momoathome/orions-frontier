@@ -19,19 +19,20 @@ die Regeln hier.
 
 ## Features
 
-| Ordner     | Inhalt                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------- |
-| `auth`     | Konto, Sitzung, Login- und Registrierungsseite                                         |
-| `research` | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                     |
-| `logbook`  | Logbuch, ungelesene Einträge                                                           |
-| `ranking`  | Rangliste                                                                              |
-| `station`  | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung  |
-| `fleet`    | Raumschiffe, Werft                                                                     |
-| `mining`   | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                  |
-| `combat`   | Kampfberichte, Angriffsziel, Verteidigung der Station                                  |
-| `missions` | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                        |
-| `overview` | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel |
-| `map`      | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen     |
+| Ordner       | Inhalt                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `auth`       | Konto, Sitzung, Login- und Registrierungsseite                                         |
+| `research`   | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                     |
+| `logbook`    | Logbuch, ungelesene Einträge                                                           |
+| `ranking`    | Rangliste                                                                              |
+| `station`    | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung  |
+| `fleet`      | Raumschiffe, Werft                                                                     |
+| `mining`     | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                  |
+| `combat`     | Kampfberichte, Angriffsziel, Verteidigung der Station                                  |
+| `missions`   | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                        |
+| `onboarding` | Anfängermissionen: Briefing-Karte, Abholen, Kapitelübersicht                           |
+| `overview`   | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel |
+| `map`        | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen     |
 
 `overview` hält den Sync des Spielbildschirms: `start()` lädt Stationen, Reisen, Kämpfe, Logbuch und
 Rangliste und lädt nach Ticks, Abschlüssen und Reconnects nach. `station` hört selbst nur auf

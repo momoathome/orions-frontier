@@ -132,6 +132,11 @@ export interface DebrisCreatedEvent extends CompletionEventBase {
   resources: ResourceMap;
 }
 
+export interface OnboardingChapterCompletedEvent extends CompletionEventBase {
+  type: 'onboarding_chapter_completed';
+  chapter: number;
+}
+
 export type PlaytestCompletionEvent =
   | MiningDeliveryCompletedEvent
   | MinersAssignedEvent
@@ -147,7 +152,8 @@ export type PlaytestCompletionEvent =
   | LootDeliveredEvent
   | FleetLossesEvent
   | DebrisCreatedEvent
-  | WarpSkippedEvent;
+  | WarpSkippedEvent
+  | OnboardingChapterCompletedEvent;
 
 /** The logbook event for a queued job a queue dropped at `at`. */
 export const queueJobDropped = (

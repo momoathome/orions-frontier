@@ -15,3 +15,4 @@ export * from './user-research.js';
 export * from './logbook-entries.js';
 export * from './queued-jobs.js';
 export * from './alliances.js';
+export * from './user-onboarding.js';

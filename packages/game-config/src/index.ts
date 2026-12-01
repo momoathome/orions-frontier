@@ -1,5 +1,6 @@
 export {
   ATTACK_PROTECTION_DURATION_MS,
+  attackProtectionEndsAt,
   MIN_COLONY_CARGO,
   STARTING_RESOURCES,
   isAttackProtected,
@@ -71,3 +72,5 @@ export { colonyCargoProblem, defaultColonyCargo, SETTLER_KEY } from './colony.js
 export { TRAVEL_SPEED_FACTOR, WARP, warpCost } from './warp.js';
 export { ALLIANCE, canAllianceAction, MAX_ALLIANCE_MEMBERS } from './alliance.js';
 export type { AllianceAction } from './alliance.js';
+export { ONBOARDING_MISSIONS } from './onboarding.js';
+export type { OnboardingMissionDefinition } from './onboarding.js';
