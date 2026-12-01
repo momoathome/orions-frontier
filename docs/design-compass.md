@@ -169,9 +169,7 @@ hier.
 1. **Admin-Panel:** zuerst die Bots (wo sie stehen, was sie verfolgen, was sie geschafft haben),
    danach Spieler, Welt und Events wie Meteoritenschauer.
 2. **Erster Deploy** nach `deploy/README.md`.
-3. **API-Vertrag mit OpenAPI-Doku** nach dem [Umsetzungsplan](./api-contract-plan.md):
-   Antwort-Schemas für alle Routen als eine Quelle für Server, Frontend und lesbare Doku.
-4. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
+3. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
    [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
    (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und
    Superstrukturen (Ancient Gate, Derelict Ark, Dyson Fragment) mit je drei Varianten, Animation,
@@ -181,25 +179,26 @@ hier.
    - **Sterne hübsch machen:** Die Karte zeichnet bis jetzt eine getönte Platzhalterscheibe.
      Entweder ein Bild `star.webp` (Prompt im Umsetzungsplan, Scheibe 6) oder guter generativer
      Code, der Oberfläche, Randverdunklung und Korona je Sternklasse zeichnet.
-5. **Anfängermissionen:** eine geführte Kette für das Early Game, die jeden Schritt erklärt und
-   belohnt (Miner zuweisen, erstes Upgrade, Forschung, Werft, Trümmer bergen, Allianz).
-6. **Private Nachrichten** zwischen Spielern, mit Blockieren.
-7. **Allianzen:** Mitglieder, Ränge, Bewerbungen. Darauf aufbauend: Flüge und Spionageberichte
-   mit der Allianz teilen und Flotten zur Verteidigung bei Verbündeten stationieren. Entwurf im
-   [Umsetzungsplan](./alliance-plan.md).
-8. **Diplomatie** zwischen Allianzen: Bündnis, Nichtangriffspakt, Krieg (Scheibe 5 im
-   [Allianz-Plan](./alliance-plan.md)).
-9. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
+4. **Anfängermissionen:** eine geführte Kette für das Early Game, die jeden Schritt erklärt und
+   belohnt. Missionen, Belohnungen und Entscheidungen in der [Spec](./onboarding.md).
+5. **Private Nachrichten** zwischen Spielern, mit Blockieren.
+6. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
-10. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
-    Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
-11. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
-12. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
-    als Nachschub für die Welt.
-13. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
+7. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
+   Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
+8. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
+9. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
+   als Nachschub für die Welt.
+10. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
     der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
     Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
+11. **Bots nutzen den Warp-Antrieb:** Bis jetzt fliegen Bots immer ohne Warp. Nach Flugzeit und
+    Hydrogenium-Vorrat entscheiden, wie Spieler es im Abflugdialog tun.
+12. **Overdrive (Engineering-Forschung):** Laufende Bauaufträge für Gebäude, Forschung und
+    Schiffe gegen Ressourcen beschleunigen. Preis „1 % Zeit = 1 % Preis“ im Ressourcenmix des
+    jeweiligen Auftrags, einmal pro Auftrag. Später können Core-Items als alternative Bezahlung
+    dienen.
 
 ### Später, nur bei nachgewiesenem Bedarf
 
@@ -216,8 +215,8 @@ hier.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
 - Handel, Betriebskosten.
-- Radar: Tarnung, Radarlog (siehe `docs/scanner-visibility.md`). Das Allianz-Radar ist Scheibe 6
-  im [Allianz-Plan](./alliance-plan.md).
+- Radar: Tarnung, Radarlog (siehe `docs/scanner-visibility.md`).
 - Adressbuch, verteilt statt als eigene Liste: Spielernamen überall (Allianz, Nachrichten,
   Kampfberichte) klickbar, die Kamera fährt zur Station auf der Karte.
 - Wurmlöcher als schnelle Verbindung zwischen fernen Sektoren.
+- Mobile Platforms als mögliche Tier-5-Forschung, Konzept offen.
