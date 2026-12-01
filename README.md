@@ -21,31 +21,43 @@ Platz im Herzen des Orion. Alle nutzen dieselben persistenten Reise-, Kosten- un
 ## Features
 
 - **Live-Karte:** Eine persistente Sektorwelt mit Pixi-Darstellung. Miner, Flotten und Missionen
-  sind als Rundläufe auf der Karte zu sehen und werden per WebSocket live aktualisiert.
-- **Ressourcenabbau:** Endliche Asteroiden mit Carbon, Titanium, Hydrogenium und seltenen
-  Ressourcen wie Kyber und Astatine. Mehrere Spieler können denselben Asteroiden leeren.
+  sind als Rundläufe auf der Karte zu sehen und werden per WebSocket live aktualisiert. Unbekannter
+  Raum liegt unter Nebel; Sterne, Wracks und Superstrukturen wie das Ancient Gate prägen die
+  Sektoren.
+- **Ressourcenabbau:** Endliche Asteroiden mit Carbon, Titanium und Hydrogenium. Kyber und
+  Astatine liegen in seltenen Feldern dort, wo vier Sektoren aufeinandertreffen; massive Asteroiden
+  kann nur der Titan abbauen. Mehrere Spieler können denselben Asteroiden leeren, und eine
+  Ressourcensuche findet passende Asteroiden in Scannerreichweite.
 - **Raumstationen:** Gebäude, Lager und Bauplätze ausbauen. Die Lagerkapazität bestimmt, wie lange
   du ohne Verlust offline sein kannst.
 - **Echte Bauschleifen:** Schiffe, Verteidigung und Forschung laufen in Warteschlangen, lassen sich
   abbrechen und werden nach Neustarts genau einmal abgeschlossen.
-- **Forschung:** Account-weite Technologien in fünf Tiers. Sie verbessern Abbau, Antrieb, Scanner,
-  Bau und Kampf und schalten Schiffe und Verteidigung frei.
-- **Exploration und Kolonisation:** Scanner begrenzen die Sicht; neue Sektoren werden erkundet und
-  mit weiteren Stationen besiedelt.
+- **Forschung:** Account-weite Technologien in vier Zweigen und fünf Tiers. Sie verbessern Abbau,
+  Lager, Antrieb, Scanner, Bau und Kampf, schalten Schiffe und Verteidigung frei und öffnen neue
+  Möglichkeiten wie den Warp-Antrieb, der Flugzeiten gegen Hydrogenium halbiert.
+- **Exploration und Kolonisation:** Scanner begrenzen die Sicht. Voyager-Drohnen erkunden
+  unbekannte Sektoren, Settler tragen eine gewählte Ladung zu einem freien Stationsplatz und werden
+  dort zur neuen Station. Bis zu zehn Kolonien sind über Forschung möglich.
 - **PvP und Vernichtung:** Stationen angreifen, Verteidigung brechen und mit Bombern die Integrität
-  senken, bis die Station vernichtet ist. Neue Spieler sind 24 Stunden geschützt.
-- **Bergung:** Nach Kämpfen bleiben Trümmerfelder zurück, die geplündert werden können.
+  senken, bis die Station vernichtet ist. Forschung verstärkt Belagerung und Gegenwehr. Neue
+  Spieler sind 24 Stunden geschützt.
+- **Bergung:** Kämpfe hinterlassen Trümmer-Asteroiden, Wracks liegen in jedem Sektor. Bergungsschiffe
+  bauen sie auf demselben Weg ab wie Miner Asteroiden.
+- **Allianzen:** Bis zu 20 Mitglieder mit Rängen, gemeinsamem Lagebild, Board und Allianz-Ranking.
+  Verbündete schützen einander mit stationierten Flotten, teilen per Forschung ihr Scanner-Radar
+  und schließen Pakte, Nichtangriffspakte oder erklären Kriege.
 - **Bots:** Wirtschaftliche und kriegerische Bots mit eigenen Profilen spielen nach denselben Regeln
   wie Spieler.
-- **Einfluss und Ranking:** Dein Ausbau bestimmt deinen Einfluss und deinen Rang im Universum.
-- **Logbuch:** Protokolliert Abbau, Bauaufträge, Forschung, Kämpfe und mehr.
+- **Einfluss und Ranking:** Dein Ausbau bestimmt deinen Einfluss und deinen Rang im Universum, für
+  Spieler wie für Allianzen.
+- **Logbuch:** Protokolliert Abbau, Bauaufträge, Forschung, Kämpfe, Allianz-Ereignisse und mehr.
 
 ## Roadmap
 
-- [ ] **Balancing:** Kolonisationskosten, Bot-Ziele und Angriffsverhalten nach der Playtest-Baseline
-      nachschärfen.
+- [ ] **Balancing:** Forschungskosten, Kolonisation, Bot-Ziele und Angriffsverhalten nach der
+      Playtest-Baseline nachschärfen.
 - [ ] **Logistik:** Ressourcen zwischen eigenen Stationen bewegen.
-- [ ] **Radar:** Tarnung, Allianz-Radar und Radarlog.
+- [ ] **Radar:** Tarnung und Radarlog.
 
 ## Tech Stack
 
@@ -63,7 +75,7 @@ Die API ist ein modularer Monolith. Die Fachlogik liegt in Service-Ordnern unter
 
 ```text
 auth, research, map, logbook, fleet
-  → station → missions → world, mining, combat, ranking → transport → bot → simulation
+  → alliance → station → missions → world, mining, combat, ranking → transport → bot → simulation
 ```
 
 Ein Ordner importiert nur Ordner tieferer Schichten und nur über deren `index.ts`; `lib` ist die
@@ -187,7 +199,7 @@ spielt fehlende beim Start ein.
 (`compose.test.yaml`, die Dev-Welt bleibt unberührt) und prüft unter
 `apps/api/test/integration` unter anderem API-Routen, konkurrierende Ressourcenausgaben und
 Mining-Zugriffe, vollständige Mining-Rundläufe, Bots, Exploration, Kolonisation, Kampf, Bergung,
-Forschung sowie WebSocket-Authentifizierung. Mit `npm run verify` laufen statische Checks, ein Audit der Laufzeit-Abhängigkeiten
+Forschung, Allianzen sowie WebSocket-Authentifizierung. Mit `npm run verify` laufen statische Checks, ein Audit der Laufzeit-Abhängigkeiten
 (`npm run audit`), Build, beide Testgruppen und der Playtest-E2E (`npm run test:playtest-e2e`)
 gemeinsam.
 
@@ -299,8 +311,9 @@ Richtung, Entscheidungen, Zahlenziele und offene Arbeit stehen im
 - [Weltgenerierung](docs/world-generation.md)
 - [Scanner und Sichtbarkeit](docs/scanner-visibility.md)
 - [Bot-System](docs/bot-system.md)
-
-Offene Specs für die nächste Mechanik: [Bomber und Vernichtung](docs/station-destruction.md).
+- [Forschung](docs/research.md)
+- [Sektoren, Expedition und Kolonie](docs/sector-expansion.md)
+- [Bomber und Vernichtung](docs/station-destruction.md)
 
 Abgeschlossene Pläne und Tickets stehen in der Git-Historie, nicht in `docs/`.
 

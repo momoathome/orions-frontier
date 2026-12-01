@@ -84,11 +84,36 @@ const steps = [
     image: '/assets/spacecrafts/collector.webp',
     alt: 'A Collector salvage ship',
     crop: 'object-center',
-    text: 'Battles leave wrecks behind. Send Collectors to mine the wreckage and haul it home for the next build.',
+    text: 'Battles leave debris behind, and old wrecks drift in every sector. Send Collectors to mine them and haul it home.',
     fact: 'Anyone in scanner range can claim it',
   },
 ];
 const flowIcons = ['carbon', 'titanium', 'cobalt'];
+
+// What opens up once the first station runs.
+const frontier = [
+  {
+    title: 'Expand',
+    image: '/assets/spacecrafts/nomad.webp',
+    alt: 'A Settler colony ship',
+    text: 'Voyager drones chart unknown sectors. A Settler carries your cargo to a free slot and becomes the new station.',
+    fact: 'Up to 10 colonies',
+  },
+  {
+    title: 'Ally',
+    image: '/assets/spacecrafts/sentinel.webp',
+    alt: 'A Sentinel fighter',
+    text: "Join forces with up to 20 commanders. Station fighters at an ally's base, share your scanner radar, sign pacts or declare war.",
+    fact: 'Allies cannot attack each other',
+  },
+  {
+    title: 'Research',
+    image: '/assets/buildings/laboratory.webp',
+    alt: 'A research laboratory',
+    text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Structural Reinforcement holds the line.',
+    fact: 'Counts for every station you own',
+  },
+];
 
 // A day at a station whose warehouse is full after 9.1 h, like the preview card above.
 const HOURS_TO_FULL = 9.1;
@@ -178,8 +203,8 @@ const awayHaul = stock.map((res) => ({
           <p
             class="[animation-delay:220ms] enter mt-4 max-w-[36rem] text-[17px] leading-7 text-ui-soft"
           >
-            Your miners keep hauling while you're offline. You decide where they dig and whom to
-            raid.
+            Your miners keep hauling while you're offline. You decide where they dig, whom to raid
+            and whom to trust.
           </p>
           <div class="[animation-delay:280ms] enter mt-8 flex items-center gap-6">
             <router-link to="/register" class="ui-btn ui-btn-cta h-12 px-6 text-[15px]">
@@ -385,6 +410,43 @@ const awayHaul = stock.map((res) => ({
           Found a second one before your neighbors come for the first.
         </p>
       </blockquote>
+    </section>
+
+    <section class="border-t border-ui-line">
+      <div class="mx-auto max-w-6xl px-6 py-24 md:py-32">
+        <h2 v-reveal class="text-[32px] leading-tight font-medium text-ui-bright">
+          Beyond the first station
+        </h2>
+        <p v-reveal class="mt-4 max-w-[36rem] text-[15px] text-ui-soft">
+          The map grows where players push into it. Spread out, find allies and out-research your
+          rivals.
+        </p>
+        <div class="mt-10 grid gap-4 md:grid-cols-3">
+          <article
+            v-for="(item, i) in frontier"
+            :key="item.title"
+            v-reveal="i * 100"
+            class="ui-card group gap-0 overflow-hidden rounded-xl p-0"
+          >
+            <div class="relative aspect-[16/10] overflow-hidden">
+              <img
+                :src="item.image"
+                :alt="item.alt"
+                loading="lazy"
+                class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+              <div
+                class="absolute inset-0 bg-gradient-to-t from-ui-card via-transparent to-transparent"
+              ></div>
+            </div>
+            <div class="flex flex-1 flex-col gap-3 p-5 pt-2">
+              <h3 class="text-lg font-medium text-ui-bright">{{ item.title }}</h3>
+              <p class="text-[15px] text-ui-soft">{{ item.text }}</p>
+              <p class="ui-num mt-auto pt-3 text-[13px] text-ui-muted">{{ item.fact }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
     </section>
 
     <section class="border-t border-ui-line">
