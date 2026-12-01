@@ -22,9 +22,9 @@ const stationStore = useStationStore();
 const LABELS: Record<StationSection, string> = {
   buildings: 'Buildings',
   fleet: 'Fleet',
+  defense: 'Defense',
   logistics: 'Logistics',
   frontier: 'Frontier',
-  defense: 'Defense',
 };
 
 // Read from the station store so the queue is right before any tab was opened.

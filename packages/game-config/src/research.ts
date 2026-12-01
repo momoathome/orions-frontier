@@ -228,7 +228,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 4,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { ion_propulsion: 2 } },
+    requirements: { research: { long_range_survey: 1, ion_propulsion: 3 } },
     effect: null,
   },
   {

@@ -46,6 +46,7 @@ function incomingComposition(report: CombatReport): string {
   return fleet.map(([key, amount]) => `${amount}× ${getSpacecraft(key)?.name ?? key}`).join(', ');
 }
 
+const scoreHelpOpen = ref(false);
 // Combat multiplies the upgrades' score by Shield Technology, so the shown score does too.
 const defenseScore = computed(() =>
   Math.round(
@@ -111,8 +112,37 @@ onUnmounted(() => {
 <template>
   <div class="flex flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5 text-sm">
     <div class="ui-card flex-row items-center justify-between border-rose-400/15 bg-rose-500/5">
-      <span class="ui-label text-rose-300/70">Defense score</span>
+      <div class="flex items-center gap-2">
+        <span class="ui-label text-rose-300/70">Defense score</span>
+        <button
+          type="button"
+          class="flex h-6 w-6 items-center justify-center rounded-full border border-ui-line text-xs text-ui-soft transition-colors hover:border-ui-cyan hover:text-ui-bright"
+          :class="{ 'border-ui-cyan text-ui-bright': scoreHelpOpen }"
+          aria-label="What the defense score means"
+          :aria-expanded="scoreHelpOpen"
+          aria-controls="defense-score-help"
+          @click="scoreHelpOpen = !scoreHelpOpen"
+        >
+          i
+        </button>
+      </div>
       <span class="ui-num text-[22px] font-semibold text-rose-200">{{ defenseScore }}</span>
+    </div>
+    <div
+      v-if="scoreHelpOpen"
+      id="defense-score-help"
+      class="flex flex-col gap-1.5 rounded-lg border border-ui-line bg-ui-panel p-3 text-[13px] text-ui-soft"
+    >
+      <p>
+        The station's own defense, from the upgrades below and Shield Technology. It is never
+        destroyed.
+      </p>
+      <p>
+        In an attack it adds to the defense of the ships docked here and of allied defenders. If the
+        attackers' total attack is higher, they win: your docked ships are lost and they take part
+        of the resources your warehouse does not protect. Otherwise all attackers are lost, and you
+        lose fewer ships the clearer your lead.
+      </p>
     </div>
     <p v-if="error" class="ui-error">{{ error }}</p>
 

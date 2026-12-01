@@ -100,7 +100,7 @@ fasst alles zusammen; der Server liest die Stufen bei jeder Regelanwendung frisc
 
 ## Warp Drive
 
-- Normale Flüge bleiben kostenlos. Mit Warp Drive (Tier 4, Ion Propulsion 2) bietet jeder Abflugdialog
+- Normale Flüge bleiben kostenlos. Mit Warp Drive (Tier 4, Long-Range Survey und Ion Propulsion 3) bietet jeder Abflugdialog
   (Mining, Mission, Angriff, Support) Warp an: Flugzeit ÷ 2, multipliziert mit Ion Propulsion.
 - Kosten: 3 Hydrogenium pro Crew-Platz und 1.000 Einheiten einer Strecke, aufgerundet
   (`warpCost`). Die Voyager-Drohne zählt als ein Crew-Platz. Bei 1 H brachte ein Hydrogenium im

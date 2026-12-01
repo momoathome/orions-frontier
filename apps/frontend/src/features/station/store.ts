@@ -30,7 +30,7 @@ export interface StationDetail {
   assignments: StationMiningAssignment[];
 }
 
-export const stationSections = ['buildings', 'fleet', 'logistics', 'frontier', 'defense'] as const;
+export const stationSections = ['buildings', 'fleet', 'defense', 'logistics', 'frontier'] as const;
 export type StationSection = (typeof stationSections)[number];
 
 interface StationState {
