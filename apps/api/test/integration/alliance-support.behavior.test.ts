@@ -16,6 +16,7 @@ import {
   removeAllianceMember,
 } from '../../src/services/alliance/index.js';
 import {
+  getStationDefensePower,
   getUserCombatReport,
   recallGarrison,
   returnOrphanedGarrisons,
@@ -120,6 +121,7 @@ test('a stationed garrison defends the ally; losses come off the owner fleet and
     /ally/
   );
 
+  const homeShipsBefore = (await getStationDefensePower(home)).ships;
   await startSupport({
     userId: member.id,
     stationId: home.id,
@@ -130,6 +132,11 @@ test('a stationed garrison defends the ally; losses come off the owner fleet and
   assert.equal(outbound.status, 'outbound');
   await settleTrip(outbound.tripId!);
   assert.equal((await garrisonOf(member.id))!.status, 'stationed');
+  // The Defense tab counts the 2 Merlins (defense 8) for the host and no longer at home.
+  const hostPower = await getStationDefensePower(host);
+  assert.equal(hostPower.allies, 16);
+  assert.equal(hostPower.total, hostPower.station + hostPower.ships + 16);
+  assert.equal((await getStationDefensePower(home)).ships, homeShipsBefore - 16);
 
   const attack = await startAttack({
     userId: outsider.id,

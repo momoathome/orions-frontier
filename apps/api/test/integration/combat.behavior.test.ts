@@ -178,7 +178,7 @@ test('station defense score can repel an attack without defending spacecraft', a
   assert.deepEqual(report.attackerShipLosses, { merlin: 3 });
   // The defender still sees what it fought with.
   const defended = await getUserCombatReport(defenderUserId, started.id);
-  assert.equal(defended.scouting?.stationDefense, 48);
+  assert.equal(defended.scouting?.stationDefense, 74);
   assert.deepEqual(await getFleet(attackerStationId, 'merlin'), { amount: 0, lockedAmount: 0 });
 });
 
@@ -258,7 +258,7 @@ const researchCases: {
     name: 'Armor does not protect attacking ships',
     attacker: { armor: 2 },
     moles: 0,
-    armorPlating: 5,
+    armorPlating: 3,
     expected: { attackerLosses: 1 },
   },
   {
@@ -267,17 +267,18 @@ const researchCases: {
     expected: { loot: { carbon: 60, hydrogenium: 120 } },
   },
   {
-    // 30 against 45: (30/45)^1.5 of 3 Merlins.
-    name: 'without research Armor Plating 5 destroys one Merlin',
+    // 24 against 45: (24/45)^1.5 of 3 Merlins.
+    name: 'without research Armor Plating 3 destroys one Merlin',
     moles: 0,
-    armorPlating: 5,
+    armorPlating: 3,
     expected: { attackerLosses: 1 },
   },
   {
+    // 24 × 1.6 = 38.4 against 45: (38.4/45)^1.5 of 3 Merlins.
     name: 'Shields raise the station defense',
-    defender: { shields: 4 },
+    defender: { shields: 3 },
     moles: 0,
-    armorPlating: 5,
+    armorPlating: 3,
     expected: { attackerLosses: 2 },
   },
 ];

@@ -4,6 +4,7 @@ import { getSpacecraft } from '@orions-frontier/game-config';
 import type {
   CombatReport,
   Garrison,
+  DefensePower,
   StationDefenseResponse,
   StationDefenseUpgradeWithDefinition,
 } from '@orions-frontier/shared';
@@ -12,7 +13,6 @@ import { wsClient } from '../../shared/api/ws-client';
 import { formatCountdown } from '../../shared/lib/format';
 import { live } from '../../shared/lib/live.js';
 import { BuildSlots, UpgradeCard } from '../station/index.js';
-import { useResearchStore } from '../research/index.js';
 import { useCombatStore } from './store.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
@@ -20,7 +20,6 @@ const upgrades = ref<StationDefenseUpgradeWithDefinition[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const combat = useCombatStore();
-const research = useResearchStore();
 
 // The overview store keeps combat reports current; it refreshes them on transport ticks.
 const relevantReports = computed(() =>
@@ -47,16 +46,8 @@ function incomingComposition(report: CombatReport): string {
 }
 
 const scoreHelpOpen = ref(false);
-// Combat multiplies the upgrades' score by Shield Technology, so the shown score does too.
-const defenseScore = computed(() =>
-  Math.round(
-    upgrades.value.reduce(
-      (sum, upgrade) =>
-        sum + upgrade.effects.reduce((effectSum, effect) => effectSum + effect.value, 0),
-      0
-    ) * research.modifiers.stationDefense
-  )
-);
+// What an attack would meet now, computed on the server exactly as in a battle.
+const power = ref<DefensePower | null>(null);
 
 // Fleets this station sent to allies, and allied fleets defending it.
 const garrisons = ref<Garrison[]>([]);
@@ -87,6 +78,7 @@ async function load(): Promise<void> {
       apiClient.get<Garrison[]>('/me/garrisons'),
     ]);
     upgrades.value = response.upgrades;
+    power.value = response.power;
     garrisons.value = garrisonList;
     error.value = null;
   } catch (cause) {
@@ -102,6 +94,10 @@ const unsubscribe = [
   // A finished building can start a queued defense upgrade.
   wsClient.on('building_upgrade_completed', () => void load()),
   wsClient.on('research_completed', () => void load()),
+  // known-limit: miners leaving or returning and garrison arrivals do not refresh the total; add
+  // events for them if players rely on the live number.
+  wsClient.on('spacecraft_build_completed', () => void load()),
+  wsClient.on('incoming_attack', () => void load()),
   wsClient.onReconnected(() => void load()),
 ];
 onUnmounted(() => {
@@ -113,12 +109,12 @@ onUnmounted(() => {
   <div class="flex flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5 text-sm">
     <div class="ui-card flex-row items-center justify-between border-rose-400/15 bg-rose-500/5">
       <div class="flex items-center gap-2">
-        <span class="ui-label text-rose-300/70">Defense score</span>
+        <span class="ui-label text-rose-300/70">Total defense</span>
         <button
           type="button"
           class="flex h-6 w-6 items-center justify-center rounded-full border border-ui-line text-xs text-ui-soft transition-colors hover:border-ui-cyan hover:text-ui-bright"
           :class="{ 'border-ui-cyan text-ui-bright': scoreHelpOpen }"
-          aria-label="What the defense score means"
+          aria-label="What the total defense means"
           :aria-expanded="scoreHelpOpen"
           aria-controls="defense-score-help"
           @click="scoreHelpOpen = !scoreHelpOpen"
@@ -126,22 +122,37 @@ onUnmounted(() => {
           i
         </button>
       </div>
-      <span class="ui-num text-[22px] font-semibold text-rose-200">{{ defenseScore }}</span>
+      <span class="ui-num text-[22px] font-semibold text-rose-200">{{ power?.total ?? '–' }}</span>
     </div>
+    <dl v-if="power" class="grid grid-cols-3 gap-2 text-center text-xs">
+      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+        <dt class="text-ui-soft">Station</dt>
+        <dd class="ui-num text-ui-bright">{{ power.station }}</dd>
+      </div>
+      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+        <dt class="text-ui-soft">Docked ships</dt>
+        <dd class="ui-num text-ui-bright">{{ power.ships }}</dd>
+      </div>
+      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+        <dt class="text-ui-soft">Allies</dt>
+        <dd class="ui-num text-ui-bright">{{ power.allies }}</dd>
+      </div>
+    </dl>
     <div
       v-if="scoreHelpOpen"
       id="defense-score-help"
       class="flex flex-col gap-1.5 rounded-lg border border-ui-line bg-ui-panel p-3 text-[13px] text-ui-soft"
     >
       <p>
-        The station's own defense, from the upgrades below and Shield Technology. It is never
-        destroyed.
+        What an attack would meet right now. <strong>Station</strong> is the upgrades below times
+        Shield Technology; it is never destroyed. <strong>Docked ships</strong> is the defense of
+        every ship at home, times Armor Technology; miners and fleets out flying do not count.
+        <strong>Allies</strong> are allied fleets stationed here, with their owners' research.
       </p>
       <p>
-        In an attack it adds to the defense of the ships docked here and of allied defenders. If the
-        attackers' total attack is higher, they win: your docked ships are lost and they take part
-        of the resources your warehouse does not protect. Otherwise all attackers are lost, and you
-        lose fewer ships the clearer your lead.
+        If the attackers' total attack is higher, they win: your docked ships are lost and they take
+        part of the resources your warehouse does not protect. Otherwise all attackers are lost, and
+        you lose fewer ships the clearer your lead.
       </p>
     </div>
     <p v-if="error" class="ui-error">{{ error }}</p>

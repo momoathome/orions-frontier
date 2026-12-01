@@ -111,18 +111,27 @@ export function calculateDefenseUpgradeBuildTime(
   return Math.round(getDefenseUpgrade(upgradeKey).baseBuildTime * Math.pow(1.4, targetLevel - 1));
 }
 
+/** Score of an upgrade's first level; each further level adds `DEFENSE_SCORE_GROWTH` times more. */
+const BASE_DEFENSE_SCORE: Record<DefenseUpgradeKey, number> = {
+  armor_plating: 6,
+  guardian_cannon: 12,
+  defense_drones: 5,
+  minefield: 8,
+};
+
+/**
+ * Growth of each level's score. Costs grow by 1.36–1.42 per level, so the price per point still
+ * rises, but slowly enough that late levels stay worth building next to the ships of that phase.
+ */
+const DEFENSE_SCORE_GROWTH = 1.3;
+
 export function calculateDefenseUpgradeEffect(
   upgradeKey: DefenseUpgradeKey,
   level: number
 ): DefenseUpgradeEffect[] {
-  switch (upgradeKey) {
-    case 'armor_plating':
-      return [{ type: 'defense_score', value: level * 6 }];
-    case 'guardian_cannon':
-      return [{ type: 'defense_score', value: level * 12 }];
-    case 'defense_drones':
-      return [{ type: 'defense_score', value: level * 5 }];
-    case 'minefield':
-      return [{ type: 'defense_score', value: level * 8 }];
-  }
+  // Sum of the geometric series base × 1.3^0 … base × 1.3^(level−1).
+  const value =
+    (BASE_DEFENSE_SCORE[upgradeKey] * (DEFENSE_SCORE_GROWTH ** Math.max(0, level) - 1)) /
+    (DEFENSE_SCORE_GROWTH - 1);
+  return [{ type: 'defense_score', value: Math.round(value) }];
 }

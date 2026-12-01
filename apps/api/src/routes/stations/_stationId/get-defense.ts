@@ -1,6 +1,7 @@
 import { StationDefenseResponseSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../../middleware/auth.js';
 import { getStationDefenseUpgrades, ownStation } from '../../../services/station/index.js';
+import { getStationDefensePower } from '../../../services/combat/index.js';
 import { defineRoute, stationParams, errorResponses } from '../../../lib/route.js';
 
 export default defineRoute(async (app) => {
@@ -18,8 +19,12 @@ export default defineRoute(async (app) => {
       const { stationId } = request.params;
       const ownedStationId = await ownStation(request.user.userId, stationId);
 
-      const upgrades = await getStationDefenseUpgrades(ownedStationId, request.user.userId);
-      return { stationId: ownedStationId, upgrades };
+      const { userId } = request.user;
+      const [upgrades, power] = await Promise.all([
+        getStationDefenseUpgrades(ownedStationId, userId),
+        getStationDefensePower({ id: ownedStationId, userId }),
+      ]);
+      return { stationId: ownedStationId, upgrades, power };
     }
   );
 });

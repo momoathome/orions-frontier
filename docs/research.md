@@ -70,7 +70,7 @@ Werte-Linien haben 5 Stufen. Die genauen Voraussetzungen und Maximalstufen stehe
 | Sensor Arrays            | +10 % Scannerreichweite                                            |
 | Weapons                  | +10 % Angriff eigener Schiffe, nicht der Stationsverteidigung      |
 | Armor                    | +10 % Verteidigung eigener Schiffe                                 |
-| Shields                  | +10 % Verteidigung der Station                                     |
+| Shields                  | +20 % Verteidigung der Station                                     |
 | Fleet Coordination       | +5 % Crew-Slots                                                    |
 | Damage Control           | −40 % Integritätsschaden an eigenen Stationen                      |
 | Siege Doctrine           | +10 % Integritätsschaden überlebender Bomber                       |

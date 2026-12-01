@@ -58,7 +58,7 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
     scannerRange: percent('sensor_arrays'),
     attack: percent('weapons'),
     shipDefense: percent('armor'),
-    stationDefense: percent('shields'),
+    stationDefense: percent('shields', 20),
     crew: percent('fleet_coordination', 5),
     yield: percent('deep_core_drilling', 6),
     constructionBonus: level('construction_robotics') * 6,

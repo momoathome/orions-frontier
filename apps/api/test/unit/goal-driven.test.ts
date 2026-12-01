@@ -994,8 +994,9 @@ test('raid sends the smallest sufficient fighter group with every docked bomber'
 
   const result = await stepRaid(state, station, 'station:target-1', 'warlord');
   assert.equal(result.type, 'success');
+  // Armor Plating tier 1 counts as 37 defense: the lone Javelin no longer suffices, 4 Merlins do.
   assert.deepEqual(result.intent.type === 'start_attack' ? result.intent.fleet : null, {
-    javelin: 1,
+    merlin: 4,
     hammer: 2,
   });
 });
@@ -1479,9 +1480,9 @@ test('a warlord builds Merlins until it can raid the weakest visible station', (
       fleets: [{ spacecraftKey: 'merlin', amount, lockedAmount: 0 }],
     });
   const stateWith = (station: StationSnapshot) => baseState(station, { visibleStations: [target] });
-  // Every bot station in the time-lapse run looked like this: Armor Plating 6, estimated 54 defense.
+  // Armor Plating tier 2 counts as level 9, estimated 192 defense.
   // The fixed force of 80 attack (6 Merlins) cannot raid it after the warlord reserve.
-  assert.equal(estimateDefenseScore(target.visualProfile), 54);
+  assert.equal(estimateDefenseScore(target.visualProfile), 192);
   const fixedForce = withMerlins(6);
   assert.equal(generateBuildStrikeForceCandidate(stateWith(fixedForce), fixedForce), null);
   assert.equal(

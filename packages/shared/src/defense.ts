@@ -57,9 +57,21 @@ export type StationDefenseUpgradeWithDefinition = z.infer<
   typeof StationDefenseUpgradeWithDefinitionSchema
 >;
 
+/** What an attack would meet now, research applied; `total` is the battle's defense power. */
+export const DefensePowerSchema = z
+  .object({
+    station: z.number(),
+    ships: z.number(),
+    allies: z.number(),
+    total: z.number(),
+  })
+  .meta({ id: 'DefensePower' });
+export type DefensePower = z.infer<typeof DefensePowerSchema>;
+
 /** Response of `GET /api/stations/:stationId/defense`. */
 export const StationDefenseResponseSchema = z.object({
   stationId: z.string(),
   upgrades: z.array(StationDefenseUpgradeWithDefinitionSchema),
+  power: DefensePowerSchema,
 });
 export type StationDefenseResponse = z.infer<typeof StationDefenseResponseSchema>;

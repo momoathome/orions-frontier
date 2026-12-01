@@ -3,6 +3,24 @@ import { requireSpacecraft, type ResearchModifiers } from '@orions-frontier/game
 /** How steeply the winner's losses fall with its superiority; higher spares a clear winner more. */
 const LOSS_EXPONENT = 1.5;
 
+/** Defense power of a station in a fight: its upgrades and its docked ships, research applied. */
+export function defensePower(
+  defenderFleets: Parameters<typeof resolveBattle>[1],
+  stationDefense: number,
+  defenderResearch: Pick<ResearchModifiers, 'shipDefense' | 'stationDefense'>
+) {
+  const ships = defenderFleets.reduce(
+    (sum, fleet) =>
+      sum +
+      Math.max(0, fleet.amount - fleet.lockedAmount) *
+        requireSpacecraft(fleet.spacecraftKey).defense *
+        (fleet.shipDefense ?? defenderResearch.shipDefense),
+    0
+  );
+  const station = stationDefense * defenderResearch.stationDefense;
+  return { station, ships, total: station + ships };
+}
+
 /**
  * One fight without side effects. Attack power (fleet attack) meets defense power (station defense
  * plus docked ships' defense). The stronger side wins; the loser loses every ship in the fight and
@@ -27,13 +45,8 @@ export function resolveBattle(
   const fleets = defenderFleets.map((fleet) => ({
     id: fleet.id,
     docked: Math.max(0, fleet.amount - fleet.lockedAmount),
-    defense:
-      requireSpacecraft(fleet.spacecraftKey).defense *
-      (fleet.shipDefense ?? defenderResearch.shipDefense),
   }));
-  const defenderPower =
-    fleets.reduce((sum, fleet) => sum + fleet.docked * fleet.defense, 0) +
-    stationDefense * defenderResearch.stationDefense;
+  const defenderPower = defensePower(defenderFleets, stationDefense, defenderResearch).total;
   const attackerPower = groups.reduce(
     (sum, group) => sum + group.amount * group.spacecraft.attack * attackerResearch.attack,
     0

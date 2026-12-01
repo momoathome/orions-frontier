@@ -384,7 +384,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     kind: 'stat',
     maxLevel: 5,
     requirements: { research: { armor: 1 } },
-    effect: { label: 'Station defense', perLevel: 10, format: 'percent' },
+    effect: { label: 'Station defense', perLevel: 20, format: 'percent' },
   },
   {
     key: 'damage_control',

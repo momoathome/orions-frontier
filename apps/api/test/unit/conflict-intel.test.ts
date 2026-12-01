@@ -166,27 +166,27 @@ test('estimateDefenseScore returns 0 for tier 0 defenses', () => {
 test('estimateDefenseScore uses upper bound of each tier', () => {
   const profile = makeProfile({
     defense: {
-      armor_plating: 1, // tier 1 → max level 4 → 4*6 = 24
-      guardian_cannon: 1, // tier 1 → max level 4 → 4*12 = 48
+      armor_plating: 1, // tier 1 → max level 4 → 6 × (1.3^4 − 1) / 0.3 = 37
+      guardian_cannon: 1, // tier 1 → max level 4 → 74
       defense_drones: 0,
       minefield: 0,
     },
   });
   const score = estimateDefenseScore(profile);
-  assert.equal(score, 24 + 48);
+  assert.equal(score, 37 + 74);
 });
 
 test('estimateDefenseScore uses max level for tier 3', () => {
   const profile = makeProfile({
     defense: {
-      armor_plating: 3, // tier 3 → max level 15 → 15*6 = 90
-      guardian_cannon: 3, // tier 3 → max level 12 → 12*12 = 144
+      armor_plating: 3, // tier 3 → max level 15 → 1,004
+      guardian_cannon: 3, // tier 3 → max level 12 → 892
       defense_drones: 0,
       minefield: 0,
     },
   });
   const score = estimateDefenseScore(profile);
-  assert.equal(score, 90 + 144);
+  assert.equal(score, 1_004 + 892);
 });
 
 // ---------------------------------------------------------------------------

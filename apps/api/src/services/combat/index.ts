@@ -5,6 +5,7 @@ export {
   handleCombatTripArrival,
   startAttack,
 } from './combat.js';
+export { getStationDefensePower } from './defense-power.js';
 export { estimateDefenseScore } from './forecast.js';
 export { listDiplomacy } from './war-score.js';
 export { handleRelocateArrival } from './destruction.js';
