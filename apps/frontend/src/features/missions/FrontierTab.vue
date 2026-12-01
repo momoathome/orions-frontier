@@ -8,6 +8,15 @@ import LoadMoreButton from '../../shared/ui/LoadMoreButton.vue';
 import { useResearchStore } from '../research/index.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
+const TYPE_LABELS: Record<WorldMission['missionType'], string> = {
+  expedition: 'Expedition',
+  colonization: 'Colony flight',
+};
+const STATUS_LABELS: Record<WorldMission['status'], string> = {
+  traveling: 'en route',
+  arrived: 'arrived',
+  cancelled: 'cancelled',
+};
 const MISSION_PAGE = 10;
 const research = useResearchStore();
 const frontier = ref<FrontierResponse | null>(null);
@@ -102,7 +111,7 @@ onUnmounted(() => {
     </section>
 
     <section>
-      <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Missions</h3>
+      <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Voyages</h3>
       <p v-if="error" class="ui-error mb-2">{{ error }}</p>
       <div class="space-y-2">
         <div
@@ -111,14 +120,15 @@ onUnmounted(() => {
           class="rounded border border-ui-line bg-white/3 p-2"
         >
           <div class="flex justify-between text-xs text-ui-text">
-            <span>{{ mission.missionType }}</span
-            ><span>{{ mission.status }}</span>
+            <span>{{ TYPE_LABELS[mission.missionType] }}</span
+            ><span>{{ STATUS_LABELS[mission.status] }}</span>
           </div>
           <div class="text-xs text-ui-muted">
-            {{ mission.spacecraftName }} → {{ mission.targetSectorX }}, {{ mission.targetSectorY }}
+            {{ mission.spacecraftName }} → sector {{ mission.targetSectorX }},
+            {{ mission.targetSectorY }}
           </div>
         </div>
-        <p v-if="missions.length === 0" class="text-xs text-ui-dim">No missions yet.</p>
+        <p v-if="missions.length === 0" class="text-xs text-ui-dim">No voyages yet.</p>
         <LoadMoreButton
           v-if="!allMissionsLoaded && missions.length >= MISSION_PAGE"
           :load="loadOlderMissions"

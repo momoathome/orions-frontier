@@ -382,7 +382,7 @@ const PHASES = [
             }}</strong>
             at the current rate
           </span>
-          <ul v-if="asteroid.veins.length > 1" class="mt-1 flex flex-col gap-1.5">
+          <ul v-if="asteroid.veins.length > 0" class="mt-1 flex flex-col gap-1.5">
             <li
               v-for="vein in asteroid.veins"
               :key="vein.id"
