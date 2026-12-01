@@ -1,5 +1,5 @@
 import { BlurFilter, Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import type { VisibleAsteroid } from '@orions-frontier/shared';
+import { wreckSeed, wreckVariant, type VisibleAsteroid } from '@orions-frontier/shared';
 import {
   CHUNK_SIZE,
   ASTEROID_SIZE_RADIUS,
@@ -11,7 +11,6 @@ import { resourceColor } from '../../../shared/lib/resources.js';
 import { chunkKey } from './ChunkStreamer.js';
 import { glowTexture } from './glow.js';
 import { drawWreck, isWreck, MAX_WRECK_RADIUS, wreckRadius } from './wreck-shape.js';
-import { wreckSeed, wreckVariant } from '../../../shared/lib/wrecks.js';
 import type { ChunkKey } from './ChunkStreamer.js';
 
 // AsteroidLayer

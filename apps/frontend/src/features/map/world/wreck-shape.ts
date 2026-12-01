@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Texture, type ColorSource } from 'pixi.js';
 import { glowTexture } from './glow.js';
-import type { WreckVariant } from '../../../shared/lib/wrecks.js';
+import type { WreckVariant } from '@orions-frontier/shared';
 
 // known-limit: freighters and ruins are vector placeholders, superstructures canvas-drawn textures
 // until painted artwork lands (world-features-plan, slice 6); swap drawWreck for sprites then.

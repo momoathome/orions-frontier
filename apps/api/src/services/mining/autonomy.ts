@@ -1,5 +1,6 @@
 import { canMineAsteroid, getSpacecraft } from '@orions-frontier/game-config';
 import {
+  asteroidName,
   entriesOf,
   type AsteroidKind,
   type AsteroidSize,
@@ -195,6 +196,7 @@ export async function assignIdleMiners(
     stationId: station.id,
     assignmentId,
     asteroidId: target.id,
+    asteroidName: asteroidName(target),
     spacecraftKey: params.spacecraftKey,
     amount: params.amount,
     resourceKey:

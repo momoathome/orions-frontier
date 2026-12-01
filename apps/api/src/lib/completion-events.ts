@@ -31,6 +31,7 @@ export interface MinersAssignedEvent extends CompletionEventBase {
   type: 'miners_assigned';
   assignmentId: string;
   asteroidId: string;
+  asteroidName: string;
   spacecraftKey: string;
   amount: number;
   resourceKey: string;

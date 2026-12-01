@@ -54,7 +54,6 @@ const sources = computed(() => income.value?.sources ?? []);
 const workingMiners = computed(() => sources.value.reduce((sum, source) => sum + source.miners, 0));
 
 const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown composition');
-const shortId = (id: string) => `#${id.slice(0, 6)}`;
 </script>
 
 <template>
@@ -122,7 +121,7 @@ const shortId = (id: string) => `#${id.slice(0, 6)}`;
             <div class="flex min-w-0 flex-col gap-1">
               <CostList :costs="arrival.cargo" aria-label="Cargo" />
               <span class="truncate text-xs text-ui-dim">
-                {{ arrival.ships }} from {{ shortId(arrival.asteroidId) }}
+                {{ arrival.ships }} from {{ arrival.asteroidName }}
               </span>
             </div>
           </li>
@@ -157,10 +156,10 @@ const shortId = (id: string) => `#${id.slice(0, 6)}`;
               class="h-2.5 w-2.5 shrink-0 rounded-full"
               :style="{ background: resourceColor(source.primaryResourceKey) }"
             />
-            <span class="font-semibold text-ui-bright">{{
+            <span class="font-semibold text-ui-bright">{{ source.asteroidName }}</span>
+            <span class="flex-1 text-xs text-ui-dim">{{
               sourceName(source.primaryResourceKey)
             }}</span>
-            <span class="ui-num flex-1 text-xs text-ui-dim">{{ shortId(source.asteroidId) }}</span>
             <span class="ui-num font-semibold text-ui-cyan"
               >~{{ formatRate(source.perHour) }}/h</span
             >

@@ -1,10 +1,12 @@
 import type { AsteroidDetail, AsteroidDetailAssignment } from './asteroid.js';
+import { asteroidName } from './asteroid-name.js';
 import { estimateMiningCycle, type MiningCycleEstimate } from './mining-trip.js';
 import { resourceKeys, type ResourceKey, type ResourceMap } from './resource.js';
 import { isOneOf } from './type-guards.js';
 
 export interface IncomeSource {
   asteroidId: string;
+  asteroidName: string;
   primaryResourceKey: ResourceKey | null;
   miners: number;
   perHour: number;
@@ -17,6 +19,7 @@ export interface IncomeSource {
 export interface IncomeArrival {
   tripId: string;
   asteroidId: string;
+  asteroidName: string;
   arrivesAt: number;
   ships: string;
   cargo: { resourceKey: ResourceKey; amount: number }[];
@@ -108,6 +111,7 @@ export function summarizeStationIncome(
     if (miners > 0)
       income.sources.push({
         asteroidId: asteroid.id,
+        asteroidName: asteroidName(asteroid),
         primaryResourceKey:
           asteroid.veins.find((vein) => vein.veinType === 'primary')?.resourceKey ?? null,
         miners,
@@ -126,6 +130,7 @@ export function summarizeStationIncome(
       income.arrivals.push({
         tripId: trip.id,
         asteroidId: asteroid.id,
+        asteroidName: asteroidName(asteroid),
         arrivesAt: Date.parse(trip.arrivesAt),
         ships: `${trip.groupSize}× ${assignment.spacecraftName}`,
         cargo,

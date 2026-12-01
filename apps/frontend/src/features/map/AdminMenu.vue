@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import type { AdminWreck } from '@orions-frontier/shared';
+import { WRECK_NAMES, wreckVariant, type AdminWreck } from '@orions-frontier/shared';
 import { computed, ref } from 'vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import { SUPERSTRUCTURE_NAMES, wreckVariant } from '../../shared/lib/wrecks.js';
 
 defineProps<{ scannerBypass: boolean; busy: boolean; error: string | null }>();
 const emit = defineEmits<{ toggleScanner: []; go: [wreck: AdminWreck] }>();
 
-const VARIANT_NAMES: Record<AdminWreck['kind'], readonly string[]> = {
-  freighter: ['Container hauler', 'Tanker', 'Bulk carrier'],
-  ruin: ['Ring station', 'Cross outpost', 'Spindle habitat'],
-  megastructure: SUPERSTRUCTURE_NAMES,
-};
-const nameOf = (wreck: AdminWreck) => VARIANT_NAMES[wreck.kind][wreckVariant(wreck)] ?? wreck.kind;
+const nameOf = (wreck: AdminWreck) => WRECK_NAMES[wreck.kind][wreckVariant(wreck)];
 // Freighters are common; landmarks are what is hard to find.
 const FILTERS = [
   { value: 'landmarks', label: 'Ruins and superstructures' },
   ...(['megastructure', 'ruin', 'freighter'] as const).flatMap((kind) =>
-    VARIANT_NAMES[kind].map((name) => ({ value: name, label: name }))
+    WRECK_NAMES[kind].map((name) => ({ value: name, label: name }))
   ),
 ];
 const LIST_LIMIT = 60;

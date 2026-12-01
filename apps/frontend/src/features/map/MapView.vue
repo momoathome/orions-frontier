@@ -23,6 +23,7 @@ import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
+  asteroidName,
   resourceKeys,
   type AdminWreck,
   type ResourceKey,
@@ -653,7 +654,7 @@ watch(canBypassScanner, (allowed) => {
                   class="ui-btn h-7 w-full justify-between gap-2 px-2 text-left"
                   @click.stop="openSearchHit(hit)"
                 >
-                  <span class="capitalize">{{ hit.kind }}</span>
+                  <span class="truncate">{{ asteroidName(hit) }}</span>
                   <span class="tabular-nums text-ui-muted"
                     >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
                   >

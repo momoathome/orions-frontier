@@ -81,7 +81,11 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         : event.resourceKey;
       const verb = event.rerouted ? 'rerouted' : 'sent';
       return [
-        entry(event, event.type, `${event.amount}× ${name} ${verb} to a ${resource} asteroid`),
+        entry(
+          event,
+          event.type,
+          `${event.amount}× ${name} ${verb} to ${event.asteroidName} (${resource})`
+        ),
       ];
     }
     case 'warp_skipped': {

@@ -5,6 +5,7 @@ import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import {
   activeMiners,
+  asteroidName,
   estimateAssignmentCycle,
   type AsteroidDetail,
   type AsteroidVein,
@@ -26,7 +27,6 @@ import {
   type OperationGroup,
 } from './miner-groups';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
-import { asteroidKindLabel } from '../../shared/lib/wrecks';
 import UiModal from '../../shared/ui/UiModal.vue';
 import CostList from '../../shared/ui/CostList.vue';
 import PanelShell from '../../shared/ui/PanelShell.vue';
@@ -265,6 +265,8 @@ const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(k
   ', '
 );
 
+const veinHelpOpen = ref(false);
+
 const VEIN_TYPE_LABELS: Record<string, string> = {
   primary: 'Primary',
   secondary: 'Secondary',
@@ -274,18 +276,11 @@ const VEIN_TYPE_LABELS: Record<string, string> = {
 const primaryVein = computed<AsteroidVein | undefined>(() =>
   asteroid.value?.veins.find((v) => v.veinType === 'primary')
 );
-const kindLabel = computed(() =>
-  asteroidKindLabel(asteroid.value?.kind ?? 'asteroid', asteroid.value ?? { x: 0, y: 0 })
-);
+const name = computed(() => (asteroid.value ? asteroidName(asteroid.value) : ''));
 /** Debris and wrecks are worked by salvagers, rock by miners. */
 const crew = computed(() =>
   (asteroid.value?.kind ?? 'asteroid') === 'asteroid' ? 'miners' : 'salvagers'
 );
-
-const headerTitle = computed(() => {
-  if (primaryVein.value) return resourceName(primaryVein.value.resourceKey);
-  return asteroid.value?.scanned === false ? 'Unscanned' : kindLabel.value;
-});
 
 function formatCoord(n: number) {
   return n.toFixed(1);
@@ -305,7 +300,7 @@ const PHASES = [
       <span
         class="mr-2 inline-block h-3 w-3 rounded-full align-middle"
         :style="{ background: primaryVein ? resourceColor(primaryVein.resourceKey) : '#555' }"
-      />{{ headerTitle }}
+      />{{ name }}
     </template>
 
     <div v-if="loading" class="flex flex-1 items-center justify-center text-ui-muted">
@@ -321,7 +316,37 @@ const PHASES = [
       </p>
       <!-- Reserve -->
       <section class="flex flex-col gap-2">
-        <h3 class="ui-label">Reserve</h3>
+        <div class="flex items-center justify-between">
+          <h3 class="ui-label">Reserve</h3>
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-full border border-ui-line text-xs text-ui-soft transition-colors hover:border-ui-cyan hover:text-ui-bright"
+            :class="{ 'border-ui-cyan text-ui-bright': veinHelpOpen }"
+            aria-label="How veins work"
+            :aria-expanded="veinHelpOpen"
+            aria-controls="vein-help"
+            @click="veinHelpOpen = !veinHelpOpen"
+          >
+            i
+          </button>
+        </div>
+        <div
+          v-if="veinHelpOpen"
+          id="vein-help"
+          class="flex flex-col gap-1.5 rounded-lg border border-ui-line bg-ui-panel p-3 text-[13px] text-ui-soft"
+        >
+          <p>
+            Veins are ranked by size: <span class="text-ui-text">Primary</span> holds the most,
+            <span class="text-ui-text">Secondary</span> less,
+            <span class="text-ui-text">Trace</span>
+            only a little. On an asteroid that is roughly 70 / 25 / 5 % of the reserve.
+          </p>
+          <p>
+            Every load takes from all veins you can see, in proportion to what is left, so each
+            delivery brings mostly the primary resource. A resource you have not researched yet
+            stays where it is.
+          </p>
+        </div>
         <template v-if="asteroid.scanned">
           <div class="flex items-baseline justify-between gap-3">
             <span class="ui-num text-[22px] font-semibold text-ui-bright">
@@ -505,7 +530,7 @@ const PHASES = [
         <span class="font-semibold text-ui-bright">No {{ crew }} here yet</span>
         <span class="text-[13px] text-ui-soft">
           Assign {{ crew }} to see flight times, deliveries and depletion for this
-          {{ kindLabel.toLowerCase() }}.
+          {{ asteroid.kind === 'asteroid' ? 'asteroid' : name.toLowerCase() }}.
         </span>
       </section>
 
@@ -547,7 +572,7 @@ const PHASES = [
 
     <UiModal
       v-if="action === 'assign' && stationId"
-      :title="`Assign ${crew} to ${headerTitle}`"
+      :title="`Assign ${crew} to ${name}`"
       @close="action = null"
     >
       <AssignMinersForm
@@ -561,7 +586,7 @@ const PHASES = [
     </UiModal>
     <UiModal
       v-if="action === 'recall'"
-      :title="`Recall ${crew} from ${headerTitle}`"
+      :title="`Recall ${crew} from ${name}`"
       @close="action = null"
     >
       <RecallMinersForm
