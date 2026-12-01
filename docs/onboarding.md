@@ -14,37 +14,51 @@ blockiert nie und lässt sich ausblenden.
 - **Nur für Menschen.** Bots holen keine Belohnungen ab. Bots kennen das Spiel; der kleine
   Vorsprung für Menschen ist gewollt.
 - **Eine Mole als Belohnung** am Ende von Kapitel 1 ist in Ordnung.
-- **Verteilen statt stapeln kommt früh:** Schon mit der zweiten Mole (Mission 5) lernt der
+- **Verteilen statt stapeln kommt früh:** Schon mit der zweiten Mole (Mission 4) lernt der
   Spieler, dass je ein Miner auf Carbon, Titanium und Hydrogenium mehr bringt als drei Miner auf
   demselben Asteroiden.
+- **Kein Kern-Schritt:** Der Kern beschleunigt nur den Bau; das Lager ist der wichtigere erste
+  Ausbau.
+- **Die zweite Station ist freiwillig:** Die Kette endet mit Colony Logistics. Ob und wo der Spieler
+  gründet, entscheidet er selbst.
+- **Angriffe und Bergung** sind nicht Teil der Kette. Kapitel 1 legt mit Weapons, Merlin und dem
+  Defense-Reiter die Grundlage; der Rest erklärt sich, wenn es passiert.
 
 ## Missionen
 
-Drei Kapitel, zwölf Missionen, ungefähr die ersten 1–2 Tage.
+Zwei Kapitel, dreizehn Missionen, ungefähr die ersten 1–2 Tage.
 
-**Kapitel 1: Inbetriebnahme** (erste Stunde)
+**Kapitel 1: Inbetriebnahme** (erste Stunden, vor dem Ende des 24-Stunden-Schutzes)
 
 1. Eine Mole einem Asteroiden zuweisen.
 2. Die erste Lieferung kommt an. Erklärt den Rundlauf auf der Karte.
-3. Kern auf Stufe 3.
-4. Lager auf Stufe 2. Erklärt: Das Lager bestimmt, wie lange man weg sein kann.
-5. Eine zweite Mole bauen und auf einen Asteroiden mit **anderer** Primärressource schicken als
+3. Lager auf Stufe 2. Erklärt: Das Lager bestimmt, wie lange man weg sein kann, und schützt einen
+   Teil der Ressourcen vor Plünderung.
+4. Eine zweite Mole bauen und auf einen Asteroiden mit **anderer** Primärressource schicken als
    die erste. Erfüllt, wenn zwei Miner Asteroiden mit verschiedenen Primärressourcen abbauen.
-   Kapitel-Belohnung: eine Mole, mit dem Hinweis, sie auf die dritte Ressource zu schicken.
+   Belohnung: eine Mole, mit dem Hinweis, sie auf die dritte Ressource zu schicken. Bis hier etwa
+   30–60 Minuten.
+5. Die erste Forschung starten: Extraction Algorithms (Tier 1, braucht nur Labor 1).
+6. Werft auf Stufe 2. Erklärt: Höhere Werftstufen schalten neue Schiffsklassen frei, auf Stufe 2
+   den Merlin und den Collector.
+7. Scanner auf Stufe 3. Erklärt: Mehr Reichweite zeigt mehr Asteroiden und Wracks und sieht
+   Angreifer früher.
+8. Verteidigung: Weapons 1 erforschen und den ersten Merlin bauen. Daneben steht der Countdown bis
+   zum Ende des Schutzes und ein Verweis auf den Defense-Reiter.
 
-**Kapitel 2: Der erste Tag** (vor dem Ende des 24-Stunden-Schutzes)
+**Kapitel 2: Ausbreiten** (Tag 1–2)
 
-6. Die erste Forschung starten (Extraction Algorithms, Tier 1, ohne Voraussetzung).
-7. Scanner ausbauen: Mehr Reichweite zeigt mehr Asteroiden.
-8. Verteidigung: Weapons 1 erforschen und den ersten Merlin bauen (Werft 2) oder eine
-   Verteidigungsstufe. Daneben steht der Countdown bis zum Ende des Schutzes.
 9. Einer Allianz beitreten oder eine gründen. Freiwillig, überspringbar.
+10. Spectral Analysis erforschen (braucht Sensor Arrays 1, Scanner 5, Labor 3). Öffnet Tier 3 der
+    Forschung.
+11. Long-Range Survey erforschen (braucht Ion Propulsion 1, Sensor Arrays 1, Labor 3).
+12. Eine Voyager-Drohne in einen unbekannten Sektor schicken.
+13. Colony Logistics erforschen (braucht Long-Range Survey, Ion Propulsion 2, Spectral Analysis,
+    Labor 5, Kern 5). Danach zeigt die Karte freie Plätze; gründen ist freiwillig.
 
-**Kapitel 3: Ausbreiten** (Tag 2)
-
-10. Long-Range Survey erforschen (braucht Ion Propulsion 1 und Sensor Arrays 1).
-11. Eine Voyager-Drohne starten.
-12. Colony Logistics erforschen, einen Settler bauen und die zweite Station gründen.
+Die Voraussetzungen, die keine eigene Mission sind (Sensor Arrays, Ion Propulsion, Labor 3 und 5,
+Kern 5, Scanner 5), zeigt die Briefing-Karte als Unterpunkte mit Häkchen. **Zeigen** öffnet den
+ersten offenen davon.
 
 **Bonus, nur wenn passend:** Trümmer mit einem Collector bergen, sobald Trümmer in Reichweite
 liegen. Nicht Teil der festen Kette.
@@ -52,9 +66,9 @@ liegen. Nicht Teil der festen Kette.
 ## Belohnungen
 
 - Ressourcen im Mix des nächsten Schritts, grob 50–100 % seiner Kosten: Kapitel 1 je etwa
-  150–400, Kapitel 2 je etwa 1–2k, Kapitel 3 ein Teil der Settler-Kosten. Werte sind Platzhalter
+  150–1k, Kapitel 2 je etwa 2–10k. Werte sind Platzhalter
   bis zum Playtest.
-- Am Ende jedes Kapitels ein größerer Batzen und ein Logbuch-Eintrag, nach Kapitel 3 ein Titel
+- Am Ende jedes Kapitels ein größerer Batzen und ein Logbuch-Eintrag, nach Kapitel 2 ein Titel
   (Brücke zu „Ruhm und Individualität“).
 - Keine Premiumwährung, keine Speedups.
 - Leitplanke: Die zweite Station darf dadurch nicht unter etwa einen Tag rutschen.
@@ -85,6 +99,6 @@ liegen. Nicht Teil der festen Kette.
 
 ## Erster Schnitt
 
-Kapitel 1 und 2 mit Ressourcen und Mole, Briefing-Karte mit Zeigen und Abholen. Kapitel 3, Titel
-und eine Funkstimme der Station folgen danach. Die Abhol-Mechanik kann später die täglichen
+Kapitel 1 mit Ressourcen und Mole, Briefing-Karte mit Zeigen und Abholen. Kapitel 2, Titel und
+eine Funkstimme der Station folgen danach. Die Abhol-Mechanik kann später die täglichen
 Aufträge tragen.
