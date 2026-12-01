@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export type MiningTripPhase = 'outbound' | 'mining' | 'returning';
 
 export interface MiningTripTiming {
@@ -87,3 +89,24 @@ export function estimateMiningCycle(input: MiningCycleTiming): MiningCycleEstima
         : remainder || Math.min(input.remainingAmount, totalCargoCapacity),
   };
 }
+
+export const MiningPreviewSchema = z
+  .object({
+    distance: z.number(),
+    speed: z.number(),
+    miningRate: z.number(),
+    cargoCapacity: z.number(),
+    oneWayTravelHours: z.number(),
+    miningHours: z.number(),
+    roundTripHours: z.number(),
+    deliveryPerHourPerMiner: z.number(),
+    totalDeliveryPerHour: z.number(),
+    remainingAmount: z.number().nullable().describe('Null unless the asteroid is scanned.'),
+    estimatedDepletionHours: z.number().nullable().describe('Null unless the asteroid is scanned.'),
+    finalBatchAmount: z.number().nullable().describe('Null unless the asteroid is scanned.'),
+  })
+  .meta({
+    id: 'MiningPreview',
+    description: "Mining cycle of a station's miners on an asteroid, with research applied.",
+  });
+export type MiningPreview = z.infer<typeof MiningPreviewSchema>;

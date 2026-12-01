@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export enum ErrorCode {
   // Auth
   UNAUTHORIZED = 'UNAUTHORIZED',
@@ -36,6 +38,32 @@ export class AppError extends Error {
   }
 }
 
+/** One issue of a request that failed validation. */
+const ValidationIssueSchema = z.object({
+  keyword: z.string(),
+  instancePath: z.string().describe('JSON pointer to the invalid field, e.g. `/email`.'),
+  schemaPath: z.string(),
+  message: z.string(),
+});
+export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
+
+/** Body of every 4xx and 5xx answer; the error handler is the only place that writes it. */
+export const ErrorResponseSchema = z
+  .object({
+    error: z.object({
+      code: z.enum(ErrorCode),
+      message: z.string(),
+      details: z
+        .union([
+          z.array(ValidationIssueSchema),
+          z.object({ reason: z.string().describe('Machine-readable cause, e.g. `slot_taken`.') }),
+        ])
+        .optional(),
+    }),
+  })
+  .meta({ id: 'ErrorResponse' });
+export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
+
 export * from './auth.js';
 export * from './station.js';
 export * from './station-spacecraft.js';
@@ -53,3 +81,4 @@ export * from './research.js';
 export * from './type-guards.js';
 export * from './realtime.js';
 export * from './logbook.js';
+export * from './alliance.js';

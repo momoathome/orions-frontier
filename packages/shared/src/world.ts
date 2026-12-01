@@ -1,155 +1,263 @@
-import type { BuildingKey } from './building.js';
-import type { DefenseUpgradeKey } from './defense.js';
-import type { ResourceMap } from './resource.js';
-import type { MovementRole, SpacecraftRole } from './station-spacecraft.js';
+import { z } from 'zod';
+import { VisibleAsteroidSchema } from './asteroid.js';
+import { buildingKeys } from './building.js';
+import { defenseUpgradeKeys } from './defense.js';
+import { ResourceMapSchema } from './resource.js';
+import { MovementRoleSchema, SpacecraftRoleSchema } from './station-spacecraft.js';
 
-export type StationVisualTier = 0 | 1 | 2 | 3;
+export const StationVisualTierSchema = z.literal([0, 1, 2, 3]);
+export type StationVisualTier = z.infer<typeof StationVisualTierSchema>;
 
-export interface StationVisualProfile {
-  scaleTier: StationVisualTier;
-  modules: Record<BuildingKey, StationVisualTier>;
-  defense: Record<DefenseUpgradeKey, StationVisualTier>;
-  traffic: {
-    civilian: StationVisualTier;
-    military: StationVisualTier;
-  };
-}
+export const OwnerTypeSchema = z.enum(['player', 'bot']);
+export type OwnerType = z.infer<typeof OwnerTypeSchema>;
 
-export interface VisibleStation {
-  id: string;
-  name: string;
-  x: number;
-  y: number;
-  chunkX: number;
-  chunkY: number;
-  ownerType: 'player' | 'bot';
-  ownerId: string;
-  isOwn: boolean;
-  /** False outside scanner coverage: the visual profile is a neutral placeholder. */
-  scanned: boolean;
-  visualProfile: StationVisualProfile;
-  /** Exact for own stations, rounded up to a quarter when scanned, null outside coverage. */
-  integrity: number | null;
-}
+export const StationVisualProfileSchema = z
+  .object({
+    scaleTier: StationVisualTierSchema,
+    modules: z.record(z.enum(buildingKeys), StationVisualTierSchema),
+    defense: z.record(z.enum(defenseUpgradeKeys), StationVisualTierSchema),
+    traffic: z.object({
+      civilian: StationVisualTierSchema,
+      military: StationVisualTierSchema,
+    }),
+  })
+  .meta({ id: 'StationVisualProfile' });
+export type StationVisualProfile = z.infer<typeof StationVisualProfileSchema>;
 
-/** Influence points per investment category; `total` is their sum. */
-export interface InfluenceBreakdown {
-  buildings: number;
-  research: number;
-  defense: number;
-  fleet: number;
-  total: number;
-}
+export const VisibleStationSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    x: z.number(),
+    y: z.number(),
+    chunkX: z.number(),
+    chunkY: z.number(),
+    ownerType: OwnerTypeSchema,
+    ownerId: z.string(),
+    allianceTag: z.string().nullable().describe("Tag of the owner's alliance; null without one."),
+    isOwn: z.boolean(),
+    scanned: z
+      .boolean()
+      .describe('False outside scanner coverage: the visual profile is a neutral placeholder.'),
+    visualProfile: StationVisualProfileSchema,
+    integrity: z
+      .number()
+      .nullable()
+      .describe(
+        'Exact for own stations, rounded up to a quarter when scanned, null outside coverage.'
+      ),
+  })
+  .meta({ id: 'VisibleStation' });
+export type VisibleStation = z.infer<typeof VisibleStationSchema>;
 
-/** One row of the server-wide ranking (GET /api/world/ranking); public data only. */
-export interface RankingEntry {
-  rank: number;
-  userId: string;
-  username: string;
-  ownerType: 'player' | 'bot';
-  stationCount: number;
-  /** Oldest standing station; public like any foreign station's position. */
-  x: number;
-  y: number;
-  /** Total Influence; how others split it across categories stays private. */
-  influence: number;
-}
+/** One scanner circle the viewer sees through: an own station's or, via the alliance radar, a member's. */
+export const ScannerCircleSchema = z
+  .object({
+    stationId: z.string(),
+    x: z.number(),
+    y: z.number(),
+    range: z.number().describe('Scanner range in world units, with the owner’s Sensor Arrays.'),
+    own: z.boolean().describe('False for an alliance member’s station.'),
+  })
+  .meta({ id: 'ScannerCircle' });
+export type ScannerCircle = z.infer<typeof ScannerCircleSchema>;
 
-export interface Ranking {
-  top: RankingEntry[];
-  /** The requesting player's own row with its breakdown; null until they found a station. */
-  me: (RankingEntry & { breakdown: InfluenceBreakdown }) | null;
-  totalPlayers: number;
-}
+export const InfluenceBreakdownSchema = z
+  .object({
+    buildings: z.number(),
+    research: z.number(),
+    defense: z.number(),
+    fleet: z.number(),
+    total: z.number(),
+  })
+  .meta({
+    id: 'InfluenceBreakdown',
+    description: 'Influence points per investment category; `total` is their sum.',
+  });
+export type InfluenceBreakdown = z.infer<typeof InfluenceBreakdownSchema>;
 
-export type WorldTripPurpose =
-  | 'mine'
-  | 'mining_return'
-  | 'combat'
-  | 'combat_return'
-  | 'expedition'
-  | 'colonization'
-  | 'relocate';
+export const RankingEntrySchema = z
+  .object({
+    rank: z.number(),
+    userId: z.string(),
+    username: z.string(),
+    allianceTag: z.string().nullable(),
+    ownerType: OwnerTypeSchema,
+    stationCount: z.number(),
+    x: z.number().describe('Oldest standing station; public like any foreign station position.'),
+    y: z.number(),
+    influence: z
+      .number()
+      .describe('Total Influence; how others split it across categories stays private.'),
+  })
+  .meta({
+    id: 'RankingEntry',
+    description: 'One row of the server-wide ranking; public data only.',
+  });
+export type RankingEntry = z.infer<typeof RankingEntrySchema>;
 
-export type TripEndpointType = 'station' | 'asteroid';
+export const AllianceRankingEntrySchema = z
+  .object({
+    rank: z.number(),
+    allianceId: z.string(),
+    tag: z.string(),
+    name: z.string(),
+    members: z.number().describe('Members with at least one station.'),
+    influence: z.number().describe("Sum of the members' Influence; the ranking sorts by it."),
+    averageInfluence: z.number(),
+  })
+  .meta({ id: 'AllianceRankingEntry', description: 'One alliance in the alliance ranking.' });
+export type AllianceRankingEntry = z.infer<typeof AllianceRankingEntrySchema>;
 
-/** Row of GET /me/trips: a traveling trip of one of the player's own stations. */
-export interface UserTrip {
-  id: string;
-  groupSize: number;
-  fromType: TripEndpointType;
-  fromId: string;
-  toType: TripEndpointType;
-  toId: string;
-  departedAt: string;
-  arrivesAt: string;
-  purpose: WorldTripPurpose;
-  cargoManifest: ResourceMap | null;
-  spacecraft: {
-    role: SpacecraftRole;
-    speed: number;
-    cargo: number;
-    name: string;
-    image: string;
-  } | null;
-}
+export const RankingSchema = z
+  .object({
+    top: z.array(RankingEntrySchema),
+    alliances: z
+      .array(AllianceRankingEntrySchema)
+      .describe('Top alliances by the same Influence, summed per alliance.'),
+    me: RankingEntrySchema.extend({ breakdown: InfluenceBreakdownSchema })
+      .nullable()
+      .describe(
+        "The requesting player's own row with its breakdown; null until they found a station."
+      ),
+    myAlliance: z
+      .object({
+        entry: AllianceRankingEntrySchema.describe('The alliance row, ranked among all alliances.'),
+        members: z
+          .array(RankingEntrySchema)
+          .describe('Members with a station, by Influence, with their server-wide rank.'),
+      })
+      .nullable()
+      .describe("The requester's alliance; null without one or while no member has a station."),
+    totalPlayers: z.number(),
+  })
+  .meta({ id: 'Ranking' });
+export type Ranking = z.infer<typeof RankingSchema>;
 
-export interface OwnWorldTrip {
-  kind: 'own_trip';
-  id: string;
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
-  departedAt: string;
-  arrivesAt: string;
-  purpose: WorldTripPurpose;
-  groupSize: number;
-  /** Start of the mining phase; only set on mining_return trips. */
-  miningStartedAt?: string;
-  ownerType: 'player' | 'bot';
-  spacecraft: {
-    name: string;
-    image: string | null;
-    role: MovementRole;
-  };
-}
+export const WorldTripPurposeSchema = z.enum([
+  'mine',
+  'mining_return',
+  'combat',
+  'combat_return',
+  'expedition',
+  'colonization',
+  'relocate',
+  'support',
+  'support_return',
+]);
+export type WorldTripPurpose = z.infer<typeof WorldTripPurposeSchema>;
 
-export interface RadarContact {
-  kind: 'radar_contact';
-  id: string;
-  x: number;
-  y: number;
-  observedAt: string;
-  /** World units per second. */
-  velocityX: number;
-  /** World units per second. */
-  velocityY: number;
-  /** Null outside scanner coverage: an anonymous contact, civil or military. */
-  signature: MovementRole | null;
-}
+export const TripEndpointTypeSchema = z.enum(['station', 'asteroid']);
+export type TripEndpointType = z.infer<typeof TripEndpointTypeSchema>;
 
-export type VisibleWorldMovement = OwnWorldTrip | RadarContact;
+export const UserTripSchema = z
+  .object({
+    id: z.string(),
+    groupSize: z.number().describe('Number of spacecraft flying together on this trip.'),
+    fromType: TripEndpointTypeSchema,
+    fromId: z.string(),
+    toType: TripEndpointTypeSchema,
+    toId: z.string(),
+    departedAt: z.iso.datetime(),
+    arrivesAt: z.iso.datetime(),
+    purpose: WorldTripPurposeSchema,
+    cargoManifest: ResourceMapSchema.nullable(),
+    spacecraft: z
+      .object({
+        role: SpacecraftRoleSchema,
+        speed: z.number(),
+        cargo: z.number(),
+        name: z.string(),
+        image: z.string(),
+      })
+      .nullable(),
+  })
+  .meta({ id: 'UserTrip', description: "A traveling trip of one of the player's own stations." });
+export type UserTrip = z.infer<typeof UserTripSchema>;
 
-/** A station slot on the map; reservations show no mission or owner. */
-export interface SlotView {
-  id: string;
-  sectorX: number;
-  sectorY: number;
-  x: number;
-  y: number;
-  state: 'free' | 'reserved' | 'occupied';
-  /** Public station data on an occupied slot. */
-  station: { name: string; ownerType: 'player' | 'bot' } | null;
-}
+export const OwnWorldTripSchema = z
+  .object({
+    kind: z.literal('own_trip'),
+    id: z.string(),
+    fromX: z.number(),
+    fromY: z.number(),
+    toX: z.number(),
+    toY: z.number(),
+    departedAt: z.iso.datetime(),
+    arrivesAt: z.iso.datetime(),
+    purpose: WorldTripPurposeSchema,
+    groupSize: z.number().describe('Number of spacecraft flying together on this trip.'),
+    miningStartedAt: z.iso
+      .datetime()
+      .optional()
+      .describe('Start of the mining phase; only set on mining_return trips.'),
+    ownerType: OwnerTypeSchema,
+    spacecraft: z.object({
+      name: z.string(),
+      image: z.string().nullable(),
+      role: MovementRoleSchema,
+    }),
+  })
+  .meta({ id: 'OwnWorldTrip' });
+export type OwnWorldTrip = z.infer<typeof OwnWorldTripSchema>;
 
-/** GET /api/world/spawn-slots: what everyone sees, without scanner details. */
-export interface SlotMapResponse {
-  sectorSize: { width: number; height: number };
-  sectors: { sectorX: number; sectorY: number }[];
-  slots: SlotView[];
-  /** Positions only, as outside scanner coverage. */
-  asteroids: { x: number; y: number }[];
-  /** The free slot nearest the world center. */
-  preselectedSlotId: string | null;
-}
+export const RadarContactSchema = z
+  .object({
+    kind: z.literal('radar_contact'),
+    id: z.string(),
+    x: z.number(),
+    y: z.number(),
+    observedAt: z.iso.datetime(),
+    velocityX: z.number().describe('World units per second.'),
+    velocityY: z.number().describe('World units per second.'),
+    signature: MovementRoleSchema.nullable().describe(
+      'Null outside scanner coverage: an anonymous contact, civil or military.'
+    ),
+  })
+  .meta({ id: 'RadarContact' });
+export type RadarContact = z.infer<typeof RadarContactSchema>;
+
+export const VisibleWorldMovementSchema = z
+  .discriminatedUnion('kind', [OwnWorldTripSchema, RadarContactSchema])
+  .meta({ id: 'VisibleWorldMovement' });
+export type VisibleWorldMovement = z.infer<typeof VisibleWorldMovementSchema>;
+
+export const SlotViewSchema = z
+  .object({
+    id: z.string(),
+    sectorX: z.number(),
+    sectorY: z.number(),
+    x: z.number(),
+    y: z.number(),
+    state: z.enum(['free', 'reserved', 'occupied']),
+    station: z
+      .object({ name: z.string(), ownerType: OwnerTypeSchema })
+      .nullable()
+      .describe('Public station data on an occupied slot.'),
+  })
+  .meta({
+    id: 'SlotView',
+    description: 'A station slot on the map; reservations show no mission or owner.',
+  });
+export type SlotView = z.infer<typeof SlotViewSchema>;
+
+export const SectorSizeSchema = z.object({ width: z.number(), height: z.number() });
+
+export const SlotMapResponseSchema = z
+  .object({
+    sectorSize: SectorSizeSchema,
+    sectors: z.array(z.object({ sectorX: z.number(), sectorY: z.number() })),
+    slots: z.array(SlotViewSchema),
+    asteroids: z
+      .array(z.object({ x: z.number(), y: z.number() }))
+      .describe('Positions only, as outside scanner coverage.'),
+    preselectedSlotId: z.string().nullable().describe('The free slot nearest the world center.'),
+  })
+  .meta({ id: 'SlotMapResponse', description: 'What everyone sees, without scanner details.' });
+export type SlotMapResponse = z.infer<typeof SlotMapResponseSchema>;
+
+export const WorldChunkResponseSchema = z.object({
+  asteroids: z.array(VisibleAsteroidSchema),
+  stations: z.array(VisibleStationSchema),
+});
+export type WorldChunkResponse = z.infer<typeof WorldChunkResponseSchema>;

@@ -1,4 +1,4 @@
-import type { VisibleAsteroid, VisibleStation } from '@orions-frontier/shared';
+import type { WorldChunkResponse } from '@orions-frontier/shared';
 import {
   CHUNK_LOAD_MARGIN,
   CHUNK_UNLOAD_MARGIN,
@@ -14,10 +14,7 @@ import { apiClient } from '../../../shared/api/api-client.js';
 
 export type ChunkKey = string;
 
-export interface WorldChunk {
-  asteroids: VisibleAsteroid[];
-  stations: VisibleStation[];
-}
+export type WorldChunk = WorldChunkResponse;
 
 export function chunkKey(cx: number, cy: number): ChunkKey {
   return `${cx}:${cy}`;

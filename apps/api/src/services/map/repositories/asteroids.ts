@@ -117,6 +117,44 @@ export function listAsteroidSummariesInChunks(
     );
 }
 
+/**
+ * Asteroids in any of the chunk ranges with a visible vein of `resource` left, and how much of it.
+ * The caller still checks the exact scanner circles.
+ */
+export function listAsteroidsWithResourceInChunks(
+  db: QueryDb,
+  boundsList: readonly ChunkBounds[],
+  resource: ResourceKey,
+  resourceKeys: VisibleResources
+) {
+  const resourceVeins = sql`FROM asteroid_veins v
+    WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key = ${resource}
+      AND v.remaining_amount > 0 AND ${veinVisibleSql(resourceKeys)}`;
+  return db
+    .select({
+      id: asteroids.id,
+      x: asteroids.x,
+      y: asteroids.y,
+      size: asteroids.size,
+      kind: asteroids.kind,
+      remainingAmount: sql<number>`(SELECT COALESCE(SUM(v.remaining_amount), 0)::int ${resourceVeins})`,
+    })
+    .from(asteroids)
+    .where(
+      and(
+        or(
+          ...boundsList.map((bounds) =>
+            and(
+              between(asteroids.chunkX, bounds.minChunkX, bounds.maxChunkX),
+              between(asteroids.chunkY, bounds.minChunkY, bounds.maxChunkY)
+            )
+          )
+        ),
+        sql`EXISTS (SELECT 1 ${resourceVeins})`
+      )
+    );
+}
+
 export function listAsteroidVeins(db: QueryDb, asteroidId: string, resourceKeys: VisibleResources) {
   return db
     .select()
@@ -315,6 +353,7 @@ export async function findAssignmentRouteForUpdate(tx: Tx, id: string) {
       asteroidX: asteroids.x,
       asteroidY: asteroids.y,
       recallRequestedAmount: asteroidAssignments.recallRequestedAmount,
+      warp: asteroidAssignments.warp,
     })
     .from(asteroidAssignments)
     .innerJoin(stations, eq(asteroidAssignments.stationId, stations.id))

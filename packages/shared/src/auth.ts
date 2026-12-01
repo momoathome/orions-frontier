@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 // Roles & Status
 
-export type UserRole = 'admin' | 'player' | 'bot';
-export type UserStatus = 'active' | 'inactive' | 'banned';
+export const UserRoleSchema = z.enum(['admin', 'player', 'bot']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+export const UserStatusSchema = z.enum(['active', 'inactive', 'banned']);
+export type UserStatus = z.infer<typeof UserStatusSchema>;
 
 // JWT
 
@@ -12,17 +14,18 @@ export interface JwtPayload {
   role: UserRole;
 }
 
-// Safe user representation (no password hash)
-
-export interface AuthenticatedUser {
-  id: string;
-  username: string;
-  email: string;
-  role: UserRole;
-  status: UserStatus;
-  createdAt: Date;
-  updatedAt: Date;
-}
+export const AuthenticatedUserSchema = z
+  .object({
+    id: z.uuid(),
+    username: z.string(),
+    email: z.string(),
+    role: UserRoleSchema,
+    status: UserStatusSchema,
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'AuthenticatedUser', description: 'The signed-in user, without password hash.' });
+export type AuthenticatedUser = z.infer<typeof AuthenticatedUserSchema>;
 
 // Request schemas
 
@@ -50,9 +53,12 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
-// Response schema
+// Response schemas
 
-export interface AuthResponse {
-  token: string;
-  user: AuthenticatedUser;
-}
+export const AuthResponseSchema = z
+  .object({
+    token: z.string().describe('JWT for the Authorization header: `Bearer <token>`.'),
+    user: AuthenticatedUserSchema,
+  })
+  .meta({ id: 'AuthResponse' });
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;

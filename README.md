@@ -80,6 +80,12 @@ Details: [services/README.md](apps/api/src/services/README.md).
 - Private und scannerbegrenzte Daten filtert der Server, nie der Client.
 - Weltgenerierung und Regelberechnungen sind deterministisch.
 
+### API-Vertrag
+
+Jede Route beschreibt ihre Antwort mit einem Zod-Schema aus `packages/shared`; der Server kodiert
+jede Antwort damit, und das Frontend nutzt die daraus abgeleiteten Typen statt eigener Kopien. Aus
+denselben Schemas entsteht die OpenAPI-Spezifikation unter `/api/docs` (JSON: `/api/docs/json`).
+
 ### Sicherheit
 
 Die Anmeldung nutzt ein JWT mit sieben Tagen Laufzeit im `localStorage`. Bewusst so gewählt: Rolle
@@ -117,6 +123,7 @@ Datenbankmigrationen selbstständig aus.
 - Frontend: <http://localhost:5173>
 - API: <http://localhost:3000/api>
 - Healthcheck: <http://localhost:3000/api/health>
+- API-Doku: <http://localhost:3000/api/docs>
 - WebSocket: `ws://localhost:3000`
 
 Beenden:

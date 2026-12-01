@@ -149,6 +149,7 @@ test('the sector map shows slot states, settler times and the frontier, but no m
   const map = await fetchSectorMap(userId, station.id);
   const reserved = map.slots.find((slot) => slot.id === target.id)!;
   assert.deepEqual(Object.keys(reserved).sort(), [
+    'distance',
     'id',
     'sectorX',
     'sectorY',

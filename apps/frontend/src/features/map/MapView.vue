@@ -7,6 +7,7 @@ import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
+import { AllianceTab, useAllianceStore } from '../alliance/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
 import {
   FoundStationForm,
@@ -19,9 +20,17 @@ import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
-import AdminMenu, { type AdminWreck } from './AdminMenu.vue';
+import AdminMenu from './AdminMenu.vue';
 import { CHUNK_SIZE } from './world/constants.js';
-import type { WorldChunk } from './world/ChunkStreamer.js';
+import {
+  resourceKeys,
+  type AdminWreck,
+  type ResourceKey,
+  type ResourceSearchResponse,
+  type ScannerCircle,
+  type WorldChunkResponse,
+} from '@orions-frontier/shared';
+import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { AsteroidHit } from './world/AsteroidLayer.js';
@@ -46,7 +55,7 @@ const scannerBypass = ref(localStorage.getItem('dev_scanner_bypass') === 'true')
 const stationId = ref<string | null>(null);
 const stationPanelOpen = ref(false);
 const stationSection = ref<StationSection>('buildings');
-const accountModal = ref<'logbook' | 'ranking' | null>(null);
+const accountModal = ref<'logbook' | 'ranking' | 'alliance' | null>(null);
 const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stationStore = useStationStore();
@@ -79,15 +88,17 @@ const toStationInfo = (station: Station): StationInfo => ({
 });
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
 const combatStore = useCombatStore();
+const allianceStore = useAllianceStore();
+const myAllianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 const incomingAttacks = computed((): IncomingAttack[] =>
+  // Attacks on the own stations and, shared by the alliance, on the members' stations.
   combatStore.state.combats.flatMap((report) => {
-    const target = stationStore.state.stations.find((s) => s.id === report.defenderStationId);
-    if (!target || report.status !== 'traveling') return [];
+    if (report.status !== 'traveling' || report.side !== 'defender') return [];
     return [
       {
         id: report.id,
-        x: target.x,
-        y: target.y,
+        x: report.defender.x,
+        y: report.defender.y,
         arrivesAt: new Date(report.arrivesAt).getTime(),
         from: report.attacker && { x: report.attacker.x, y: report.attacker.y },
       },
@@ -177,6 +188,25 @@ watch(
   }
 );
 
+// Alliance radar: members' circles come from the server, the same list it filters the map with.
+let alliedScannerKey = '';
+async function loadAlliedScanners(): Promise<void> {
+  const circles = await apiClient.get<ScannerCircle[]>('/me/scanner-coverage').catch(() => null);
+  if (!circles || !renderer) return;
+  const allied = circles.filter((circle) => !circle.own);
+  const key = allied.map((c) => `${c.stationId}:${c.x}:${c.y}:${c.range}`).join();
+  if (key === alliedScannerKey) return;
+  alliedScannerKey = key;
+  renderer.setAlliedScanners(allied);
+  renderer.refreshVisibleChunks();
+  void loadTrips();
+}
+// Joining, leaving or a kick changes the members.
+watch(
+  () => allianceStore.state.mine?.alliance?.id,
+  () => void loadAlliedScanners()
+);
+
 // Trips settle one event each; reload once per burst instead of once per trip.
 const scheduleMiningRefresh = debounced(loadTrips, 500);
 const scheduleChunkRefresh = debounced(() => renderer?.refreshVisibleChunks(), 1000);
@@ -220,7 +250,7 @@ function openFromResearch(section: StationSection) {
 
 const NEAREST_ASTEROIDS = 10;
 const asteroidList = ref<AsteroidHit[] | null>(null);
-const distanceTo = (asteroid: AsteroidHit) =>
+const distanceTo = (asteroid: { x: number; y: number }) =>
   stationInfo.value
     ? Math.round(Math.hypot(asteroid.x - stationInfo.value.x, asteroid.y - stationInfo.value.y))
     : 0;
@@ -234,13 +264,51 @@ function toggleAsteroidList() {
       : renderer.nearestAsteroids(origin.x, origin.y, NEAREST_ASTEROIDS);
 }
 
+// Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
+// known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
+const searchResource = ref<ResourceKey | ''>('');
+const searchResult = ref<ResourceSearchResponse | null>(null);
+const searchError = ref<string | null>(null);
+
+async function runResourceSearch() {
+  const resource = searchResource.value;
+  const origin = stationInfo.value;
+  searchError.value = null;
+  if (!resource || !origin) {
+    clearResourceSearch();
+    return;
+  }
+  asteroidList.value = null;
+  try {
+    const result = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
+      params: { resource, x: origin.x, y: origin.y },
+    });
+    if (searchResource.value !== resource) return;
+    searchResult.value = result;
+    renderer?.setSearchHits(result.hits, Number.parseInt(resourceColor(resource).slice(1), 16));
+  } catch (error) {
+    searchError.value = apiErrorMessage(error, 'Search failed');
+  }
+}
+
+function clearResourceSearch() {
+  searchResource.value = '';
+  searchResult.value = null;
+  renderer?.setSearchHits([], 0);
+}
+
+function openSearchHit(hit: { id: string; x: number; y: number }) {
+  focusMap(hit.x, hit.y);
+  selectAsteroid(hit.id);
+}
+
 function selectAsteroid(id: string) {
   asteroidList.value = null;
   stationPanelOpen.value = false;
   selectedEntity.value = { type: 'asteroid', id };
 }
 
-function openAccountModal(kind: 'logbook' | 'ranking') {
+function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance') {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
 }
@@ -253,10 +321,16 @@ function focusFromRanking(at: { x: number; y: number }): void {
   accountModal.value = null;
   renderer?.focusOn(at.x, at.y);
 }
+/** From the alliance's attack list to the member's station, selected so Support is one click. */
+function supportFromAlliance(at: { x: number; y: number }): void {
+  accountModal.value = null;
+  renderer?.focusStation(at.x, at.y);
+}
 let world: WorldRenderer | null = null;
 
 let tripRefreshInterval: ReturnType<typeof setInterval> | null = null;
 let chunkRefreshInterval: ReturnType<typeof setInterval> | null = null;
+let alliedScannerInterval: ReturnType<typeof setInterval> | null = null;
 // Registered at once so an unmount during the bootstrap below still removes them.
 const unsubscribers = [
   // A settled trip can change the visible phase and the assignment, and it is the only event for
@@ -381,6 +455,9 @@ onMounted(async () => {
   if (isDisposed()) return;
   // Time-lapse flights last seconds; poll often enough to see them.
   tripRefreshInterval = setInterval(() => void loadTrips(), timeLapse ? 1_000 : 5_000);
+  void loadAlliedScanners();
+  // Members' stations and scanner upgrades send this player no event.
+  alliedScannerInterval = setInterval(() => void loadAlliedScanners(), 30_000);
   // Other players' new stations and sectors send no event; let the time-lapse show the map grow.
   if (timeLapse) chunkRefreshInterval = setInterval(() => renderer?.refreshVisibleChunks(), 5_000);
 });
@@ -408,6 +485,7 @@ onUnmounted(() => {
   for (const unsubscribe of unsubscribers) unsubscribe();
   if (tripRefreshInterval) clearInterval(tripRefreshInterval);
   if (chunkRefreshInterval) clearInterval(chunkRefreshInterval);
+  if (alliedScannerInterval) clearInterval(alliedScannerInterval);
   world?.destroy();
   world = renderer = null;
   deselect();
@@ -445,7 +523,7 @@ async function goToWreck(wreck: AdminWreck) {
     // The id is random per world; look the wreck up by its position in its chunk.
     const chunkX = Math.floor(wreck.x / CHUNK_SIZE);
     const chunkY = Math.floor(wreck.y / CHUNK_SIZE);
-    const chunk = await apiClient.get<WorldChunk>('/world/chunks', {
+    const chunk = await apiClient.get<WorldChunkResponse>('/world/chunks', {
       params: {
         minChunkX: chunkX,
         maxChunkX: chunkX,
@@ -484,6 +562,7 @@ watch(canBypassScanner, (allowed) => {
       :station-id="stationId"
       @logbook="openAccountModal('logbook')"
       @ranking="openAccountModal('ranking')"
+      @alliance="openAccountModal('alliance')"
     />
 
     <div class="flex min-h-0 flex-1">
@@ -509,6 +588,18 @@ watch(canBypassScanner, (allowed) => {
             >
               Nearby asteroids
             </button>
+            <select
+              v-model="searchResource"
+              class="ui-input h-8 w-auto bg-ui-panel/80 text-xs"
+              aria-label="Find a resource in scanner range"
+              @click.stop
+              @change="runResourceSearch"
+            >
+              <option value="">Find resource…</option>
+              <option v-for="key in resourceKeys" :key="key" :value="key">
+                {{ resourceName(key) }}
+              </option>
+            </select>
             <AdminMenu
               v-if="canBypassScanner"
               :scanner-bypass="scannerBypass"
@@ -533,6 +624,43 @@ watch(canBypassScanner, (allowed) => {
               </button>
             </li>
           </ul>
+          <p v-if="searchError" class="ui-error text-xs" role="alert">{{ searchError }}</p>
+          <div
+            v-if="searchResult && searchResource"
+            class="flex max-h-80 w-64 cursor-default flex-col gap-1 rounded-md border border-ui-line bg-ui-panel/90 p-2 text-xs backdrop-blur-sm"
+          >
+            <div class="flex items-center justify-between gap-2 px-1">
+              <span class="text-ui-soft">
+                {{ resourceName(searchResource) }} · {{ searchResult.hits.length
+                }}{{ searchResult.truncated ? '+' : '' }} in scanner range
+              </span>
+              <button
+                type="button"
+                class="ui-btn h-6 px-2"
+                aria-label="Clear resource search"
+                @click.stop="clearResourceSearch"
+              >
+                ×
+              </button>
+            </div>
+            <p v-if="searchResult.hits.length === 0" class="px-1 text-ui-muted">
+              Nothing in scanner range.
+            </p>
+            <ul class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+              <li v-for="hit in searchResult.hits" :key="hit.id">
+                <button
+                  type="button"
+                  class="ui-btn h-7 w-full justify-between gap-2 px-2 text-left"
+                  @click.stop="openSearchHit(hit)"
+                >
+                  <span class="capitalize">{{ hit.kind }}</span>
+                  <span class="tabular-nums text-ui-muted"
+                    >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
+                  >
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
 
         <div
@@ -562,6 +690,11 @@ watch(canBypassScanner, (allowed) => {
             v-else-if="selectedEntity?.type === 'station'"
             :station="selectedEntity.station"
             :origin="stationInfo"
+            :allied="
+              !selectedEntity.station.isOwn &&
+              myAllianceTag !== null &&
+              selectedEntity.station.allianceTag === myAllianceTag
+            "
             @close="deselect()"
             @launched="onMiningChanged"
           />
@@ -588,25 +721,20 @@ watch(canBypassScanner, (allowed) => {
     <UiModal
       v-if="accountModal === 'logbook' && stationId"
       title="Logbook"
-      eyebrow="Account"
       wide
       @close="accountModal = null"
     >
       <LogbookTab :station-id="stationId" />
     </UiModal>
-    <UiModal
-      v-if="accountModal === 'ranking'"
-      title="Ranking"
-      eyebrow="Server"
-      wide
-      @close="accountModal = null"
-    >
+    <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
       <RankingTab @focus="focusFromRanking" />
+    </UiModal>
+    <UiModal v-if="accountModal === 'alliance'" title="Alliance" full @close="accountModal = null">
+      <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"
       title="Research"
-      eyebrow="Account"
       full
       @close="research.closeView()"
     >

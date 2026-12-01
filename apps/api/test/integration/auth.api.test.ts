@@ -31,6 +31,13 @@ test('auth endpoints reject invalid and unauthenticated requests', async () => {
   });
   assert.equal(invalidRegistration.statusCode, 400);
   assert.equal(invalidRegistration.json().error.code, 'VALIDATION_ERROR');
+  // The documented issue fields only, one per invalid field.
+  assert.deepEqual(Object.keys(invalidRegistration.json().error.details[0]).sort(), [
+    'instancePath',
+    'keyword',
+    'message',
+    'schemaPath',
+  ]);
 
   // users.email is varchar(255); a longer address must stop at validation, not as a DB 500.
   const longEmail = `${'a'.repeat(250)}@example.com`;
@@ -152,7 +159,20 @@ test('a user can register, login and load their authenticated profile', async ()
     headers: { authorization: `Bearer ${loggedIn.token}` },
   });
   assert.equal(profile.statusCode, 200);
-  assert.equal(profile.json().id, registered.user.id);
+  // The contract: exactly these fields, timestamps as ISO strings, never the password hash.
+  const user = profile.json();
+  assert.equal(user.id, registered.user.id);
+  assert.deepEqual(Object.keys(user).sort(), [
+    'createdAt',
+    'email',
+    'id',
+    'role',
+    'status',
+    'updatedAt',
+    'username',
+  ]);
+  assert.equal(new Date(user.createdAt).toISOString(), user.createdAt);
+  assert.deepEqual(loggedIn.user, user);
 });
 
 test('a valid token stops working once the account is no longer active', async () => {

@@ -1,1 +1,1 @@
-export { getLogbook, recordLogbookEvents } from './logbook.js';
+export { getLogbook, recordAllianceEntries, recordLogbookEvents } from './logbook.js';

@@ -177,6 +177,8 @@ const MISSION_TITLES: Partial<Record<WorldTripPurpose, string>> = {
   expedition: 'Expedition',
   colonization: 'Colony ship en route',
   relocate: 'Fleet relocating',
+  support: 'Support fleet en route',
+  support_return: 'Support fleet returning',
 };
 
 const operations = computed<Operation[]>(() => {

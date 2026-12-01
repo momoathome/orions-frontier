@@ -56,10 +56,12 @@ Der aktive Generator besitzt genau einen Pfad:
    Die Kulisse liegt öffentlich in `sectors.features` und hat keine Spielwirkung.
 7. Wracks aus eigenen Strängen setzen (`WRECKS` in `world-config.ts`): 0–4 Frachter pro Sektor
    (klein/mittel/groß, Inhalt normal/rare/very rare etwa 70/25/5, in der Startwelt nur normal).
-   Außerhalb der Startwelt höchstens ein Wahrzeichen: eine Stationsruine (~9 %, ~20.000, 70 %
+   Außerhalb der Startwelt höchstens ein Wahrzeichen: eine Stationsruine (~9 %, ~20.000, 50 %
    selten), die ihren Umkreis von 1.200 räumt, oder ein Altes Tor (Megastruktur, ~2 %, ~80.000),
    dessen Sektor nur 1–2 Felder und halben Hintergrund hat. Wracks sind Asteroiden mit eigener
    `kind`; nur Salvager bergen sie, und sie zeigen und liefern alle Ressourcen auch ohne Forschung.
+   Astatin wiegt in Wracks nur 0,4 seines Platzes (`ASTATINE_WEIGHT`), liegt also nie über dem
+   Kyber daneben; die größte Ader ist immer die primäre.
 
 Seed und Koordinaten bestimmen das Ergebnis vollständig. Persönlichkeiten, alternative
 Generatorvarianten, Feature Flags, Legacy-Fallbacks und persistierte Field-Objekte existieren

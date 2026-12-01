@@ -90,9 +90,9 @@ export const getStationDefenseUpgrades = async (
     buildingLevels.core ?? 1
   );
 
-  return defenseUpgrades.map((definition) => {
+  return defenseUpgrades.map(({ startingLevel, ...definition }) => {
     const row = byKey.get(definition.key);
-    const level = row?.level ?? definition.startingLevel;
+    const level = row?.level ?? startingLevel;
     const upgradeEndsAt = row?.upgradeEndsAt ?? null;
     const isUpgrading = upgradeEndsAt !== null && upgradeEndsAt > now;
     const isAtMax = level >= definition.maxLevel;
@@ -112,7 +112,7 @@ export const getStationDefenseUpgrades = async (
         ? null
         : Math.round(calculateDefenseUpgradeBuildTime(definition.key, queuedLevel + 1) * speed),
       blockers:
-        queuedLevel > definition.startingLevel
+        queuedLevel > startingLevel
           ? []
           : requirementBlockers(definition.requirements, research, asBuildingLevels(planned)),
     };

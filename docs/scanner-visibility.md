@@ -23,9 +23,22 @@ gescannt(p) = eigenes Objekt
   keine Berechtigung.
 - Ein Auftrag darf jedes Ziel verwenden, das irgendeine eigene Station erfasst. Das Wissen wird im
   eigenen Stationsnetz geteilt, Entfernung und Reisezeit bleiben die Kosten.
+- **Allianz-Radar:** Mit Allianz und der Forschung Linked Alliance Scanner sind die „eigenen
+  Stationen“ die Stationen aller Mitglieder; ohne die Forschung nur die eigenen. Es zählt die
+  Forschung des Betrachters, nicht die der Mitglieder, deren Stationen er sieht.
+  Jede Station nutzt ihr Scannerlevel und die Sensor-Arrays-Forschung ihres Besitzers. Die Regel
+  gilt für Sicht und Aufträge gleichermaßen. Persönlich bleiben die von eigenen Schiffen
+  bearbeiteten Asteroiden außerhalb der Abdeckung und die Forschungssperre der Adern. Nach Austritt
+  oder Rauswurf gilt sofort wieder nur das eigene Netz.
+- **Ressourcensuche** (`GET /world/resource-search`): listet Asteroiden, Wracks und Trümmer mit
+  einer Ressource nur innerhalb der Abdeckung, mit derselben Adern-Forschungssperre wie die Karte,
+  nächste zuerst und auf 50 begrenzt.
+- Die Karte zeichnet die Allianzabdeckung als eine Fläche mit einer Außenkontur; Lücken im Netz
+  erscheinen als eigene Kontur. Testdaten: `apps/api/src/tools/dev-alliance.ts`.
 
 Die Scannerreichweite liegt ausschließlich in `@orions-frontier/game-config` (`scanner_range`:
-Level 0 = 0, Level 1 = 1.000, je Level +500, Level 15 = 8.000, mal Sensor Arrays). API, Bots und
+Level 0 = 0, Level 1 = 1.000, bis Level 4 je +500, danach je +200, Level 15 = 4.700, mal Sensor
+Arrays). API, Bots und
 UI verwenden denselben berechneten Wert. `GET /stations` liefert ihn als `scannerRange`; das Frontend rechnet ihn nicht
 selbst aus.
 
@@ -57,6 +70,9 @@ selbst aus.
   sichtbar, auf der Karte als Markierung an der Station, ohne Zusammensetzung und Herkunft der
   Flotte. Mit Signature Analysis sieht der Verteidiger beides vorab, auf der Karte als Flugbahn. Nach dem Kampf zeigt der Kampfbericht im Logbuch dem
   Verteidiger Angreifer, Herkunftsstation und Koordinaten.
+- Allianz: Eingehende Angriffe auf Mitglieder und Kampfberichte von Mitgliedern sehen alle
+  aktuellen Mitglieder mit genau den Feldern des betroffenen Mitglieds (dessen Signature Analysis,
+  nicht die eigene), aber nur ab dem eigenen Beitritt. Austritt oder Rauswurf entzieht sie sofort.
 - Der Angreifer sieht Verteidigung, angedockte Schiffe und deren Verluste nur, wenn mindestens ein
   Schiff heimkehrt; sonst nur die Gesamtzahl der Verteidigerverluste.
 - `visualProfile` enthält keine exakten Gebäudelevel, Flottenzahlen, Fracht- oder Auftragsdaten.
@@ -89,6 +105,15 @@ keine zweite Distanzformel in SQL, Bots oder Frontend.
   bestimmt SQL über die vier Nachbarn jedes Sektors (`NOT EXISTS`, nächste 32 Ziele). Drohne und
   Settler hängen nicht von der Objektsichtbarkeit ab.
 
+`getUserScannerCoverages` (`services/station/scanner-coverage.ts`) hält die Kreisliste jeder
+Allianz im Speicher des API-Prozesses. Jede Anfrage liest `alliances.coverage_version` per
+Primärschlüssel und lädt neu, wenn die Version nicht passt. Die Version kommt aus einer Sequenz und
+ändert sich in derselben Transaktion wie die Abdeckung: Station gegründet oder vernichtet, Scanner
+fertig, Sensor Arrays fertig, Mitglied beigetreten, ausgetreten oder entfernt
+(`touchAllianceCoverage`). Gemessen mit 20 Mitgliedern × 4 Stationen und 20.000 Asteroiden:
+`GET /world/chunks` 57 ms p95 für ein Mitglied, 87 ms ohne Allianz. Überlappende Chunkbereiche
+werden deshalb nicht zusammengelegt.
+
 Eine materialisierte aktuelle Reiseposition, eine `VALUES`-CTE für viele Stationen, GiST oder PostGIS
 kommen erst, wenn Messungen es verlangen: mehr als 10.000 aktive Reisen, `GET /world/trips` über
 100 ms p95 oder ein dominanter Reisescan in `EXPLAIN ANALYZE`.
@@ -96,6 +121,5 @@ kommen erst, wenn Messungen es verlangen: mehr als 10.000 aktive Reisen, `GET /w
 ## Bewusst vertagt
 
 - Tarnung, Sensorsignaturen und unterschiedliche Erkennungsqualität;
-- gemeinsame Radarfreigabe zwischen verbündeten Spielern;
 - historische Kontakte oder ein persistentes Radarlog;
 - Radarstörungen, Nebel und sektorabhängige Modifikatoren.

@@ -1,14 +1,17 @@
-import type { ResourceMap } from './resource.js';
+import { z } from 'zod';
+import { ResourceMapSchema } from './resource.js';
 
-/** Resource balance and recent deliveries for one station. */
-export interface UserResourceSummary {
-  /** Current resource amounts of one station */
-  resources: ResourceMap;
-  /** Resources delivered during the last hour */
-  rates: ResourceMap;
-  /** Maximum amount stored per individual resource. */
-  storageCapacity: number;
-}
+export const UserResourceSummarySchema = z
+  .object({
+    resources: ResourceMapSchema.describe('Current resource amounts of one station.'),
+    rates: ResourceMapSchema.describe('Resources delivered during the last hour.'),
+    storageCapacity: z.number().describe('Maximum amount stored per individual resource.'),
+  })
+  .meta({
+    id: 'UserResourceSummary',
+    description: 'Resource balance and recent deliveries for one station.',
+  });
+export type UserResourceSummary = z.infer<typeof UserResourceSummarySchema>;
 
 export interface CostShortfall {
   /** Missing amount per resource; empty when the cost is affordable now. */

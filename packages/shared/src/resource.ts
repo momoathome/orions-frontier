@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const resourceKeys = [
   'carbon',
   'titanium',
@@ -6,9 +8,12 @@ export const resourceKeys = [
   'astatine',
 ] as const;
 
-export type ResourceKey = (typeof resourceKeys)[number];
+export const ResourceKeySchema = z.enum(resourceKeys);
+export type ResourceKey = z.infer<typeof ResourceKeySchema>;
 
-export type ResourceMap = Partial<Record<ResourceKey, number>>;
+/** Amount per resource; a missing key means none. */
+export const ResourceMapSchema = z.partialRecord(ResourceKeySchema, z.number());
+export type ResourceMap = z.infer<typeof ResourceMapSchema>;
 
 export type ResourceRarity = 'common' | 'rare' | 'epic';
 

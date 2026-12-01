@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
@@ -20,12 +20,25 @@ const defenderUsers = alias(users, 'defender_user');
 
 /**
  * Missions the user flew or defended against, newest first, with both sides' station and player
- * names and the arrival time; `id` narrows it to one mission.
+ * names and the arrival time; `id` narrows it to one mission. `shared` adds the missions of these
+ * users created from `since` on (the alliance's reports during the viewer's membership).
  */
 export function listCombatMissionsByUser(
   db: QueryDb,
   userId: string,
-  { since, limit, offset, id }: { since?: Date; limit: number; offset: number; id?: string }
+  {
+    since,
+    limit,
+    offset,
+    id,
+    shared,
+  }: {
+    since?: Date;
+    limit: number;
+    offset: number;
+    id?: string;
+    shared?: { userIds: string[]; since: Date } | null;
+  }
 ) {
   return (
     db
@@ -54,7 +67,19 @@ export function listCombatMissionsByUser(
       .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
       .where(
         and(
-          or(eq(combatMissions.userId, userId), eq(stations.userId, userId)),
+          or(
+            eq(combatMissions.userId, userId),
+            eq(stations.userId, userId),
+            shared
+              ? and(
+                  gte(combatMissions.createdAt, shared.since),
+                  or(
+                    inArray(combatMissions.userId, shared.userIds),
+                    inArray(stations.userId, shared.userIds)
+                  )
+                )
+              : undefined
+          ),
           since ? gte(combatMissions.createdAt, since) : undefined,
           id ? eq(combatMissions.id, id) : undefined
         )
@@ -142,4 +167,39 @@ export async function findLatestScouting(db: QueryDb, userId: string, defenderSt
     .orderBy(desc(combatMissions.createdAt), desc(combatMissions.id))
     .limit(1);
   return row?.scouting ?? null;
+}
+
+/** Totals of the resolved battles these attackers fought against these defenders since `since`. */
+export async function sumCombatBetween(
+  db: QueryDb,
+  attackerIds: string[],
+  defenderIds: string[],
+  since: Date
+) {
+  const empty = { attackerLosses: 0, defenderLosses: 0, integrityDamage: 0, stationsDestroyed: 0 };
+  if (attackerIds.length === 0 || defenderIds.length === 0) return empty;
+  const [row] = await db
+    .select({
+      attackerLosses: sum(combatMissions.attackerLosses).mapWith(Number),
+      defenderLosses: sum(combatMissions.defenderLosses).mapWith(Number),
+      integrityDamage: sum(combatMissions.integrityDamage).mapWith(Number),
+      stationsDestroyed:
+        sql<number>`count(*) filter (where ${combatMissions.stationDestroyed})`.mapWith(Number),
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .where(
+      and(
+        isNotNull(combatMissions.winner),
+        gte(combatMissions.createdAt, since),
+        inArray(combatMissions.userId, attackerIds),
+        inArray(stations.userId, defenderIds)
+      )
+    );
+  return {
+    attackerLosses: row?.attackerLosses ?? 0,
+    defenderLosses: row?.defenderLosses ?? 0,
+    integrityDamage: row?.integrityDamage ?? 0,
+    stationsDestroyed: row?.stationsDestroyed ?? 0,
+  };
 }

@@ -1,3 +1,4 @@
+import { WorldChunkResponseSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../../middleware/auth.js';
 import {
   getUserRevealedAsteroidIds,
@@ -10,26 +11,24 @@ import {
   getVisibleChunkStations,
   parseChunkRange,
 } from '../../../services/world/index.js';
-import { defineRoute, chunkRangeQuery } from '../../../lib/route.js';
+import { defineRoute, chunkRangeQuery, errorResponses } from '../../../lib/route.js';
 
 /** Maximum allowed chunk range per axis to prevent oversized queries */
 const MAX_CHUNK_RANGE = 20;
 
-/**
- * GET /api/world/chunks
- *
- * Returns asteroids (debris included) and stations within the requested chunk rectangle.
- * Asteroids and stations are always listed; scanner circles decide their detail level.
- * Debris stays limited to scanner coverage.
- *
- * Query params:
- *   minChunkX, maxChunkX  — chunk X range (inclusive)
- *   minChunkY, maxChunkY  — chunk Y range (inclusive)
- */
 export default defineRoute(async (app) => {
   app.get(
     '/',
-    { onRequest: [authenticate], schema: { querystring: chunkRangeQuery } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Get world chunks',
+        description:
+          'Asteroids and stations in a chunk rectangle (inclusive). Everything is listed; scanner circles decide the detail level. Debris only inside scanner coverage.',
+        querystring: chunkRangeQuery,
+        response: { 200: WorldChunkResponseSchema, ...errorResponses },
+      },
+    },
     async (request) => {
       const range = parseChunkRange(request.query, MAX_CHUNK_RANGE);
       const { minChunkX, maxChunkX, minChunkY, maxChunkY } = range;

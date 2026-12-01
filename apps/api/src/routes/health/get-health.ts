@@ -1,32 +1,38 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../../lib/db/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { z } from 'zod';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
-/**
- * Health check endpoint
- * GET /health
- */
+const HealthSchema = z.object({
+  status: z.enum(['ok', 'degraded']),
+  timestamp: z.iso.datetime(),
+  services: z.object({ database: z.enum(['ok', 'error']) }),
+});
+
 export default defineRoute(async (app) => {
-  app.get('/', { logLevel: 'silent' }, async (_request, reply) => {
-    const health = {
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-      services: {
-        database: 'unknown',
+  app.get(
+    '/',
+    {
+      logLevel: 'silent',
+      schema: {
+        summary: 'Health check',
+        description: 'Answers 503 when the database is unreachable.',
+        response: { 200: HealthSchema, 503: HealthSchema, ...errorResponses },
       },
-    };
-
-    try {
-      // Check database
-      const db = getDb();
-      await db.execute(sql`SELECT 1`);
-      health.services.database = 'ok';
-    } catch {
-      health.services.database = 'error';
-      health.status = 'degraded';
+    },
+    async (_request, reply) => {
+      let database: 'ok' | 'error' = 'ok';
+      try {
+        await getDb().execute(sql`SELECT 1`);
+      } catch {
+        database = 'error';
+      }
+      const health = {
+        status: database === 'ok' ? ('ok' as const) : ('degraded' as const),
+        timestamp: new Date().toISOString(),
+        services: { database },
+      };
+      return reply.status(database === 'ok' ? 200 : 503).send(health);
     }
-
-    const statusCode = health.status === 'ok' ? 200 : 503;
-    return reply.status(statusCode).send(health);
-  });
+  );
 });

@@ -1,8 +1,15 @@
-export { findUserById, loginUser, registerUser, toAuthenticatedUser } from './auth.js';
+export {
+  findUserById,
+  loginUser,
+  markUserSeen,
+  registerUser,
+  toAuthenticatedUser,
+} from './auth.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   findUserByEmail,
+  findUserByUsername,
   findUserForUpdate,
   insertUser,
   updateUser,

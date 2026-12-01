@@ -1,5 +1,6 @@
-import type { RequirementBlocker, Requirements } from './research.js';
-import type { ResourceKey } from './resource.js';
+import { z } from 'zod';
+import { ResourceCostSchema } from './building.js';
+import { RequirementBlockerSchema, RequirementsSchema } from './research.js';
 
 export const defenseUpgradeKeys = [
   'armor_plating',
@@ -8,42 +9,57 @@ export const defenseUpgradeKeys = [
   'minefield',
 ] as const;
 
-export type DefenseUpgradeKey = (typeof defenseUpgradeKeys)[number];
-
+export const DefenseUpgradeKeySchema = z.enum(defenseUpgradeKeys);
+export type DefenseUpgradeKey = z.infer<typeof DefenseUpgradeKeySchema>;
 export type DefenseEffectType = 'defense_score';
 
-export interface DefenseUpgradeDefinition {
-  key: DefenseUpgradeKey;
-  name: string;
-  description: string;
-  image: string | null;
-  baseBuildTime: number;
-  maxLevel: number;
-  requirements: Requirements;
-}
+export const DefenseUpgradeDefinitionSchema = z
+  .object({
+    key: DefenseUpgradeKeySchema,
+    name: z.string(),
+    description: z.string(),
+    image: z.string().nullable(),
+    baseBuildTime: z.number(),
+    maxLevel: z.number(),
+    requirements: RequirementsSchema,
+  })
+  .meta({ id: 'DefenseUpgradeDefinition' });
+export type DefenseUpgradeDefinition = z.infer<typeof DefenseUpgradeDefinitionSchema>;
 
-export interface DefenseUpgradeCost {
-  resourceKey: ResourceKey;
-  amount: number;
-}
+export type DefenseUpgradeCost = z.infer<typeof ResourceCostSchema>;
 
-export interface DefenseUpgradeEffect {
-  type: DefenseEffectType;
-  value: number;
-}
+export const DefenseUpgradeEffectSchema = z
+  .object({ type: z.literal('defense_score'), value: z.number() })
+  .meta({ id: 'DefenseUpgradeEffect' });
+export type DefenseUpgradeEffect = z.infer<typeof DefenseUpgradeEffectSchema>;
 
-export interface StationDefenseUpgradeWithDefinition {
-  definition: DefenseUpgradeDefinition;
-  level: number;
-  upgradeEndsAt: string | null;
-  isUpgrading: boolean;
-  effects: DefenseUpgradeEffect[];
-  nextLevelEffects: DefenseUpgradeEffect[] | null;
-  /** Level once the running upgrade and the queued jobs are done. */
-  queuedLevel: number;
-  /** Cost and time of the next level to order, `queuedLevel + 1`. */
-  upgradeCosts: DefenseUpgradeCost[];
-  upgradeDurationSeconds: number | null;
-  /** Blocks the first level only; empty once unlocked. */
-  blockers: RequirementBlocker[];
-}
+export const StationDefenseUpgradeWithDefinitionSchema = z
+  .object({
+    definition: DefenseUpgradeDefinitionSchema,
+    level: z.number(),
+    upgradeEndsAt: z.iso.datetime().nullable(),
+    isUpgrading: z.boolean(),
+    effects: z.array(DefenseUpgradeEffectSchema),
+    nextLevelEffects: z.array(DefenseUpgradeEffectSchema).nullable(),
+    queuedLevel: z
+      .number()
+      .describe('Level once the running upgrade and the queued jobs are done.'),
+    upgradeCosts: z
+      .array(ResourceCostSchema)
+      .describe('Cost of the next level to order, `queuedLevel + 1`.'),
+    upgradeDurationSeconds: z.number().nullable(),
+    blockers: z
+      .array(RequirementBlockerSchema)
+      .describe('Blocks the first level only; empty once unlocked.'),
+  })
+  .meta({ id: 'StationDefenseUpgrade' });
+export type StationDefenseUpgradeWithDefinition = z.infer<
+  typeof StationDefenseUpgradeWithDefinitionSchema
+>;
+
+/** Response of `GET /api/stations/:stationId/defense`. */
+export const StationDefenseResponseSchema = z.object({
+  stationId: z.string(),
+  upgrades: z.array(StationDefenseUpgradeWithDefinitionSchema),
+});
+export type StationDefenseResponse = z.infer<typeof StationDefenseResponseSchema>;

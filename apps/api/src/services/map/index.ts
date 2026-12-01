@@ -1,4 +1,4 @@
-export { type AdminWreck, listWorldWrecks, unlockSectorForDev } from './admin-wrecks.js';
+export { listWorldWrecks, unlockSectorForDev } from './admin-wrecks.js';
 export {
   getUserRevealedAsteroidIds,
   isAsteroidKnown,
@@ -34,6 +34,7 @@ export {
   listAsteroidAssignmentsWithOwner,
   listAsteroidPositionsInSector,
   listAsteroidSummariesInChunks,
+  listAsteroidsWithResourceInChunks,
   listAsteroidVeins,
   listAsteroidVeinsForUpdate,
   listAsteroidVeinsInChunks,

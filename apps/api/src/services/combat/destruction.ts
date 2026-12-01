@@ -11,6 +11,12 @@ import {
 } from '../fleet/index.js';
 import { resolveCombatMissionByTrip } from './repositories/combat-missions.js';
 import {
+  deleteGarrison,
+  findGarrisonByTripForUpdate,
+  listStationedGarrisonsByHomeForUpdate,
+  updateGarrison,
+} from './repositories/garrisons.js';
+import {
   calcArrivesAt,
   calcDistance,
   interpolateWorldPosition,
@@ -18,11 +24,13 @@ import {
 } from '../../lib/travel.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { applyTravelSpeed } from '../research/index.js';
+import { touchAllianceCoverage } from '../alliance/index.js';
 import {
   creditStationResources,
   deleteStationQueue,
   deleteBuildOrders,
   deleteStationBuildings,
+  findStation,
   listBuildingLevels,
   deleteStationResources,
   listStationResources,
@@ -66,7 +74,7 @@ async function addLockedShips(
   return rowId;
 }
 
-/** Ships of one trip per spacecraft key; combat trips carry a mixed fleet. */
+/** Ships of one trip per spacecraft key; combat and support trips carry a mixed fleet. */
 async function tripGroups(
   tx: Tx,
   trip: Trip,
@@ -80,7 +88,39 @@ async function tripGroups(
       return (trip.purpose === 'combat' ? mission.attackerFleet : mission.attackerSurvivors) ?? {};
     }
   }
+  if (trip.purpose === 'support' || trip.purpose === 'support_return') {
+    // The relocated ships go to the refuge as plain ships; the support mission ends.
+    const garrison = await findGarrisonByTripForUpdate(tx, trip.id);
+    if (garrison) {
+      await deleteGarrison(tx, garrison.id);
+      return garrison.fleet;
+    }
+  }
   return { [spacecraftKey]: trip.groupSize };
+}
+
+/**
+ * Fleets stationed at allies keep defending: their locked ships move to the refuge's fleet rows,
+ * which becomes their new home. Without a refuge they are lost.
+ */
+async function rehomeGarrisons(
+  tx: Tx,
+  stationId: string,
+  nearest: Refuge,
+  context: GameExecutionContext
+) {
+  for (const garrison of await listStationedGarrisonsByHomeForUpdate(tx, stationId)) {
+    const host = await findStation(tx, garrison.hostStationId);
+    const refuge = host && nearest(host);
+    if (!refuge) {
+      await deleteGarrison(tx, garrison.id);
+      continue;
+    }
+    for (const [spacecraftKey, amount] of Object.entries(garrison.fleet)) {
+      if (amount > 0) await addLockedShips(tx, refuge.id, spacecraftKey, amount, context);
+    }
+    await updateGarrison(tx, garrison.id, { homeStationId: refuge.id });
+  }
 }
 
 /** The nearest surviving station of the owner, if any. */
@@ -189,9 +229,11 @@ export async function destroyStation(
       undefined
     );
   await relocateTrips(tx, station, fleetRows, nearest, context);
+  await rehomeGarrisons(tx, station.id, nearest, context);
 
   await clearStationSpacecrafts(tx, station.id, now);
   await deleteStationBuildings(tx, station.id);
+  await touchAllianceCoverage(tx, station.userId);
   await deleteStationQueue(tx, station.id);
   await deleteStationResources(tx, station.id);
   await deleteBuildOrders(tx, station.id);

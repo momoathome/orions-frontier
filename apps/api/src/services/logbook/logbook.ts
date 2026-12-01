@@ -16,7 +16,7 @@ import {
   type LogbookEntryType,
   type ResourceMap,
 } from '@orions-frontier/shared';
-import { getDb } from '../../lib/db/index.js';
+import { getDb, type QueryDb } from '../../lib/db/index.js';
 import {
   insertLogbookEntries,
   listLogbookEntriesByUser,
@@ -84,6 +84,16 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(event, event.type, `${event.amount}× ${name} ${verb} to a ${resource} asteroid`),
       ];
     }
+    case 'warp_skipped': {
+      const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
+      return [
+        entry(
+          event,
+          event.type,
+          `${event.amount}× ${name} flew without warp: not enough Hydrogenium`
+        ),
+      ];
+    }
     case 'research_completed': {
       const name = getResearchDefinition(event.technologyKey)?.name ?? event.technologyKey;
       return [entry(event, event.type, `Research completed: ${name} ${event.newLevel}`)];
@@ -121,6 +131,9 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         ),
       ];
     case 'combat_resolved': {
+      if (event.winner === 'allied') {
+        return [entry(event, event.type, 'Attack target is now an ally, fleet turned back')];
+      }
       if (event.winner === 'none') {
         return [entry(event, event.type, 'Attack target was already destroyed, fleet turned back')];
       }
@@ -171,6 +184,23 @@ export async function recordLogbookEvents(events: readonly PlaytestCompletionEve
   );
   if (rows.length === 0) return;
   await insertLogbookEntries(getDb(), rows);
+}
+
+/** Alliance events (joined, left, roles) written inside the caller's transaction. */
+export async function recordAllianceEntries(
+  db: QueryDb,
+  entries: { userId: string; eventId: string; summary: string; occurredAt: Date }[]
+) {
+  if (entries.length === 0) return;
+  await insertLogbookEntries(
+    db,
+    entries.map((e) => ({
+      ...e,
+      type: 'alliance' as const,
+      stationId: null,
+      summary: e.summary.slice(0, 255),
+    }))
+  );
 }
 
 const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([

@@ -1,3 +1,5 @@
+import { TRAVEL_SPEED_FACTOR } from '@orions-frontier/game-config';
+
 /** Public default for development and tests; production sets its own so maps cannot be precomputed. */
 export const DEV_WORLD_SEED = 'orions-frontier-v8';
 
@@ -79,10 +81,12 @@ export const WORLD_CONFIG = {
       BACKGROUND: 24,
     },
     /** Share of a ruin's or megastructure's reserve in Kyber and Astatine. */
-    LANDMARK_RARE_SHARE: 0.7,
+    LANDMARK_RARE_SHARE: 0.5,
+    /** Astatine's weight against its slot in a wreck: it never outweighs Kyber beside it. */
+    ASTATINE_WEIGHT: 0.4,
   },
 
-  TRAVEL_SPEED_FACTOR: 80,
+  TRAVEL_SPEED_FACTOR,
 
   STARTER_POCKET: {
     MIN_DIST: 180,

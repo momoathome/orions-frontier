@@ -1,26 +1,35 @@
+import { MiningPreviewSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../../../middleware/auth.js';
 import { getMiningPreview } from '../../../../services/mining/index.js';
-import { defineRoute, idParams, shipAmountQuery } from '../../../../lib/route.js';
+import { defineRoute, idParams, shipAmountQuery, errorResponses } from '../../../../lib/route.js';
 
 const QuerySchema = z.object({
   stationId: z.uuid(),
   spacecraftKey: z.string().min(1),
   minerCount: shipAmountQuery.default(1),
+  warp: z.stringbool().default(false),
 });
 
 export default defineRoute(async (app) => {
   app.get(
     '/',
-    { onRequest: [authenticate], schema: { params: idParams, querystring: QuerySchema } },
-    async (request, reply) => {
-      const result = await getMiningPreview({
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Preview a mining assignment',
+        description:
+          'Flight, mining and delivery times for the given miners, with or without warp; reserve fields are null for unscanned asteroids.',
+        params: idParams,
+        querystring: QuerySchema,
+        response: { 200: MiningPreviewSchema, ...errorResponses },
+      },
+    },
+    async (request) =>
+      getMiningPreview({
         userId: request.user.userId,
         asteroidId: request.params.id,
         ...request.query,
-      });
-      if (!result.ok) return reply.status(result.status).send({ message: result.message });
-      return result.preview;
-    }
+      })
   );
 });

@@ -1,6 +1,8 @@
+import { z } from 'zod';
+import { VisibleWorldMovementSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../../middleware/auth.js';
 import { getVisibleWorldMovements, parseChunkRange } from '../../../services/world/index.js';
-import { defineRoute, chunkRangeQuery } from '../../../lib/route.js';
+import { defineRoute, chunkRangeQuery, errorResponses } from '../../../lib/route.js';
 import { gameNow } from '../../../lib/game-execution-context.js';
 
 // At the minimum map zoom a desktop viewport spans considerably more than the
@@ -11,7 +13,16 @@ const MAX_CHUNK_RANGE = 100;
 export default defineRoute(async (app) => {
   app.get(
     '/',
-    { onRequest: [authenticate], schema: { querystring: chunkRangeQuery } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Get visible movements',
+        description:
+          'Own trips in full; foreign ones only as radar contacts inside own scanner range.',
+        querystring: chunkRangeQuery,
+        response: { 200: z.array(VisibleWorldMovementSchema), ...errorResponses },
+      },
+    },
     async (request) => {
       const scannerBypass = request.user.role === 'admin' && request.query.scannerBypass === 'true';
       const movements = await getVisibleWorldMovements(

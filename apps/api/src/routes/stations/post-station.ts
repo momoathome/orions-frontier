@@ -1,22 +1,27 @@
+import { StationSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.js';
 import { createStation } from '../../services/station/index.js';
 import { seedBotsForNewPlayer } from '../../services/bot/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
 const CreateStationSchema = z.object({
   name: z.string().trim().min(1).max(128),
   slotId: z.uuid().optional(),
 });
 
-/**
- * POST /api/stations
- * Founds the player's first station on the chosen slot (else the preselection) and adds bots.
- */
 export default defineRoute(async (app) => {
   app.post(
     '/',
-    { onRequest: [authenticate], schema: { body: CreateStationSchema } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Found the first station',
+        description: 'On the chosen spawn slot, else the preselection; adds bots to the world.',
+        body: CreateStationSchema,
+        response: { 201: StationSchema, ...errorResponses },
+      },
+    },
     async (request, reply) => {
       const { name, slotId } = request.body;
       const userId = request.user.userId;

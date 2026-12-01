@@ -88,12 +88,7 @@ watch(
 </script>
 
 <template>
-  <UiModal
-    :title="building?.definition.name ?? 'Building'"
-    :eyebrow="building ? `Level ${building.level} of ${building.definition.maxLevel}` : undefined"
-    wide
-    @close="emit('close')"
-  >
+  <UiModal :title="building?.definition.name ?? 'Building'" wide @close="emit('close')">
     <div class="flex flex-col gap-4">
       <nav class="flex flex-wrap gap-1" aria-label="Buildings">
         <button

@@ -13,6 +13,7 @@ import {
   requireSpacecraft,
   SETTLER_KEY,
   VOYAGER_DRONE,
+  warpCost,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
@@ -44,6 +45,7 @@ import {
   findStationSpacecraftByKey,
   listActiveStationSectorIdsByUser,
   lockStationCreation,
+  payRequestedWarp,
 } from '../station/index.js';
 import {
   assignSpawnSlot,
@@ -152,10 +154,14 @@ export async function getSectorMap(userId: string, stationId: string): Promise<S
     ...frontier,
     sectorSize: { width: WORLD_CONFIG.SECTOR.WIDTH, height: WORLD_CONFIG.SECTOR.HEIGHT },
     sectors,
-    slots: slots.map((slot) => ({
-      ...slot,
-      travelHours: calcTravelHours(calcDistance(station, slot), settlerSpeed) / modifiers.speed,
-    })),
+    slots: slots.map((slot) => {
+      const distance = calcDistance(station, slot);
+      return {
+        ...slot,
+        distance,
+        travelHours: calcTravelHours(distance, settlerSpeed) / modifiers.speed,
+      };
+    }),
   };
 }
 
@@ -198,6 +204,7 @@ export async function startExpedition(
     stationId: string;
     sectorX: number;
     sectorY: number;
+    warp?: boolean;
   },
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<WorldMission> {
@@ -233,11 +240,16 @@ export async function startExpedition(
     if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
     const departedAt = context.now;
     const target = sectorCenter(params.sectorX, params.sectorY);
+    const distance = calcDistance(station, target);
+    const warp = params.warp ?? false;
+    // The crewless drone warps like one crew place.
+    if (warp) await payRequestedWarp(tx, station.id, warpCost(distance, 1, 1));
     const arrivesAt = await applyTravelSpeed(
       tx,
       station.id,
-      calcArrivesAt(departedAt, calcDistance(station, target), VOYAGER_DRONE.speed),
-      departedAt
+      calcArrivesAt(departedAt, distance, VOYAGER_DRONE.speed),
+      departedAt,
+      warp
     );
     return insertWorldMission(tx, {
       id: context.nextId('world-mission'),
@@ -266,6 +278,7 @@ export async function startColonization(
     slotId: string;
     cargo: ResourceMap;
     name: string;
+    warp?: boolean;
   },
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<WorldMission> {
@@ -303,15 +316,16 @@ export async function startColonization(
     if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
 
     const departedAt = context.now;
+    const distance = calcDistance(station, target.slot);
+    const settlerCraft = requireSpacecraft(SETTLER_KEY);
+    const warp = params.warp ?? false;
+    if (warp) await payRequestedWarp(tx, station.id, warpCost(distance, settlerCraft.crew, 1));
     const arrivesAt = await applyTravelSpeed(
       tx,
       station.id,
-      calcArrivesAt(
-        departedAt,
-        calcDistance(station, target.slot),
-        requireSpacecraft(SETTLER_KEY).speed
-      ),
-      departedAt
+      calcArrivesAt(departedAt, distance, settlerCraft.speed),
+      departedAt,
+      warp
     );
     return insertWorldMission(tx, {
       id: context.nextId('world-mission'),

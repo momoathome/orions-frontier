@@ -1,14 +1,21 @@
+import { z } from 'zod';
+import { UserTripSchema } from '@orions-frontier/shared';
 import { authenticate } from '../../middleware/auth.js';
 import { getActiveUserTrips } from '../../services/transport/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
-/**
- * GET /api/me/trips
- * Returns all active (traveling) spacecraft trips across all stations of the user.
- * Used by the map to render in-flight spacecraft with interpolated positions.
- */
 export default defineRoute(async (app) => {
-  app.get('/trips', { onRequest: [authenticate] }, async (request) =>
-    getActiveUserTrips(request.user.userId)
+  app.get(
+    '/trips',
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'List own active trips',
+        description:
+          'Traveling spacecraft across all own stations, for interpolated positions on the map.',
+        response: { 200: z.array(UserTripSchema), ...errorResponses },
+      },
+    },
+    async (request) => getActiveUserTrips(request.user.userId)
   );
 });

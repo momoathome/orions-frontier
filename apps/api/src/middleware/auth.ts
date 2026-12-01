@@ -1,6 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { AppError, ErrorCode, type JwtPayload } from '@orions-frontier/shared';
-import { findUserById } from '../services/auth/index.js';
+import { findUserById, markUserSeen } from '../services/auth/index.js';
 
 declare module '@fastify/jwt' {
   interface FastifyJWT {
@@ -28,4 +28,5 @@ export const authenticate = async (
     throw new AppError(ErrorCode.UNAUTHORIZED, 'Authentication required');
   }
   request.user.role = user.role;
+  await markUserSeen(user);
 };

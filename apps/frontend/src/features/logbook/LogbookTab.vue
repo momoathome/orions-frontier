@@ -18,6 +18,7 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   defense_completed: { label: 'Defense', dot: 'bg-sky-400' },
   spacecraft_completed: { label: 'Shipyard', dot: 'bg-indigo-400' },
   miners_assigned: { label: 'Mining', dot: 'bg-yellow-300' },
+  warp_skipped: { label: 'Warp', dot: 'bg-fuchsia-400' },
   research_completed: { label: 'Research', dot: 'bg-green-400' },
   queue_job_dropped: { label: 'Queue', dot: 'bg-slate-400' },
   world_mission_completed: { label: 'Mission', dot: 'bg-amber-300' },
@@ -25,6 +26,7 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   combat_resolved: { label: 'Attack', dot: 'bg-rose-400' },
   combat_defended: { label: 'Defense', dot: 'bg-rose-500' },
   loot_delivered: { label: 'Loot', dot: 'bg-orange-400' },
+  alliance: { label: 'Alliance', dot: 'bg-violet-400' },
 };
 
 const FILTERS = {
@@ -36,7 +38,7 @@ const FILTERS = {
   },
   fleet: {
     label: 'Fleet',
-    types: ['spacecraft_completed', 'miners_assigned'],
+    types: ['spacecraft_completed', 'miners_assigned', 'warp_skipped'],
   },
   research: { label: 'Research', types: ['research_completed'] },
   missions: { label: 'Missions', types: ['world_mission_completed', 'colony_established'] },

@@ -1,8 +1,19 @@
+import { ErrorResponseSchema } from '@orions-frontier/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-/** Routen-Plugin mit Zod-Type-Provider: `params`, `querystring` und `body` kommen typisiert an. */
+/**
+ * Routen-Plugin mit Zod-Type-Provider: `params`, `querystring` und `body` kommen typisiert an.
+ *
+ * Antwort-Vertrag (docs/api-contract-plan.md): Jede Route nennt in `schema.response` je Statuscode
+ * ein Schema aus `@orions-frontier/shared` und hängt `...errorResponses` an. Der Server gibt nur
+ * Felder aus, die dort stehen; passt eine Antwort nicht, ist es eine 500. Zeitpunkte sind
+ * ISO-Strings, leere 202/204-Antworten `z.null()`.
+ */
 export const defineRoute = (plugin: FastifyPluginAsyncZod) => plugin;
+
+/** Fehlerantworten jeder Route; der Error-Handler schreibt sie. */
+export const errorResponses = { '4XX': ErrorResponseSchema, '5XX': ErrorResponseSchema } as const;
 
 export const stationParams = z.object({ stationId: z.uuid() });
 export const idParams = z.object({ id: z.uuid() });

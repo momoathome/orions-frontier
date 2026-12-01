@@ -3,7 +3,7 @@ import { unionAll } from 'drizzle-orm/pg-core';
 import { calculateStorageCapacity as warehouseCapacity } from '@orions-frontier/game-config';
 import { getDb } from '../../lib/db/index.js';
 import { asteroidAssignments, asteroidVeins } from '../../lib/db/schema/asteroids.js';
-import { combatMissions } from '../../lib/db/schema/combat-missions.js';
+import { combatMissions, stationGarrisons } from '../../lib/db/schema/combat-missions.js';
 import { spacecraftBuildOrders } from '../../lib/db/schema/spacecraft-build-orders.js';
 import { spacecraftTrips } from '../../lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../lib/db/schema/station-buildings.js';
@@ -81,6 +81,21 @@ export async function queryDatabaseInvariantState(
         )
       )
       .where(ne(combatMissions.status, 'resolved')),
+    db
+      .select(
+        holder(
+          stationSpacecrafts.id,
+          sql`(${stationGarrisons.fleet} ->> ${stationSpacecrafts.spacecraftKey})::int`
+        )
+      )
+      .from(stationGarrisons)
+      .innerJoin(
+        stationSpacecrafts,
+        and(
+          eq(stationSpacecrafts.stationId, stationGarrisons.homeStationId),
+          sql`${stationGarrisons.fleet} ? ${stationSpacecrafts.spacecraftKey}`
+        )
+      ),
     db
       .select(holder(spacecraftTrips.stationSpacecraftId, spacecraftTrips.groupSize))
       .from(spacecraftTrips)

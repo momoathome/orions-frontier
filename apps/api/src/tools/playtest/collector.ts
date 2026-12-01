@@ -156,6 +156,9 @@ function normalizeCompletion(
         rerouted: event.rerouted,
       });
       break;
+    case 'warp_skipped':
+      Object.assign(details, { spacecraftKey: event.spacecraftKey, amount: event.amount });
+      break;
     case 'world_mission_completed':
       Object.assign(details, {
         missionAlias: aliases.entity('mission', event.missionId),

@@ -24,6 +24,7 @@ import {
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { logger } from '../../lib/logger.js';
+import { touchAllianceCoverage } from '../alliance/index.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { listHighestBuildingLevelsByUser } from './repositories/station-buildings.js';
 import {
@@ -494,6 +495,9 @@ export async function completeDueResearch(
         await lockUserResearch(tx, research.userId);
         const completed = await completeResearchLevel(tx, research.id, now);
         if (!completed) return null;
+        if (research.technologyKey === 'sensor_arrays') {
+          await touchAllianceCoverage(tx, research.userId);
+        }
         const dropped = await dropBrokenResearchJobs(
           tx,
           research.userId,

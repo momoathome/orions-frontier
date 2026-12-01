@@ -18,7 +18,13 @@ export function errorHandler(
       error: {
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Validation failed',
-        details: error.validation,
+        // Only the documented fields; `params` carries Zod internals the contract does not describe.
+        details: error.validation.map(({ keyword, instancePath, schemaPath, message }) => ({
+          keyword,
+          instancePath,
+          schemaPath,
+          message: message ?? keyword,
+        })),
       },
     });
   }

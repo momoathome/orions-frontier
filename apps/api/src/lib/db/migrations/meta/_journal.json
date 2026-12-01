@@ -232,6 +232,48 @@
       "when": 1785348000000,
       "tag": "0032_wrecks",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1785434400000,
+      "tag": "0033_alliances",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1785520800000,
+      "tag": "0034_alliance_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1785607200000,
+      "tag": "0035_station_garrisons",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1785693600000,
+      "tag": "0036_alliance_relations",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1785780000000,
+      "tag": "0037_alliance_coverage_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1785870000000,
+      "tag": "0038_warp",
+      "breakpoints": true
     }
   ]
 }

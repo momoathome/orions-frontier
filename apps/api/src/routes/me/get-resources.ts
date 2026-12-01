@@ -1,3 +1,4 @@
+import { UserResourceSummarySchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.js';
 import {
@@ -5,14 +6,21 @@ import {
   getStationResources,
   getStationStorageCapacity,
 } from '../../services/station/index.js';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute, errorResponses } from '../../lib/route.js';
 
 const QuerySchema = z.object({ stationId: z.uuid() });
 
 export default defineRoute(async (app) => {
   app.get(
     '/resources',
-    { onRequest: [authenticate], schema: { querystring: QuerySchema } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Get resources',
+        querystring: QuerySchema,
+        response: { 200: UserResourceSummarySchema, ...errorResponses },
+      },
+    },
     async (request) => {
       const { userId } = request.user;
       const { stationId } = request.query;

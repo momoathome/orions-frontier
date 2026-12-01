@@ -37,7 +37,7 @@ export const LANES: { key: ResearchLane; label: string; color: string }[] = [
 export const TIERS: ResearchTier[] = [1, 2, 3, 4, 5];
 
 /** Row inside the lane band, chosen so prerequisite edges cross as little as possible. */
-const LANE_ROW: Record<ResearchKey, 0 | 1> = {
+const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   extraction_algorithms: 0,
   cargo_compression: 1,
   auto_reroute: 0,
@@ -49,6 +49,8 @@ const LANE_ROW: Record<ResearchKey, 0 | 1> = {
   spectral_analysis: 1,
   colony_logistics: 0,
   signature_analysis: 1,
+  linked_alliance_scanner: 2,
+  warp_drive: 3,
   deep_spectral_analysis: 1,
   frontier_charter: 0,
   construction_robotics: 0,

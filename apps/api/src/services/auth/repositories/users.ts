@@ -19,6 +19,15 @@ export async function findUserByEmail(db: QueryDb, email: string) {
   return row;
 }
 
+export async function findUserByUsername(db: QueryDb, username: string) {
+  const [row] = await db
+    .select()
+    .from(users)
+    .where(sql`lower(${users.username}) = lower(${username})`)
+    .limit(1);
+  return row;
+}
+
 export async function hasUserWithEmail(db: QueryDb, email: string) {
   const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   return rows.length > 0;
@@ -39,6 +48,10 @@ export async function insertUser(db: QueryDb, values: typeof users.$inferInsert)
   return row;
 }
 
-export async function updateUser(tx: Tx, id: string, values: Partial<typeof users.$inferInsert>) {
+export async function updateUser(
+  tx: QueryDb,
+  id: string,
+  values: Partial<typeof users.$inferInsert>
+) {
   await tx.update(users).set(values).where(eq(users.id, id));
 }

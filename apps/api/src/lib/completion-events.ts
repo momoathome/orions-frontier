@@ -19,6 +19,13 @@ export interface MiningDeliveryCompletedEvent extends CompletionEventBase {
   asteroidExhausted: boolean;
 }
 
+/** A miner cycle flew at normal speed: the station lacked the Hydrogenium to warp. */
+export interface WarpSkippedEvent extends CompletionEventBase {
+  type: 'warp_skipped';
+  spacecraftKey: string;
+  amount: number;
+}
+
 /** Idle miners sent to a new asteroid by Autonomous Rerouting or the Autonomous Mining Fleet. */
 export interface MinersAssignedEvent extends CompletionEventBase {
   type: 'miners_assigned';
@@ -138,7 +145,8 @@ export type PlaytestCompletionEvent =
   | LootAcquiredEvent
   | LootDeliveredEvent
   | FleetLossesEvent
-  | DebrisCreatedEvent;
+  | DebrisCreatedEvent
+  | WarpSkippedEvent;
 
 /** The logbook event for a queued job a queue dropped at `at`. */
 export const queueJobDropped = (

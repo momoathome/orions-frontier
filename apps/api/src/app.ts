@@ -4,6 +4,8 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import fastifyJwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
 import Fastify from 'fastify';
 import {
   serializerCompiler,
@@ -14,8 +16,11 @@ import { join } from 'node:path';
 import { constants as zlib } from 'node:zlib';
 import { trustProxySchema } from './lib/env.js';
 import { logger } from './lib/logger.js';
+import { describeRoute, swaggerOptions, swaggerUiOptions } from './lib/openapi.js';
+import { strictSerializerCompiler } from './lib/response-serializer.js';
 import { attachRealtimeServer } from './lib/realtime.js';
 import { errorHandler } from './plugins/error-handler.js';
+import { authenticate } from './middleware/auth.js';
 import { findUserById } from './services/auth/index.js';
 
 export async function buildApp(
@@ -23,6 +28,8 @@ export async function buildApp(
     jwtSecret?: string;
     logger?: boolean;
     realtime?: boolean;
+    /** Tests: fail on fields outside a response schema instead of dropping them. */
+    strictResponses?: boolean;
   } = {}
 ) {
   const jwtSecret = options.jwtSecret ?? process.env['JWT_SECRET'];
@@ -35,7 +42,9 @@ export async function buildApp(
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
+  app.setSerializerCompiler(
+    options.strictResponses ? strictSerializerCompiler : serializerCompiler
+  );
 
   // The API answers JSON only, so nothing may load or frame it; the app's CSP is in vite.config.ts.
   await app.register(helmet, {
@@ -62,6 +71,11 @@ export async function buildApp(
     secret: jwtSecret,
     sign: { expiresIn: process.env['JWT_EXPIRES_IN'] ?? '7d' },
   });
+  app.addHook('onRoute', (route) => {
+    describeRoute(route, authenticate);
+  });
+  await app.register(swagger, swaggerOptions);
+  await app.register(swaggerUi, swaggerUiOptions);
   await app.register(autoload, {
     dir: join(import.meta.dirname, 'routes'),
     options: { prefix: '/api' },

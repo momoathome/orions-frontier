@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { TRAVEL_SPEED_FACTOR, warpCost } from '@orions-frontier/game-config';
 import type { AttackForecast, VisibleStation } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { resourceName } from '../../shared/lib/resources';
+import { WarpOption } from '../fleet/index.js';
+import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { scoutingSummary } from './scouting.js';
 import { useCombatStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
 
-const { origin, station } = defineProps<{
+const { origin, station, allied } = defineProps<{
   station: VisibleStation;
   origin: { id: string; x: number; y: number } | null;
+  /** An alliance member's station: attacks are blocked, the same ships can defend it instead. */
+  allied: boolean;
 }>();
 
 const emit = defineEmits<{ close: []; launched: [] }>();
@@ -41,16 +46,36 @@ const fleet = computed(() =>
   Object.fromEntries(Object.entries(amounts.value).filter(([, amount]) => amount > 0))
 );
 const hasShips = computed(() => Object.keys(fleet.value).length > 0);
+const research = useResearchStore();
+const warp = ref(false);
+const selected = computed(() =>
+  fighters.value.filter((entry) => fleet.value[entry.definition.key])
+);
+// The fleet flies at its slowest ship; an attack prepays the way home, support stays open-ended.
+const flightHours = computed(() => {
+  const speed = Math.min(...selected.value.map((entry) => entry.definition.speed));
+  return distance.value === null || !Number.isFinite(speed)
+    ? null
+    : distance.value / (speed * TRAVEL_SPEED_FACTOR * research.modifiers.speed);
+});
+const warpFuel = computed(() =>
+  warpCost(
+    distance.value ?? 0,
+    selected.value.reduce(
+      (sum, entry) => sum + (fleet.value[entry.definition.key] ?? 0) * entry.definition.crew,
+      0
+    ),
+    allied ? 1 : 2
+  )
+);
 const feedback = ref<string | null>(null);
 const sending = ref(false);
 
-watch(
-  () => [origin?.id, station.id] as const,
-  () => {
-    amounts.value = {};
-    feedback.value = null;
-  }
-);
+// Separate sources: a fresh array would reset the amounts on every station data refresh.
+watch([() => origin?.id, () => station.id], () => {
+  amounts.value = {};
+  feedback.value = null;
+});
 
 const forecast = ref<AttackForecast | null>(null);
 const chanceLabel = { high: 'High', medium: 'Medium', low: 'Low' } as const;
@@ -65,7 +90,14 @@ watch(
     clearTimeout(forecastTimer);
     const request = ++forecastRequest;
     forecast.value = null;
-    if (!originId || (!station.scanned && !scouting) || Object.keys(selected).length === 0) return;
+    if (
+      !originId ||
+      allied ||
+      (!station.scanned && !scouting) ||
+      Object.keys(selected).length === 0
+    ) {
+      return;
+    }
     forecastTimer = setTimeout(async () => {
       try {
         const result = await apiClient.post<AttackForecast>(
@@ -80,20 +112,30 @@ watch(
   }
 );
 
-async function attack() {
+const sendLabel = computed(() => {
+  if (sending.value) return 'Sending…';
+  return allied ? 'Send support' : 'Launch attack';
+});
+
+async function send() {
   if (!origin || !hasShips.value) return;
   sending.value = true;
   feedback.value = null;
+  const support = allied;
   try {
-    await apiClient.post(`/stations/${origin.id}/attacks`, {
+    await apiClient.post(`/stations/${origin.id}/${support ? 'support' : 'attacks'}`, {
       targetStationId: station.id,
       fleet: fleet.value,
+      warp: warp.value,
     });
-    feedback.value = 'Attack launched.';
+    feedback.value = support ? 'Support fleet sent.' : 'Attack launched.';
     amounts.value = {};
     emit('launched');
   } catch (error) {
-    feedback.value = apiErrorMessage(error, 'Attack could not be launched');
+    feedback.value = apiErrorMessage(
+      error,
+      support ? 'Support could not be sent' : 'Attack could not be launched'
+    );
   } finally {
     sending.value = false;
   }
@@ -101,12 +143,7 @@ async function attack() {
 </script>
 
 <template>
-  <PanelShell
-    label="Target station"
-    :eyebrow="`Target station (${station.ownerType})`"
-    :title="station.name"
-    @close="emit('close')"
-  >
+  <PanelShell label="Target station" :title="station.name" @close="emit('close')">
     <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
       <dl class="grid grid-cols-3 gap-2 text-xs text-ui-muted">
         <div class="flex flex-col gap-0.5">
@@ -126,8 +163,12 @@ async function attack() {
       </dl>
 
       <section class="flex flex-col gap-3">
-        <h3 class="ui-label">Attack</h3>
-        <p v-if="lastScouting" class="text-xs text-ui-muted">
+        <h3 class="ui-label">{{ allied ? 'Support' : 'Attack' }}</h3>
+        <p v-if="allied" class="text-xs text-ui-muted">
+          Alliance member: your ships defend this station until you recall them. They count as yours
+          and fight with your research.
+        </p>
+        <p v-else-if="lastScouting" class="text-xs text-ui-muted">
           Last report: {{ scoutingSummary(lastScouting) }}
         </p>
         <template v-if="fighters.length > 0">
@@ -155,7 +196,10 @@ async function attack() {
         <p v-else class="text-ui-soft">
           No fighter or bomber is ready. Build them in the Shipyard (Fleet).
         </p>
-        <p v-if="!station.scanned && !lastScouting && hasShips" class="text-sm text-ui-soft">
+        <p
+          v-if="!allied && !station.scanned && !lastScouting && hasShips"
+          class="text-sm text-ui-soft"
+        >
           Win chance unknown: the station is outside your scanner, so the fleet flies blind.
           Survivors report what they saw.
         </p>
@@ -178,6 +222,14 @@ async function attack() {
             Estimated from the scanned station defense; docked ships and research stay unseen.
           </p>
         </dl>
+        <WarpOption
+          v-if="origin && hasShips"
+          v-model="warp"
+          :flight-hours="flightHours"
+          :cost="warpFuel"
+          :station-id="origin.id"
+          :round-trip="!allied"
+        />
         <p v-if="feedback" class="text-ui-soft">{{ feedback }}</p>
       </section>
     </div>
@@ -186,10 +238,10 @@ async function attack() {
       <button
         type="button"
         :disabled="sending || !hasShips"
-        class="ui-btn ui-btn-danger w-full"
-        @click="attack"
+        :class="['ui-btn w-full', allied ? 'ui-btn-primary' : 'ui-btn-danger']"
+        @click="send"
       >
-        {{ sending ? 'Launching…' : 'Launch attack' }}
+        {{ sendLabel }}
       </button>
     </div>
   </PanelShell>

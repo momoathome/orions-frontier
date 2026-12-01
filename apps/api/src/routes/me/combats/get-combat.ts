@@ -1,15 +1,23 @@
+import { CombatReportSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../../middleware/auth.js';
 import { getUserCombatReport } from '../../../services/combat/index.js';
-import { defineRoute } from '../../../lib/route.js';
+import { defineRoute, errorResponses } from '../../../lib/route.js';
 
 const ParamsSchema = z.object({ combatId: z.uuid() });
 
-/** GET /api/me/combats/:combatId: one combat report the user flew or defended against. */
 export default defineRoute(async (app) => {
   app.get(
     '/:combatId',
-    { onRequest: [authenticate], schema: { params: ParamsSchema } },
+    {
+      onRequest: [authenticate],
+      schema: {
+        summary: 'Get a combat report',
+        description: 'One combat the user flew or defended against.',
+        params: ParamsSchema,
+        response: { 200: CombatReportSchema, ...errorResponses },
+      },
+    },
     async (request) => getUserCombatReport(request.user.userId, request.params.combatId)
   );
 });

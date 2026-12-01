@@ -1,4 +1,5 @@
-import { getSpacecraft } from '@orions-frontier/game-config';
+import { getSpacecraft, WARP } from '@orions-frontier/game-config';
+import { AppError, ErrorCode, type MiningPreview } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { findMiningRoute, getUserScannerCoverages } from '../station/index.js';
 import { calculateMiningCycle } from '../../lib/mining-cycle.js';
@@ -18,6 +19,8 @@ export interface MiningPreviewInput {
   stationId: string;
   spacecraftKey: string;
   minerCount: number;
+  /** Flight times at warp speed; the preview charges nothing. */
+  warp?: boolean;
 }
 
 /** Mining cycle preview for a station's miners on an asteroid; the reserve stays hidden unless scanned. */
@@ -27,10 +30,11 @@ export async function getMiningPreview({
   stationId,
   spacecraftKey,
   minerCount,
-}: MiningPreviewInput) {
+  warp = false,
+}: MiningPreviewInput): Promise<MiningPreview> {
   const db = getDb();
   const spacecraft = getSpacecraft(spacecraftKey);
-  if (!spacecraft) return { ok: false, status: 404, message: 'Spacecraft not found' } as const;
+  if (!spacecraft) throw new AppError(ErrorCode.NOT_FOUND, 'Spacecraft not found');
   const modifiers = await getStationResearchModifiers(db, stationId);
   const [row, visibleAsteroid, coverages, revealedIds] = await Promise.all([
     findMiningRoute(db, { stationId, userId, spacecraftKey, asteroidId }),
@@ -42,17 +46,13 @@ export async function getMiningPreview({
 
   const scanned = !!visibleAsteroid && isAsteroidScanned(coverages, revealedIds, visibleAsteroid);
   if (!row || !visibleAsteroid || !isAsteroidKnown(visibleAsteroid.kind, scanned)) {
-    return { ok: false, status: 404, message: 'Station, miner or asteroid not found' } as const;
+    throw new AppError(ErrorCode.NOT_FOUND, 'Station, miner or asteroid not found');
   }
   if (spacecraft.speed <= 0 || spacecraft.miningRate <= 0 || spacecraft.cargo <= 0) {
-    return {
-      ok: false,
-      status: 400,
-      message: 'Selected spacecraft cannot perform mining trips',
-    } as const;
+    throw new AppError(ErrorCode.INVALID_INPUT, 'Selected spacecraft cannot perform mining trips');
   }
   if (minerCount > row.available) {
-    return { ok: false, status: 400, message: `Only ${row.available} miners available` } as const;
+    throw new AppError(ErrorCode.INVALID_INPUT, `Only ${row.available} miners available`);
   }
 
   const remainingAmount = await sumAsteroidRemainingAmount(
@@ -66,7 +66,7 @@ export async function getMiningPreview({
   );
   const effectiveRate = spacecraft.miningRate * modifiers.miningRate;
   const effectiveCargo = spacecraft.cargo * modifiers.cargo;
-  const effectiveSpeed = spacecraft.speed * modifiers.speed;
+  const effectiveSpeed = spacecraft.speed * modifiers.speed * (warp ? WARP.SPEED : 1);
 
   const mined = calculateMiningCycle({
     distance,
@@ -103,5 +103,5 @@ export async function getMiningPreview({
         estimatedDepletionHours: null,
         finalBatchAmount: null,
       };
-  return { ok: true, preview } as const;
+  return preview;
 }

@@ -1,17 +1,20 @@
 import { z } from 'zod';
 import { authenticate } from '../../../middleware/auth.js';
 import { startResearch } from '../../../services/station/index.js';
-import { defineRoute } from '../../../lib/route.js';
+import { defineRoute, errorResponses } from '../../../lib/route.js';
 
-/** POST /api/me/research/:technologyKey: pays the next level from `stationId` and starts or queues it. */
 export default defineRoute(async (app) => {
   app.post(
     '/:technologyKey',
     {
       onRequest: [authenticate],
       schema: {
+        summary: 'Order research',
+        description:
+          'Pays the next level from `stationId` and starts it, or queues it while all research slots are busy.',
         params: z.object({ technologyKey: z.string().min(1).max(64) }),
         body: z.object({ stationId: z.uuid() }),
+        response: { 202: z.null(), ...errorResponses },
       },
     },
     async (request, reply) => {
@@ -22,7 +25,7 @@ export default defineRoute(async (app) => {
         undefined,
         true
       );
-      return reply.status(202).send();
+      return reply.status(202).send(null);
     }
   );
 });

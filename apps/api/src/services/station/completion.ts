@@ -1,6 +1,7 @@
 import { getBuilding } from '@orions-frontier/game-config';
 import { isOneOf, buildingKeys, defenseUpgradeKeys } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
+import { touchAllianceCoverage } from '../alliance/index.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { completionEventId, type PlaytestCompletionEvent } from '../../lib/completion-events.js';
@@ -52,6 +53,7 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
         const station = await findStationForUpdate(tx, building.stationId);
         const done = await completeBuildingUpgrade(tx, building.id, maxLevel, endsAt, now);
         if (!done) return null;
+        if (building.buildingKey === 'scanner') await touchAllianceCoverage(tx, building.userId);
         const queue =
           station && !station.destroyedAt ? await advanceStationQueue(tx, station, endsAt) : null;
         return { level: done.level, dropped: queue?.dropped ?? [] };

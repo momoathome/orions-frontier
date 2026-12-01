@@ -4,10 +4,8 @@ import { getSpacecraft } from '@orions-frontier/game-config';
 import type { CombatParty, CombatReport } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { resourceName } from '../../shared/lib/resources';
-import { useAuthStore } from '../auth/index.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
-const auth = useAuthStore();
 const report = ref<CombatReport | null>(null);
 const error = ref<string | null>(null);
 
@@ -25,7 +23,8 @@ watch(
   { immediate: true }
 );
 
-const isAttack = computed(() => report.value?.attackerUserId === auth.user?.id);
+// Shared alliance reports read from the fighting ally's side.
+const isAttack = computed(() => report.value?.side === 'attacker');
 const outcome = computed(() => {
   const current = report.value;
   if (!current) return '';
@@ -36,7 +35,9 @@ const outcome = computed(() => {
 
 const shipName = (key: string) => getSpacecraft(key)?.name ?? key;
 const party = (side: CombatParty | null) =>
-  side ? `${side.userName}, ${side.stationName} (${side.x} / ${side.y})` : 'Unknown';
+  side
+    ? `${side.allianceTag ? `[${side.allianceTag}] ` : ''}${side.userName}, ${side.stationName} (${side.x} / ${side.y})`
+    : 'Unknown';
 
 /** Ships per key with the number lost; `null` losses stay unseen, a missing key lost none. */
 function shipRows(ships: Record<string, number> | null, losses: Record<string, number> | null) {

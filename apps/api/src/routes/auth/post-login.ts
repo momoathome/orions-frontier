@@ -1,14 +1,18 @@
-import { LoginRequestSchema } from '@orions-frontier/shared';
+import { AuthResponseSchema, LoginRequestSchema } from '@orions-frontier/shared';
 import { loginUser } from '../../services/auth/index.js';
-import { AUTH_RATE_LIMIT, defineRoute } from '../../lib/route.js';
+import { AUTH_RATE_LIMIT, defineRoute, errorResponses } from '../../lib/route.js';
 
-/**
- * POST /api/auth/login
- */
 export default defineRoute(async (app) => {
   app.post(
     '/login',
-    { schema: { body: LoginRequestSchema }, config: { rateLimit: AUTH_RATE_LIMIT } },
+    {
+      schema: {
+        summary: 'Log in',
+        body: LoginRequestSchema,
+        response: { 200: AuthResponseSchema, ...errorResponses },
+      },
+      config: { rateLimit: AUTH_RATE_LIMIT },
+    },
     async (request) => {
       const { email, password } = request.body;
       const user = await loginUser(email, password);

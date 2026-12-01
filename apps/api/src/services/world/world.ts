@@ -3,6 +3,7 @@ import { interpolateWorldPosition } from '../../lib/travel.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import { gameNow } from '../../lib/game-execution-context.js';
 import { listTravelingTripsInBounds } from '../fleet/index.js';
+import { getAllianceTags } from '../alliance/index.js';
 import { listMovingWorldMissionsInBounds } from '../missions/index.js';
 import {
   required,
@@ -120,12 +121,19 @@ export async function getVisibleChunkStations(
       },
     ];
   });
-  const visualProfiles = await getStationVisualProfiles(
-    visibleRows.filter((station) => station.scanned).map((station) => station.id)
-  );
+  const [visualProfiles, tags] = await Promise.all([
+    getStationVisualProfiles(
+      visibleRows.filter((station) => station.scanned).map((station) => station.id)
+    ),
+    getAllianceTags(
+      db,
+      visibleRows.map((station) => station.ownerId)
+    ),
+  ]);
 
   return visibleRows.map((station) => ({
     ...station,
+    allianceTag: tags.get(station.ownerId) ?? null,
     visualProfile: station.scanned
       ? required(visualProfiles.get(station.id), `visual profile ${station.id}`)
       : starterStationVisualProfile(),

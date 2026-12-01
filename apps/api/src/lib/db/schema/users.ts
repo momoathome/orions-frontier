@@ -18,6 +18,10 @@ export const users = pgTable(
     attackProtectionBrokenAt: timestamp('attack_protection_broken_at'),
     /** Renewed protection after a restart; the first 24h are counted from createdAt. */
     protectedUntil: timestamp('protected_until'),
+    /** Throttled on authenticated requests; drives founder succession. */
+    lastSeenAt: timestamp('last_seen_at'),
+    /** Start of the join cooldown after leaving or being removed from an alliance. */
+    allianceLeftAt: timestamp('alliance_left_at'),
   },
   // Bob and bob are one name.
   (table) => [uniqueIndex('users_username_lower_unique').on(sql`lower(${table.username})`)]

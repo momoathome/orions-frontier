@@ -2,9 +2,8 @@
 import { computed, onMounted, onUnmounted } from 'vue';
 
 // `full` is for content that needs the whole screen, like the research graph; it brings no padding.
-const { title, eyebrow, wide, full } = defineProps<{
+const { title, wide, full } = defineProps<{
   title: string;
-  eyebrow?: string;
   wide?: boolean;
   full?: boolean;
 }>();
@@ -41,10 +40,7 @@ onUnmounted(() => {
         :class="sectionClass"
       >
         <header class="flex items-start justify-between gap-4 border-b border-ui-line px-5 py-4">
-          <div class="flex flex-col gap-1">
-            <span v-if="eyebrow" class="ui-label">{{ eyebrow }}</span>
-            <h2 class="text-xl font-semibold text-ui-bright">{{ title }}</h2>
-          </div>
+          <h2 class="text-xl font-semibold text-ui-bright">{{ title }}</h2>
           <button
             type="button"
             class="ui-btn ui-btn-icon"
