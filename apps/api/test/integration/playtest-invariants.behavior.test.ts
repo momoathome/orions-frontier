@@ -246,6 +246,7 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
   const decision = {
     botUserId: userId,
     decidedAt: now,
+    onboardingChapterCompleted: null,
     strategy: 'goal_v1',
     profile: 'industrialist' as const,
     activeGoalBefore: null,

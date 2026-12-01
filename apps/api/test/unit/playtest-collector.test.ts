@@ -144,6 +144,7 @@ test('collector deduplicates completions, removes UUIDs and bounds per-bot diagn
   const decision: BotDecisionOutcome = {
     botUserId: userId,
     decidedAt: occurredAt,
+    onboardingChapterCompleted: null,
     strategy: 'goal_v1',
     profile: 'technocrat',
     activeGoalBefore: null,

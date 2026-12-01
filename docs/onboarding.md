@@ -11,8 +11,8 @@ blockiert nie und lässt sich ausblenden.
 
 ## Entscheidungen
 
-- **Nur für Menschen.** Bots holen keine Belohnungen ab. Bots kennen das Spiel; der kleine
-  Vorsprung für Menschen ist gewollt.
+- **Auch für Bots.** Neue Stationen starten mit einer Mole; die Belohnungen gehören zum Start.
+  Bots holen erledigte Missionen in ihrem Entscheidungs-Tick über denselben Service ab.
 - **Eine Mole als Belohnung** am Ende von Kapitel 1 ist in Ordnung.
 - **Verteilen statt stapeln kommt früh:** Schon mit der zweiten Mole (Mission 4) lernt der
   Spieler, dass je ein Miner auf Carbon, Titanium und Hydrogenium mehr bringt als drei Miner auf
@@ -93,7 +93,7 @@ liegen. Nicht Teil der festen Kette.
 - Tabelle `user_onboarding(user_id, mission_key, claimed_at)` mit Primärschlüssel (user, key).
   Abholen prüft in einer Transaktion die Bedingung, schreibt die Zeile und bucht die Belohnung; so
   wird jede Mission höchstens einmal ausgezahlt.
-- Abholen nur für Menschen (`users.role` ist nicht `bot`, wie bei den Allianzen).
+- Bots holen im Entscheidungs-Tick ab, ohne Entscheidungsslot zu verbrauchen.
 - Neuer Service-Ordner `onboarding` (`missions` sind die Weltmissionen), über `station` und
   `missions` eingeordnet.
 - Tests: Unit-Tests für die Bedingungen, ein Integrationstest für gleichzeitiges Abholen.

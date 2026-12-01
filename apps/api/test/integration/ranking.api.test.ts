@@ -45,7 +45,7 @@ before(async () => {
   const newcomer = await createTestUser();
   userIds.push(leader.id, runnerUp.id, newcomer.id);
   sectorId = (await createTestSector()).id;
-  // Influence is summed over the leader's two stations; every station starts with 3 Moles.
+  // Influence is summed over the leader's two stations; every station starts with 1 Mole.
   const leaderHome = await createTestStation({ userId: leader.id, sectorId });
   const leaderColony = await createTestStation({ userId: leader.id, sectorId });
   const runnerUpHome = await createTestStation({ userId: runnerUp.id, sectorId });
@@ -78,28 +78,28 @@ test('players are ranked server-wide by the Influence of all their stations and 
   const leaderView = await fetchRanking(leader);
   const runnerUpView = await fetchRanking(runnerUp);
   assert.ok(leaderView.me && runnerUpView.me);
-  // Core upgrades 2080 + 800 resources, 6 Moles at half of 190 each.
+  // Core upgrades 2080 + 800 resources, 2 Moles at half of 190 each.
   assert.deepEqual(leaderView.me.breakdown, {
     buildings: 29,
     research: 0,
     defense: 0,
-    fleet: 6,
-    total: 35,
+    fleet: 2,
+    total: 31,
   });
   assert.equal(leaderView.me.stationCount, 2);
   assert.equal(leaderView.me.ownerType, 'player');
   // The name jumps the map to the oldest station, not the newest colony.
   assert.deepEqual({ x: leaderView.me.x, y: leaderView.me.y }, leaderHomeAt);
-  assert.equal(runnerUpView.me.influence, 24);
+  assert.equal(runnerUpView.me.influence, 22);
   assert.ok(leaderView.me.rank < runnerUpView.me.rank);
 
   // Lost ships only reduce the fleet share.
-  await setMoles(stationIds[2] ?? '', 1);
+  await setMoles(stationIds[2] ?? '', 0);
   const afterLosses = (await fetchRanking(runnerUp)).me;
   assert.ok(afterLosses);
   assert.equal(afterLosses.breakdown.buildings, 21);
-  assert.equal(afterLosses.breakdown.fleet, 1);
-  assert.equal(afterLosses.influence, 22);
+  assert.equal(afterLosses.breakdown.fleet, 0);
+  assert.equal(afterLosses.influence, 21);
 
   // The list is ordered and the own row matches the player's place in it.
   const scores = leaderView.top.map((entry) => entry.influence);

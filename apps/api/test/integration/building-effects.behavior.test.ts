@@ -58,11 +58,11 @@ afterEach(async () => {
 after(closeDb);
 
 test('a completed hangar upgrade increases the effective hangar capacity', async () => {
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 6 });
+  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 2 });
 
   await completeUpgrade('hangar');
 
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 38, used: 6 });
+  assert.deepEqual(await getStationHangar(stationId), { capacity: 38, used: 2 });
 });
 
 test('a completed warehouse upgrade increases per-resource storage capacity', async () => {

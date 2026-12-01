@@ -86,7 +86,8 @@ stärkerer Miner bringt mehr Leistung pro Hangarplatz.
 
 Als Regressionstest in `apps/api/test/unit/asteroid-gen.test.ts` festgehalten:
 
-- Eine neue Station beginnt mit drei Mole.
+- Eine neue Station beginnt mit einer Mole; die Anfängermissionen führen zur zweiten (gebaut) und
+  dritten (Belohnung von Mission 4).
 - Starterziele liegen 1,5–4,2 Flugminuten entfernt, ein Rundlauf dauert 12–19 Minuten.
 - Eine Lieferung deckt einen spürbaren Teil des nächsten frühen Upgrades
   (siehe `docs/design-compass.md`).

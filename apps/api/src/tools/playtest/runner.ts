@@ -5,7 +5,6 @@ import { PlaytestAliasRegistry } from './aliases.js';
 import { bootstrapPlaytestWorld, type PlaytestBootstrapResult } from './bootstrap.js';
 import { PlaytestCollector } from './collector.js';
 import type { PlaytestConfig } from './config.js';
-import { claimDueOnboarding } from './onboarding-claims.js';
 import { joinSyntheticPlayer, PlaytestPopulationRegistry } from './population.js';
 import { loadPlaytestSnapshot } from './snapshot-loader.js';
 import { PlaytestInvariantAuditor } from './invariants.js';
@@ -85,7 +84,6 @@ export async function runPlaytest(
   let snapshots = 0;
   let maximumControlledPopulation = 0;
   let faultInjected = false;
-  const onboardingFinished = new Set<string>();
 
   // The only writer of playerIndex, nextJoinAt and maximumControlledPopulation.
   const joinDuePlayers = async (now: Date): Promise<void> => {
@@ -155,17 +153,6 @@ export async function runPlaytest(
       collector.consumeWorldTick(tick);
       aggregator.consumeWorldTick(tick);
       await invariantAuditor.auditTick(tick);
-
-      if (config.claimOnboarding) {
-        const chapters = await claimDueOnboarding(
-          population.snapshot(),
-          onboardingFinished,
-          context.at(now)
-        );
-        for (const { userId, chapter } of chapters) {
-          aggregator.consumeOnboardingChapter(userId, chapter, now);
-        }
-      }
 
       if (now.getTime() >= nextSnapshotAt.getTime() || now.getTime() === virtualEnd.getTime()) {
         const snapshot = await loadPlaytestSnapshot(now, aliases);

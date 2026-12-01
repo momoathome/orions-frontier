@@ -28,7 +28,7 @@ export const MISSION_TEXT: Record<
   },
   spread_miners: {
     title: 'Mine two different resources',
-    why: 'Send another Mole to an asteroid with a different primary resource. The reward Mole can take the third.',
+    why: 'Build a second Mole and send it to an asteroid with a different primary resource. The reward Mole can take the third.',
     target: { kind: 'station', section: 'fleet' },
   },
   first_research: {

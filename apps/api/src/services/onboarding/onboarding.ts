@@ -32,13 +32,13 @@ import { ONBOARDING_CONDITIONS } from './conditions.js';
 import { insertClaim, listClaimedMissions } from './repositories/user-onboarding.js';
 import { loadOnboardingSnapshot } from './snapshot.js';
 
-/** Null for bots and players who hid the missions. */
+/** Null for players who hid the missions. Bots get them too, under the same rules. */
 export async function getOnboarding(
   userId: string,
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<OnboardingState | null> {
   const user = await findUserById(userId);
-  if (!user || user.role === 'bot' || user.onboardingHiddenAt) return null;
+  if (!user || user.onboardingHiddenAt) return null;
 
   const db = getDb();
   const claimed = await listClaimedMissions(db, userId);
@@ -76,8 +76,6 @@ export async function claimOnboardingMission(
 ): Promise<OnboardingState | null> {
   const user = await findUserById(userId);
   if (!user) throw new AppError(ErrorCode.NOT_FOUND, 'User not found');
-  if (user.role === 'bot')
-    throw new AppError(ErrorCode.FORBIDDEN, 'Beginner missions are for players');
 
   const { stationId, chapter, chapterDone } = await getDb().transaction(async (tx) => {
     const claimed = await listClaimedMissions(tx, userId);

@@ -84,7 +84,7 @@ afterEach(async () => {
 after(closeDb);
 
 test('combat resolves attacker and defender losses', async () => {
-  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 9 });
+  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 5 });
   assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 25, used: 6 });
 
   const report = await resolveAttack();
@@ -110,7 +110,7 @@ test('combat resolves attacker and defender losses', async () => {
   ]);
   assert.deepEqual(attackerFleet, { amount: 3, lockedAmount: 0 });
   assert.deepEqual(defenderFleet, { amount: 0, lockedAmount: 0 });
-  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 9 });
+  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 5 });
   assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 25, used: 0 });
 });
 

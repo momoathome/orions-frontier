@@ -347,6 +347,9 @@ export class PlaytestAggregator {
   consumeDecision(decision: BotDecisionOutcome): void {
     const state = this.bot(decision.botUserId, decision.profile, decision.decidedAt);
     const now = decision.decidedAt.getTime();
+    if (decision.onboardingChapterCompleted === 1) {
+      recordMilestone(state.metrics.milestones, 'onboardingChapter1', decision.decidedAt);
+    }
     if (state.currentGoal && state.lastDecisionAt !== null) {
       goal(state.metrics, state.currentGoal).activeDurationMs += Math.max(
         0,
@@ -506,11 +509,6 @@ export class PlaytestAggregator {
       default:
         break;
     }
-  }
-
-  consumeOnboardingChapter(userId: string, chapter: number, at: Date): void {
-    if (chapter === 1)
-      recordMilestone(this.bot(userId).metrics.milestones, 'onboardingChapter1', at);
   }
 
   consumeWorldTick(tick: WorldTickResult): void {

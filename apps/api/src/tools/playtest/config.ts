@@ -53,8 +53,6 @@ const playtestConfigSchema = z
     outputDirectory: z.string().trim().min(1).default('artifacts/playtests'),
     diagnosticWindowSize: z.number().int().min(1).max(10_000).default(2_000),
     softlockThresholds: softlockThresholdSchema,
-    /** Synthetic players claim beginner missions as soon as they are done, like an eager human. */
-    claimOnboarding: z.boolean().default(false),
   })
   .strict()
   .superRefine((config, context) => {
@@ -80,7 +78,6 @@ export interface PlaytestConfig {
   outputDirectory: string;
   diagnosticWindowSize: number;
   softlockThresholds: SoftlockThresholds;
-  claimOnboarding: boolean;
 }
 
 export interface SoftlockThresholds {
@@ -156,10 +153,6 @@ function cliOverrides(args: readonly string[]): PlaytestOverrides {
       index += 1;
       continue;
     }
-    if (flag === '--claim-onboarding') {
-      overrides.claimOnboarding = true;
-      continue;
-    }
     if (isKeyOf(CLI_FIELDS, flag)) {
       const value = valueAfter(args, index);
       const field = CLI_FIELDS[flag];
@@ -197,7 +190,6 @@ export function validatePlaytestConfig(input: RawPlaytestConfig): PlaytestConfig
     snapshotIntervalMs: raw.snapshotIntervalMinutes * 60_000,
     outputDirectory: resolve(raw.outputDirectory),
     diagnosticWindowSize: raw.diagnosticWindowSize,
-    claimOnboarding: raw.claimOnboarding,
     softlockThresholds: {
       blockedGoalMs: raw.softlockThresholds.blockedGoalHours * 3_600_000,
       noProgressMs: raw.softlockThresholds.noProgressHours * 3_600_000,

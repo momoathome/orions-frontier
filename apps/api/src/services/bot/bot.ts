@@ -17,7 +17,8 @@ import {
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
 import type { BotProfile, GoalType } from '../../lib/db/schema/bot-controllers.js';
-import { isOneOf } from '@orions-frontier/shared';
+import { AppError, ErrorCode, isOneOf } from '@orions-frontier/shared';
+import { claimOnboardingMission, getOnboarding } from '../onboarding/index.js';
 import {
   analyzeConflictOpportunities,
   type ConflictOpportunitySnapshot,
@@ -54,6 +55,8 @@ export interface BotDecisionOutcome {
   normalizedReason: string;
   hasProgress: boolean;
   conflictOpportunity: ConflictOpportunitySnapshot | null;
+  /** The beginner chapter this decision finished by claiming its last reward. */
+  onboardingChapterCompleted: number | null;
 }
 
 interface BotActionResult {
@@ -377,6 +380,28 @@ async function handleGoalV1(
   };
 }
 
+/**
+ * Claims the current beginner mission once it is done, as a player would; it takes no decision
+ * slot. Returns the chapter it finished, if any.
+ */
+async function claimDoneOnboarding(
+  userId: string,
+  context: GameExecutionContext
+): Promise<number | null> {
+  const state = await getOnboarding(userId, context);
+  const mission = state?.missions.find((m) => m.key === state.current);
+  if (!mission?.done) return null;
+  try {
+    const after = await claimOnboardingMission(userId, mission.key, context);
+    const next = after?.missions.find((m) => m.key === after.current);
+    return next?.chapter === mission.chapter ? null : mission.chapter;
+  } catch (error) {
+    // A full warehouse or hangar is retried on a later decision.
+    if (error instanceof AppError && error.code === ErrorCode.VALIDATION_ERROR) return null;
+    throw error;
+  }
+}
+
 export async function runBotDecisionTick(
   contextOrNow?: GameExecutionContext | Date,
   limit?: number
@@ -401,6 +426,12 @@ export async function runBotDecisionTick(
       update: {},
     };
     let conflictOpportunity: ConflictOpportunitySnapshot | null = null;
+    let onboardingChapterCompleted: number | null = null;
+    try {
+      onboardingChapterCompleted = await claimDoneOnboarding(bot.userId, context);
+    } catch (error) {
+      logger.warn({ botUserId: bot.userId, error }, 'Bot onboarding claim failed');
+    }
     try {
       if (claimed.strategy === 'goal_v1') {
         decision = await handleGoalV1(bot.userId, claimed, context, (snapshot) => {
@@ -465,6 +496,7 @@ export async function runBotDecisionTick(
       normalizedReason: normalizeBotDecisionReason(reason),
       hasProgress,
       conflictOpportunity,
+      onboardingChapterCompleted,
     });
   }
   return outcomes;

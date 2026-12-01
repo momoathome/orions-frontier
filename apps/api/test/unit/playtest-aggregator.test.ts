@@ -91,6 +91,7 @@ function decision(decidedAt: Date, overrides: Partial<BotDecisionOutcome>): BotD
   return {
     botUserId: userId,
     decidedAt,
+    onboardingChapterCompleted: null,
     strategy: 'goal_v1',
     profile: 'technocrat',
     activeGoalBefore: null,

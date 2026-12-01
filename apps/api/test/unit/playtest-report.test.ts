@@ -118,15 +118,3 @@ test('report schema rejects raw UUIDs and non-finite numbers', () => {
   withNan.operations.ticksPerSecond = Number.NaN;
   assert.throws(() => playtestReportSchema.parse(withNan), /finite|NaN/i);
 });
-
-test('claiming beginner missions shows in the report and gets its own hash', () => {
-  const off = validatePlaytestConfig({ seed: 'claims', outputDirectory: '/tmp/claims' });
-  const on = validatePlaytestConfig({
-    seed: 'claims',
-    outputDirectory: '/tmp/claims',
-    claimOnboarding: true,
-  });
-  assert.equal('claimOnboarding' in publicPlaytestConfig(off), false);
-  assert.equal(publicPlaytestConfig(on).claimOnboarding, true);
-  assert.notEqual(playtestConfigHash(on), playtestConfigHash(off));
-});

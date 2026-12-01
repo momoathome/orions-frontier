@@ -85,14 +85,14 @@ Mission 1 und 4 zählen über alle Stationen. Ein abgezogener Miner macht eine s
 nicht abgeholte Mission wieder offen; das ist gewollt, weil die Karte den aktuellen Zustand
 erklärt.
 
-**Lesen** (`getOnboarding`): Für Bots und ausgeblendete Spieler `null`. Sonst die Liste aller
+**Lesen** (`getOnboarding`): Für ausgeblendete Spieler `null`. Sonst die Liste aller
 Missionen mit `claimed`, `done`, `progress`, die aktuelle Mission und den Schutz-Countdown
 (`protectedUntil` bzw. `createdAt + 24 h`, wie im Kampf berechnet).
 
 **Abholen** (`claimOnboardingMission`), alles in einer Transaktion:
 
-1. Nutzer mit `auth.findUserForUpdate` sperren. Rolle `bot` → Fehler. Das serialisiert gleichzeitige
-   Abholungen desselben Spielers.
+1. Nutzer mit `auth.findUserForUpdate` sperren. Das serialisiert gleichzeitige
+   Abholungen desselben Spielers. Bots holen genauso ab.
 2. Prüfen, dass `key` die erste nicht abgeholte Mission ist und ihre Bedingung erfüllt ist
    (Snapshot innerhalb von `tx` laden).
 3. Heimatstation mit `station.findStationForUpdate` sperren. Freien Lagerplatz gegen
@@ -145,7 +145,7 @@ anderen Features) und `BriefingCard.vue`.
 - Unit: `conditions.test.ts` mit je einem erfüllten und einem offenen Snapshot pro Mission;
   Konfigurations-Test, dass jeder Key eine Bedingung hat und die Kapitel lückenlos sind.
 - Integration: zwei gleichzeitige `claimOnboardingMission` desselben Spielers → genau eine Zeile,
-  Ressourcen nur einmal gebucht. Dazu: Bot bekommt einen Fehler, volles Lager wird abgelehnt, eine
+  Ressourcen nur einmal gebucht. Dazu: Bot holt im Entscheidungs-Tick ab, volles Lager wird abgelehnt, eine
   Mission außer der Reihe wird abgelehnt.
 
 ## 7. Reihenfolge

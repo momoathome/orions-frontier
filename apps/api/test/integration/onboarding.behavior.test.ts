@@ -4,15 +4,15 @@ import { and, eq } from 'drizzle-orm';
 import { AppError, type OnboardingMissionKey } from '@orions-frontier/shared';
 import { ONBOARDING_MISSIONS } from '@orions-frontier/game-config';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
-import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { botControllers } from '../../src/lib/db/schema/bot-controllers.js';
 import { logbookEntries } from '../../src/lib/db/schema/logbook-entries.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { userOnboarding } from '../../src/lib/db/schema/user-onboarding.js';
 import { claimOnboardingMission, getOnboarding } from '../../src/services/onboarding/onboarding.js';
-import { claimDueOnboarding } from '../../src/tools/playtest/onboarding-claims.js';
+import { runBotDecisionTick } from '../../src/services/bot/index.js';
 import {
   createTestSector,
   createTestStation,
@@ -97,7 +97,7 @@ test('concurrent claims of one mission pay its reward exactly once', async () =>
   assert.equal((await getOnboarding(userId))?.current, 'spread_miners');
 });
 
-test('only the current, completed mission can be claimed, and only by players', async () => {
+test('only the current, completed mission can be claimed', async () => {
   const { userId, stationId } = await playerAt('warehouse_2');
   await assert.rejects(claimOnboardingMission(userId, 'warehouse_2'), (error) => {
     return reason(error) === 'not_done';
@@ -106,11 +106,6 @@ test('only the current, completed mission can be claimed, and only by players', 
   await assert.rejects(claimOnboardingMission(userId, 'shipyard_2'), (error) => {
     return reason(error) === 'not_current';
   });
-
-  const bot = await playerAt('warehouse_2', 'bot');
-  await setBuilding(bot.stationId, 'warehouse', 2);
-  await assert.rejects(claimOnboardingMission(bot.userId, 'warehouse_2'), AppError);
-  assert.equal(await getOnboarding(bot.userId), null);
 });
 
 test('a full warehouse rejects the claim instead of capping the reward', async () => {
@@ -158,30 +153,19 @@ test('a finished chain no longer reads the game state', async () => {
   assert.ok(state.missions.every((mission) => mission.claimed && mission.done));
 });
 
-test('the playtest claims done missions for synthetic players and leaves bots alone', async () => {
-  const player = await playerAt('warehouse_2');
+test('a bot claims its done mission in its decision tick, under the player rules', async () => {
   const bot = await playerAt('warehouse_2', 'bot');
-  await setBuilding(player.stationId, 'warehouse', 2);
   await setBuilding(bot.stationId, 'warehouse', 2);
-  const member = (alias: string, userId: string, kind: 'synthetic_player' | 'resident_bot') => ({
-    alias,
-    userId,
-    initialStationId: '',
-    profile: 'industrialist' as const,
-    joinedAt: new Date(),
-    populationKind: kind,
-  });
+  // Long before any dev-world bot is due, so this tick decides only for the test bot.
+  const now = new Date('2001-01-01T00:00:00.000Z');
+  await getDb().insert(botControllers).values({ userId: bot.userId, nextDecisionAt: now });
 
-  await claimDueOnboarding(
-    [member('p', player.userId, 'synthetic_player'), member('b', bot.userId, 'resident_bot')],
-    new Set(),
-    createRealtimeExecutionContext()
-  );
+  const [outcome] = await runBotDecisionTick(now);
 
-  assert.equal((await getOnboarding(player.userId))?.current, 'spread_miners');
-  const botClaims = await getDb()
-    .select()
-    .from(userOnboarding)
-    .where(eq(userOnboarding.userId, bot.userId));
-  assert.equal(botClaims.length, 2, 'only the two seeded earlier claims');
+  assert.equal(outcome?.botUserId, bot.userId);
+  assert.equal(outcome.onboardingChapterCompleted, null);
+  assert.equal((await getOnboarding(bot.userId))?.current, 'spread_miners');
+  const reward = ONBOARDING_MISSIONS.find((m) => m.key === 'warehouse_2')?.reward.resources ?? [];
+  const resources = await resourcesOf(bot.stationId);
+  for (const cost of reward) assert.ok((resources[cost.resourceKey] ?? 0) >= cost.amount);
 });

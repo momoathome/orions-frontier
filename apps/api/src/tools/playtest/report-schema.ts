@@ -76,7 +76,6 @@ export const playtestReportSchema = z
       outputDirectory: z.string().min(1),
       diagnosticWindowSize: z.number().int().positive(),
       softlockThresholds: z.record(z.string(), finiteNumber),
-      claimOnboarding: z.literal(true).optional(),
     }),
     configHash: z.string().regex(/^[0-9a-f]{16}$/),
     virtualStart: z.string().min(1),
@@ -135,7 +134,6 @@ export interface PublicPlaytestConfig {
   outputDirectory: string;
   diagnosticWindowSize: number;
   softlockThresholds: Record<string, number>;
-  claimOnboarding?: true;
 }
 
 export interface PlaytestReport {
@@ -180,8 +178,6 @@ export function publicPlaytestConfig(config: PlaytestConfig): PublicPlaytestConf
     outputDirectory: config.outputDirectory,
     diagnosticWindowSize: config.diagnosticWindowSize,
     softlockThresholds: { ...config.softlockThresholds },
-    // Only when set, so default runs keep their hash and file name.
-    ...(config.claimOnboarding && { claimOnboarding: true as const }),
   };
 }
 

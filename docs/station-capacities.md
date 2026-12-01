@@ -17,7 +17,7 @@ zwei Regeln:
 - Das nächste Upgrade jedes Gebäudes auf derselben Stufe passt immer ins Lager. Kern Stufe 20
   braucht 332.530 Carbon, das Warehouse auf Stufe 19 fasst 562.300. Ein Unit-Test sichert das ab.
 - Eine Station, deren Warehouse auf Höhe von Kern und Hangar ausgebaut ist, kann über Nacht weg
-  sein. Mit drei Start-Moles auf zwei Ressourcen (je etwa 570/h) reicht Stufe 1 knapp 9 Stunden.
+  sein. Mit drei Moles (Stand nach Mission 4) auf zwei Ressourcen (je etwa 570/h) reicht Stufe 1 knapp 9 Stunden.
   Wer das Warehouse hinter der Flotte zurücklässt, muss öfter reinschauen.
 
 `protected_storage` ist `Stufe × 300` und bewusst klein: Ein volles Lager ist ein lohnendes

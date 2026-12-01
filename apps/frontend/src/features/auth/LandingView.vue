@@ -278,7 +278,7 @@ const awayHaul = stock.map((res) => ({
             <div class="ui-card gap-3 rounded-xl p-4">
               <div class="flex items-baseline justify-between">
                 <span class="font-medium text-ui-bright">Asteroid C-117</span>
-                <span class="text-xs text-ui-muted">3 Moles mining</span>
+                <span class="text-xs text-ui-muted">1 Mole mining</span>
               </div>
               <div class="flex items-baseline justify-between">
                 <span class="text-sm text-ui-soft">Next delivery</span>
@@ -286,7 +286,7 @@ const awayHaul = stock.map((res) => ({
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-ui-soft">Brings</span>
-                <span class="ui-num">300 carbon</span>
+                <span class="ui-num">100 carbon</span>
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-ui-soft">Rock lasts</span>

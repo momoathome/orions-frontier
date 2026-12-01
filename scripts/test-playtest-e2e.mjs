@@ -86,11 +86,12 @@ assert.doesNotMatch(compose, /^\s+ports:/m);
 assert.match(compose, /internal: true/);
 assert.doesNotMatch(compose, /apps\/api\/src\/index|npm run dev|fastify/i);
 
-const smoke = run('e2e-smoke-4', 6).report;
+// 12 hours: with one starting Mole the first goal switch comes later than 6 hours.
+const smoke = run('e2e-smoke-4', 12).report;
 assert.equal(smoke.status, 'success');
-assert.equal(smoke.virtualEnd, '2030-01-01T06:00:00.000Z');
-assert.equal(smoke.operations.ticks, 6 * 60 + 1);
-assert.equal(smoke.operations.snapshots, 13);
+assert.equal(smoke.virtualEnd, '2030-01-01T12:00:00.000Z');
+assert.equal(smoke.operations.ticks, 12 * 60 + 1);
+assert.equal(smoke.operations.snapshots, 25);
 // Two players, each bringing 1–2 bots from its seed: 2 + 2 for this seed.
 assert.equal(smoke.operations.maximumControlledPopulation, 6);
 assert.ok(smoke.collector.botDecisions > 2);
@@ -138,8 +139,9 @@ const scenarios = [
     profile: 'pioneer',
     events: ['world_mission_completed'],
     milestone: 'firstExpedition',
-    // Expeditions need Long-Range Survey (Laboratory 3), so the first lands after about 6-10 hours.
-    hours: 12,
+    // Expeditions need Long-Range Survey (Laboratory 3). With one starting Mole the pioneer needs
+    // the beginner mission rewards, which bots claim like players, to land the first within a day.
+    hours: 24,
   },
 ].map((scenario) => {
   const weights = profiles.flatMap((profile) => [

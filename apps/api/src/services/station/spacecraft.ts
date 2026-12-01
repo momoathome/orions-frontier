@@ -112,8 +112,8 @@ export const getStationSpacecrafts = async (
 
 // Seed initial spacecrafts for a newly created station
 
-// Three Moles: each delivery covers a meaningful share of the next early upgrade.
-const INITIAL_SPACECRAFTS: { key: string; amount: number }[] = [{ key: 'mole', amount: 3 }];
+// One Mole: the beginner missions lead to the second (built) and third (reward).
+const INITIAL_SPACECRAFTS: { key: string; amount: number }[] = [{ key: 'mole', amount: 1 }];
 
 type SeedDb = Pick<ReturnType<typeof getDb>, 'insert'>;
 
