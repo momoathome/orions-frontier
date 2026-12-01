@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   calculateBuildingUpgradeCost,
+  calculateStorageCapacity,
   calculateResearchCost,
   calculateResearchDuration,
   defenseUpgrades,
@@ -82,25 +83,67 @@ test('research tree: keys match, prerequisites sit in the same or an earlier tie
   }
 });
 
-test('research cost and duration scale by tier and level, the Laboratory speeds research up', () => {
+const total = (costs: { resourceKey: ResourceKey; amount: number }[]) =>
+  costs
+    .filter((cost) => !['kyber_crystal', 'astatine'].includes(cost.resourceKey))
+    .reduce((sum, cost) => sum + cost.amount, 0);
+
+test('research cost: tier price × weight × growth, split by the lane profile', () => {
+  // Military pays 25 / 50 / 25 of the Tier 1 price of 600.
   assert.deepEqual(calculateResearchCost('weapons', 1), [
-    { resourceKey: 'hydrogenium', amount: 300 },
     { resourceKey: 'carbon', amount: 150 },
-    { resourceKey: 'titanium', amount: 80 },
+    { resourceKey: 'titanium', amount: 300 },
+    { resourceKey: 'hydrogenium', amount: 150 },
   ]);
-  assert.deepEqual(calculateResearchCost('weapons', 2), [
-    { resourceKey: 'hydrogenium', amount: 450 },
-    { resourceKey: 'carbon', amount: 230 },
-    { resourceKey: 'titanium', amount: 120 },
-  ]);
+  // Tier 1–3 stat lines double per level, Tier 4–5 lines grow by √2.
+  assert.equal(total(calculateResearchCost('weapons', 5)), 9_600);
+  assert.equal(total(calculateResearchCost('deep_core_drilling', 5)), 224_000);
+  // Weights: Colony Logistics and Research Network 2, Warp Drive 1.25 (Tier 4), Linked Alliance
+  // Scanner and Frontier Charter 0.5.
+  assert.equal(total(calculateResearchCost('colony_logistics', 1)), 20_000);
+  assert.equal(total(calculateResearchCost('research_network', 1)), 20_000);
+  assert.equal(total(calculateResearchCost('warp_drive', 1)), 70_000);
+  assert.equal(total(calculateResearchCost('linked_alliance_scanner', 1)), 5_000);
+  // Frontier Charter: Tier 5 stat line at weight 0.5, ×√2 per level up to level 8.
+  assert.equal(total(calculateResearchCost('frontier_charter', 1)), 112_000);
+  assert.equal(total(calculateResearchCost('frontier_charter', 8)), 1_267_140);
   assert.deepEqual(
-    calculateResearchCost('fleet_coordination', 1).map((cost) => cost.resourceKey),
-    ['hydrogenium', 'carbon', 'titanium', 'kyber_crystal', 'astatine']
+    calculateResearchCost('parallel_construction', 2).map((cost) => cost.amount),
+    [27_000, 24_000, 9_000]
   );
-  assert.equal(calculateResearchDuration('weapons', 1, 1), 600);
-  assert.equal(calculateResearchDuration('weapons', 2, 1), 900);
-  // Laboratory 11 takes 20% off.
-  assert.equal(calculateResearchDuration('weapons', 1, 11), 480);
+  // Parallel Shipyards: Tier 2, weight 1.5, level II costs 4×.
+  assert.equal(total(calculateResearchCost('parallel_shipyards', 2)), 14_400);
+  // Tier 3 needs no rare resource, Tier 4 adds 10 % Kyber, Tier 5 also 5 % Astatine.
+  assert.equal(calculateResearchCost('colony_logistics', 1).length, 3);
+  assert.deepEqual(calculateResearchCost('fleet_coordination', 1).slice(3), [
+    { resourceKey: 'kyber_crystal', amount: 5_600 },
+  ]);
+  assert.deepEqual(calculateResearchCost('siege_doctrine', 1).slice(3), [
+    { resourceKey: 'kyber_crystal', amount: 22_400 },
+    { resourceKey: 'astatine', amount: 11_200 },
+  ]);
+});
+
+test('research duration grows ×1.5 per level, every Laboratory level takes 4 % off', () => {
+  assert.equal(calculateResearchDuration('weapons', 1, 1), 900);
+  assert.equal(calculateResearchDuration('weapons', 2, 1), 1_350);
+  // Laboratory 11 takes 40 % off.
+  assert.equal(calculateResearchDuration('weapons', 1, 11), 540);
+  assert.equal(calculateResearchDuration('frontier_charter', 1, 11), 50_400);
+});
+
+test('every research bill fits a warehouse: up to Tier 4 level 10, the rest the endgame level 14', () => {
+  for (const definition of researchDefinitions) {
+    const warehouse = definition.tier <= 4 ? 10 : 14;
+    for (let level = 1; level <= definition.maxLevel; level++) {
+      for (const cost of calculateResearchCost(definition.key, level)) {
+        assert.ok(
+          cost.amount <= calculateStorageCapacity(warehouse),
+          `${definition.key} ${level}: ${cost.amount} ${cost.resourceKey} > Warehouse ${warehouse}`
+        );
+      }
+    }
+  }
 });
 
 test('research blockers report tier gate, prerequisites, lab cap and max level', () => {
@@ -108,14 +151,14 @@ test('research blockers report tier gate, prerequisites, lab cap and max level',
   assert.deepEqual(researchBlockers('weapons', { weapons: 1 }, { laboratory: 1 }), [
     { type: 'lab_cap', level: 2, current: 1 },
   ]);
-  assert.deepEqual(researchBlockers('spectral_analysis', { sensor_arrays: 2 }, { laboratory: 2 }), [
-    { type: 'building', key: 'scanner', level: 3, current: 0 },
+  assert.deepEqual(researchBlockers('spectral_analysis', { sensor_arrays: 1 }, { laboratory: 2 }), [
+    { type: 'building', key: 'scanner', level: 5, current: 0 },
     { type: 'building', key: 'laboratory', level: 3, current: 2 },
   ]);
   assert.deepEqual(
     researchBlockers(
       'parallel_construction',
-      { parallel_construction: 1, construction_robotics: 4 },
+      { parallel_construction: 1, construction_robotics: 2 },
       {
         laboratory: 5,
         core: 6,
@@ -137,7 +180,7 @@ test('kyber and astatine are never needed before the research that reveals them'
   const deep = closure('deep_spectral_analysis');
   // Deep Spectral needs Spectral, so Kyber is fine here, Astatine is not.
   assert.ok(!resourcesNeeded(deep).has('astatine'));
-  assert.deepEqual(closure('spectral_analysis').buildings, { laboratory: 3, scanner: 3 });
+  assert.deepEqual(closure('spectral_analysis').buildings, { laboratory: 3, scanner: 5 });
 });
 
 test('every ship and defense unlock is reachable and the starter units need nothing', () => {
@@ -163,12 +206,12 @@ test('research modifiers follow the levels', () => {
   assert.deepEqual(none.visibleResources, ['carbon', 'titanium', 'hydrogenium']);
 
   const full = researchModifiers({
-    extraction_algorithms: 10,
+    extraction_algorithms: 5,
     deep_core_drilling: 5,
     nanite_assembly: 5,
     parallel_construction: 2,
-    colony_logistics: 3,
-    frontier_charter: 2,
+    colony_logistics: 1,
+    frontier_charter: 8,
     long_range_survey: 1,
     spectral_analysis: 1,
     deep_spectral_analysis: 1,
@@ -177,8 +220,12 @@ test('research modifiers follow the levels', () => {
   assert.equal(full.yield, 1.3);
   assert.equal(full.buildingCost, 0.8);
   assert.equal(full.buildSlots, 3);
-  assert.equal(full.stationLimit, 6);
-  assert.equal(full.expeditionLimit, 3);
+  // Home station plus 10 colonies: 2 from Colony Logistics, one per Frontier Charter level.
+  assert.equal(full.stationLimit, 11);
+  assert.equal(researchModifiers({ colony_logistics: 1 }).stationLimit, 3);
+  assert.equal(researchModifiers({ colony_logistics: 1, frontier_charter: 3 }).stationLimit, 6);
+  assert.equal(none.colonyBuildingLevel, 1);
+  assert.equal(researchModifiers({ prefab_colonies: 1 }).colonyBuildingLevel, 5);
   assert.equal(full.canExplore, true);
   assert.deepEqual(full.visibleResources, [
     'carbon',
@@ -194,20 +241,25 @@ test('the effect shown in the tree matches what one level changes', () => {
   const field: Partial<Record<ResearchKey, keyof typeof base>> = {
     extraction_algorithms: 'miningRate',
     cargo_compression: 'cargo',
+    hardened_storage: 'storage',
     deep_core_drilling: 'yield',
     ion_propulsion: 'speed',
     sensor_arrays: 'scannerRange',
     colony_logistics: 'stationLimit',
-    frontier_charter: 'expeditionLimit',
+    frontier_charter: 'stationLimit',
     construction_robotics: 'constructionBonus',
     fabrication_lines: 'shipBuildBonus',
+    parallel_shipyards: 'shipSlots',
     parallel_construction: 'buildSlots',
     research_network: 'researchSlots',
     nanite_assembly: 'buildingCost',
     weapons: 'attack',
     armor: 'shipDefense',
     shields: 'stationDefense',
+    damage_control: 'integrityDamageTaken',
+    structural_reinforcement: 'maxIntegrity',
     fleet_coordination: 'crew',
+    siege_doctrine: 'siegeDamage',
   };
   for (const definition of researchDefinitions.filter((d) => d.effect)) {
     const key = field[definition.key];

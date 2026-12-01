@@ -105,14 +105,8 @@ export async function generateExploreSectorCandidate(
     (mission) => mission.missionType === 'expedition' && mission.status === 'traveling'
   );
   if (hasActiveExpedition) return null;
-  // Without Long-Range Survey or a free expedition slot the research goal carries the need.
-  const modifiers = researchModifiers(state.research.levels);
-  const expeditions = state.ownStations
-    .flatMap((own) => own.missions)
-    .filter(
-      (mission) => mission.missionType === 'expedition' && mission.status === 'traveling'
-    ).length;
-  if (!modifiers.canExplore || expeditions >= modifiers.expeditionLimit) return null;
+  // Without Long-Range Survey the research goal carries the need.
+  if (!researchModifiers(state.research.levels).canExplore) return null;
 
   // Snapshot checks first: the frontier lookup costs database round trips per station.
   const affordable = canAfford(station, droneCost());

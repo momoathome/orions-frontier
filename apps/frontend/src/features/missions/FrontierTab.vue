@@ -15,15 +15,8 @@ const missions = ref<WorldMission[]>([]);
 const allMissionsLoaded = ref(false);
 const error = ref<string | null>(null);
 
-// The server enforces both limits; these only explain a disabled button.
-const exploreBlocker = computed(() => {
-  const expeditions = frontier.value?.expeditions;
-  if (!expeditions) return null;
-  if (!expeditions.canExplore) return 'research';
-  return expeditions.active >= expeditions.limit
-    ? `Expedition limit reached (${expeditions.active}/${expeditions.limit})`
-    : null;
-});
+// The server enforces the gates; these only explain a disabled button.
+const needsSurvey = computed(() => frontier.value?.expeditions.canExplore === false);
 const colonyLimitReached = computed(() => {
   const colonization = frontier.value?.colonization;
   return colonization ? colonization.stations >= colonization.limit : false;
@@ -67,12 +60,10 @@ onUnmounted(() => {
     <section>
       <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Unknown frontier</h3>
       <p v-if="frontier" class="mb-2 text-xs text-ui-muted">
-        Expeditions
-        <span class="ui-num text-ui-text"
-          >{{ frontier.expeditions.active }}/{{ frontier.expeditions.limit }}</span
-        >
+        Expeditions under way
+        <span class="ui-num text-ui-text">{{ frontier.expeditions.active }}</span>
       </p>
-      <p v-if="exploreBlocker === 'research'" class="mb-2 text-xs text-ui-amber">
+      <p v-if="needsSurvey" class="mb-2 text-xs text-ui-amber">
         Requires
         <button
           type="button"
@@ -82,7 +73,6 @@ onUnmounted(() => {
           Long-Range Survey</button
         >.
       </p>
-      <p v-else-if="exploreBlocker" class="mb-2 text-xs text-ui-amber">{{ exploreBlocker }}</p>
       <p class="text-xs text-ui-muted">
         Click an unknown sector at the edge of the map to launch a voyager drone.
       </p>

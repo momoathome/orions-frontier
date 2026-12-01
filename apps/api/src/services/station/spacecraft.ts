@@ -22,7 +22,6 @@ import { findOwnedStationForUpdate } from './repositories/stations.js';
 import {
   calculateCrewCapacity,
   calculateCrewUsage,
-  calculateProductionSlots,
   calculateShipyardBuildBonus,
   durationFactor,
   getSpacecraft,
@@ -151,7 +150,7 @@ export const getStationShipyard = async (stationId: string) => {
   const unlocks = await loadUnlockState(getDb(), stationId);
   const shipyardLevel = unlocks.buildings.shipyard ?? 0;
   return {
-    productionSlots: calculateProductionSlots(shipyardLevel),
+    productionSlots: unlocks.modifiers.shipSlots,
     buildTimeFactor: shipBuildFactor(shipyardLevel, unlocks.modifiers.shipBuildBonus),
   };
 };
@@ -294,7 +293,7 @@ export const buildSpacecrafts = async (
     const buildTimeMultiplier = shipBuildFactor(shipyardLevel, unlocks.modifiers.shipBuildBonus);
     const orderEndsAt = planBuildSlots(
       context.now.getTime(),
-      calculateProductionSlots(shipyardLevel),
+      unlocks.modifiers.shipSlots,
       await listBuildSlotEnds(tx, stationId),
       lines,
       buildTimeMultiplier

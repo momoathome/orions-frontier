@@ -13,7 +13,10 @@ export const StationSchema = z
     visualProfile: StationVisualProfileSchema,
     integrity: z
       .number()
-      .describe('0–100; regenerates +1 per full hour, computed on read. 0 destroys the station.'),
+      .describe(
+        'Regenerates +1 per full hour up to maxIntegrity, computed on read. 0 destroys it.'
+      ),
+    maxIntegrity: z.number().describe('100, or 125 with Structural Reinforcement.'),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Station', description: 'One of the player’s own stations.' });

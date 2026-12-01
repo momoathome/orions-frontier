@@ -86,7 +86,7 @@ assert.doesNotMatch(compose, /^\s+ports:/m);
 assert.match(compose, /internal: true/);
 assert.doesNotMatch(compose, /apps\/api\/src\/index|npm run dev|fastify/i);
 
-const smoke = run('e2e-smoke', 6).report;
+const smoke = run('e2e-smoke-4', 6).report;
 assert.equal(smoke.status, 'success');
 assert.equal(smoke.virtualEnd, '2030-01-01T06:00:00.000Z');
 assert.equal(smoke.operations.ticks, 6 * 60 + 1);

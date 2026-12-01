@@ -30,7 +30,7 @@ export const defenseUpgrades: DefenseUpgradeSeedDefinition[] = [
     baseBuildTime: 120,
     maxLevel: 12,
     startingLevel: 0,
-    requirements: { research: { weapons: 4, shields: 2 }, buildings: { core: 5 } },
+    requirements: { research: { weapons: 2, shields: 1 }, buildings: { core: 5 } },
   },
   {
     key: 'defense_drones',
@@ -50,7 +50,7 @@ export const defenseUpgrades: DefenseUpgradeSeedDefinition[] = [
     baseBuildTime: 105,
     maxLevel: 12,
     startingLevel: 0,
-    requirements: { research: { weapons: 2, sensor_arrays: 1 }, buildings: { core: 3 } },
+    requirements: { research: { weapons: 1, sensor_arrays: 1 }, buildings: { core: 3 } },
   },
 ];
 
@@ -74,7 +74,7 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'titanium', baseAmount: 170 },
       { resourceKey: 'hydrogenium', baseAmount: 50 },
-      { resourceKey: 'kyber_crystal', baseAmount: 18, unlocksAtLevel: 5 },
+      { resourceKey: 'kyber_crystal', baseAmount: 18, unlocksAtLevel: 6 },
       { resourceKey: 'astatine', baseAmount: 12, unlocksAtLevel: 8 },
     ],
   },

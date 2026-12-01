@@ -81,7 +81,7 @@ const sectorCenter = (sectorX: number, sectorY: number) => ({
   y: sectorY * WORLD_CONFIG.SECTOR.HEIGHT,
 });
 
-/** Research limits for expeditions and colonies; shared by the frontier view and the starts. */
+/** Research gates for expeditions and the colony limit; shared by the frontier view and the starts. */
 async function worldMissionLimits(db: QueryDb, userId: string) {
   const [modifiers, expeditions, stationCount, colonizations] = await Promise.all([
     getResearchModifiers(userId, db),
@@ -92,7 +92,6 @@ async function worldMissionLimits(db: QueryDb, userId: string) {
   return {
     expeditions: {
       active: expeditions,
-      limit: modifiers.expeditionLimit,
       canExplore: modifiers.canExplore,
     },
     colonization: {
@@ -213,16 +212,10 @@ export async function startExpedition(
     await lockUserWorldMissions(tx, params.userId);
     const station = await findOwnedStationWithSectorForUpdate(tx, params.stationId, params.userId);
     if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
-    // The user lock above serializes starts, so the limit cannot be overrun.
+    // Expeditions have no limit; Long-Range Survey only opens them.
     const { expeditions } = await worldMissionLimits(tx, params.userId);
     if (!expeditions.canExplore) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, 'Requires Long-Range Survey');
-    }
-    if (expeditions.active >= expeditions.limit) {
-      throw new AppError(
-        ErrorCode.VALIDATION_ERROR,
-        `Expedition limit reached (${expeditions.active}/${expeditions.limit})`
-      );
     }
 
     if (!(await isUnknownFrontierCoordinate(tx, params.sectorX, params.sectorY))) {
@@ -451,7 +444,10 @@ async function foundColony(
       y: slot.y,
     },
     context,
-    {}
+    {},
+    // known-limit: prefab levels count as invested, so their debris share drops if the colony
+    // falls; exclude them from the debris if allies start farming colonies.
+    (await getResearchModifiers(mission.userId, tx)).colonyBuildingLevel
   );
   await assignSpawnSlot(tx, slot.id, station.id);
   await creditStationResources(tx, station.id, mission.cargo ?? {});

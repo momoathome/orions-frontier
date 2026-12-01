@@ -835,6 +835,56 @@ test('a strike force with Weapons but no Shipyard 2 upgrades the Shipyard for it
   assert.equal(result.intent.buildingKey, 'shipyard');
 });
 
+test('bots consider every research once its prerequisites stand', () => {
+  const plenty = 10_000_000;
+  for (const target of researchDefinitions) {
+    const research = Object.fromEntries(
+      researchDefinitions
+        .filter((definition) => definition.key !== target.key)
+        .map((definition) => [definition.key, definition.maxLevel])
+    );
+    const station = baseStation({
+      buildings: baseStation().buildings.map((building) => ({ ...building, level: 15 })),
+      resources: {
+        carbon: plenty,
+        titanium: plenty,
+        hydrogenium: plenty,
+        kyber_crystal: plenty,
+        astatine: plenty,
+      },
+      research,
+    });
+    const refs = generateResearchCandidates(baseState(station), station).map((c) => c.targetRef);
+    assert.ok(
+      refs.includes(`tech:station-1:${target.key}:1`),
+      `${target.key} is never a candidate`
+    );
+  }
+});
+
+test('a bot at its colony limit with Colony Logistics aims for the Frontier Charter', () => {
+  const plenty = 10_000_000;
+  const station = baseStation({
+    buildings: baseStation().buildings.map((building) => ({ ...building, level: 15 })),
+    resources: {
+      carbon: plenty,
+      titanium: plenty,
+      hydrogenium: plenty,
+      kyber_crystal: plenty,
+      astatine: plenty,
+    },
+    research: { long_range_survey: 1, colony_logistics: 1, deep_spectral_analysis: 1 },
+  });
+  const colonies = [1, 2].map((n) => ({ ...station, id: `colony-${n}` }));
+  const candidates = generateResearchCandidates(
+    baseState(station, { ownStations: [station, ...colonies] }),
+    station,
+    'pioneer'
+  );
+  const [best] = candidates.sort((a, b) => b.baseNeed - a.baseNeed);
+  assert.equal(best?.targetRef, 'tech:station-1:frontier_charter:1');
+});
+
 test('research candidates keep their cost on the 0-100 scale', () => {
   const station = baseStation({
     buildings: shipyardAt(1, 5),
@@ -844,27 +894,27 @@ test('research candidates keep their cost on the 0-100 scale', () => {
   const costs = generateResearchCandidates(baseState(station), station, 'pioneer').map(
     (candidate) => [candidate.targetRef, candidate.cost] as const
   );
-  // Long-Range Survey (Tier 2, 2,100 resources) stays a mid-range cost the scorer can weigh.
+  // Long-Range Survey (Tier 2, 2,400 resources) stays a mid-range cost the scorer can weigh.
   assert.deepEqual(
     costs.find(([targetRef]) => targetRef === 'tech:station-1:long_range_survey:1'),
-    ['tech:station-1:long_range_survey:1', 42]
+    ['tech:station-1:long_range_survey:1', 48]
   );
   assert.ok(costs.every(([, cost]) => cost >= 0 && cost <= 100));
 });
 
 test('a needed research behind the laboratory cap upgrades the laboratory first', async () => {
   const station = baseStation({
-    buildings: shipyardAt(5, 3),
+    buildings: shipyardAt(5, 1),
     resources: { carbon: 5_000, titanium: 5_000, hydrogenium: 5_000, kyber_crystal: 500 },
     fleets: [{ spacecraftKey: 'mole', amount: 3, lockedAmount: 0 }],
-    research: { extraction_algorithms: 3, cargo_compression: 3 },
+    research: { extraction_algorithms: 1, cargo_compression: 2 },
   });
   const state = baseState(station);
   const titanStep = await stepIncreaseIncome(state, station, 'industrialist');
   assert.equal(titanStep.type, 'blocked');
 
   const extraction = generateResearchCandidates(state, station).find((candidate) =>
-    candidate.targetRef.endsWith(':extraction_algorithms:4')
+    candidate.targetRef.endsWith(':extraction_algorithms:2')
   );
   assert.ok(extraction, 'the Titan unlock should stay a candidate despite the lab cap');
   const step = await stepResearchTechnology(state, station, extraction.targetRef, 'technocrat');
@@ -1172,7 +1222,7 @@ import {
   stepRetaliate,
 } from '../../src/services/bot/goals/conflict.js';
 import { stepBuildStrikeForce, stepFortifyStation } from '../../src/services/bot/goals/military.js';
-import { getBuilding } from '@orions-frontier/game-config';
+import { getBuilding, researchDefinitions } from '@orions-frontier/game-config';
 import type { CombatReport, ResourceKey } from '@orions-frontier/shared';
 
 const foreignStation = (id: string, ownerId: string) => ({

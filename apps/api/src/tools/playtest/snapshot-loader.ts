@@ -11,6 +11,7 @@ import {
   calculateInfluence,
   calculateStorageCapacity as warehouseCapacity,
   isResearchKey,
+  researchModifiers,
   type InfluenceInput,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
@@ -175,8 +176,10 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
         buildingKey: stationBuildings.buildingKey,
         level: stationBuildings.level,
         upgradeEndsAt: stationBuildings.upgradeEndsAt,
+        userId: stations.userId,
       })
       .from(stationBuildings)
+      .innerJoin(stations, eq(stations.id, stationBuildings.stationId))
       .where(inArray(stationBuildings.stationId, stationIds)),
     db
       .select({
@@ -286,12 +289,20 @@ function accumulateStations(
     station.resources[resource.resourceKey] = resource.amount;
     station.resourceUnits += resource.amount;
   }
+  const hardenedStorage = new Map(
+    researchRows
+      .filter((research) => research.technologyKey === 'hardened_storage')
+      .map((research) => [research.userId, research.level])
+  );
   for (const building of buildingRows) {
     if (building.buildingKey === 'warehouse') {
       required(
         byStation.get(building.stationId),
         'byStation.get(building.stationId)'
-      ).storageCapacityPerResource = warehouseCapacity(building.level);
+      ).storageCapacityPerResource = warehouseCapacity(
+        building.level,
+        researchModifiers({ hardened_storage: hardenedStorage.get(building.userId) ?? 0 }).storage
+      );
     }
     const defense = isOneOf(defenseUpgradeKeys, building.buildingKey);
     incrementStation(

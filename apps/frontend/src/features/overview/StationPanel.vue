@@ -29,8 +29,8 @@ const LABELS: Record<StationSection, string> = {
 
 // Read from the station store so the queue is right before any tab was opened.
 const queue = computed(() => stationStore.stationQueue(stationId));
-const integrity = computed(
-  () => stationStore.state.stations.find((station) => station.id === stationId)?.integrity
+const station = computed(() =>
+  stationStore.state.stations.find((candidate) => candidate.id === stationId)
 );
 const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hangar ?? null);
 </script>
@@ -48,9 +48,11 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
           <dt>Integrity</dt>
           <dd
             class="ui-num text-[15px]"
-            :class="integrity !== undefined && integrity < 100 ? 'text-ui-red' : 'text-ui-green'"
+            :class="
+              station && station.integrity < station.maxIntegrity ? 'text-ui-red' : 'text-ui-green'
+            "
           >
-            {{ integrity ?? '—' }}%
+            {{ station ? `${station.integrity}/${station.maxIntegrity}` : '—' }}
           </dd>
         </div>
         <div class="flex flex-col gap-0.5">

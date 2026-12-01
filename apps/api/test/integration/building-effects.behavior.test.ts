@@ -13,7 +13,10 @@ import {
 } from '../../src/services/station/defense.js';
 import { runWorldTick } from '../../src/services/simulation/simulation.js';
 import { getStationHangar } from '../../src/services/station/spacecraft.js';
-import { getStationStorageCapacity } from '../../src/services/station/resources.js';
+import {
+  creditStationResources,
+  getStationStorageCapacity,
+} from '../../src/services/station/resources.js';
 import {
   createTestSector,
   createTestStation,
@@ -68,6 +71,17 @@ test('a completed warehouse upgrade increases per-resource storage capacity', as
   await completeUpgrade('warehouse');
 
   assert.equal(await getStationStorageCapacity(stationId), 7_300);
+});
+
+test('Hardened Storage raises the capacity that deliveries fill', async () => {
+  await grantResearch(userId, { hardened_storage: 5 });
+  assert.equal(await getStationStorageCapacity(stationId), 10_000);
+
+  await setTestResources(stationId, { carbon: 9_000 });
+  const credited = await getDb().transaction((tx) =>
+    creditStationResources(tx, stationId, { carbon: 2_000 })
+  );
+  assert.deepEqual(credited, { carbon: 1_000 });
 });
 
 test('a completed scanner upgrade increases the station scanner range', async () => {

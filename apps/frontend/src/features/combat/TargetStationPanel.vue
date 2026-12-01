@@ -157,7 +157,7 @@ async function send() {
         <div v-if="station.integrity !== null" class="flex flex-col gap-0.5">
           <dt>Integrity</dt>
           <dd class="ui-num text-sm text-ui-text">
-            {{ station.isOwn ? station.integrity : `≤ ${station.integrity}` }}%
+            {{ station.isOwn ? station.integrity : `≤ ${station.integrity}` }}
           </dd>
         </div>
       </dl>

@@ -244,26 +244,26 @@ const researchCases: {
   },
   {
     name: 'Weapons raises the attack',
-    attacker: { weapons: 4 },
+    attacker: { weapons: 2 },
     moles: 20,
     expected: { defenderLosses: 17 },
   },
   {
     name: 'Armor protects defending ships',
-    defender: { armor: 4 },
+    defender: { armor: 2 },
     moles: 20,
     expected: { defenderLosses: 9 },
   },
   {
     name: 'Armor does not protect attacking ships',
-    attacker: { armor: 4 },
+    attacker: { armor: 2 },
     moles: 0,
     armorPlating: 5,
     expected: { attackerLosses: 1 },
   },
   {
     name: 'Cargo Compression carries more loot',
-    attacker: { cargo_compression: 4 },
+    attacker: { cargo_compression: 2 },
     expected: { loot: { carbon: 60, hydrogenium: 120 } },
   },
   {
@@ -275,7 +275,7 @@ const researchCases: {
   },
   {
     name: 'Shields raise the station defense',
-    defender: { shields: 7 },
+    defender: { shields: 4 },
     moles: 0,
     armorPlating: 5,
     expected: { attackerLosses: 2 },

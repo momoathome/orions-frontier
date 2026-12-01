@@ -27,7 +27,8 @@ type SeedDb = Pick<ReturnType<typeof getDb>, 'insert'>;
 export const seedStationBuildings = async (
   stationId: string,
   db: SeedDb = getDb(),
-  context: GameExecutionContext = createRealtimeExecutionContext()
+  context: GameExecutionContext = createRealtimeExecutionContext(),
+  level = 1
 ): Promise<void> => {
   await insertStationBuildingsIfMissing(
     db,
@@ -35,7 +36,7 @@ export const seedStationBuildings = async (
       id: context.nextId('station-building'),
       stationId,
       buildingKey: building.key,
-      level: 1,
+      level,
       createdAt: context.now,
       updatedAt: context.now,
     }))

@@ -59,7 +59,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 45,
     crew: 2,
-    requirements: { research: { weapons: 2, ion_propulsion: 2 }, buildings: { shipyard: 3 } },
+    requirements: { research: { weapons: 1, ion_propulsion: 1 }, buildings: { shipyard: 3 } },
     costs: [
       { resourceKey: 'carbon', amount: 160 },
       { resourceKey: 'titanium', amount: 120 },
@@ -79,7 +79,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 75,
     crew: 4,
-    requirements: { research: { weapons: 3, armor: 2 }, buildings: { shipyard: 4 } },
+    requirements: { research: { weapons: 2, armor: 1 }, buildings: { shipyard: 4 } },
     costs: [
       { resourceKey: 'carbon', amount: 220 },
       { resourceKey: 'titanium', amount: 200 },
@@ -99,7 +99,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 90,
     crew: 5,
-    requirements: { research: { armor: 3, shields: 1 }, buildings: { shipyard: 4 } },
+    requirements: { research: { armor: 2, shields: 1 }, buildings: { shipyard: 4 } },
     costs: [
       { resourceKey: 'carbon', amount: 200 },
       { resourceKey: 'titanium', amount: 180 },
@@ -120,7 +120,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     buildTime: 360,
     crew: 15,
     requirements: {
-      research: { weapons: 5, armor: 5, ion_propulsion: 4 },
+      research: { weapons: 3, armor: 3, ion_propulsion: 2 },
       buildings: { shipyard: 7 },
     },
     costs: [
@@ -143,7 +143,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 600,
     crew: 12,
-    requirements: { research: { weapons: 4, armor: 5 }, buildings: { shipyard: 7 } },
+    requirements: { research: { weapons: 2, armor: 3 }, buildings: { shipyard: 7 } },
     costs: [
       { resourceKey: 'carbon', amount: 800 },
       { resourceKey: 'titanium', amount: 900 },
@@ -164,7 +164,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 400,
     crew: 20,
-    requirements: { research: { armor: 6, shields: 4 }, buildings: { shipyard: 8 } },
+    requirements: { research: { armor: 3, shields: 2 }, buildings: { shipyard: 8 } },
     costs: [
       { resourceKey: 'carbon', amount: 500 },
       { resourceKey: 'titanium', amount: 500 },
@@ -185,7 +185,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 1200,
     crew: 60,
-    requirements: { research: { weapons: 8, armor: 8, shields: 5 }, buildings: { shipyard: 10 } },
+    requirements: { research: { weapons: 4, armor: 4, shields: 3 }, buildings: { shipyard: 10 } },
     costs: [
       { resourceKey: 'carbon', amount: 900 },
       { resourceKey: 'titanium', amount: 950 },
@@ -208,7 +208,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     buildTime: 2400,
     crew: 120,
     requirements: {
-      research: { weapons: 10, armor: 10, shields: 8, fabrication_lines: 6 },
+      research: { weapons: 5, armor: 5, shields: 4, fabrication_lines: 3 },
       buildings: { shipyard: 12 },
     },
     costs: [
@@ -254,7 +254,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     buildTime: 360,
     crew: 6,
     requirements: {
-      research: { extraction_algorithms: 4, cargo_compression: 3 },
+      research: { extraction_algorithms: 2, cargo_compression: 2 },
       buildings: { shipyard: 5 },
     },
     costs: [
@@ -278,7 +278,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 500,
     buildTime: 60,
     crew: 2,
-    requirements: { research: { cargo_compression: 2 }, buildings: { shipyard: 2 } },
+    requirements: { research: { cargo_compression: 1 }, buildings: { shipyard: 2 } },
     costs: [
       { resourceKey: 'carbon', amount: 150 },
       { resourceKey: 'titanium', amount: 150 },
@@ -299,7 +299,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     buildTime: 480,
     crew: 8,
     requirements: {
-      research: { cargo_compression: 6, extraction_algorithms: 4 },
+      research: { cargo_compression: 3, extraction_algorithms: 2 },
       buildings: { shipyard: 6 },
     },
     costs: [

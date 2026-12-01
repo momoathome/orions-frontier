@@ -81,7 +81,10 @@ function unlockNeeds(state: GoalBotState, station: StationSnapshot): Set<Researc
   }
   const modifiers = researchModifiers(levels);
   if (!modifiers.canExplore) visit('long_range_survey');
-  else if (state.ownStations.length >= modifiers.stationLimit) visit('colony_logistics');
+  else if (state.ownStations.length >= modifiers.stationLimit) {
+    // Past Colony Logistics only the Frontier Charter raises the limit further.
+    visit(levels.colony_logistics ? 'frontier_charter' : 'colony_logistics');
+  }
   return needs;
 }
 

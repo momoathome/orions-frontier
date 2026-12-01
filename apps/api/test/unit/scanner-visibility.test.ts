@@ -16,12 +16,12 @@ const coverage = (overrides: Partial<ScannerCoverage> = {}): ScannerCoverage => 
   ...overrides,
 });
 
-test('scanner range grows fast to level 4, then slowly', () => {
+test('scanner range grows fast to level 5, then slowly', () => {
   assert.equal(calculateScannerRange(0), 0);
   assert.equal(calculateScannerRange(1), 1_000);
-  assert.equal(calculateScannerRange(4), 2_500);
-  assert.equal(calculateScannerRange(8), 3_300);
-  assert.equal(calculateScannerRange(15), 4_700);
+  assert.equal(calculateScannerRange(5), 3_000);
+  assert.equal(calculateScannerRange(8), 3_600);
+  assert.equal(calculateScannerRange(15), 5_000);
 });
 
 test('scanner visibility is circular, includes its boundary, and unions stations', () => {

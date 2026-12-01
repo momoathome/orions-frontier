@@ -1,6 +1,9 @@
 import { and, eq, gt, inArray, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
-import { calculateStorageCapacity as warehouseCapacity } from '@orions-frontier/game-config';
+import {
+  calculateStorageCapacity as warehouseCapacity,
+  researchModifiers,
+} from '@orions-frontier/game-config';
 import { getDb } from '../../lib/db/index.js';
 import { asteroidAssignments, asteroidVeins } from '../../lib/db/schema/asteroids.js';
 import { combatMissions, stationGarrisons } from '../../lib/db/schema/combat-missions.js';
@@ -183,9 +186,20 @@ export async function queryDatabaseInvariantState(
       .innerJoin(stations, eq(stations.id, stationResources.stationId))
       .where(inArray(stations.userId, controlledUserIds)),
     db
-      .select({ stationId: stationBuildings.stationId, level: stationBuildings.level })
+      .select({
+        stationId: stationBuildings.stationId,
+        level: stationBuildings.level,
+        hardenedStorage: userResearch.level,
+      })
       .from(stationBuildings)
       .innerJoin(stations, eq(stations.id, stationBuildings.stationId))
+      .leftJoin(
+        userResearch,
+        and(
+          eq(userResearch.userId, stations.userId),
+          eq(userResearch.technologyKey, 'hardened_storage')
+        )
+      )
       .where(
         and(
           inArray(stations.userId, controlledUserIds),
@@ -371,7 +385,13 @@ export async function queryDatabaseInvariantState(
   }
 
   const capacityByStation = new Map(
-    warehouseRows.map((row) => [row.stationId, warehouseCapacity(row.level)])
+    warehouseRows.map((row) => [
+      row.stationId,
+      warehouseCapacity(
+        row.level,
+        researchModifiers({ hardened_storage: row.hardenedStorage ?? 0 }).storage
+      ),
+    ])
   );
   for (const row of resourceRows) {
     const capacity = capacityByStation.get(row.stationId) ?? 0;

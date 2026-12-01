@@ -4,6 +4,7 @@ import { BuildingKeySchema, QueuedJobSchema, ResourceCostSchema } from './buildi
 export const researchKeys = [
   'extraction_algorithms',
   'cargo_compression',
+  'hardened_storage',
   'auto_reroute',
   'deep_core_drilling',
   'autonomous_fleet',
@@ -19,13 +20,18 @@ export const researchKeys = [
   'frontier_charter',
   'construction_robotics',
   'fabrication_lines',
+  'parallel_shipyards',
   'parallel_construction',
   'research_network',
+  'prefab_colonies',
   'nanite_assembly',
   'weapons',
   'armor',
   'shields',
+  'damage_control',
+  'structural_reinforcement',
   'fleet_coordination',
+  'siege_doctrine',
 ] as const;
 
 export const ResearchKeySchema = z.enum(researchKeys);

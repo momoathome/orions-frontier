@@ -11,72 +11,76 @@ import {
   type ResearchCost,
   type ResearchDefinition,
   type ResearchKey,
+  type ResearchLane,
   type ResearchLevels,
   type ResearchTier,
+  type ResourceKey,
 } from '@orions-frontier/shared';
 import { defenseUpgrades } from './defense.js';
 import { spacecrafts } from './spacecrafts.js';
 
-/** Each tier opens with a Laboratory level; Tier 3 and 5 also need the matching spectral scan. */
+/**
+ * Each tier opens with a Laboratory level; Tier 3 and 5 also need the matching spectral scan.
+ * `price` is the level 1 total of a weight-1 research: hours of a reference player's income at the
+ * tier's target time (docs/research-costs-plan.md). Kyber and Astatine come on top of it.
+ */
 export const RESEARCH_TIERS: Record<
   ResearchTier,
-  { requirements: Requirements; costs: ResearchCost[]; minutes: number }
+  {
+    requirements: Requirements;
+    price: number;
+    rare: Partial<Record<ResourceKey, number>>;
+    minutes: number;
+  }
 > = {
-  1: {
-    requirements: { buildings: { laboratory: 1 } },
-    costs: [
-      { resourceKey: 'hydrogenium', amount: 300 },
-      { resourceKey: 'carbon', amount: 150 },
-      { resourceKey: 'titanium', amount: 80 },
-    ],
-    minutes: 10,
-  },
-  2: {
-    requirements: { buildings: { laboratory: 3 } },
-    costs: [
-      { resourceKey: 'hydrogenium', amount: 1_200 },
-      { resourceKey: 'carbon', amount: 600 },
-      { resourceKey: 'titanium', amount: 300 },
-    ],
-    minutes: 30,
-  },
+  1: { requirements: { buildings: { laboratory: 1 } }, price: 600, rare: {}, minutes: 15 },
+  2: { requirements: { buildings: { laboratory: 3 } }, price: 2_400, rare: {}, minutes: 54 },
   3: {
     requirements: { buildings: { laboratory: 5 }, research: { spectral_analysis: 1 } },
-    costs: [
-      { resourceKey: 'hydrogenium', amount: 4_500 },
-      { resourceKey: 'carbon', amount: 2_200 },
-      { resourceKey: 'titanium', amount: 1_100 },
-      { resourceKey: 'kyber_crystal', amount: 150 },
-    ],
-    minutes: 90,
+    price: 10_000,
+    rare: {},
+    minutes: 180,
   },
   4: {
     requirements: { buildings: { laboratory: 8 } },
-    costs: [
-      { resourceKey: 'hydrogenium', amount: 10_000 },
-      { resourceKey: 'carbon', amount: 5_000 },
-      { resourceKey: 'titanium', amount: 2_500 },
-      { resourceKey: 'kyber_crystal', amount: 400 },
-    ],
-    minutes: 240,
+    price: 56_000,
+    rare: { kyber_crystal: 0.1 },
+    minutes: 580,
   },
   5: {
     requirements: { buildings: { laboratory: 11 }, research: { deep_spectral_analysis: 1 } },
-    costs: [
-      { resourceKey: 'hydrogenium', amount: 22_500 },
-      { resourceKey: 'carbon', amount: 11_000 },
-      { resourceKey: 'titanium', amount: 5_500 },
-      { resourceKey: 'kyber_crystal', amount: 1_000 },
-      { resourceKey: 'astatine', amount: 200 },
-    ],
-    minutes: 600,
+    price: 224_000,
+    rare: { kyber_crystal: 0.1, astatine: 0.05 },
+    minutes: 1_400,
   },
 };
 
-/** Costs and durations grow by this factor per research level. */
-const LEVEL_FACTOR = 1.5;
+/** How each lane splits the price over the base resources: it pays mostly with what it uses. */
+const LANE_PROFILES: Record<ResearchLane, Partial<Record<ResourceKey, number>>> = {
+  extraction: { carbon: 0.5, titanium: 0.3, hydrogenium: 0.2 },
+  sensors: { carbon: 0.2, titanium: 0.35, hydrogenium: 0.45 },
+  engineering: { carbon: 0.45, titanium: 0.4, hydrogenium: 0.15 },
+  military: { carbon: 0.25, titanium: 0.5, hydrogenium: 0.25 },
+};
+
+/** Price weight within a tier by what the research opens up; unlisted researches weigh 1. */
+const COST_WEIGHTS: Partial<Record<ResearchKey, number>> = {
+  colony_logistics: 2,
+  research_network: 2,
+  parallel_construction: 1.5,
+  parallel_shipyards: 1.5,
+  warp_drive: 1.25,
+  auto_reroute: 0.75,
+  signature_analysis: 0.75,
+  autonomous_fleet: 0.75,
+  linked_alliance_scanner: 0.5,
+  frontier_charter: 0.5,
+};
+
+/** Durations grow by this factor per research level. */
+const DURATION_FACTOR = 1.5;
 /** Percent each Laboratory level above 1 takes off research time. */
-export const LAB_SPEED_PER_LEVEL = 2;
+export const LAB_SPEED_PER_LEVEL = 4;
 
 export const researchDefinitions: ResearchDefinition[] = [
   // Extraction
@@ -87,9 +91,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'extraction',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Mining rate', perLevel: 5, format: 'percent' },
+    effect: { label: 'Mining rate', perLevel: 10, format: 'percent' },
   },
   {
     key: 'cargo_compression',
@@ -98,9 +102,20 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'extraction',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Cargo', perLevel: 5, format: 'percent' },
+    effect: { label: 'Cargo', perLevel: 10, format: 'percent' },
+  },
+  {
+    key: 'hardened_storage',
+    name: 'Hardened Storage',
+    description: 'Raises the storage of every warehouse and the stock raiders cannot loot.',
+    lane: 'extraction',
+    tier: 2,
+    kind: 'stat',
+    maxLevel: 5,
+    requirements: { buildings: { warehouse: 3 } },
+    effect: { label: 'Storage', perLevel: 20, format: 'percent' },
   },
   {
     key: 'auto_reroute',
@@ -111,7 +126,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 3,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { extraction_algorithms: 3, sensor_arrays: 2 } },
+    requirements: { research: { extraction_algorithms: 2, sensor_arrays: 1 } },
     effect: null,
   },
   {
@@ -122,7 +137,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 4,
     kind: 'stat',
     maxLevel: 5,
-    requirements: { research: { extraction_algorithms: 6, cargo_compression: 4 } },
+    requirements: { research: { extraction_algorithms: 3, cargo_compression: 2 } },
     effect: { label: 'Yield', perLevel: 6, format: 'percent' },
   },
   {
@@ -146,9 +161,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'sensors',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Speed', perLevel: 5, format: 'percent' },
+    effect: { label: 'Speed', perLevel: 10, format: 'percent' },
   },
   {
     key: 'sensor_arrays',
@@ -157,9 +172,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'sensors',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Scan range', perLevel: 5, format: 'percent' },
+    effect: { label: 'Scan range', perLevel: 10, format: 'percent' },
   },
   {
     key: 'spectral_analysis',
@@ -169,7 +184,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 2,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { sensor_arrays: 2 }, buildings: { scanner: 3 } },
+    requirements: { research: { sensor_arrays: 1 }, buildings: { scanner: 5 } },
     effect: null,
   },
   {
@@ -180,7 +195,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 2,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { ion_propulsion: 2, sensor_arrays: 1 } },
+    requirements: { research: { ion_propulsion: 1, sensor_arrays: 1 } },
     effect: null,
   },
   {
@@ -191,7 +206,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 3,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { sensor_arrays: 4 }, buildings: { scanner: 5 } },
+    requirements: { research: { sensor_arrays: 2 }, buildings: { scanner: 5 } },
     effect: null,
   },
   {
@@ -202,7 +217,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 3,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { sensor_arrays: 3 }, buildings: { scanner: 4 } },
+    requirements: { research: { sensor_arrays: 2 }, buildings: { scanner: 4 } },
     effect: null,
   },
   {
@@ -210,25 +225,25 @@ export const researchDefinitions: ResearchDefinition[] = [
     name: 'Warp Drive',
     description: 'Ships may warp at departure: half the flight time for Hydrogenium.',
     lane: 'sensors',
-    tier: 3,
+    tier: 4,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { ion_propulsion: 4 } },
+    requirements: { research: { ion_propulsion: 2 } },
     effect: null,
   },
   {
     key: 'colony_logistics',
     name: 'Colony Logistics',
-    description: 'Each level allows one more colony besides the home station.',
+    description: 'Opens colonies and the Settler: up to 2 colonies besides the home station.',
     lane: 'sensors',
     tier: 3,
     kind: 'capability',
-    maxLevel: 3,
+    maxLevel: 1,
     requirements: {
-      research: { long_range_survey: 1, ion_propulsion: 4 },
+      research: { long_range_survey: 1, ion_propulsion: 2 },
       buildings: { core: 5 },
     },
-    effect: { label: 'Colonies', perLevel: 1, format: 'count' },
+    effect: { label: 'Colonies', perLevel: 2, format: 'count' },
   },
   {
     key: 'deep_spectral_analysis',
@@ -239,7 +254,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     kind: 'capability',
     maxLevel: 1,
     requirements: {
-      research: { spectral_analysis: 1, sensor_arrays: 6 },
+      research: { spectral_analysis: 1, sensor_arrays: 3 },
       buildings: { scanner: 7 },
     },
     effect: null,
@@ -247,13 +262,13 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'frontier_charter',
     name: 'Frontier Charter',
-    description: 'Each level allows one more colony and one more expedition at a time.',
+    description: 'Each level adds one extra colony slot.',
     lane: 'sensors',
     tier: 5,
-    kind: 'capability',
-    maxLevel: 2,
-    requirements: { research: { colony_logistics: 3, deep_spectral_analysis: 1 } },
-    effect: { label: 'Colonies and expeditions', perLevel: 1, format: 'count' },
+    kind: 'stat',
+    maxLevel: 8,
+    requirements: { research: { colony_logistics: 1, deep_spectral_analysis: 1 } },
+    effect: { label: 'Colonies', perLevel: 1, format: 'count' },
   },
 
   // Engineering
@@ -264,9 +279,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'engineering',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Upgrade time', perLevel: 3, format: 'percent_less' },
+    effect: { label: 'Upgrade time', perLevel: 6, format: 'percent_less' },
   },
   {
     key: 'fabrication_lines',
@@ -275,9 +290,21 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'engineering',
     tier: 2,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: { buildings: { shipyard: 3 } },
-    effect: { label: 'Ship build time', perLevel: 3, format: 'percent_less' },
+    effect: { label: 'Ship build time', perLevel: 6, format: 'percent_less' },
+  },
+  {
+    key: 'parallel_shipyards',
+    name: 'Parallel Shipyards',
+    description: 'Each level adds a production slot, so the shipyard builds more orders at once.',
+    lane: 'engineering',
+    tier: 2,
+    kind: 'capability',
+    maxLevel: 2,
+    requirements: { buildings: { shipyard: 5 } },
+    levelRequirements: { 2: { buildings: { shipyard: 10 } } },
+    effect: { label: 'Production slots', perLevel: 1, format: 'count' },
   },
   {
     key: 'parallel_construction',
@@ -287,7 +314,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 3,
     kind: 'capability',
     maxLevel: 2,
-    requirements: { research: { construction_robotics: 4 }, buildings: { core: 6 } },
+    requirements: { research: { construction_robotics: 2 }, buildings: { core: 6 } },
     levelRequirements: { 2: { buildings: { core: 12 } } },
     effect: { label: 'Build slots', perLevel: 1, format: 'count' },
   },
@@ -296,11 +323,22 @@ export const researchDefinitions: ResearchDefinition[] = [
     name: 'Research Network',
     description: 'Adds a second research slot.',
     lane: 'engineering',
+    tier: 3,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { construction_robotics: 3 }, buildings: { laboratory: 6 } },
+    effect: { label: 'Research slots', perLevel: 1, format: 'count' },
+  },
+  {
+    key: 'prefab_colonies',
+    name: 'Prefab Colonies',
+    description: 'New colonies start with every building at level 5 instead of 1.',
+    lane: 'engineering',
     tier: 4,
     kind: 'capability',
     maxLevel: 1,
-    requirements: { research: { construction_robotics: 5 }, buildings: { laboratory: 10 } },
-    effect: { label: 'Research slots', perLevel: 1, format: 'count' },
+    requirements: { research: { colony_logistics: 1, construction_robotics: 3 } },
+    effect: null,
   },
   {
     key: 'nanite_assembly',
@@ -310,7 +348,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 5,
     kind: 'stat',
     maxLevel: 5,
-    requirements: { research: { parallel_construction: 1, construction_robotics: 8 } },
+    requirements: { research: { parallel_construction: 1, construction_robotics: 4 } },
     effect: { label: 'Building cost', perLevel: 4, format: 'percent_less' },
   },
 
@@ -322,9 +360,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'military',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Ship attack', perLevel: 5, format: 'percent' },
+    effect: { label: 'Ship attack', perLevel: 10, format: 'percent' },
   },
   {
     key: 'armor',
@@ -333,9 +371,9 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'military',
     tier: 1,
     kind: 'stat',
-    maxLevel: 10,
+    maxLevel: 5,
     requirements: {},
-    effect: { label: 'Ship defense', perLevel: 5, format: 'percent' },
+    effect: { label: 'Ship defense', perLevel: 10, format: 'percent' },
   },
   {
     key: 'shields',
@@ -344,20 +382,53 @@ export const researchDefinitions: ResearchDefinition[] = [
     lane: 'military',
     tier: 2,
     kind: 'stat',
-    maxLevel: 10,
-    requirements: { research: { armor: 2 } },
-    effect: { label: 'Station defense', perLevel: 5, format: 'percent' },
+    maxLevel: 5,
+    requirements: { research: { armor: 1 } },
+    effect: { label: 'Station defense', perLevel: 10, format: 'percent' },
+  },
+  {
+    key: 'damage_control',
+    name: 'Damage Control',
+    description: 'Bombers wear down the integrity of every station less.',
+    lane: 'military',
+    tier: 3,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { shields: 2 } },
+    effect: { label: 'Integrity damage taken', perLevel: 40, format: 'percent_less' },
+  },
+  {
+    key: 'structural_reinforcement',
+    name: 'Structural Reinforcement',
+    description: 'Raises the maximum integrity of every station from 100 to 125.',
+    lane: 'military',
+    tier: 4,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { damage_control: 1 } },
+    effect: { label: 'Max integrity', perLevel: 25, format: 'count' },
   },
   {
     key: 'fleet_coordination',
     name: 'Fleet Coordination',
     description: 'Raises the crew slots of every hangar.',
     lane: 'military',
+    tier: 4,
+    kind: 'stat',
+    maxLevel: 5,
+    requirements: { research: { weapons: 3, armor: 3, shields: 2 } },
+    effect: { label: 'Crew slots', perLevel: 5, format: 'percent' },
+  },
+  {
+    key: 'siege_doctrine',
+    name: 'Siege Doctrine',
+    description: 'Surviving bombers wear down station integrity faster.',
+    lane: 'military',
     tier: 5,
     kind: 'stat',
     maxLevel: 5,
-    requirements: { research: { weapons: 6, armor: 6, shields: 4 } },
-    effect: { label: 'Crew slots', perLevel: 5, format: 'percent' },
+    requirements: { research: { weapons: 4, damage_control: 1 } },
+    effect: { label: 'Bomber integrity damage', perLevel: 10, format: 'percent' },
   },
 ];
 
@@ -369,16 +440,26 @@ const requireResearchDefinition = (key: ResearchKey): ResearchDefinition =>
 
 export const isResearchKey = (key: string): key is ResearchKey => isOneOf(researchKeys, key);
 
-/** Hydrogenium, Carbon and Titanium in every tier, Kyber from Tier 3, Astatine in Tier 5; ×1.5 per level. */
+/**
+ * Stat lines double per level up to Tier 3 and grow by √2 in Tier 4–5, so their long tail still
+ * fits the storage; the parallel slot capabilities cost 4× for level II.
+ */
+const costGrowth = ({ kind, tier }: ResearchDefinition): number =>
+  kind === 'stat' ? (tier <= 3 ? 2 : Math.SQRT2) : 4;
+
+const roundToTens = (amount: number) => Math.round(amount / 10) * 10;
+
+/** Tier price × weight × growth, split by the lane profile; Kyber and Astatine on top from Tier 4. */
 export function calculateResearchCost(key: ResearchKey, level: number): ResearchCost[] {
-  const multiplier = LEVEL_FACTOR ** (level - 1);
-  return RESEARCH_TIERS[requireResearchDefinition(key).tier].costs.map((cost) => ({
-    resourceKey: cost.resourceKey,
-    amount: Math.round((cost.amount * multiplier) / 10) * 10,
-  }));
+  const definition = requireResearchDefinition(key);
+  const tier = RESEARCH_TIERS[definition.tier];
+  const total = tier.price * (COST_WEIGHTS[key] ?? 1) * costGrowth(definition) ** (level - 1);
+  return [...entriesOf(LANE_PROFILES[definition.lane]), ...entriesOf(tier.rare)].map(
+    ([resourceKey, share]) => ({ resourceKey, amount: roundToTens(total * share) })
+  );
 }
 
-/** Research time in seconds; every Laboratory level above 1 takes 2% off. */
+/** Research time in seconds; ×1.5 per level, every Laboratory level above 1 takes 4% off. */
 export function calculateResearchDuration(
   key: ResearchKey,
   level: number,
@@ -386,7 +467,7 @@ export function calculateResearchDuration(
 ): number {
   const base = RESEARCH_TIERS[requireResearchDefinition(key).tier].minutes * 60;
   const labFactor = 1 - (Math.max(1, laboratoryLevel) - 1) * (LAB_SPEED_PER_LEVEL / 100);
-  return Math.round(base * LEVEL_FACTOR ** (level - 1) * labFactor);
+  return Math.round(base * DURATION_FACTOR ** (level - 1) * labFactor);
 }
 
 const mergeLevels = <K extends string>(

@@ -569,7 +569,7 @@ test('cargo compression claims whole units and deep core drilling delivers more 
     .update(asteroidVeins)
     .set({ remainingAmount: 1_000 })
     .where(eq(asteroidVeins.asteroidId, asteroidId));
-  await grantResearch(userId, { cargo_compression: 2, deep_core_drilling: 1 });
+  await grantResearch(userId, { cargo_compression: 1, deep_core_drilling: 1 });
 
   try {
     const created = await createAsteroidAssignment({

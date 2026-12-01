@@ -30,6 +30,7 @@ import {
   getResearchState,
   getStationBuildings,
   getStationDefenseUpgrades,
+  getStationShipyard,
   recheckResearchQueue,
   removeQueuedResearch,
   removeQueuedStationJob,
@@ -325,7 +326,11 @@ test('ordered ships finish one at a time and cancelling keeps the finished ones'
 });
 
 test('a second ship order runs in a free production slot instead of waiting', async () => {
-  await setLevel('shipyard', 5); // two production slots
+  await setLevel('shipyard', 5);
+  // The shipyard level adds no slot; only Parallel Shipyards does.
+  assert.equal((await getStationShipyard(stationId)).productionSlots, 1);
+  await grantResearch(userId, { parallel_shipyards: 1 });
+  assert.equal((await getStationShipyard(stationId)).productionSlots, 2);
   await setLevel('hangar', 5); // crew for the ships earlier tests built
   const context = createRealtimeExecutionContext();
   await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 3 }], context);

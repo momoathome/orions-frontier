@@ -272,9 +272,10 @@ export async function getAttackForecast(params: {
       research
     );
   }
-  const [profiles, research, warehouseLevel, resources] = await Promise.all([
+  const [profiles, research, defenderResearch, warehouseLevel, resources] = await Promise.all([
     getStationVisualProfiles([defender.id]),
     getStationResearchModifiers(db, attacker.id),
+    getStationResearchModifiers(db, defender.id),
     findBuildingLevel(db, defender.id, 'warehouse'),
     listStationResources(db, defender.id),
   ]);
@@ -282,7 +283,10 @@ export async function getAttackForecast(params: {
     groups.map(([key, amount]) => ({ key, amount, spacecraft: requireSpacecraft(key) })),
     required(profiles.get(defender.id), 'target profile'),
     research,
-    { resources, protectedAmount: calculateProtectedStorage(warehouseLevel ?? 0) }
+    {
+      resources,
+      protectedAmount: calculateProtectedStorage(warehouseLevel ?? 0, defenderResearch.storage),
+    }
   );
 }
 
@@ -380,10 +384,12 @@ interface CombatOutcome {
 async function plunderStation(
   tx: Tx,
   defenderStationId: string,
-  cargoCapacity: number
+  cargoCapacity: number,
+  storage: number
 ): Promise<Record<string, number>> {
   const protectedAmount = calculateProtectedStorage(
-    (await findBuildingLevel(tx, defenderStationId, 'warehouse')) ?? 0
+    (await findBuildingLevel(tx, defenderStationId, 'warehouse')) ?? 0,
+    storage
   );
   const resources = await listStationResourcesInKeyOrderForUpdate(tx, defenderStationId);
   const loot = lootFromStock(resources, protectedAmount, cargoCapacity);
@@ -399,6 +405,8 @@ async function damageStation(
   tx: Tx,
   defenderStation: { id: string; userId: string; integrity: number; integrityUpdatedAt: Date },
   survivingBombers: number,
+  damageFactor: number,
+  maxIntegrity: number,
   winner: 'attacker' | 'defender',
   at: Date,
   context: GameExecutionContext
@@ -406,9 +414,11 @@ async function damageStation(
   const integrityBefore = currentIntegrity(
     defenderStation.integrity,
     defenderStation.integrityUpdatedAt,
-    at
+    at,
+    maxIntegrity
   );
-  const integrityDamage = winner === 'attacker' ? integrityWaveDamage(survivingBombers) : 0;
+  const integrityDamage =
+    winner === 'attacker' ? integrityWaveDamage(survivingBombers, damageFactor) : 0;
   const defenderIntegrity = Math.max(0, integrityBefore - integrityDamage);
   if (integrityDamage > 0) {
     await updateStation(tx, defenderStation.id, {
@@ -617,7 +627,12 @@ async function resolveOutboundCombat(
           0
         )
       );
-      outcome.loot = await plunderStation(tx, mission.defenderStationId, cargoCapacity);
+      outcome.loot = await plunderStation(
+        tx,
+        mission.defenderStationId,
+        cargoCapacity,
+        defenderResearch.storage
+      );
     }
 
     const survivingBombers = groups
@@ -627,6 +642,8 @@ async function resolveOutboundCombat(
       tx,
       defenderStation,
       survivingBombers,
+      attackerResearch.siegeDamage * defenderResearch.integrityDamageTaken,
+      defenderResearch.maxIntegrity,
       outcome.winner,
       trip.arrivesAt,
       context

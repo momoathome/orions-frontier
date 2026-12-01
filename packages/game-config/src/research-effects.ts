@@ -1,4 +1,5 @@
 import type { ResearchLevels, ResourceKey } from '@orions-frontier/shared';
+import { BASE_STATION_INTEGRITY } from './integrity.js';
 
 /** Everything research changes, derived from the account's research levels. */
 export interface ResearchModifiers {
@@ -20,8 +21,19 @@ export interface ResearchModifiers {
   buildingCost: number;
   researchSlots: number;
   buildSlots: number;
+  /** Spacecraft orders the shipyard builds at the same time. */
+  shipSlots: number;
+  /** Factor on warehouse capacity and protected stock (Hardened Storage). */
+  storage: number;
+  /** Factor on the integrity damage the own stations take (Damage Control). */
+  integrityDamageTaken: number;
+  /** Factor on the integrity damage the own surviving bombers deal (Siege Doctrine). */
+  siegeDamage: number;
+  /** Integrity the own stations regenerate up to (Structural Reinforcement). */
+  maxIntegrity: number;
+  /** Level every building of a newly founded colony starts at (Prefab Colonies). */
+  colonyBuildingLevel: number;
   stationLimit: number;
-  expeditionLimit: number;
   canExplore: boolean;
   /** Resources scanners reveal and miners can extract. */
   visibleResources: ResourceKey[];
@@ -38,7 +50,7 @@ const BASE_RESOURCES: ResourceKey[] = ['carbon', 'titanium', 'hydrogenium'];
 
 export function researchModifiers(research: ResearchLevels): ResearchModifiers {
   const level = (key: keyof ResearchLevels) => research[key] ?? 0;
-  const percent = (key: keyof ResearchLevels, perLevel = 5) => 1 + (level(key) * perLevel) / 100;
+  const percent = (key: keyof ResearchLevels, perLevel = 10) => 1 + (level(key) * perLevel) / 100;
   return {
     miningRate: percent('extraction_algorithms'),
     cargo: percent('cargo_compression'),
@@ -47,16 +59,23 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
     attack: percent('weapons'),
     shipDefense: percent('armor'),
     stationDefense: percent('shields'),
-    crew: percent('fleet_coordination'),
+    crew: percent('fleet_coordination', 5),
     yield: percent('deep_core_drilling', 6),
-    constructionBonus: level('construction_robotics') * 3,
-    // 3 % per level: with the Shipyard's 45 % at level 15 it ends exactly at the 75 % floor.
-    shipBuildBonus: level('fabrication_lines') * 3,
+    constructionBonus: level('construction_robotics') * 6,
+    // 6 % per level: with the Shipyard's 45 % at level 15 it ends exactly at the 75 % floor.
+    shipBuildBonus: level('fabrication_lines') * 6,
     buildingCost: 1 - level('nanite_assembly') * 0.04,
     researchSlots: 1 + level('research_network'),
     buildSlots: 1 + level('parallel_construction'),
-    stationLimit: 1 + level('colony_logistics') + level('frontier_charter'),
-    expeditionLimit: 1 + level('frontier_charter'),
+    shipSlots: 1 + level('parallel_shipyards'),
+    storage: percent('hardened_storage', 20),
+    integrityDamageTaken: 1 - level('damage_control') * 0.4,
+    siegeDamage: percent('siege_doctrine'),
+    // +25 keeps the coarse quarters outsiders see and adds a wave against Siege 1 and Siege 5 + DC.
+    maxIntegrity: BASE_STATION_INTEGRITY + level('structural_reinforcement') * 25,
+    colonyBuildingLevel: level('prefab_colonies') > 0 ? 5 : 1,
+    // Home station plus 2 colonies, every Frontier Charter level adds one up to 10.
+    stationLimit: 1 + level('colony_logistics') * 2 + level('frontier_charter'),
     canExplore: level('long_range_survey') > 0,
     visibleResources: [
       ...BASE_RESOURCES,

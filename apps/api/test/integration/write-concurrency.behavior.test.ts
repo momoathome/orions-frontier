@@ -314,7 +314,7 @@ test('Fabrication Lines shortens ship construction on top of the shipyard bonus'
   const db = getDb();
   await db.delete(spacecraftBuildOrders).where(eq(spacecraftBuildOrders.stationId, stationId));
   await setResources({ carbon: 1_000, titanium: 1_000, hydrogenium: 1_000 });
-  await grantResearch(userId, { fabrication_lines: 2 });
+  await grantResearch(userId, { fabrication_lines: 1 });
 
   const startedAt = Date.now();
   await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }]);
@@ -336,9 +336,9 @@ test('Fabrication Lines shortens ship construction on top of the shipyard bonus'
 test('research levels expose their canonical server-side multipliers', async () => {
   const db = getDb();
   await grantResearch(userId, {
-    extraction_algorithms: 2,
-    cargo_compression: 2,
-    ion_propulsion: 2,
+    extraction_algorithms: 1,
+    cargo_compression: 1,
+    ion_propulsion: 1,
   });
 
   const modifiers = await getStationResearchModifiers(db, stationId);

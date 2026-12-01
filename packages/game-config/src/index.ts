@@ -5,7 +5,12 @@ export {
   isAttackProtected,
   resources,
 } from './resources.js';
-export { currentIntegrity, integrityWaveDamage, coarseIntegrity } from './integrity.js';
+export {
+  BASE_STATION_INTEGRITY,
+  currentIntegrity,
+  integrityWaveDamage,
+  coarseIntegrity,
+} from './integrity.js';
 export {
   calculateCrewUsage,
   canMineAsteroid,
@@ -29,7 +34,6 @@ export {
   calculateHangarCapacity,
   calculateProtectedStorage,
   calculateScannerRange,
-  calculateProductionSlots,
   calculateShipyardBuildBonus,
   calculateStorageCapacity,
 } from './buildings.js';

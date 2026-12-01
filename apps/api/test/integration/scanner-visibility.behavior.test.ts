@@ -266,7 +266,7 @@ test('each station keeps its own scanner range', async () => {
       .sort((left, right) => left.stationId.localeCompare(right.stationId)),
     [
       { stationId: viewerStationId, scannerRange: 2_000 },
-      { stationId: remoteViewerStationId, scannerRange: 2_700 },
+      { stationId: remoteViewerStationId, scannerRange: 3_000 },
     ].sort((left, right) => left.stationId.localeCompare(right.stationId))
   );
 });

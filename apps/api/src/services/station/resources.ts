@@ -10,6 +10,7 @@ import { findBuildingLevel } from './repositories/station-buildings.js';
 import { findOwnedStation, findStationForUpdate } from './repositories/stations.js';
 import { listMiningDeliveriesSince } from '../fleet/index.js';
 import { listStationSpacecraftIds } from './repositories/station-spacecrafts.js';
+import { getStationResearchModifiers } from '../research/index.js';
 import { calculateStorageCapacity, STARTING_RESOURCES } from '@orions-frontier/game-config';
 import {
   isOneOf,
@@ -60,9 +61,12 @@ export const getStationResources = async (
 };
 
 export const getStationStorageCapacity = async (stationId: string): Promise<number> => {
-  const warehouseLevel = await findBuildingLevel(getDb(), stationId, 'warehouse');
-
-  return calculateStorageCapacity(warehouseLevel ?? 0);
+  const db = getDb();
+  const [warehouseLevel, { storage }] = await Promise.all([
+    findBuildingLevel(db, stationId, 'warehouse'),
+    getStationResearchModifiers(db, stationId),
+  ]);
+  return calculateStorageCapacity(warehouseLevel ?? 0, storage);
 };
 
 /**
@@ -81,7 +85,8 @@ export const creditStationResources = async (
   await findStationForUpdate(tx, stationId);
 
   const warehouseLevel = await findBuildingLevel(tx, stationId, 'warehouse');
-  const capacity = calculateStorageCapacity(warehouseLevel ?? 0);
+  const { storage } = await getStationResearchModifiers(tx, stationId);
+  const capacity = calculateStorageCapacity(warehouseLevel ?? 0, storage);
   const rows = await listStationResourcesInKeyOrderForUpdate(tx, stationId);
   const amounts = new Map(rows.map((row) => [row.resourceKey, row.amount]));
   const credited: ResourceMap = {};

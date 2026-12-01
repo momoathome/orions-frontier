@@ -36,11 +36,11 @@ export const buildings: BuildingSeedDefinition[] = [
     key: 'shipyard',
     name: 'Shipyard',
     description:
-      'Constructs spacecraft. Higher levels unlock ship classes, build faster and add production slots at levels 5 and 10.',
+      'Constructs spacecraft. Higher levels unlock ship classes and build faster; Parallel Shipyards adds production slots.',
     image: '/assets/buildings/shipyard.webp',
     baseBuildTime: 90,
     maxLevel: 15,
-    effectType: 'production_slots',
+    effectType: 'spacecraft_production_bonus',
   },
   {
     key: 'warehouse',
@@ -96,7 +96,7 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 300 },
       { resourceKey: 'titanium', baseAmount: 200 },
-      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 5 },
+      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
       { resourceKey: 'astatine', baseAmount: 20, unlocksAtLevel: 10 },
     ],
   },
@@ -131,18 +131,18 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'titanium', baseAmount: 300 },
       { resourceKey: 'hydrogenium', baseAmount: 80 },
-      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 5 },
+      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
       { resourceKey: 'astatine', baseAmount: 30, unlocksAtLevel: 10 },
     ],
   },
   laboratory: {
     factor: 1.5,
     resourceCosts: [
-      // Kyber and Astatine only after the levels that open Spectral and Deep Spectral Analysis.
+      // Kyber from level 6, a little after Spectral Analysis; Astatine after Deep Spectral Analysis.
       { resourceKey: 'carbon', baseAmount: 200 },
       { resourceKey: 'titanium', baseAmount: 150 },
       { resourceKey: 'hydrogenium', baseAmount: 80, unlocksAtLevel: 2 },
-      { resourceKey: 'kyber_crystal', baseAmount: 30, unlocksAtLevel: 5 },
+      { resourceKey: 'kyber_crystal', baseAmount: 30, unlocksAtLevel: 6 },
       { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 9 },
     ],
   },
@@ -191,10 +191,7 @@ export function calculateBuildingEffect(buildingKey: BuildingKey, level: number)
       return [{ type: 'construction_speed', value: calculateConstructionSpeedBonus(level) }];
 
     case 'shipyard':
-      return [
-        { type: 'production_slots', value: calculateProductionSlots(level) },
-        { type: 'spacecraft_production_bonus', value: calculateShipyardBuildBonus(level) },
-      ];
+      return [{ type: 'spacecraft_production_bonus', value: calculateShipyardBuildBonus(level) }];
 
     case 'warehouse':
       return [
@@ -218,25 +215,25 @@ export const calculateConstructionSpeedBonus = (coreLevel: number): number =>
   Math.max(0, coreLevel - 1) * 2;
 
 /**
- * +500 up to level 4, then +200: the scanner identifies, it does not gate sight, so late levels
+ * +500 up to level 5, then +200: the scanner identifies, it does not gate sight, so late levels
  * grow to about one sector (6,000 wide) instead of far past it.
  */
 export const calculateScannerRange = (level: number): number =>
-  level <= 0 ? 0 : 1_000 + Math.min(level - 1, 3) * 500 + Math.max(level - 4, 0) * 200;
-
-/** Ships the Shipyard builds at the same time. */
-export const calculateProductionSlots = (shipyardLevel: number): number =>
-  1 + Number(shipyardLevel >= 5) + Number(shipyardLevel >= 10);
+  level <= 0 ? 0 : 1_000 + Math.min(level - 1, 4) * 500 + Math.max(level - 5, 0) * 200;
 
 /** Percent the Shipyard takes off ship build times. */
 export const calculateShipyardBuildBonus = (shipyardLevel: number): number => shipyardLevel * 3;
 
-/** Per resource. Grows with upgrade costs so the next upgrade always fits and storage lasts overnight. */
-export const calculateStorageCapacity = (warehouseLevel: number): number =>
-  Math.round((5000 * 1.45 ** (warehouseLevel - 1)) / 100) * 100;
+/**
+ * Per resource. Grows with upgrade costs so the next upgrade always fits and storage lasts overnight.
+ * `factor` is the owner's Hardened Storage research.
+ */
+export const calculateStorageCapacity = (warehouseLevel: number, factor = 1): number =>
+  Math.round((5000 * 1.45 ** (warehouseLevel - 1) * factor) / 100) * 100;
 
-/** Stock per resource that attackers cannot loot. */
-export const calculateProtectedStorage = (warehouseLevel: number): number => warehouseLevel * 300;
+/** Stock per resource that attackers cannot loot, raised by Hardened Storage like the capacity. */
+export const calculateProtectedStorage = (warehouseLevel: number, factor = 1): number =>
+  Math.round(warehouseLevel * 300 * factor);
 
 /**
  * Crew places provided by a station hangar; the square term keeps late levels worth their cost,

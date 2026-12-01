@@ -37,7 +37,7 @@ gescannt(p) = eigenes Objekt
   erscheinen als eigene Kontur. Testdaten: `apps/api/src/tools/dev-alliance.ts`.
 
 Die Scannerreichweite liegt ausschließlich in `@orions-frontier/game-config` (`scanner_range`:
-Level 0 = 0, Level 1 = 1.000, bis Level 4 je +500, danach je +200, Level 15 = 4.700, mal Sensor
+Level 0 = 0, Level 1 = 1.000, bis Level 5 je +500, danach je +200, Level 15 = 5.000, mal Sensor
 Arrays). API, Bots und
 UI verwenden denselben berechneten Wert. `GET /stations` liefert ihn als `scannerRange`; das Frontend rechnet ihn nicht
 selbst aus.

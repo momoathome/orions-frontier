@@ -2,13 +2,19 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
-import { and, eq, isNull } from 'drizzle-orm';
-import { requireSpacecraft, SETTLER_KEY, VOYAGER_DRONE } from '@orions-frontier/game-config';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import {
+  buildings,
+  requireSpacecraft,
+  SETTLER_KEY,
+  VOYAGER_DRONE,
+} from '@orions-frontier/game-config';
 import type { ResourceMap } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
+import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
@@ -248,6 +254,8 @@ test('a settler takes its cargo, reserves its slot and founds a colony without s
     { message: 'This slot was just taken.' }
   );
 
+  // Prefab Colonies counts at the landing, not at the launch.
+  await grantResearch(userId, { prefab_colonies: 1 });
   assert.equal((await arrive(mission)).completed, 1);
   const [colony] = await getDb()
     .select()
@@ -262,6 +270,13 @@ test('a settler takes its cargo, reserves its slot and founds a colony without s
     (await fleetOf(colony.id)).every((row) => row.amount === 0),
     'no ships come along'
   );
+  // Defense upgrades share the table and start at 0; only the buildings are prefabricated.
+  const levels = await getDb()
+    .select({ key: stationBuildings.buildingKey, level: stationBuildings.level })
+    .from(stationBuildings)
+    .where(eq(stationBuildings.stationId, colony.id));
+  const byKey = Object.fromEntries(levels.map((row) => [row.key, row.level]));
+  for (const building of buildings) assert.equal(byKey[building.key], 5, building.key);
   const [landed] = await getDb().select().from(spawnSlots).where(eq(spawnSlots.id, slot!.id));
   assert.equal(landed?.stationId, colony.id);
   assert.equal((await arrive(mission)).completed, 0, 'founded once');
@@ -302,11 +317,11 @@ test('two settlers racing for one slot: one flies, the other keeps ship and carg
 });
 
 test('bots colonize under the same limit and travel rules, and a destroyed origin still founds', async () => {
-  // Frontier Charter 0 and Colony Logistics 1: the home station and one settler fill the limit.
+  // Colony Logistics without Frontier Charter: the home station and two settlers fill the limit.
   await grantResearch(botUserId, { colony_logistics: 1, frontier_charter: 0 });
   const sectorId = await newSector(113, 100);
-  const [first, second] = await freeSlots(sectorId);
-  await setSettlers(botStationId, 2);
+  const [first, second, third] = await freeSlots(sectorId);
+  await setSettlers(botStationId, 3);
   await setTestResources(botStationId, 3000);
   const start = (slotId: string) =>
     startColonization({
@@ -317,7 +332,17 @@ test('bots colonize under the same limit and travel rules, and a destroyed origi
       name: 'Bot Frontier',
     });
   const mission = await start(first!.id);
-  await assert.rejects(start(second!.id), { message: /Colony limit reached \(2\/2\)/ });
+  const others = [await start(second!.id)];
+  await assert.rejects(start(third!.id), { message: /Colony limit reached \(3\/3\)/ });
+  // Only the first settler matters below; the others would arrive into later tests.
+  await getDb()
+    .delete(worldMissions)
+    .where(
+      inArray(
+        worldMissions.id,
+        others.map((other) => other.id)
+      )
+    );
 
   const [origin] = await getDb()
     .select({ x: stations.x, y: stations.y })

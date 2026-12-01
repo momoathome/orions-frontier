@@ -25,6 +25,7 @@ import {
   createTestStation,
   createTestUser,
   deleteTestData,
+  grantResearch,
   setTestResources,
 } from '../helpers/fixtures.js';
 
@@ -106,6 +107,42 @@ test('a mixed fleet travels at bomber speed, hides its composition and damages i
     (r) => r.id === started.id
   );
   assert.equal(defenderView?.defenderIntegrity, 80);
+});
+
+test("the attacker's Siege Doctrine and the defender's Damage Control scale the damage", async () => {
+  await grantResearch(attackerUserId, { siege_doctrine: 5 });
+  await grantResearch(defenderUserId, { damage_control: 1 });
+  const started = await startAttack({
+    userId: attackerUserId,
+    stationId: attackerStationId,
+    targetStationId: defenderStationId,
+    fleet: { merlin: 3, hammer: 1 },
+  });
+  await settleTripArrival(await outboundTrip(started.id));
+  const report = (await getUserCombatReports(defenderUserId)).find((r) => r.id === started.id);
+  // 20 × 1.5 × 0.6
+  assert.equal(report?.integrityDamage, 18);
+  assert.equal(report.defenderIntegrity, 82);
+});
+
+test('Structural Reinforcement regenerates to 125 and a wave hits from there', async () => {
+  await grantResearch(defenderUserId, { structural_reinforcement: 1 });
+  await getDb()
+    .update(stations)
+    .set({ integrity: 100, integrityUpdatedAt: new Date(Date.now() - 30 * 3_600_000) })
+    .where(eq(stations.id, defenderStationId));
+  const [own] = await getUserStations(defenderUserId);
+  assert.equal(own?.integrity, 125);
+  assert.equal(own.maxIntegrity, 125);
+  const started = await startAttack({
+    userId: attackerUserId,
+    stationId: attackerStationId,
+    targetStationId: defenderStationId,
+    fleet: { merlin: 3, hammer: 1 },
+  });
+  await settleTripArrival(await outboundTrip(started.id));
+  const report = (await getUserCombatReports(defenderUserId)).find((r) => r.id === started.id);
+  assert.equal(report?.defenderIntegrity, 105);
 });
 
 test('a losing probe learns nothing about the integrity', async () => {

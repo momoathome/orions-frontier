@@ -41,12 +41,7 @@ const droneCosts = entriesOf(VOYAGER_DRONE.costs).map(([resourceKey, amount]) =>
 // The server checks everything again; this only explains a disabled button early.
 const blocker = computed(() => {
   if (launch.kind === 'drone') {
-    const { expeditions } = map;
-    if (!expeditions.canExplore) return 'Requires Long-Range Survey research';
-    if (expeditions.active >= expeditions.limit) {
-      return `Expedition limit reached (${expeditions.active}/${expeditions.limit})`;
-    }
-    return null;
+    return map.expeditions.canExplore ? null : 'Requires Long-Range Survey research';
   }
   const { colonization } = map;
   if (colonization.stations >= colonization.limit) {

@@ -41,6 +41,7 @@ import {
 const toStation = (
   row: StationRow,
   scannerRange: number,
+  maxIntegrity: number,
   visualProfile = starterStationVisualProfile()
 ): Station => ({
   id: row.id,
@@ -51,7 +52,8 @@ const toStation = (
   y: row.y,
   scannerRange,
   visualProfile,
-  integrity: currentIntegrity(row.integrity, row.integrityUpdatedAt, gameNow()),
+  integrity: currentIntegrity(row.integrity, row.integrityUpdatedAt, gameNow(), maxIntegrity),
+  maxIntegrity,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -64,13 +66,16 @@ export const ownStation = async (userId: string, stationId: string): Promise<str
 
 export const getUserStations = async (userId: string): Promise<Station[]> => {
   const db = getDb();
-  const [rows, coverages] = await Promise.all([
+  const [rows, coverages, { maxIntegrity }] = await Promise.all([
     listActiveStationsByUser(db, userId),
     getUserScannerCoverages(userId),
+    getResearchModifiers(userId, db),
   ]);
   const ranges = new Map(coverages.map((coverage) => [coverage.stationId, coverage.range]));
   const visualProfiles = await getStationVisualProfiles(rows.map((row) => row.id));
-  return rows.map((row) => toStation(row, ranges.get(row.id) ?? 0, visualProfiles.get(row.id)));
+  return rows.map((row) =>
+    toStation(row, ranges.get(row.id) ?? 0, maxIntegrity, visualProfiles.get(row.id))
+  );
 };
 
 /** Inserts a station with its starting resources, buildings and defenses; no ships. */
@@ -78,7 +83,8 @@ export async function insertSeededStation(
   tx: Tx,
   values: { userId: string; name: string; sectorId: string; x: number; y: number },
   context: GameExecutionContext,
-  resources?: ResourceMap
+  resources?: ResourceMap,
+  buildingLevel = 1
 ): Promise<StationRow> {
   const station = await insertStation(tx, {
     id: context.nextId('station'),
@@ -89,7 +95,7 @@ export async function insertSeededStation(
   });
   if (!station) throw new Error('Failed to create station');
   await seedStationResources(station.id, tx, resources);
-  await seedStationBuildings(station.id, tx, context);
+  await seedStationBuildings(station.id, tx, context, buildingLevel);
   await seedStationDefenseUpgrades(station.id, tx, context);
   await touchAllianceCoverage(tx, values.userId);
   return station;
@@ -109,8 +115,14 @@ export const createStation = async (
 
   return db.transaction(async (tx) => {
     // A new station starts with a level 1 scanner; Sensor Arrays is account-wide.
-    const scannerRange = async () =>
-      calculateScannerRange(1) * (await getResearchModifiers(userId, tx)).scannerRange;
+    const created = async (row: StationRow) => {
+      const modifiers = await getResearchModifiers(userId, tx);
+      return toStation(
+        row,
+        calculateScannerRange(1) * modifiers.scannerRange,
+        modifiers.maxIntegrity
+      );
+    };
     await lockStationCreation(tx);
     let restart = false;
     if (kind === 'player') {
@@ -121,7 +133,7 @@ export const createStation = async (
       restart = owned.length > 0;
     } else if (data.sectorId) {
       const existing = await findOwnedStationInSector(tx, userId, data.sectorId);
-      if (existing) return toStation(existing, await scannerRange());
+      if (existing) return created(existing);
     }
 
     const filter = { slotId: data.slotId, sectorId: data.sectorId };
@@ -159,6 +171,6 @@ export const createStation = async (
       context
     );
 
-    return toStation(station, await scannerRange());
+    return created(station);
   });
 };

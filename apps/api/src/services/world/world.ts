@@ -18,6 +18,7 @@ import {
   isAttackProtected,
   missionCraft,
   requireSpacecraft,
+  researchModifiers,
 } from '@orions-frontier/game-config';
 import {
   isPointVisible,
@@ -115,7 +116,14 @@ export async function getVisibleChunkStations(
         scanned,
         integrity: scanned
           ? (isOwn ? (value: number) => value : coarseIntegrity)(
-              currentIntegrity(station.integrity, station.integrityUpdatedAt, now)
+              currentIntegrity(
+                station.integrity,
+                station.integrityUpdatedAt,
+                now,
+                researchModifiers({
+                  structural_reinforcement: station.structuralReinforcement ?? 0,
+                }).maxIntegrity
+              )
             )
           : null,
       },

@@ -16,7 +16,6 @@ export type BuildingKey = z.infer<typeof BuildingKeySchema>;
 export const BuildingEffectTypeSchema = z.enum([
   'construction_speed',
   'hangar_capacity',
-  'production_slots',
   'spacecraft_production_bonus',
   'storage_capacity',
   'protected_storage',

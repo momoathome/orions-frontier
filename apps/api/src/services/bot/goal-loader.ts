@@ -161,7 +161,8 @@ function toStationSnapshot(
     sectorY: station.sectorY,
     createdAt: station.createdAt,
     storageCapacity: calculateStorageCapacity(
-      rows.buildings.find((building) => building.buildingKey === 'warehouse')?.level ?? 0
+      rows.buildings.find((building) => building.buildingKey === 'warehouse')?.level ?? 0,
+      researchModifiers(research).storage
     ),
     resources: Object.fromEntries(rows.resources.map((r) => [r.resourceKey, r.amount])),
     buildings: rows.buildings.flatMap((building) =>

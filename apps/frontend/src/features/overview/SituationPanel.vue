@@ -141,8 +141,8 @@ function queueLabel(stationId: string): string {
             </div>
             <span
               class="ui-num text-[13px]"
-              :class="station.integrity < 100 ? 'text-ui-red' : 'text-ui-green'"
-              >{{ station.integrity }}%</span
+              :class="station.integrity < station.maxIntegrity ? 'text-ui-red' : 'text-ui-green'"
+              >{{ station.integrity }}/{{ station.maxIntegrity }}</span
             >
           </div>
           <dl class="grid grid-cols-3 gap-2 text-xs text-ui-muted">

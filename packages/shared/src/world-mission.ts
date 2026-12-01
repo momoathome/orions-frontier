@@ -40,7 +40,7 @@ export type FrontierTarget = z.infer<typeof FrontierTargetSchema>;
 
 const frontierFields = {
   targets: z.array(FrontierTargetSchema),
-  expeditions: z.object({ active: z.number(), limit: z.number(), canExplore: z.boolean() }),
+  expeditions: z.object({ active: z.number(), canExplore: z.boolean() }),
   colonization: z
     .object({ stations: z.number(), limit: z.number() })
     .describe('`stations` counts own stations plus colonization missions under way.'),
@@ -48,7 +48,7 @@ const frontierFields = {
 
 export const FrontierResponseSchema = z.object(frontierFields).meta({
   id: 'FrontierResponse',
-  description: 'Targets plus the research limits for expeditions and colonies.',
+  description: 'Targets plus the expedition gate and the colony limit.',
 });
 export type FrontierResponse = z.infer<typeof FrontierResponseSchema>;
 

@@ -40,6 +40,7 @@ export const TIERS: ResearchTier[] = [1, 2, 3, 4, 5];
 const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   extraction_algorithms: 0,
   cargo_compression: 1,
+  hardened_storage: 0,
   auto_reroute: 0,
   deep_core_drilling: 1,
   autonomous_fleet: 0,
@@ -50,18 +51,23 @@ const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   colony_logistics: 0,
   signature_analysis: 1,
   linked_alliance_scanner: 2,
-  warp_drive: 3,
+  warp_drive: 0,
   deep_spectral_analysis: 1,
   frontier_charter: 0,
   construction_robotics: 0,
   fabrication_lines: 1,
+  parallel_shipyards: 0,
   parallel_construction: 0,
   research_network: 1,
+  prefab_colonies: 0,
   nanite_assembly: 0,
   weapons: 0,
   armor: 1,
   shields: 1,
+  damage_control: 1,
+  structural_reinforcement: 1,
   fleet_coordination: 0,
+  siege_doctrine: 0,
 };
 
 export const columnX = (tier: number) => GUTTER + (tier - 1) * COLUMN_WIDTH;

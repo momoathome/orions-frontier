@@ -78,7 +78,8 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
 - Neue Spalten in `stations`: `integrity integer not null default 100` und
   `integrity_updated_at timestamptz not null`.
 - **Regeneration** wird beim Lesen berechnet, nicht per Tick:
-  `aktuell = min(100, gespeichert + floor((jetzt − integrity_updated_at) / 1 h))`.
+  `aktuell = min(max, gespeichert + floor((jetzt − integrity_updated_at) / 1 h))`; `max` ist 100,
+  mit Structural Reinforcement 125.
   Jede Änderung schreibt den aktuellen Wert und setzt `integrity_updated_at = jetzt`.
 - **Schaden** entsteht nur, wenn der Angreifer den Kampf gewinnt und mindestens ein Bomber
   überlebt:
