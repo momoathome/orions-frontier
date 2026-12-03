@@ -161,6 +161,7 @@ export function listStationsInChunks(db: QueryDb, bounds: ChunkBounds) {
       x: stations.x,
       y: stations.y,
       botUserId: botControllers.userId,
+      ownerName: users.username,
       ownerCreatedAt: users.createdAt,
       protectedUntil: users.protectedUntil,
       attackProtectionBrokenAt: users.attackProtectionBrokenAt,

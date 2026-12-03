@@ -4,6 +4,7 @@ import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceRelation, AllianceRelationKind, AllianceRole } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { live } from '../../shared/lib/live.js';
+import { RELATION_LABEL } from './station-diplomacy.js';
 import { useAllianceStore } from './store.js';
 
 const { allianceId, role } = defineProps<{ allianceId: string; role: AllianceRole }>();
@@ -14,7 +15,6 @@ const error = ref<string | null>(null);
 const target = ref('');
 const kind = ref<AllianceRelationKind>('ally');
 
-const KIND_LABEL = { ally: 'Alliance pact', nap: 'Non-aggression pact', war: 'War' } as const;
 const KIND_CLASS = { ally: 'text-green-300', nap: 'text-amber-200', war: 'text-ui-red' } as const;
 
 // Alliances without a relation yet; the list comes from the alliance overview.
@@ -68,7 +68,7 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
       <div class="flex items-center justify-between gap-2">
         <span>
           <span class="text-violet-300">[{{ relation.tag }}]</span> {{ relation.name }} ·
-          <span :class="KIND_CLASS[relation.kind]">{{ KIND_LABEL[relation.kind] }}</span>
+          <span :class="KIND_CLASS[relation.kind]">{{ RELATION_LABEL[relation.kind] }}</span>
           <span v-if="relation.status === 'proposed'" class="text-ui-muted">
             ({{ relation.proposedByUs ? 'proposed' : 'offered to you' }})</span
           >

@@ -2,15 +2,21 @@
 import { computed, onMounted, onUnmounted } from 'vue';
 
 // `full` is for content that needs the whole screen, like the research graph; it brings no padding.
-const { title, wide, full } = defineProps<{
+const { title, wide, xwide, full } = defineProps<{
   title: string;
   wide?: boolean;
+  xwide?: boolean;
   full?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
-defineSlots<{ default(): unknown }>();
+const slots = defineSlots<{
+  default(): unknown;
+  /** Actions that stay visible while the content scrolls. */
+  footer?(): unknown;
+}>();
 const sectionClass = computed(() => {
   if (full) return 'h-full sm:h-[92vh] sm:max-w-[1440px] sm:rounded-xl';
+  if (xwide) return 'max-h-[85vh] max-w-[900px] rounded-xl';
   return ['max-h-[85vh] rounded-xl', wide ? 'max-w-[720px]' : 'max-w-[520px]'];
 });
 
@@ -53,6 +59,12 @@ onUnmounted(() => {
         <div class="min-h-0 flex-1" :class="full ? 'overflow-hidden' : 'overflow-y-auto px-5 py-4'">
           <slot />
         </div>
+        <footer
+          v-if="slots.footer"
+          class="flex justify-end gap-2 border-t border-ui-line px-5 py-3"
+        >
+          <slot name="footer" />
+        </footer>
       </section>
     </div>
   </Teleport>

@@ -303,6 +303,9 @@ test('the map lists everything while the scanner decides the detail level', asyn
   assert.equal(scannedStation?.scanned, true);
   assert.equal(unscannedStation?.scanned, false);
   assert.equal(unscannedStation.name, 'Hidden Target');
+  assert.equal(unscannedStation.integrity, null);
+  assert.match(scannedStation.ownerName, /^scanner-target-/);
+  assert.equal(unscannedStation.ownerName, scannedStation.ownerName);
   assert.equal(unscannedStation.ownerType, 'player');
   assert.deepEqual(unscannedStation.visualProfile, starterStationVisualProfile());
 

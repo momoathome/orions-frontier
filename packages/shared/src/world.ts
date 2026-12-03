@@ -34,6 +34,7 @@ export const VisibleStationSchema = z
     chunkY: z.number(),
     ownerType: OwnerTypeSchema,
     ownerId: z.string(),
+    ownerName: z.string(),
     allianceTag: z.string().nullable().describe("Tag of the owner's alliance; null without one."),
     isOwn: z.boolean(),
     scanned: z
