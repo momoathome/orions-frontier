@@ -23,6 +23,7 @@ import { spacecrafts } from './spacecrafts.js';
  * Each tier opens with a Laboratory level; Tier 3 and 5 also need the matching spectral scan.
  * `price` is the level 1 total of a weight-1 research: hours of a reference player's income at the
  * tier's target time (docs/research-costs-plan.md). Kyber and Astatine come on top of it.
+ * `minutes` is the level 1 duration; researches with several levels start at `repeatMinutes`.
  */
 export const RESEARCH_TIERS: Record<
   ResearchTier,
@@ -31,10 +32,17 @@ export const RESEARCH_TIERS: Record<
     price: number;
     rare: Partial<Record<ResourceKey, number>>;
     minutes: number;
+    repeatMinutes?: number;
   }
 > = {
-  1: { requirements: { buildings: { laboratory: 1 } }, price: 600, rare: {}, minutes: 15 },
-  2: { requirements: { buildings: { laboratory: 3 } }, price: 2_400, rare: {}, minutes: 54 },
+  1: { requirements: { buildings: { laboratory: 1 } }, price: 600, rare: {}, minutes: 10 },
+  2: {
+    requirements: { buildings: { laboratory: 3 } },
+    price: 2_400,
+    rare: {},
+    minutes: 30,
+    repeatMinutes: 20,
+  },
   3: {
     requirements: { buildings: { laboratory: 5 }, research: { spectral_analysis: 1 } },
     price: 10_000,
@@ -46,12 +54,14 @@ export const RESEARCH_TIERS: Record<
     price: 56_000,
     rare: { kyber_crystal: 0.1 },
     minutes: 580,
+    repeatMinutes: 360,
   },
   5: {
     requirements: { buildings: { laboratory: 11 }, research: { deep_spectral_analysis: 1 } },
     price: 224_000,
     rare: { kyber_crystal: 0.1, astatine: 0.05 },
     minutes: 1_400,
+    repeatMinutes: 720,
   },
 };
 
@@ -459,13 +469,18 @@ export function calculateResearchCost(key: ResearchKey, level: number): Research
   );
 }
 
-/** Research time in seconds; ×1.5 per level, every Laboratory level above 1 takes 4% off. */
+/**
+ * Research time in seconds: the tier's minutes (`repeatMinutes` for several levels), ×1.5 per
+ * level, every Laboratory level above 1 takes 4% off.
+ */
 export function calculateResearchDuration(
   key: ResearchKey,
   level: number,
   laboratoryLevel: number
 ): number {
-  const base = RESEARCH_TIERS[requireResearchDefinition(key).tier].minutes * 60;
+  const definition = requireResearchDefinition(key);
+  const tier = RESEARCH_TIERS[definition.tier];
+  const base = ((definition.maxLevel > 1 ? tier.repeatMinutes : undefined) ?? tier.minutes) * 60;
   const labFactor = 1 - (Math.max(1, laboratoryLevel) - 1) * (LAB_SPEED_PER_LEVEL / 100);
   return Math.round(base * DURATION_FACTOR ** (level - 1) * labFactor);
 }

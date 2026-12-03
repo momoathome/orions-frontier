@@ -79,7 +79,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 75,
     crew: 4,
-    requirements: { research: { weapons: 2, armor: 1 }, buildings: { shipyard: 4 } },
+    requirements: { research: { weapons: 2, armor: 2 }, buildings: { shipyard: 4 } },
     costs: [
       { resourceKey: 'carbon', amount: 220 },
       { resourceKey: 'titanium', amount: 200 },
@@ -99,7 +99,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     miningRate: 0,
     buildTime: 90,
     crew: 5,
-    requirements: { research: { armor: 2, shields: 1 }, buildings: { shipyard: 4 } },
+    requirements: { research: { armor: 2, shields: 2 }, buildings: { shipyard: 4 } },
     costs: [
       { resourceKey: 'carbon', amount: 200 },
       { resourceKey: 'titanium', amount: 180 },

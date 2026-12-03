@@ -129,8 +129,10 @@ Manche Stufen fallen dabei zusammen. Das ist akzeptiert:
 
 - **Dauer = Grundminuten × 1,5^(Level−1) × (1 − 4 % × (Labor−1)).** Heute zieht jede Laborstufe
   2 % ab.
-- **Grundminuten** pro Tier: 15 / 54 / 180 / 580 / 1.400. Heute sind es 10 / 30 / 90 / 240 / 600.
-- Beim Labor, das ein Tier öffnet, dauert Level 1 damit 15 min, 50 min, 2,5 h, 7 h und 14 h.
+- **Grundminuten** pro Tier: 10 / 30 / 180 / 580 / 1.400. Mehrstufige Forschungen starten in Tier 2,
+  4 und 5 bei 20 / 360 / 720.
+- Beim Labor, das ein Tier öffnet, dauert Level 1 damit 10 min, 28 min, 2,5 h, 7 h und 14 h;
+  mehrstufig 18 min, 4,3 h und 7,2 h.
 
 ## Scanner und Kyber
 

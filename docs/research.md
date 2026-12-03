@@ -23,13 +23,13 @@ Gespeichert wird in `user_research`: eine Zeile pro Account und Technologie, mit
 
 Herleitung und Zielzeiten: `docs/research-costs-plan.md`.
 
-| Tier | Gate                         | Grundpreis | Seltene oben drauf   | Dauer Stufe 1 beim Gate-Labor |
-| ---- | ---------------------------- | ---------- | -------------------- | ----------------------------- |
-| 1    | Laboratory 1                 | 600        | –                    | 15 min                        |
-| 2    | Laboratory 3                 | 2.400      | –                    | 50 min                        |
-| 3    | Laboratory 5, Spectral       | 10.000     | –                    | 2,5 h                         |
-| 4    | Laboratory 8                 | 56.000     | 10 % Kyber           | 7 h                           |
-| 5    | Laboratory 11, Deep Spectral | 224.000    | 10 % Kyber, 5 % Ast. | 14 h                          |
+| Tier | Gate                         | Grundpreis | Seltene oben drauf   | Dauer Stufe 1 beim Gate-Labor (mehrstufig) |
+| ---- | ---------------------------- | ---------- | -------------------- | ------------------------------------------ |
+| 1    | Laboratory 1                 | 600        | –                    | 10 min                                     |
+| 2    | Laboratory 3                 | 2.400      | –                    | 28 min (18 min)                            |
+| 3    | Laboratory 5, Spectral       | 10.000     | –                    | 2,5 h                                      |
+| 4    | Laboratory 8                 | 56.000     | 10 % Kyber           | 7 h (4,3 h)                                |
+| 5    | Laboratory 11, Deep Spectral | 224.000    | 10 % Kyber, 5 % Ast. | 14 h (7,2 h)                               |
 
 - **Kosten einer Stufe** = Grundpreis × Gewicht × Wachstum, verteilt nach dem Profil der Spalte:
   Extraction 50/30/20, Sensors 20/35/45, Engineering 45/40/15, Military 25/50/25 (C/Ti/H). Auf 10
@@ -39,7 +39,8 @@ Herleitung und Zielzeiten: `docs/research-costs-plan.md`.
   Mining Fleet 0,75; Linked Alliance Scanner und Frontier Charter 0,5; alle anderen 1.
 - **Wachstum:** Werte-Linien in Tier 1–3 ×2 pro Stufe, in Tier 4–5 ×√2. Fähigkeiten haben eine
   Stufe; nur Parallel Construction und Parallel Shipyards haben zwei (×1, ×4).
-- **Dauer:** Tier-Minuten (15 / 54 / 180 / 580 / 1.400) × 1,5 pro Stufe.
+- **Dauer:** Tier-Minuten (10 / 30 / 180 / 580 / 1.400) × 1,5 pro Stufe. Mehrstufige Forschungen
+  starten in Tier 2, 4 und 5 kürzer: 20 / 360 / 720 Minuten.
 - Das Laboratory deckelt jede Forschungsstufe auf seine eigene Stufe. Jede Stufe über 1 verkürzt
   die Forschung um 4 %.
 - Lab-Gate, Lab-Deckel, Lab-Zeitbonus und Gebäudevoraussetzungen von Forschungen nutzen die höchste

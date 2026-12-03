@@ -125,11 +125,20 @@ test('research cost: tier price × weight × growth, split by the lane profile',
 });
 
 test('research duration grows ×1.5 per level, every Laboratory level takes 4 % off', () => {
-  assert.equal(calculateResearchDuration('weapons', 1, 1), 900);
-  assert.equal(calculateResearchDuration('weapons', 2, 1), 1_350);
+  assert.equal(calculateResearchDuration('weapons', 1, 1), 600);
+  assert.equal(calculateResearchDuration('weapons', 2, 1), 900);
   // Laboratory 11 takes 40 % off.
-  assert.equal(calculateResearchDuration('weapons', 1, 11), 540);
-  assert.equal(calculateResearchDuration('frontier_charter', 1, 11), 50_400);
+  assert.equal(calculateResearchDuration('weapons', 1, 11), 360);
+  assert.equal(calculateResearchDuration('frontier_charter', 1, 11), 25_920);
+});
+
+test('researches with several levels start shorter in Tier 2, 4 and 5', () => {
+  assert.equal(calculateResearchDuration('spectral_analysis', 1, 1), 30 * 60);
+  assert.equal(calculateResearchDuration('hardened_storage', 1, 1), 20 * 60);
+  assert.equal(calculateResearchDuration('auto_reroute', 1, 1), 180 * 60);
+  assert.equal(calculateResearchDuration('warp_drive', 1, 1), 580 * 60);
+  assert.equal(calculateResearchDuration('deep_core_drilling', 1, 1), 6 * 3_600);
+  assert.equal(calculateResearchDuration('frontier_charter', 1, 1), 12 * 3_600);
 });
 
 test('every research bill fits a warehouse: up to Tier 4 level 10, the rest the endgame level 14', () => {
