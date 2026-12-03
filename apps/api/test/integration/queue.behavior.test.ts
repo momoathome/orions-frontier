@@ -31,6 +31,7 @@ import {
   getStationBuildings,
   getStationDefenseUpgrades,
   getStationShipyard,
+  getStationSpacecrafts,
   recheckResearchQueue,
   removeQueuedResearch,
   removeQueuedStationJob,
@@ -229,6 +230,27 @@ test('cancelling a ship order refunds it and moves later orders up', async () =>
   );
   await cancelBuildOrder(stationId, userId, second!.id, context);
   assert.deepEqual(await stock(), STOCK);
+});
+
+test('slots report what runs now: upgrades with their end, orders with their start', async () => {
+  const context = createRealtimeExecutionContext();
+  await queueCore();
+  const slots = await getBuildSlots(stationId, context.now);
+  assert.deepEqual(
+    slots.running.map(({ kind, key }) => ({ kind, key })),
+    [{ kind: 'building', key: 'core' }]
+  );
+
+  // One production slot: the second order starts when the first ends.
+  await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }], context);
+  await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }], context);
+  const mole = (await getStationSpacecrafts(stationId)).find((s) => s.definition.key === 'mole');
+  const [first, second] = [...(mole?.buildOrders ?? [])].sort((a, b) =>
+    a.endsAt.localeCompare(b.endsAt)
+  );
+  assert.ok(first && second);
+  assert.ok(Date.parse(first.startedAt) <= Date.now());
+  assert.equal(second.startedAt, first.endsAt);
 });
 
 test('a cancel refunds what was paid, not what the config costs today', async () => {

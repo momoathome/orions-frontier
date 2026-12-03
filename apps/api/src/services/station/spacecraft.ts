@@ -74,6 +74,17 @@ export const getStationSpacecrafts = async (
   // Load build orders for all definitions in this station
   const buildOrderRows = await listBuildOrders(db, stationId);
 
+  // A slot builds its orders one after another: each starts when the one before it ends.
+  const startedAt = new Map<string, Date>();
+  const slotEnds = new Map<number, number>();
+  for (const order of [...buildOrderRows].sort((a, b) => a.endsAt.getTime() - b.endsAt.getTime())) {
+    startedAt.set(
+      order.id,
+      new Date(Math.max(slotEnds.get(order.slot) ?? 0, order.createdAt.getTime()))
+    );
+    slotEnds.set(order.slot, order.endsAt.getTime());
+  }
+
   const buildOrdersByKey = buildOrderRows.reduce<Record<string, BuildOrderRow[]>>((acc, o) => {
     (acc[o.spacecraftKey] ??= []).push(o);
     return acc;
@@ -104,6 +115,7 @@ export const getStationSpacecrafts = async (
       buildOrders: (buildOrdersByKey[def.key] ?? []).map((o) => ({
         id: o.id,
         amount: o.amount,
+        startedAt: (startedAt.get(o.id) ?? o.createdAt).toISOString(),
         endsAt: o.endsAt.toISOString(),
       })),
     };

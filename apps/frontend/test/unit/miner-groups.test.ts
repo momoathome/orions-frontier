@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   groupAssignments,
+  joinedDepletionHours,
   phaseLabel,
   type Assignment,
 } from '../../src/features/mining/miner-groups';
@@ -46,4 +47,10 @@ test('miners of one ship type from one station form one group, recalls count sep
 
 test('a miner without a trip waits', () => {
   expect(phaseLabel(assignment({}), Date.now())).toBe('WAITING');
+});
+
+test('new miners join the rate of the miners already there', () => {
+  // 1000 left, 100/h from the new miners: 10 h alone, 2.5 h with another 300/h.
+  expect(joinedDepletionHours(1000, 10, 0)).toBe(10);
+  expect(joinedDepletionHours(1000, 10, 300)).toBe(2.5);
 });

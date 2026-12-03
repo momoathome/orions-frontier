@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import type { SpacecraftBuildOrder, SpacecraftRole } from '@orions-frontier/shared';
+import type { SpacecraftRole } from '@orions-frontier/shared';
 import { roleThemes, hideBrokenImage } from './spacecraft-utils';
-import { formatBuildTime } from '../../shared/lib/format';
-import { live } from '../../shared/lib/live.js';
 import BuildForm from './BuildForm.vue';
-import ConfirmCancelButton from '../../shared/ui/ConfirmCancelButton.vue';
+import ProductionDock from './ProductionDock.vue';
 import { useStationStore } from '../station/index.js';
-
-type BuildOrder = SpacecraftBuildOrder & { spacecraftName: string; spacecraftRole: SpacecraftRole };
 
 const { stationId } = defineProps<{ stationId: string }>();
 const stationStore = useStationStore();
@@ -78,22 +73,6 @@ const filteredFleet = computed(() =>
     : fleet.value.filter((e) => e.definition.role === roleFilter.value)
 );
 
-const allBuildOrders = computed((): BuildOrder[] => {
-  const orders: BuildOrder[] = [];
-  for (const entry of fleet.value) {
-    for (const order of entry.buildOrders) {
-      orders.push({
-        id: order.id,
-        amount: order.amount,
-        endsAt: order.endsAt,
-        spacecraftName: entry.definition.name,
-        spacecraftRole: entry.definition.role,
-      });
-    }
-  }
-  return orders.sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt));
-});
-
 // Reference maxes per stat. Using fleet-local maxes so bars are always relative
 // to what the player has — a ship that dominates in a stat always looks dominant.
 
@@ -116,30 +95,6 @@ const fleetMaxStats = computed(() => {
 
 function statPct(value: number, max: number): number {
   return max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-}
-
-const visibleOrders = computed(() =>
-  allBuildOrders.value.filter((o) => Date.parse(o.endsAt) > live.now)
-);
-
-function timeUntil(isoStr: string): string {
-  const ms = Date.parse(isoStr) - live.now;
-  return ms <= 0 ? 'Done' : formatBuildTime(Math.ceil(ms / 1000));
-}
-
-const cancellingOrder = ref<string | null>(null);
-const orderError = ref<string | null>(null);
-async function cancelOrder(orderId: string) {
-  cancellingOrder.value = orderId;
-  orderError.value = null;
-  try {
-    await apiClient.delete(`/stations/${stationId}/spacecrafts/orders/${orderId}`);
-    void stationStore.refreshStation(stationId);
-  } catch (cause) {
-    orderError.value = apiErrorMessage(cause, 'Order could not be cancelled');
-  } finally {
-    cancellingOrder.value = null;
-  }
 }
 </script>
 
@@ -316,40 +271,6 @@ async function cancelOrder(orderId: string) {
       </template>
     </div>
 
-    <!-- Production queue -->
-    <div
-      v-if="visibleOrders.length > 0"
-      class="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-ui-line px-[18px] py-2.5"
-    >
-      <span class="ui-label shrink-0"
-        >Queue
-        <span class="ui-num normal-case tracking-normal text-ui-dim"
-          >{{ productionSlots }} {{ productionSlots === 1 ? 'slot' : 'slots' }}</span
-        ></span
-      >
-      <div
-        v-for="(order, i) in visibleOrders"
-        :key="order.id"
-        class="flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px]"
-        :class="i === 0 ? 'border-ui-line-strong bg-ui-card' : 'border-ui-line'"
-      >
-        <span
-          class="h-1.5 w-1.5 rounded-full"
-          :class="
-            i === 0 ? [roleThemes[order.spacecraftRole].topBar, 'animate-pulse'] : 'bg-ui-dim'
-          "
-        />
-        <span :class="i === 0 ? 'text-ui-text' : 'text-ui-muted'">{{ order.spacecraftName }}</span>
-        <span class="ui-num font-semibold" :class="roleThemes[order.spacecraftRole].amount"
-          >×{{ order.amount }}</span
-        >
-        <span class="ui-num text-ui-muted">{{ timeUntil(order.endsAt) }}</span>
-        <ConfirmCancelButton
-          :busy="cancellingOrder === order.id"
-          @confirm="cancelOrder(order.id)"
-        />
-      </div>
-      <span v-if="orderError" class="shrink-0 text-xs text-ui-red">{{ orderError }}</span>
-    </div>
+    <ProductionDock :station-id="stationId" />
   </div>
 </template>

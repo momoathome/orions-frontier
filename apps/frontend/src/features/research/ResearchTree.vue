@@ -42,10 +42,17 @@ const FILL: Record<NodeState, number> = { locked: 8, available: 18, running: 24,
 
 const box = (id: string): NodeBox => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 };
 
+const nodeBorder = (state: NodeState, color: string) => {
+  if (state === 'running') return 'var(--color-ui-amber)';
+  return state === 'locked' ? tint(color, 40) : color;
+};
+const queue = computed(() => research.state.research?.queue ?? []);
 const nodes = computed(() =>
   (research.state.research?.technologies ?? []).map((tech) => {
     const state = techState(tech);
+    const queued = queue.value.findIndex((job) => job.key === tech.definition.key) + 1;
     const endsAt = tech.completesAt ? Date.parse(tech.completesAt) : null;
+    const startedAt = tech.startedAt ? Date.parse(tech.startedAt) : endsAt;
     const { name, maxLevel } = tech.definition;
     const color = laneColor(tech.definition.lane);
     return {
@@ -53,12 +60,18 @@ const nodes = computed(() =>
       tech,
       state,
       color,
-      border: state === 'locked' ? tint(color, 40) : color,
+      border: nodeBorder(state, color),
       fill: tint(color, FILL[state]),
       inner: tint(color, 45),
       box: box(tech.definition.key),
       countdown: endsAt ? formatCountdown(endsAt, live.now) : null,
-      label: `${name}, level ${tech.level} of ${maxLevel}, ${state === 'maxed' ? 'max level' : state}`,
+      progress:
+        endsAt !== null && startedAt !== null && endsAt > startedAt
+          ? Math.min(100, Math.max(0, ((live.now - startedAt) / (endsAt - startedAt)) * 100))
+          : 0,
+      /** Place of its first waiting level in the queue; 0 if none waits. */
+      queued,
+      label: `${name}, level ${tech.level} of ${maxLevel}, ${state === 'maxed' ? 'max level' : state}${queued > 0 ? `, number ${queued} in the queue` : ''}`,
     };
   })
 );
@@ -192,24 +205,20 @@ function select(id: string, event: MouseEvent) {
   selected.value = id;
 }
 
+/** Jumps to the requested node once, so asking for the same node again jumps again. */
+function takeFocus(): boolean {
+  const { focus } = research.state;
+  research.state.focus = null;
+  if (!focus || !boxes.has(focus)) return false;
+  selected.value = focus;
+  centerOn(focus);
+  return true;
+}
 onMounted(() => {
-  const focus = research.state.focus;
-  if (focus && boxes.has(focus)) {
-    selected.value = focus;
-    centerOn(focus);
-  } else {
-    fit();
-  }
+  if (!takeFocus()) fit();
 });
 // Chips and requirement rows elsewhere jump to a node while the view is open.
-watch(
-  () => research.state.focus,
-  (focus) => {
-    if (!focus || !boxes.has(focus)) return;
-    selected.value = focus;
-    centerOn(focus);
-  }
-);
+watch(() => research.state.focus, takeFocus);
 </script>
 
 <template>
@@ -285,6 +294,7 @@ watch(
         :class="[
           node.state === 'locked' ? 'text-ui-muted' : 'text-ui-bright',
           selected === node.id ? 'ring-2 ring-ui-cyan' : '',
+          node.state === 'running' ? 'shadow-[0_0_20px_rgba(242,189,85,0.35)]' : '',
         ]"
         :style="{
           left: `${node.box.x}px`,
@@ -305,6 +315,16 @@ watch(
           :style="{ borderColor: node.inner }"
           aria-hidden="true"
         />
+        <span
+          v-if="node.state === 'running'"
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-1 overflow-hidden rounded-b-md"
+          aria-hidden="true"
+        >
+          <span
+            class="block h-full bg-ui-amber transition-[width] duration-1000 ease-linear"
+            :style="{ width: `${node.progress}%` }"
+          />
+        </span>
         <span class="flex items-center gap-1.5 text-[13px] font-semibold">
           <LockIcon v-if="node.state === 'locked'" />
           <span class="truncate">{{ node.tech.definition.name }}</span>
@@ -317,6 +337,11 @@ watch(
             >{{ node.tech.level }}/{{ node.tech.definition.maxLevel }}</span
           >
           <span v-if="node.countdown" class="ui-num text-ui-amber">{{ node.countdown }}</span>
+          <span
+            v-else-if="node.queued > 0"
+            class="rounded border border-ui-amber/40 px-1.5 text-[11px] text-ui-amber"
+            >queue {{ node.queued }}</span
+          >
           <span v-else-if="node.state === 'maxed'" :style="{ color: node.color }">Max</span>
         </span>
       </button>

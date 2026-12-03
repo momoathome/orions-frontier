@@ -177,7 +177,7 @@ const cancelUpgrade = () =>
           :style="{ width: `${card.progress}%` }"
         />
       </div>
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-x-3">
         <span class="text-[13px] text-ui-soft">
           Lv. {{ item.level + 1 }} done in
           <strong class="ui-num text-ui-amber">{{ formatCountdown(card.endsAt, now) }}</strong>

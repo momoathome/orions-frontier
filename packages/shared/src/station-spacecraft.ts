@@ -30,7 +30,14 @@ export type SpacecraftDefinition = z.infer<typeof SpacecraftDefinitionSchema>;
 export type SpacecraftDefinitionCost = z.infer<typeof ResourceCostSchema>;
 
 export const SpacecraftBuildOrderSchema = z
-  .object({ id: z.string(), amount: z.number(), endsAt: z.iso.datetime() })
+  .object({
+    id: z.string(),
+    amount: z.number(),
+    startedAt: z.iso
+      .datetime()
+      .describe('When its production slot reaches it; later than now while it waits.'),
+    endsAt: z.iso.datetime(),
+  })
   .meta({ id: 'SpacecraftBuildOrder' });
 export type SpacecraftBuildOrder = z.infer<typeof SpacecraftBuildOrderSchema>;
 

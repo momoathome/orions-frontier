@@ -5,9 +5,15 @@ import { TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
+import { OnboardingSetting, useOnboardingStore } from '../onboarding/index.js';
 import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
-import { AllianceTab, useAllianceStore } from '../alliance/index.js';
+import {
+  AllianceTab,
+  RELATION_LABEL,
+  StationDiplomacy,
+  useAllianceStore,
+} from '../alliance/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
 import {
   FoundStationForm,
@@ -21,10 +27,10 @@ import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
+import ResourcePicker from './ResourcePicker.vue';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
   asteroidName,
-  resourceKeys,
   type AdminWreck,
   type ResourceKey,
   type ResourceSearchResponse,
@@ -34,7 +40,6 @@ import {
 import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
-import type { AsteroidHit } from './world/AsteroidLayer.js';
 import type { ActiveMovement } from './world/TripLayer.js';
 import type {
   SectorMapResponse,
@@ -56,13 +61,14 @@ const scannerBypass = ref(localStorage.getItem('dev_scanner_bypass') === 'true')
 const stationId = ref<string | null>(null);
 const stationPanelOpen = ref(false);
 const stationSection = ref<StationSection>('buildings');
-const accountModal = ref<'logbook' | 'ranking' | 'alliance' | null>(null);
+const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | null>(null);
 const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 // The research view is account-wide; chips in any panel open it through the store.
 const research = useResearchStore();
+const onboarding = useOnboardingStore();
 const stopResearch = research.start();
 const researchSelected = ref<string | null>(null);
 const OPEN_SECTION_KEY = 'open_station_section';
@@ -91,6 +97,13 @@ const ownStations = computed(() => stationStore.state.stations.map(toStationInfo
 const combatStore = useCombatStore();
 const allianceStore = useAllianceStore();
 const myAllianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
+/** Active diplomacy with the alliance that owns the selected station. */
+const targetRelation = computed(() => {
+  const entity = selectedEntity.value;
+  const kind =
+    entity?.type === 'station' ? allianceStore.relationTo(entity.station.allianceTag) : null;
+  return kind && { kind, label: RELATION_LABEL[kind] };
+});
 const incomingAttacks = computed((): IncomingAttack[] =>
   // Attacks on the own stations and, shared by the alliance, on the members' stations.
   combatStore.state.combats.flatMap((report) => {
@@ -225,6 +238,7 @@ function onMiningChanged() {
 
 function onMissionLaunched() {
   onMiningChanged();
+  onboarding.scheduleRefresh();
   void loadSectorMap();
   void loadTrips();
 }
@@ -249,21 +263,10 @@ function openFromResearch(section: StationSection) {
   if (stationId.value) openStation(stationId.value, section);
 }
 
-const NEAREST_ASTEROIDS = 10;
-const asteroidList = ref<AsteroidHit[] | null>(null);
 const distanceTo = (asteroid: { x: number; y: number }) =>
   stationInfo.value
     ? Math.round(Math.hypot(asteroid.x - stationInfo.value.x, asteroid.y - stationInfo.value.y))
     : 0;
-
-/** Lists the nearest loaded asteroids as buttons, so mining works without the canvas. */
-function toggleAsteroidList() {
-  const origin = stationInfo.value;
-  asteroidList.value =
-    asteroidList.value || !renderer || !origin
-      ? null
-      : renderer.nearestAsteroids(origin.x, origin.y, NEAREST_ASTEROIDS);
-}
 
 // Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
 // known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
@@ -279,7 +282,6 @@ async function runResourceSearch() {
     clearResourceSearch();
     return;
   }
-  asteroidList.value = null;
   try {
     const result = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
       params: { resource, x: origin.x, y: origin.y },
@@ -304,12 +306,11 @@ function openSearchHit(hit: { id: string; x: number; y: number }) {
 }
 
 function selectAsteroid(id: string) {
-  asteroidList.value = null;
   stationPanelOpen.value = false;
   selectedEntity.value = { type: 'asteroid', id };
 }
 
-function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance') {
+function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance' | 'settings') {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
 }
@@ -564,6 +565,7 @@ watch(canBypassScanner, (allowed) => {
       @logbook="openAccountModal('logbook')"
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
+      @settings="openAccountModal('settings')"
     />
 
     <div class="flex min-h-0 flex-1">
@@ -573,6 +575,7 @@ watch(canBypassScanner, (allowed) => {
         @open="openStation"
         @focus="focusMap"
         @logbook="openAccountModal('logbook')"
+        @alliance="openAccountModal('alliance')"
       />
 
       <div class="relative min-w-0 flex-1" :class="cursorClass()">
@@ -581,26 +584,7 @@ watch(canBypassScanner, (allowed) => {
 
         <div v-if="stationId" class="absolute left-3 top-3 z-10 flex flex-col items-start gap-2">
           <div class="flex gap-2">
-            <button
-              type="button"
-              class="ui-btn h-8 bg-ui-panel/80 px-3 text-xs"
-              :aria-expanded="asteroidList !== null"
-              @click.stop="toggleAsteroidList"
-            >
-              Nearby asteroids
-            </button>
-            <select
-              v-model="searchResource"
-              class="ui-input h-8 w-auto bg-ui-panel/80 text-xs"
-              aria-label="Find a resource in scanner range"
-              @click.stop
-              @change="runResourceSearch"
-            >
-              <option value="">Find resource…</option>
-              <option v-for="key in resourceKeys" :key="key" :value="key">
-                {{ resourceName(key) }}
-              </option>
-            </select>
+            <ResourcePicker v-model="searchResource" @update:model-value="runResourceSearch" />
             <AdminMenu
               v-if="canBypassScanner"
               :scanner-bypass="scannerBypass"
@@ -610,25 +594,10 @@ watch(canBypassScanner, (allowed) => {
               @go="goToWreck"
             />
           </div>
-          <ul
-            v-if="asteroidList"
-            class="flex cursor-default flex-col gap-1 rounded-md border border-ui-line bg-ui-panel/90 p-2 text-xs backdrop-blur-sm"
-          >
-            <li v-if="asteroidList.length === 0" class="px-2 text-ui-muted">None loaded</li>
-            <li v-for="asteroid in asteroidList" :key="asteroid.id">
-              <button
-                type="button"
-                class="ui-btn h-7 w-full px-2 text-left"
-                @click.stop="selectAsteroid(asteroid.id)"
-              >
-                Asteroid · {{ distanceTo(asteroid) }} u
-              </button>
-            </li>
-          </ul>
           <p v-if="searchError" class="ui-error text-xs" role="alert">{{ searchError }}</p>
           <div
             v-if="searchResult && searchResource"
-            class="flex max-h-80 w-64 cursor-default flex-col gap-1 rounded-md border border-ui-line bg-ui-panel/90 p-2 text-xs backdrop-blur-sm"
+            class="flex max-h-[min(28rem,60vh)] w-80 cursor-default flex-col gap-1 rounded-md border border-ui-line bg-ui-panel/90 p-2 text-xs backdrop-blur-sm"
           >
             <div class="flex items-center justify-between gap-2 px-1">
               <span class="text-ui-soft">
@@ -655,7 +624,7 @@ watch(canBypassScanner, (allowed) => {
                   @click.stop="openSearchHit(hit)"
                 >
                   <span class="truncate">{{ asteroidName(hit) }}</span>
-                  <span class="tabular-nums text-ui-muted"
+                  <span class="shrink-0 whitespace-nowrap tabular-nums text-ui-muted"
                     >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
                   >
                 </button>
@@ -696,9 +665,17 @@ watch(canBypassScanner, (allowed) => {
               myAllianceTag !== null &&
               selectedEntity.station.allianceTag === myAllianceTag
             "
+            :relation="targetRelation"
             @close="deselect()"
             @launched="onMiningChanged"
-          />
+          >
+            <template #diplomacy>
+              <StationDiplomacy
+                :key="selectedEntity.station.id"
+                :station="selectedEntity.station"
+              />
+            </template>
+          </TargetStationPanel>
           <AsteroidPanel
             v-else-if="selectedEntity?.type === 'asteroid'"
             :asteroid-id="selectedEntity.id"
@@ -730,6 +707,9 @@ watch(canBypassScanner, (allowed) => {
     <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
       <RankingTab @focus="focusFromRanking" />
     </UiModal>
+    <UiModal v-if="accountModal === 'settings'" title="Settings" @close="accountModal = null">
+      <OnboardingSetting />
+    </UiModal>
     <UiModal v-if="accountModal === 'alliance'" title="Alliance" full @close="accountModal = null">
       <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />
     </UiModal>
@@ -739,16 +719,19 @@ watch(canBypassScanner, (allowed) => {
       full
       @close="research.closeView()"
     >
-      <div class="relative flex h-full">
+      <div class="relative flex h-full max-sm:flex-col">
         <ResearchTree v-model:selected="researchSelected" class="min-w-0 flex-1" />
-        <!-- Side panel on desktop, bottom sheet on phones once a node is picked. -->
+        <!-- Side panel on desktop; on phones a strip below, a bottom sheet once a node is picked. -->
         <ResearchDetail
           :node-id="researchSelected"
           :station-id="stationId"
           :stations="stationStore.state.stations"
           :details="stationStore.state.details"
-          class="w-[360px] shrink-0 border-l max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[65%] max-sm:w-full max-sm:rounded-t-xl max-sm:border-l-0 max-sm:border-t"
-          :class="{ 'max-sm:hidden': !researchSelected }"
+          class="w-[360px] shrink-0 border-l max-sm:w-full max-sm:border-l-0"
+          :class="{
+            'max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[65%] max-sm:rounded-t-xl max-sm:border-t':
+              researchSelected,
+          }"
           @build="openFromResearch"
           @close="researchSelected = null"
         />

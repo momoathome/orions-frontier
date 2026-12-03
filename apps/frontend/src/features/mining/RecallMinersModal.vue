@@ -1,63 +1,71 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { requireSpacecraft } from '@orions-frontier/game-config';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
+import UiModal from '../../shared/ui/UiModal.vue';
+import { ShipAmountRow } from '../fleet/index.js';
+import type { OperationGroup } from './miner-groups';
 
-export interface AssignmentGroup {
-  key: string;
-  spacecraftName: string;
-  totalAmount: number;
-  recallRequestedAmount: number;
-  members: { id: string; availableAmount: number }[];
-}
-
-const { asteroidId, ownGroups } = defineProps<{
-  ownGroups: AssignmentGroup[];
+const { title, asteroidId, ownGroups } = defineProps<{
+  title: string;
+  /** Own groups that still have active miners here. */
+  ownGroups: OperationGroup[];
   asteroidId: string;
 }>();
+const emit = defineEmits<{ close: []; done: []; changed: [] }>();
 
-const emit = defineEmits<{ cancel: []; done: []; changed: [] }>();
-const selectedAssignmentId = ref('');
-const recallAmount = ref(1);
-const recallError = ref<string | null>(null);
-const recalling = ref(false);
-const submitLabel = computed(() => {
-  if (recalling.value) return 'Requesting…';
-  return recallAmount.value === 1 ? 'Recall miner' : 'Recall miners';
-});
-
-const selectedGroup = computed(
-  () => ownGroups.find((group) => group.key === selectedAssignmentId.value) ?? null
+const rows = computed(() =>
+  ownGroups.map((group) => {
+    const assignment = group.assignments[0];
+    const definition = assignment ? requireSpacecraft(assignment.spacecraftKey) : null;
+    return {
+      group,
+      definition,
+      cargo: assignment?.spacecraftCargo ?? 0,
+      miningRate: assignment?.spacecraftMiningRate ?? 0,
+    };
+  })
 );
-const availableAmount = computed(() =>
-  selectedGroup.value
-    ? selectedGroup.value.totalAmount - selectedGroup.value.recallRequestedAmount
-    : 0
-);
-
-watch(selectedAssignmentId, () => (recallAmount.value = 1));
-// Keep a valid selection when the panel reloads its assignments.
+const amounts = ref<Record<string, number>>({});
+const amountOf = (group: OperationGroup) => amounts.value[group.key] ?? 0;
+// Never go past what still mines, also when the panel reloads its assignments.
 watch(
   () => ownGroups,
   (groups) => {
-    if (!groups.some((group) => group.key === selectedAssignmentId.value)) {
-      selectedAssignmentId.value = groups[0]?.key ?? '';
+    for (const group of groups) {
+      if (amountOf(group) > group.activeAmount) amounts.value[group.key] = group.activeAmount;
     }
-  },
-  { immediate: true }
+  }
 );
 
+const total = computed(() => ownGroups.reduce((sum, group) => sum + amountOf(group), 0));
+const cargoLost = computed(() =>
+  rows.value.reduce((sum, row) => sum + row.cargo * amountOf(row.group), 0)
+);
+const recalling = ref(false);
+const error = ref<string | null>(null);
+const submitLabel = computed(() => {
+  if (recalling.value) return 'Requesting…';
+  if (total.value === 0) return 'Recall';
+  return `Recall ${total.value} ${total.value === 1 ? 'miner' : 'miners'}`;
+});
+
+const formatNumber = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 0 });
+
 async function submit() {
-  if (!selectedGroup.value) return;
   recalling.value = true;
-  recallError.value = null;
+  error.value = null;
   try {
-    let remaining = recallAmount.value;
-    const recalls = selectedGroup.value.members.flatMap((member) => {
-      const amount = Math.min(remaining, member.availableAmount);
-      remaining -= amount;
-      return amount > 0
-        ? [apiClient.delete(`/asteroids/${asteroidId}/assignments/${member.id}?amount=${amount}`)]
-        : [];
+    // A group spans several assignments; recall from them in order until the amount is reached.
+    const recalls = ownGroups.flatMap((group) => {
+      let remaining = amountOf(group);
+      return group.members.flatMap((member) => {
+        const amount = Math.min(remaining, member.availableAmount);
+        remaining -= amount;
+        return amount > 0
+          ? [apiClient.delete(`/asteroids/${asteroidId}/assignments/${member.id}?amount=${amount}`)]
+          : [];
+      });
     });
     const failed = (await Promise.allSettled(recalls)).find(
       (result): result is PromiseRejectedResult => result.status === 'rejected'
@@ -66,8 +74,9 @@ async function submit() {
       emit('done');
       return;
     }
-    recallError.value = apiErrorMessage(failed.reason, 'Recall failed');
-    // Part of the group may be recalled already; reload so the form shows what is left.
+    error.value = apiErrorMessage(failed.reason, 'Recall failed');
+    // Part of the miners may be recalled already; reload so the modal shows what is left.
+    amounts.value = {};
     emit('changed');
   } finally {
     recalling.value = false;
@@ -76,57 +85,62 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <p v-if="ownGroups.length === 0" class="text-ui-soft">No active miner groups assigned.</p>
+  <UiModal :title="title" wide @close="emit('close')">
+    <div class="flex flex-col gap-3">
+      <p v-if="rows.length === 0" class="text-ui-soft">No active miner groups assigned.</p>
+      <template v-else>
+        <h3 class="ui-label">Mining here</h3>
+        <ShipAmountRow
+          v-for="row in rows"
+          :key="row.group.key"
+          :model-value="amountOf(row.group)"
+          :name="row.group.spacecraftName"
+          :role="row.definition?.role ?? 'miner'"
+          :image="row.definition?.image ?? null"
+          :available="row.group.activeAmount"
+          :note="`${row.group.activeAmount} mining`"
+          :stats="[
+            { label: 'Cargo', value: formatNumber(row.cargo) },
+            { label: 'Mining', value: formatNumber(row.miningRate) },
+          ]"
+          verb="recall"
+          @update:model-value="amounts[row.group.key] = $event"
+        />
 
-    <template v-else>
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-ui-muted">Miner type</span>
-          <select v-model="selectedAssignmentId" class="ui-input">
-            <option v-for="group in ownGroups" :key="group.key" :value="group.key">
-              {{ group.spacecraftName }} ({{ group.totalAmount - group.recallRequestedAmount }}
-              active)
-            </option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-ui-muted">Amount</span>
-          <input
-            v-model.number="recallAmount"
-            type="number"
-            min="1"
-            :max="availableAmount"
-            class="ui-input ui-num w-24"
-          />
-        </label>
-      </div>
+        <section class="ui-card gap-2">
+          <h3 class="ui-label">Recall</h3>
+          <dl class="flex flex-wrap items-end gap-x-7 gap-y-2">
+            <div>
+              <dt class="text-xs text-ui-muted">Miners</dt>
+              <dd class="ui-num text-2xl text-ui-amber">{{ total > 0 ? total : '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-ui-muted">Cargo per trip</dt>
+              <dd class="ui-num text-lg text-ui-bright">
+                {{ total > 0 ? `−${formatNumber(cargoLost)}` : '—' }}
+              </dd>
+            </div>
+          </dl>
+          <p class="text-xs text-ui-muted">
+            Recalled miners finish their current round trip and then stay at the station. The rest
+            keeps mining.
+          </p>
+        </section>
+      </template>
+    </div>
 
-      <p class="text-ui-soft">
-        Recalled miners finish their current round trip and then stay at the station. The rest of
-        the group keeps mining.
-      </p>
-
-      <p v-if="recallError" class="text-ui-red">{{ recallError }}</p>
-    </template>
-
-    <div class="flex justify-end gap-2 border-t border-ui-line pt-4">
-      <button type="button" class="ui-btn" @click="emit('cancel')">Cancel</button>
+    <template #footer>
+      <p v-if="error" class="ui-error mr-auto" role="alert">{{ error }}</p>
+      <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
-        v-if="ownGroups.length > 0"
+        v-if="rows.length > 0"
         type="button"
-        :disabled="
-          recalling ||
-          !selectedGroup ||
-          !Number.isInteger(recallAmount) ||
-          recallAmount < 1 ||
-          recallAmount > availableAmount
-        "
+        :disabled="recalling || total === 0"
         class="ui-btn ui-btn-danger"
         @click="submit"
       >
         {{ submitLabel }}
       </button>
-    </div>
-  </div>
+    </template>
+  </UiModal>
 </template>

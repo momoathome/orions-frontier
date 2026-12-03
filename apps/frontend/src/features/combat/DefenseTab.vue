@@ -106,128 +106,132 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5 text-sm">
-    <div class="ui-card flex-row items-center justify-between border-rose-400/15 bg-rose-500/5">
-      <div class="flex items-center gap-2">
-        <span class="ui-label text-rose-300/70">Total defense</span>
-        <button
-          type="button"
-          class="flex h-6 w-6 items-center justify-center rounded-full border border-ui-line text-xs text-ui-soft transition-colors hover:border-ui-cyan hover:text-ui-bright"
-          :class="{ 'border-ui-cyan text-ui-bright': scoreHelpOpen }"
-          aria-label="What the total defense means"
-          :aria-expanded="scoreHelpOpen"
-          aria-controls="defense-score-help"
-          @click="scoreHelpOpen = !scoreHelpOpen"
+  <div class="flex flex-col text-sm">
+    <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5">
+      <div class="ui-card flex-row items-center justify-between border-rose-400/15 bg-rose-500/5">
+        <div class="flex items-center gap-2">
+          <span class="ui-label text-rose-300/70">Total defense</span>
+          <button
+            type="button"
+            class="flex h-6 w-6 items-center justify-center rounded-full border border-ui-line text-xs text-ui-soft transition-colors hover:border-ui-cyan hover:text-ui-bright"
+            :class="{ 'border-ui-cyan text-ui-bright': scoreHelpOpen }"
+            aria-label="What the total defense means"
+            :aria-expanded="scoreHelpOpen"
+            aria-controls="defense-score-help"
+            @click="scoreHelpOpen = !scoreHelpOpen"
+          >
+            i
+          </button>
+        </div>
+        <span class="ui-num text-[22px] font-semibold text-rose-200">{{
+          power?.total ?? '–'
+        }}</span>
+      </div>
+      <dl v-if="power" class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+          <dt class="text-ui-soft">Station</dt>
+          <dd class="ui-num text-ui-bright">{{ power.station }}</dd>
+        </div>
+        <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+          <dt class="text-ui-soft">Docked ships</dt>
+          <dd class="ui-num text-ui-bright">{{ power.ships }}</dd>
+        </div>
+        <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
+          <dt class="text-ui-soft">Allies</dt>
+          <dd class="ui-num text-ui-bright">{{ power.allies }}</dd>
+        </div>
+      </dl>
+      <div
+        v-if="scoreHelpOpen"
+        id="defense-score-help"
+        class="flex flex-col gap-1.5 rounded-lg border border-ui-line bg-ui-panel p-3 text-[13px] text-ui-soft"
+      >
+        <p>
+          What an attack would meet right now. <strong>Station</strong> is the upgrades below times
+          Shield Technology; it is never destroyed. <strong>Docked ships</strong> is the defense of
+          every ship at home, times Armor Technology; miners and fleets out flying do not count.
+          <strong>Allies</strong> are allied fleets stationed here, with their owners' research.
+        </p>
+        <p>
+          If the attackers' total attack is higher, they win: your docked ships are lost and they
+          take part of the resources your warehouse does not protect. Otherwise all attackers are
+          lost, and you lose fewer ships the clearer your lead.
+        </p>
+      </div>
+      <p v-if="error" class="ui-error">{{ error }}</p>
+
+      <template v-if="incomingAttacks.length > 0">
+        <h3 class="ui-label mt-2">Incoming attacks</h3>
+        <div
+          v-for="report in incomingAttacks"
+          :key="report.id"
+          class="flex justify-between gap-3 rounded-lg border border-[#6b2f2c] bg-[#2a1214] px-3 py-2.5 text-ui-red"
         >
-          i
-        </button>
-      </div>
-      <span class="ui-num text-[22px] font-semibold text-rose-200">{{ power?.total ?? '–' }}</span>
-    </div>
-    <dl v-if="power" class="grid grid-cols-3 gap-2 text-center text-xs">
-      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
-        <dt class="text-ui-soft">Station</dt>
-        <dd class="ui-num text-ui-bright">{{ power.station }}</dd>
-      </div>
-      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
-        <dt class="text-ui-soft">Docked ships</dt>
-        <dd class="ui-num text-ui-bright">{{ power.ships }}</dd>
-      </div>
-      <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
-        <dt class="text-ui-soft">Allies</dt>
-        <dd class="ui-num text-ui-bright">{{ power.allies }}</dd>
-      </div>
-    </dl>
-    <div
-      v-if="scoreHelpOpen"
-      id="defense-score-help"
-      class="flex flex-col gap-1.5 rounded-lg border border-ui-line bg-ui-panel p-3 text-[13px] text-ui-soft"
-    >
-      <p>
-        What an attack would meet right now. <strong>Station</strong> is the upgrades below times
-        Shield Technology; it is never destroyed. <strong>Docked ships</strong> is the defense of
-        every ship at home, times Armor Technology; miners and fleets out flying do not count.
-        <strong>Allies</strong> are allied fleets stationed here, with their owners' research.
-      </p>
-      <p>
-        If the attackers' total attack is higher, they win: your docked ships are lost and they take
-        part of the resources your warehouse does not protect. Otherwise all attackers are lost, and
-        you lose fewer ships the clearer your lead.
-      </p>
-    </div>
-    <p v-if="error" class="ui-error">{{ error }}</p>
-
-    <template v-if="incomingAttacks.length > 0">
-      <h3 class="ui-label mt-2">Incoming attacks</h3>
-      <div
-        v-for="report in incomingAttacks"
-        :key="report.id"
-        class="flex justify-between gap-3 rounded-lg border border-[#6b2f2c] bg-[#2a1214] px-3 py-2.5 text-ui-red"
-      >
-        <span>Hostile fleet inbound, {{ incomingComposition(report) }}</span>
-        <span class="ui-num font-semibold">{{ arrivesIn(report) }}</span>
-      </div>
-    </template>
-
-    <template v-if="hostedGarrisons.length > 0">
-      <h3 class="ui-label mt-2">Allied defenders</h3>
-      <div
-        v-for="garrison in hostedGarrisons"
-        :key="garrison.id"
-        class="flex justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
-      >
-        <span>{{ garrison.ownerName }}: {{ fleetSummary(garrison.fleet) }}</span>
-        <span class="text-ui-muted">{{ garrisonStatus[garrison.status] }}</span>
-      </div>
-    </template>
-
-    <template v-if="sentGarrisons.length > 0">
-      <h3 class="ui-label mt-2">Support sent</h3>
-      <div
-        v-for="garrison in sentGarrisons"
-        :key="garrison.id"
-        class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
-      >
-        <span>
-          {{ fleetSummary(garrison.fleet) }} at {{ garrison.hostStationName }} ({{
-            garrison.hostName
-          }}), {{ garrisonStatus[garrison.status] }}
-        </span>
-        <button
-          v-if="garrison.status === 'stationed'"
-          type="button"
-          class="ui-btn"
-          @click="recall(garrison)"
-        >
-          Recall
-        </button>
-      </div>
-    </template>
-
-    <h3 class="ui-label mt-2">Upgrades</h3>
-    <BuildSlots :station-id="stationId" @changed="load" />
-    <p v-if="loading" class="animate-pulse text-ui-muted">Loading defense…</p>
-    <UpgradeCard
-      v-for="upgrade in upgrades"
-      :key="upgrade.definition.key"
-      :station-id="stationId"
-      :item="upgrade"
-      @error="error = $event"
-      @changed="load"
-    >
-      <!-- Defense upgrades only carry `defense_score` effects. -->
-      <template #default="{ maxed }">
-        <div class="flex items-baseline gap-2 text-[13px] text-ui-soft">
-          <span>Defense score</span>
-          <span class="ui-num text-rose-200">+{{ upgrade.effects[0]?.value ?? 0 }}</span>
-          <template v-if="upgrade.nextLevelEffects?.[0] && !maxed">
-            <span class="text-ui-dim">→</span>
-            <span class="ui-num font-semibold text-ui-green"
-              >+{{ upgrade.nextLevelEffects[0].value }}</span
-            >
-          </template>
+          <span>Hostile fleet inbound, {{ incomingComposition(report) }}</span>
+          <span class="ui-num font-semibold">{{ arrivesIn(report) }}</span>
         </div>
       </template>
-    </UpgradeCard>
+
+      <template v-if="hostedGarrisons.length > 0">
+        <h3 class="ui-label mt-2">Allied defenders</h3>
+        <div
+          v-for="garrison in hostedGarrisons"
+          :key="garrison.id"
+          class="flex justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
+        >
+          <span>{{ garrison.ownerName }}: {{ fleetSummary(garrison.fleet) }}</span>
+          <span class="text-ui-muted">{{ garrisonStatus[garrison.status] }}</span>
+        </div>
+      </template>
+
+      <template v-if="sentGarrisons.length > 0">
+        <h3 class="ui-label mt-2">Support sent</h3>
+        <div
+          v-for="garrison in sentGarrisons"
+          :key="garrison.id"
+          class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
+        >
+          <span>
+            {{ fleetSummary(garrison.fleet) }} at {{ garrison.hostStationName }} ({{
+              garrison.hostName
+            }}), {{ garrisonStatus[garrison.status] }}
+          </span>
+          <button
+            v-if="garrison.status === 'stationed'"
+            type="button"
+            class="ui-btn"
+            @click="recall(garrison)"
+          >
+            Recall
+          </button>
+        </div>
+      </template>
+
+      <h3 class="ui-label mt-2">Upgrades</h3>
+      <p v-if="loading" class="animate-pulse text-ui-muted">Loading defense…</p>
+      <UpgradeCard
+        v-for="upgrade in upgrades"
+        :key="upgrade.definition.key"
+        :station-id="stationId"
+        :item="upgrade"
+        @error="error = $event"
+        @changed="load"
+      >
+        <!-- Defense upgrades only carry `defense_score` effects. -->
+        <template #default="{ maxed }">
+          <div class="flex items-baseline gap-2 text-[13px] text-ui-soft">
+            <span>Defense score</span>
+            <span class="ui-num text-rose-200">+{{ upgrade.effects[0]?.value ?? 0 }}</span>
+            <template v-if="upgrade.nextLevelEffects?.[0] && !maxed">
+              <span class="text-ui-dim">→</span>
+              <span class="ui-num font-semibold text-ui-green"
+                >+{{ upgrade.nextLevelEffects[0].value }}</span
+              >
+            </template>
+          </div>
+        </template>
+      </UpgradeCard>
+    </div>
+    <BuildSlots :station-id="stationId" @changed="load" />
   </div>
 </template>

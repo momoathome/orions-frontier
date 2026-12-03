@@ -109,7 +109,7 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
     <DefenseTab
       v-if="section === 'defense'"
       :station-id="stationId"
-      class="flex-1 overflow-hidden"
+      class="flex flex-1 flex-col overflow-hidden"
     />
   </PanelShell>
 </template>

@@ -18,6 +18,17 @@ export function formatCountdown(deadline: number, now: number): string {
     : `${minutes}:${rest}`;
 }
 
+/** Local time of day, with the date unless it is today. */
+export function formatClock(time: number, now: number): string {
+  const date = new Date(time);
+  const today = date.toDateString() === new Date(now).toDateString();
+  return date.toLocaleString(undefined, {
+    ...(today ? {} : { day: '2-digit', month: '2-digit' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 /** Build duration: "45s", "12m 5s", "1h 30m"; fractional seconds are rounded. */
 export function formatBuildTime(totalSeconds: number): string {
   const seconds = Math.round(totalSeconds);
@@ -32,7 +43,9 @@ export function formatBuildTime(totalSeconds: number): string {
 /** Flight and mining spans: "25 min", "3.5 h", "2.1 d"; "—" without a value. */
 export function formatDuration(hours: number): string {
   if (!Number.isFinite(hours) || hours <= 0) return '—';
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+  // Seconds below a minute, so a warped 28 s does not read like the plain 56 s.
+  if (hours * 60 < 1) return `${Math.max(1, Math.round(hours * 3600))} s`;
+  if (hours < 1) return `${Math.round(hours * 60)} min`;
   if (hours < 24) return `${hours.toFixed(1)} h`;
   return `${(hours / 24).toFixed(1)} d`;
 }

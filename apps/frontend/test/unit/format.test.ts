@@ -23,7 +23,8 @@ describe('time formats', () => {
   });
 
   test('durations switch units and show a dash without a value', () => {
-    expect(formatDuration(0.01)).toBe('1 min');
+    expect(formatDuration(0.01)).toBe('36 s');
+    expect(formatDuration(0.5)).toBe('30 min');
     expect(formatDuration(3.5)).toBe('3.5 h');
     expect(formatDuration(50)).toBe('2.1 d');
     expect(formatDuration(0)).toBe('—');

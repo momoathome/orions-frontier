@@ -117,6 +117,22 @@ export async function getBuildSlots(stationId: string, now: Date): Promise<Build
   return {
     used: countRunningUpgrades(rows, now),
     total: modifiers.buildSlots,
+    running: rows
+      .flatMap((row) =>
+        row.upgradeEndsAt && row.upgradeEndsAt > now
+          ? [
+              {
+                kind: isOneOf(buildingKeys, row.buildingKey)
+                  ? ('building' as const)
+                  : ('defense' as const),
+                key: row.buildingKey,
+                targetLevel: row.level + 1,
+                endsAt: row.upgradeEndsAt.toISOString(),
+              },
+            ]
+          : []
+      )
+      .sort((a, b) => a.endsAt.localeCompare(b.endsAt)),
     queue: queue.map(toQueuedJob),
   };
 }

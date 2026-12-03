@@ -349,11 +349,6 @@ export class WorldRenderer {
     }
   }
 
-  /** Loaded asteroids nearest to a world point; the keyboard alternative to clicking. */
-  nearestAsteroids(x: number, y: number, count: number): AsteroidHit[] {
-    return this.asteroidLayer.nearest(x, y, count);
-  }
-
   /** Rings the hits of a resource search; an empty list clears them. */
   setSearchHits(hits: ResourceSearchHit[], color: number): void {
     this._searchHits = hits.map((hit) => ({

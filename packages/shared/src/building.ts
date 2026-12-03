@@ -73,6 +73,16 @@ export const BuildSlotsSchema = z
   .object({
     used: z.number(),
     total: z.number(),
+    running: z
+      .array(
+        z.object({
+          kind: z.enum(['building', 'defense']),
+          key: z.string(),
+          targetLevel: z.number(),
+          endsAt: z.iso.datetime(),
+        })
+      )
+      .describe('Building and defense upgrades in a slot now, soonest first.'),
     queue: z
       .array(QueuedJobSchema)
       .describe('Building and defense jobs waiting for a slot, in order.'),

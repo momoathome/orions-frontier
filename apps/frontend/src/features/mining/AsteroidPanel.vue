@@ -16,8 +16,8 @@ import {
   canMineAsteroid,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
-import AssignMinersForm from './AssignMinersForm.vue';
-import RecallMinersForm from './RecallMinersForm.vue';
+import AssignMinersModal from './AssignMinersModal.vue';
+import RecallMinersModal from './RecallMinersModal.vue';
 import {
   groupAssignments,
   phaseDeadline as phaseDeadlineAt,
@@ -27,7 +27,6 @@ import {
   type OperationGroup,
 } from './miner-groups';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
-import UiModal from '../../shared/ui/UiModal.vue';
 import CostList from '../../shared/ui/CostList.vue';
 import PanelShell from '../../shared/ui/PanelShell.vue';
 import { resources } from '@orions-frontier/game-config';
@@ -570,32 +569,27 @@ const PHASES = [
       </button>
     </div>
 
-    <UiModal
+    <AssignMinersModal
       v-if="action === 'assign' && stationId"
       :title="`Assign ${crew} to ${name}`"
+      :asteroid-id="asteroidId"
+      :asteroid-size="asteroid?.size ?? 'small'"
+      :asteroid-kind="asteroid?.kind ?? 'asteroid'"
+      :station-id="stationId"
+      :current-extraction-per-hour="totalExtractionPerHour"
+      :current-yield-per-hour="totalDeliveryPerHour"
       @close="action = null"
-    >
-      <AssignMinersForm
-        :asteroid-id="asteroidId"
-        :asteroid-size="asteroid?.size ?? 'small'"
-        :asteroid-kind="asteroid?.kind ?? 'asteroid'"
-        :station-id="stationId"
-        @cancel="action = null"
-        @done="onActionDone"
-      />
-    </UiModal>
-    <UiModal
+      @done="onActionDone"
+      @changed="onChanged"
+    />
+    <RecallMinersModal
       v-if="action === 'recall'"
       :title="`Recall ${crew} from ${name}`"
+      :own-groups="ownGroups"
+      :asteroid-id="asteroidId"
       @close="action = null"
-    >
-      <RecallMinersForm
-        :own-groups="ownGroups"
-        :asteroid-id="asteroidId"
-        @cancel="action = null"
-        @done="onActionDone"
-        @changed="onChanged"
-      />
-    </UiModal>
+      @done="onActionDone"
+      @changed="onChanged"
+    />
   </PanelShell>
 </template>

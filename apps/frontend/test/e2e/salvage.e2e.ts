@@ -12,7 +12,7 @@ const DEBRIS_TITANIUM = 10;
 // Battle debris and a freighter wreck go through the same salvage path; the panel names each.
 const TARGETS = [
   { kind: 'debris', label: 'Debris' },
-  { kind: 'freighter', label: 'Freighter wreck' },
+  { kind: 'freighter', label: 'wreck' },
 ] as const;
 
 for (const target of TARGETS) {
@@ -68,7 +68,7 @@ for (const target of TARGETS) {
 
       await panel.getByRole('button', { name: 'Assign salvagers' }).click();
       const form = page.getByRole('dialog');
-      await expect(form.getByRole('combobox')).toContainText('Collector');
+      await expect(form.getByRole('spinbutton', { name: 'Collector to assign' })).toHaveValue('1');
       await form.getByRole('button', { name: 'Assign 1 salvager' }).click();
       await expect(form).toBeHidden();
       await expect(panel).toContainText('Assigned salvagers (1)');

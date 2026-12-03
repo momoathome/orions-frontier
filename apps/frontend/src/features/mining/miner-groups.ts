@@ -7,7 +7,7 @@ import {
 
 export type Assignment = AsteroidDetail['assignments'][number];
 
-/** Miners of one ship type from one station; also the shape RecallMinersForm takes as AssignmentGroup. */
+/** Miners of one ship type from one station. */
 export interface OperationGroup {
   key: string;
   stationId: string | null;
@@ -47,6 +47,13 @@ export function groupAssignments(
   }
   return [...groups.values()];
 }
+
+/** Hours until empty once new miners, alone done in `ownHours`, join what already mines there. */
+export const joinedDepletionHours = (
+  remaining: number,
+  ownHours: number,
+  currentPerHour: number
+): number => remaining / (currentPerHour + remaining / ownHours);
 
 const tripTiming = (trip: NonNullable<Assignment['activeTrip']>) => ({
   purpose: trip.purpose,

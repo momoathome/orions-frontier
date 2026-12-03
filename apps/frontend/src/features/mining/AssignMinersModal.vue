@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import { formatDuration } from '../../shared/lib/format';
+import { formatDuration, formatRate } from '../../shared/lib/format';
+import UiModal from '../../shared/ui/UiModal.vue';
 import {
   canMineAsteroid,
   MASSIVE_ASTEROID_MINERS,
@@ -9,28 +10,47 @@ import {
   WARP,
   warpCost,
 } from '@orions-frontier/game-config';
-import type { AsteroidKind, AsteroidSize, MiningPreview } from '@orions-frontier/shared';
-import { WarpOption } from '../fleet/index.js';
+import type {
+  AsteroidKind,
+  AsteroidSize,
+  MiningPreview,
+  StationSpacecraftWithDefinition,
+} from '@orions-frontier/shared';
+import { ShipAmountRow, WarpOption } from '../fleet/index.js';
+import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
+import { joinedDepletionHours } from './miner-groups';
 
-const { asteroidId, asteroidSize, asteroidKind, stationId } = defineProps<{
+const {
+  title,
+  asteroidId,
+  asteroidSize,
+  asteroidKind,
+  stationId,
+  currentExtractionPerHour,
+  currentYieldPerHour,
+} = defineProps<{
+  title: string;
   asteroidId: string;
   asteroidSize: AsteroidSize;
   asteroidKind: AsteroidKind;
   stationId: string;
+  /** What the miners already there take per hour. */
+  currentExtractionPerHour: number;
+  /** What they deliver per hour with research, as the panel's Yield shows it. */
+  currentYieldPerHour: number;
 }>();
 
-const emit = defineEmits<{
-  cancel: [];
-  done: [];
-}>();
+const emit = defineEmits<{ close: []; done: []; changed: [] }>();
 
 const largeMinerNames = MASSIVE_ASTEROID_MINERS.map((key) => requireSpacecraft(key).name).join(
   ', '
 );
+const crew = computed(() => (asteroidKind === 'asteroid' ? 'miner' : 'salvager'));
 
 const stationStore = useStationStore();
-/** Idle miners of the station; null until the overview has loaded its fleet. */
+const research = useResearchStore();
+/** Idle miners of the station that can work this asteroid; null until the fleet has loaded. */
 const miners = computed(() => {
   const fleet = stationStore.state.details[stationId]?.fleet;
   return fleet
@@ -47,86 +67,76 @@ const emptyTitle = computed(() => {
     ? 'No idle large miners at this station'
     : 'No idle miners at this station';
 });
-const selectedSpacecraftKey = ref('');
-const assignAmount = ref(1);
-const assignError = ref<string | null>(null);
-const assigning = ref(false);
-const previewLoading = ref(false);
-const previewError = ref<string | null>(null);
 
-const preview = ref<MiningPreview | null>(null);
-const warp = ref(false);
-// Whether the shown forecast is the warped one; the warp option needs the normal flight time.
-const previewWarp = ref(false);
-const normalFlightHours = computed(() =>
-  preview.value ? preview.value.oneWayTravelHours * (previewWarp.value ? WARP.SPEED : 1) : null
-);
-// Every cycle prepays both legs for the whole group.
-const warpFuel = computed(() =>
-  warpCost(
-    preview.value?.distance ?? 0,
-    (selectedMiner.value?.definition.crew ?? 0) * assignAmount.value,
-    2
-  )
-);
-// The fuel comes due once per warped cycle: both legs at warp speed plus the mining time.
-const warpFuelPerHour = computed(() =>
-  preview.value && normalFlightHours.value !== null
-    ? warpFuel.value / ((2 * normalFlightHours.value) / WARP.SPEED + preview.value.miningHours)
-    : null
-);
+const idle = (ship: StationSpacecraftWithDefinition) => ship.amount - ship.lockedAmount;
+const amounts = ref<Record<string, number>>({});
+const amountOf = (ship: StationSpacecraftWithDefinition) => amounts.value[ship.definition.key] ?? 0;
+const formatNumber = (value: number) =>
+  new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value);
+/** Ship values with the account's research, as the server mines and flies. */
+const statsOf = ({ definition }: StationSpacecraftWithDefinition) => [
+  { label: 'Cargo', value: formatNumber(definition.cargo * research.modifiers.cargo) },
+  { label: 'Speed', value: formatNumber(definition.speed * research.modifiers.speed) },
+  { label: 'Mining', value: formatNumber(definition.miningRate * research.modifiers.miningRate) },
+];
 
-// Fresh idle counts for the form; keep a valid selection when they change.
+// Fresh idle counts for the modal; start with one of the first type so the forecast shows at once.
 onMounted(() => void stationStore.refreshStation(stationId));
 watch(
   miners,
   (list) => {
-    if (list && !list.some((m) => m.definition.key === selectedSpacecraftKey.value)) {
-      selectedSpacecraftKey.value = list[0]?.definition.key ?? '';
+    if (!list) return;
+    const first = list[0];
+    if (first && Object.keys(amounts.value).length === 0) amounts.value[first.definition.key] = 1;
+    // Never go past the idle count, also when ships leave while the modal is open.
+    for (const ship of list) {
+      if (amountOf(ship) > idle(ship)) amounts.value[ship.definition.key] = idle(ship);
     }
   },
   { immediate: true }
 );
 
-const selectedMiner = computed(
-  () => miners.value?.find((m) => m.definition.key === selectedSpacecraftKey.value) ?? null
-);
-const availableAmount = computed(() =>
-  selectedMiner.value ? selectedMiner.value.amount - selectedMiner.value.lockedAmount : 0
-);
+const selected = computed(() => (miners.value ?? []).filter((ship) => amountOf(ship) > 0));
+const total = computed(() => selected.value.reduce((sum, ship) => sum + amountOf(ship), 0));
 
-const submitLabel = computed(() => {
-  if (assigning.value) return 'Assigning…';
-  const crew = asteroidKind !== 'asteroid' ? 'salvager' : 'miner';
-  return `Assign ${assignAmount.value} ${crew}${assignAmount.value === 1 ? '' : 's'}`;
-});
-
-// Never go past the idle count: no warning line, no failing preview, so the modal keeps its size.
-watch([assignAmount, availableAmount], ([amount, available]) => {
-  if (available > 0 && amount > available) assignAmount.value = available;
-});
+const warp = ref(false);
+const previews = ref<{ ship: StationSpacecraftWithDefinition; preview: MiningPreview }[]>([]);
+// Whether the shown forecast is the warped one; the warp option needs the normal flight time.
+const previewWarp = ref(false);
+const previewLoading = ref(false);
+const previewError = ref<string | null>(null);
 
 let previewRequest = 0;
 watch(
-  [selectedSpacecraftKey, assignAmount, warp],
-  async ([spacecraftKey, minerCount, withWarp]) => {
+  [() => selected.value.map((ship) => `${ship.definition.key}:${amountOf(ship)}`).join(), warp],
+  async ([, withWarp]) => {
     const requestId = ++previewRequest;
     previewError.value = null;
+    const ships = selected.value;
     // Keep the last forecast on screen while the next one loads, so the modal keeps its size.
-    if (!spacecraftKey || minerCount < 1) {
-      preview.value = null;
+    if (ships.length === 0) {
+      previews.value = [];
       previewLoading.value = false;
       return;
     }
-
     previewLoading.value = true;
     try {
-      const response = await apiClient.get<MiningPreview>(
-        `/asteroids/${asteroidId}/mining-preview`,
-        { params: { stationId, spacecraftKey, minerCount, warp: withWarp } }
+      // One forecast per ship type; each type flies its own cycle.
+      const results = await Promise.all(
+        ships.map(async (ship) => ({
+          ship,
+          preview: await apiClient.get<MiningPreview>(`/asteroids/${asteroidId}/mining-preview`, {
+            params: {
+              stationId,
+              spacecraftKey: ship.definition.key,
+              minerCount: amountOf(ship),
+              warp: withWarp,
+            },
+          }),
+        }))
       );
       if (requestId === previewRequest) {
-        preview.value = response;
+        previews.value = results;
         previewWarp.value = withWarp;
       }
     } catch (error) {
@@ -140,28 +150,95 @@ watch(
   { flush: 'post', immediate: true }
 );
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value);
-}
+const unwarped = (preview: MiningPreview) =>
+  preview.oneWayTravelHours * (previewWarp.value ? WARP.SPEED : 1);
+/** Times of the slowest type, deliveries of all, and when the asteroid empties with everyone on it. */
+const forecast = computed(() => {
+  const list = previews.value;
+  const slowest = list.reduce<MiningPreview | null>(
+    (max, { preview }) => (max && max.roundTripHours >= preview.roundTripHours ? max : preview),
+    null
+  );
+  if (!slowest) return null;
+  const remaining = slowest.remainingAmount;
+  const hours = list.flatMap(({ preview }) =>
+    preview.estimatedDepletionHours === null ? [] : [preview.estimatedDepletionHours]
+  );
+  // Alone, the new types together empty it at the sum of their rates.
+  const ownHours =
+    remaining === null || hours.length < list.length
+      ? null
+      : 1 / hours.reduce((sum, h) => sum + 1 / h, 0);
+  const delivery = list.reduce((sum, { preview }) => sum + preview.totalDeliveryPerHour, 0);
+  return {
+    slowest,
+    delivery,
+    total: currentYieldPerHour + delivery,
+    currentDepletion:
+      remaining === null || currentExtractionPerHour <= 0
+        ? null
+        : remaining / currentExtractionPerHour,
+    depletion:
+      remaining === null || ownHours === null
+        ? null
+        : joinedDepletionHours(remaining, ownHours, currentExtractionPerHour),
+  };
+});
+const normalFlightHours = computed(() =>
+  forecast.value ? unwarped(forecast.value.slowest) : null
+);
+// Every cycle prepays both legs for the whole group.
+const fuelOf = (ship: StationSpacecraftWithDefinition, distance: number) =>
+  warpCost(distance, ship.definition.crew * amountOf(ship), 2);
+const warpFuel = computed(() => {
+  const distance = previews.value[0]?.preview.distance ?? 0;
+  return selected.value.reduce((sum, ship) => sum + fuelOf(ship, distance), 0);
+});
+// The fuel comes due once per warped cycle: both legs at warp speed plus the mining time.
+const warpFuelPerHour = computed(() =>
+  previews.value.length === 0
+    ? null
+    : previews.value.reduce(
+        (sum, { ship, preview }) =>
+          sum +
+          fuelOf(ship, preview.distance) /
+            ((2 * unwarped(preview)) / WARP.SPEED + preview.miningHours),
+        0
+      )
+);
+
+const assigning = ref(false);
+const assignError = ref<string | null>(null);
+const submitLabel = computed(() => {
+  if (assigning.value) return 'Assigning…';
+  if (total.value === 0) return 'Assign';
+  return `Assign ${total.value} ${crew.value}${total.value === 1 ? '' : 's'}`;
+});
 
 async function submit() {
-  if (!selectedSpacecraftKey.value) return;
-  if (assignAmount.value < 1 || assignAmount.value > availableAmount.value) {
-    assignError.value = `Only ${availableAmount.value} ${selectedMiner.value?.definition.name ?? 'spacecraft'} available.`;
-    return;
-  }
   assigning.value = true;
   assignError.value = null;
   try {
-    await apiClient.post(`/asteroids/${asteroidId}/assignments`, {
-      stationId,
-      spacecraftKey: selectedSpacecraftKey.value,
-      assignedAmount: assignAmount.value,
-      warp: warp.value,
-    });
-    emit('done');
-  } catch (error) {
-    assignError.value = apiErrorMessage(error, 'Assignment failed');
+    const assignments = selected.value.map((ship) =>
+      apiClient.post(`/asteroids/${asteroidId}/assignments`, {
+        stationId,
+        spacecraftKey: ship.definition.key,
+        assignedAmount: amountOf(ship),
+        warp: warp.value,
+      })
+    );
+    const failed = (await Promise.allSettled(assignments)).find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected'
+    );
+    if (!failed) {
+      emit('done');
+      return;
+    }
+    assignError.value = apiErrorMessage(failed.reason, 'Assignment failed');
+    // Some types may be out already; reload so the modal shows who is still idle.
+    amounts.value = {};
+    void stationStore.refreshStation(stationId);
+    emit('changed');
   } finally {
     assigning.value = false;
   }
@@ -169,12 +246,10 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <UiModal :title="title" xwide @close="emit('close')">
     <span v-if="miners === null" class="animate-pulse text-ui-muted">Loading hangar…</span>
     <div v-else-if="miners.length === 0" class="flex flex-col gap-1">
-      <span class="font-semibold text-ui-bright">
-        {{ emptyTitle }}
-      </span>
+      <span class="font-semibold text-ui-bright">{{ emptyTitle }}</span>
       <span class="text-ui-soft">
         <template v-if="asteroidKind === 'asteroid'">
           <template v-if="asteroidSize === 'massive'"
@@ -187,128 +262,112 @@ async function submit() {
       </span>
     </div>
 
-    <template v-else>
-      <label class="flex flex-col gap-1.5">
-        <span class="text-xs text-ui-muted">Spacecraft</span>
-        <select v-model="selectedSpacecraftKey" class="ui-input">
-          <option v-for="m in miners" :key="m.definition.key" :value="m.definition.key">
-            {{ m.definition.name }} ({{ m.amount - m.lockedAmount }} idle)
-          </option>
-        </select>
-      </label>
+    <div v-else class="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
+      <section class="flex min-w-0 flex-col gap-3">
+        <h3 class="ui-label">Idle at the station</h3>
+        <ShipAmountRow
+          v-for="ship in miners"
+          :key="ship.definition.key"
+          :model-value="amountOf(ship)"
+          :name="ship.definition.name"
+          :role="ship.definition.role"
+          :image="ship.definition.image"
+          :available="idle(ship)"
+          :note="`${idle(ship)} idle`"
+          :stats="statsOf(ship)"
+          verb="assign"
+          @update:model-value="amounts[ship.definition.key] = $event"
+        />
+      </section>
 
-      <div class="flex flex-col gap-1.5">
-        <span class="text-xs text-ui-muted">Amount ({{ availableAmount }} available)</span>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Fewer miners"
-            class="ui-btn ui-btn-icon h-10 w-10 text-base"
-            :disabled="assignAmount <= 1"
-            @click="assignAmount = Math.max(1, assignAmount - 1)"
-          >
-            −
-          </button>
-          <input
-            v-model.number="assignAmount"
-            type="number"
-            min="1"
-            step="1"
-            :max="availableAmount"
-            aria-label="Miner amount"
-            class="ui-input ui-num w-20 text-center"
-            @change="assignAmount = Math.max(1, Math.floor(assignAmount || 1))"
-          />
-          <button
-            type="button"
-            aria-label="More miners"
-            class="ui-btn ui-btn-icon h-10 w-10 text-base"
-            :disabled="assignAmount >= availableAmount"
-            @click="assignAmount = assignAmount + 1"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            class="ui-btn"
-            :disabled="assignAmount >= availableAmount"
-            @click="assignAmount = Math.max(1, availableAmount)"
-          >
-            Max
-          </button>
-        </div>
-      </div>
-
-      <section class="flex flex-col gap-2">
+      <aside class="flex min-w-0 flex-col gap-3 self-start md:sticky md:top-0">
         <h3 class="ui-label">Forecast</h3>
         <span v-if="previewError" class="text-ui-red">{{ previewError }}</span>
         <dl
-          v-else-if="preview"
-          class="grid grid-cols-3 gap-2.5 transition-opacity"
+          v-else-if="forecast"
+          class="grid grid-cols-3 gap-2 transition-opacity"
           :class="{ 'opacity-60': previewLoading }"
           :aria-busy="previewLoading"
         >
-          <div class="ui-card gap-0.5 p-3">
+          <!-- The whole target, as the panel's Yield shows it, before and after these ships join. -->
+          <div class="ui-card col-span-3 gap-0.5 p-3">
+            <dt class="text-xs text-ui-muted">Yield here</dt>
+            <dd class="flex flex-wrap items-baseline gap-x-2">
+              <template v-if="currentYieldPerHour > 0">
+                <span class="ui-num text-ui-soft">~{{ formatRate(currentYieldPerHour) }}/h</span>
+                <span class="text-ui-dim" aria-label="becomes">→</span>
+              </template>
+              <span class="ui-num text-2xl font-semibold text-ui-cyan"
+                >~{{ formatRate(forecast.total) }}/h</span
+              >
+            </dd>
+            <dd v-if="currentYieldPerHour > 0" class="text-xs text-ui-muted">
+              <span class="ui-num text-ui-green">+{{ formatRate(forecast.delivery) }}/h</span> from
+              these {{ crew }}s
+            </dd>
+          </div>
+          <div>
             <dt class="text-xs text-ui-muted">Flight</dt>
-            <dd class="ui-num text-base text-ui-bright">
-              {{ formatDuration(preview.oneWayTravelHours) }}
+            <dd class="ui-num text-ui-bright">
+              {{ formatDuration(forecast.slowest.oneWayTravelHours) }}
             </dd>
           </div>
-          <div class="ui-card gap-0.5 p-3">
+          <div>
             <dt class="text-xs text-ui-muted">Mining</dt>
-            <dd class="ui-num text-base text-ui-bright">
-              {{ formatDuration(preview.miningHours) }}
+            <dd class="ui-num text-ui-bright">
+              {{ formatDuration(forecast.slowest.miningHours) }}
             </dd>
           </div>
-          <div class="ui-card gap-0.5 p-3">
+          <div>
             <dt class="text-xs text-ui-muted">Round trip</dt>
-            <dd class="ui-num text-base text-ui-bright">
-              {{ formatDuration(preview.roundTripHours) }}
+            <dd class="ui-num text-ui-bright">
+              {{ formatDuration(forecast.slowest.roundTripHours) }}
             </dd>
           </div>
-          <div class="ui-card col-span-2 gap-0.5 p-3">
-            <dt class="text-xs text-ui-muted">Delivery</dt>
-            <dd class="ui-num text-base font-semibold text-ui-cyan">
-              {{ formatNumber(preview.totalDeliveryPerHour) }}/h
-            </dd>
-          </div>
-          <div class="ui-card gap-0.5 p-3">
-            <dt class="text-xs text-ui-muted">Depletion</dt>
-            <dd class="ui-num text-base text-ui-amber">
-              {{
-                preview.estimatedDepletionHours === null
-                  ? 'Unknown'
-                  : formatDuration(preview.estimatedDepletionHours)
-              }}
+          <div class="col-span-3">
+            <dt class="text-xs text-ui-muted">Empty in</dt>
+            <dd class="flex flex-wrap items-baseline gap-x-2">
+              <template v-if="forecast.currentDepletion !== null">
+                <span class="ui-num text-ui-soft">{{
+                  formatDuration(forecast.currentDepletion)
+                }}</span>
+                <span class="text-ui-dim" aria-label="becomes">→</span>
+              </template>
+              <span class="ui-num text-ui-amber">{{
+                forecast.depletion === null ? 'Unknown' : formatDuration(forecast.depletion)
+              }}</span>
             </dd>
           </div>
         </dl>
         <span v-else-if="previewLoading" class="animate-pulse text-ui-muted">Calculating…</span>
-      </section>
+        <span v-else class="text-ui-soft">Pick {{ crew }}s to see their forecast.</span>
+        <p v-if="previews.length > 1" class="text-xs text-ui-muted">
+          Times of the slowest type; delivery of all of them.
+        </p>
 
-      <WarpOption
-        v-model="warp"
-        :flight-hours="normalFlightHours"
-        :cost="warpFuel"
-        :station-id="stationId"
-        round-trip
-        :per-hour="warpFuelPerHour"
-      />
+        <WarpOption
+          v-model="warp"
+          :flight-hours="normalFlightHours"
+          :cost="warpFuel"
+          :station-id="stationId"
+          round-trip
+          :per-hour="warpFuelPerHour"
+        />
+      </aside>
+    </div>
 
-      <p v-if="assignError" class="text-ui-red">{{ assignError }}</p>
-    </template>
-
-    <div class="flex justify-end gap-2 border-t border-ui-line pt-4">
-      <button type="button" class="ui-btn" @click="emit('cancel')">Cancel</button>
+    <template #footer>
+      <p v-if="assignError" class="ui-error mr-auto" role="alert">{{ assignError }}</p>
+      <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         v-if="miners && miners.length > 0"
         type="button"
-        :disabled="assigning || !selectedSpacecraftKey || assignAmount > availableAmount"
+        :disabled="assigning || total === 0"
         class="ui-btn ui-btn-primary"
         @click="submit"
       >
         {{ submitLabel }}
       </button>
-    </div>
-  </div>
+    </template>
+  </UiModal>
 </template>
