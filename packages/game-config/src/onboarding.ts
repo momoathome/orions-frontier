@@ -3,6 +3,8 @@ import type { OnboardingMissionKey, OnboardingReward } from '@orions-frontier/sh
 export interface OnboardingMissionDefinition {
   key: OnboardingMissionKey;
   chapter: 1 | 2;
+  /** Claiming it undone skips it without the reward. */
+  optional?: true;
   reward: OnboardingReward;
 }
 
@@ -57,5 +59,36 @@ export const ONBOARDING_MISSIONS: readonly OnboardingMissionDefinition[] = [
     key: 'first_defense',
     chapter: 1,
     reward: { resources: resources(1000, 800, 600), spacecraft: null },
+  },
+  // Chapter 2. No reward: founding and disbanding an alliance would farm it.
+  {
+    key: 'join_alliance',
+    chapter: 2,
+    optional: true,
+    reward: { resources: [], spacecraft: null },
+  },
+  // Next: Ion Propulsion 1 and Long-Range Survey (600 C, 1050 T, 1350 H).
+  {
+    key: 'spectral_analysis',
+    chapter: 2,
+    reward: { resources: resources(600, 1000, 1200), spacecraft: null },
+  },
+  // Next: a Voyager drone (150 C, 150 T, 400 H) and the first Core levels.
+  {
+    key: 'long_range_survey',
+    chapter: 2,
+    reward: { resources: resources(2000, 1500, 1000), spacecraft: null },
+  },
+  // Next: Laboratory 5, Core 5, Ion Propulsion 2.
+  {
+    key: 'first_expedition',
+    chapter: 2,
+    reward: { resources: resources(3000, 3500, 3000), spacecraft: null },
+  },
+  // End of chapter 2; fits a Warehouse 2.
+  {
+    key: 'colony_logistics',
+    chapter: 2,
+    reward: { resources: resources(6000, 6000, 5000), spacecraft: null },
   },
 ];

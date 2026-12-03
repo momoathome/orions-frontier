@@ -1,1 +1,6 @@
-export { claimOnboardingMission, getOnboarding, hideOnboarding } from './onboarding.js';
+export {
+  claimOnboardingMission,
+  getOnboarding,
+  hideOnboarding,
+  showOnboarding,
+} from './onboarding.js';

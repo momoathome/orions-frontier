@@ -11,6 +11,11 @@ export const onboardingMissionKeys = [
   'shipyard_2',
   'scanner_3',
   'first_defense',
+  'join_alliance',
+  'spectral_analysis',
+  'long_range_survey',
+  'first_expedition',
+  'colony_logistics',
 ] as const;
 
 export const OnboardingMissionKeySchema = z.enum(onboardingMissionKeys);
@@ -28,6 +33,7 @@ export const OnboardingMissionStateSchema = z
   .object({
     key: OnboardingMissionKeySchema,
     chapter: z.number(),
+    optional: z.boolean().describe('Can be claimed undone to skip it; skipping pays no reward.'),
     reward: OnboardingRewardSchema,
     done: z.boolean().describe('Condition met by the current game state.'),
     claimed: z.boolean(),

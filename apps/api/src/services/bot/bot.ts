@@ -381,8 +381,8 @@ async function handleGoalV1(
 }
 
 /**
- * Claims the current beginner mission once it is done, as a player would; it takes no decision
- * slot. Returns the chapter it finished, if any.
+ * Claims the current beginner mission once it is done, as a player would, and skips optional
+ * ones it has not done; it takes no decision slot. Returns the chapter it finished, if any.
  */
 async function claimDoneOnboarding(
   userId: string,
@@ -390,7 +390,7 @@ async function claimDoneOnboarding(
 ): Promise<number | null> {
   const state = await getOnboarding(userId, context);
   const mission = state?.missions.find((m) => m.key === state.current);
-  if (!mission?.done) return null;
+  if (!mission || !(mission.done || mission.optional)) return null;
   try {
     const after = await claimOnboardingMission(userId, mission.key, context);
     const next = after?.missions.find((m) => m.key === after.current);

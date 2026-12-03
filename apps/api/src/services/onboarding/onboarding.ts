@@ -48,6 +48,7 @@ export async function getOnboarding(
   const missions = ONBOARDING_MISSIONS.map((mission) => ({
     key: mission.key,
     chapter: mission.chapter,
+    optional: mission.optional ?? false,
     reward: mission.reward,
     claimed: claimed.has(mission.key),
     ...(snapshot ? ONBOARDING_CONDITIONS[mission.key](snapshot) : { done: true, progress: null }),
@@ -82,9 +83,9 @@ export async function claimOnboardingMission(
     const index = ONBOARDING_MISSIONS.findIndex((mission) => !claimed.has(mission.key));
     const mission = ONBOARDING_MISSIONS[index];
     if (mission?.key !== missionKey) throw rejected('Not the current mission', 'not_current');
-    if (!ONBOARDING_CONDITIONS[missionKey](await loadOnboardingSnapshot(tx, user)).done) {
-      throw rejected('Mission not completed yet', 'not_done');
-    }
+    const done = ONBOARDING_CONDITIONS[missionKey](await loadOnboardingSnapshot(tx, user)).done;
+    // An optional mission claimed undone is skipped: the chain moves on without the reward.
+    if (!done && !mission.optional) throw rejected('Mission not completed yet', 'not_done');
     const [home] = (await listActiveStationsByUser(tx, userId)).sort(
       (a, b) => a.createdAt.getTime() - b.createdAt.getTime()
     );
@@ -93,16 +94,18 @@ export async function claimOnboardingMission(
       throw rejected('Mission already claimed', 'already_claimed');
     }
 
-    const requested: ResourceMap = Object.fromEntries(
-      mission.reward.resources.map((cost) => [cost.resourceKey, cost.amount])
-    );
-    const credited = await creditStationResources(tx, home.id, requested);
-    // A full warehouse rolls the claim back instead of paying a capped reward.
-    if (mission.reward.resources.some((cost) => credited[cost.resourceKey] !== cost.amount)) {
-      throw rejected('Not enough storage for the reward', 'storage_full');
+    if (done) {
+      const requested: ResourceMap = Object.fromEntries(
+        mission.reward.resources.map((cost) => [cost.resourceKey, cost.amount])
+      );
+      const credited = await creditStationResources(tx, home.id, requested);
+      // A full warehouse rolls the claim back instead of paying a capped reward.
+      if (mission.reward.resources.some((cost) => credited[cost.resourceKey] !== cost.amount)) {
+        throw rejected('Not enough storage for the reward', 'storage_full');
+      }
+      const craft = mission.reward.spacecraft;
+      if (craft) await addRewardSpacecraft(tx, home.id, craft.key, craft.amount, context);
     }
-    const craft = mission.reward.spacecraft;
-    if (craft) await addRewardSpacecraft(tx, home.id, craft.key, craft.amount, context);
 
     const next = ONBOARDING_MISSIONS[index + 1];
     return {
@@ -136,4 +139,9 @@ export async function hideOnboarding(
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<void> {
   await updateUser(getDb(), userId, { onboardingHiddenAt: context.now });
+}
+
+/** Brings the missions back from the settings; claimed missions stay claimed. */
+export async function showOnboarding(userId: string): Promise<void> {
+  await updateUser(getDb(), userId, { onboardingHiddenAt: null });
 }

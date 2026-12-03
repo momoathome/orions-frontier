@@ -40,16 +40,18 @@ Zwei Kapitel, dreizehn Missionen, ungefähr die ersten 1–2 Tage.
    30–60 Minuten.
 5. Die erste Forschung starten: Extraction Algorithms (Tier 1, braucht nur Labor 1).
 6. Werft auf Stufe 2. Erklärt: Höhere Werftstufen schalten neue Schiffsklassen frei. Auf Stufe 2
-   kommen der Merlin (braucht zusätzlich Weapons 1) und der Collector (braucht zusätzlich Cargo
+   kommen der Merlin (braucht zusätzlich Weapons Technology 1) und der Collector (braucht zusätzlich Cargo
    Compression 1) dazu.
 7. Scanner auf Stufe 3. Erklärt: Mehr Reichweite zeigt mehr Asteroiden und Wracks und sieht
    Angreifer früher.
-8. Verteidigung: Weapons 1 erforschen und den ersten Merlin bauen. Daneben steht der Countdown bis
+8. Verteidigung: Weapons Technology 1 erforschen und den ersten Merlin bauen. Daneben steht der Countdown bis
    zum Ende des Schutzes und ein Verweis auf den Defense-Reiter.
 
 **Kapitel 2: Ausbreiten** (Tag 1–2)
 
-9. Einer Allianz beitreten oder eine gründen. Freiwillig, überspringbar.
+9. Einer Allianz beitreten oder eine gründen. Freiwillig und ohne Belohnung, sonst ließe sie sich
+   durch Gründen und Auflösen abgreifen. **Überspringen** schließt sie ab; Bots überspringen sie so,
+   solange sie keiner Allianz angehören.
 10. Spectral Analysis erforschen (braucht Sensor Arrays 1, Scanner 5, Labor 3). Öffnet Tier 3 der
     Forschung.
 11. Long-Range Survey erforschen (braucht Ion Propulsion 1, Sensor Arrays 1, Labor 3).
@@ -100,6 +102,6 @@ liegen. Nicht Teil der festen Kette.
 
 ## Erster Schnitt
 
-Kapitel 1 mit Ressourcen und Mole, Briefing-Karte mit Zeigen und Abholen. Kapitel 2, Titel und
-eine Funkstimme der Station folgen danach. Die Abhol-Mechanik kann später die täglichen
+Kapitel 1 und 2 mit Ressourcen und Mole, Briefing-Karte mit Zeigen und Abholen. Titel und eine
+Funkstimme der Station folgen danach. Die Abhol-Mechanik kann später die täglichen
 Aufträge tragen.

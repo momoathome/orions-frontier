@@ -17,6 +17,9 @@ export interface OnboardingSnapshot {
   researchStarted: boolean;
   /** Owned ships per key, docked or under way. */
   spacecraft: Partial<Record<string, number>>;
+  inAlliance: boolean;
+  /** Expeditions under way or arrived. */
+  expeditionsSent: number;
 }
 
 export interface ConditionResult {
@@ -42,4 +45,9 @@ export const ONBOARDING_CONDITIONS: Record<
   shipyard_2: (s) => count(s.buildingLevels.shipyard ?? 0, 2),
   scanner_3: (s) => count(s.buildingLevels.scanner ?? 0, 3),
   first_defense: (s) => flag((s.research.weapons ?? 0) >= 1 && (s.spacecraft['merlin'] ?? 0) >= 1),
+  join_alliance: (s) => flag(s.inAlliance),
+  spectral_analysis: (s) => flag((s.research.spectral_analysis ?? 0) >= 1),
+  long_range_survey: (s) => flag((s.research.long_range_survey ?? 0) >= 1),
+  first_expedition: (s) => flag(s.expeditionsSent > 0),
+  colony_logistics: (s) => flag((s.research.colony_logistics ?? 0) >= 1),
 };

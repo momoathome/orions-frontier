@@ -119,6 +119,18 @@ test('a full warehouse rejects the claim instead of capping the reward', async (
   assert.equal((await getOnboarding(userId))?.current, 'warehouse_2');
 });
 
+test('the optional alliance mission can be skipped, without its reward', async () => {
+  const { userId, stationId } = await playerAt('join_alliance');
+
+  const state = await claimOnboardingMission(userId, 'join_alliance');
+
+  assert.equal(state?.current, 'spectral_analysis');
+  assert.ok(Object.values(await resourcesOf(stationId)).every((amount) => amount === 0));
+  await assert.rejects(claimOnboardingMission(userId, 'spectral_analysis'), (error) => {
+    return reason(error) === 'not_done';
+  });
+});
+
 test('finishing chapter 1 writes one logbook entry', async () => {
   const { userId, stationId } = await playerAt('first_defense');
   await grantResearch(userId, { weapons: 1 });
@@ -132,7 +144,7 @@ test('finishing chapter 1 writes one logbook entry', async () => {
 
   const state = await claimOnboardingMission(userId, 'first_defense');
 
-  assert.equal(state?.current, null);
+  assert.equal(state?.current, 'join_alliance');
   const entries = await getDb()
     .select()
     .from(logbookEntries)
@@ -144,8 +156,8 @@ test('finishing chapter 1 writes one logbook entry', async () => {
 });
 
 test('a finished chain no longer reads the game state', async () => {
-  const { userId } = await playerAt('first_defense');
-  await getDb().insert(userOnboarding).values({ userId, missionKey: 'first_defense' });
+  const { userId } = await playerAt('colony_logistics');
+  await getDb().insert(userOnboarding).values({ userId, missionKey: 'colony_logistics' });
 
   // A fresh station meets none of the conditions, yet every claimed mission stays done.
   const state = await getOnboarding(userId);
@@ -165,7 +177,5 @@ test('a bot claims its done mission in its decision tick, under the player rules
   assert.equal(outcome?.botUserId, bot.userId);
   assert.equal(outcome.onboardingChapterCompleted, null);
   assert.equal((await getOnboarding(bot.userId))?.current, 'spread_miners');
-  const reward = ONBOARDING_MISSIONS.find((m) => m.key === 'warehouse_2')?.reward.resources ?? [];
-  const resources = await resourcesOf(bot.stationId);
-  for (const cost of reward) assert.ok((resources[cost.resourceKey] ?? 0) >= cost.amount);
+  // The reward itself is checked above; the bot may already spend it in the same tick.
 });

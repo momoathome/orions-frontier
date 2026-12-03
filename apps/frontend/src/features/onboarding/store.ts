@@ -8,6 +8,7 @@ import { ApiError, apiClient } from '../../shared/api/api-client.js';
 import { wsClient } from '../../shared/api/ws-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
 import { guarded } from '../../shared/lib/live.js';
+import { useAllianceStore } from '../alliance/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 
@@ -20,6 +21,7 @@ const state = reactive<{
 
 const station = useStationStore();
 const research = useResearchStore();
+const alliance = useAllianceStore();
 
 let request = 0;
 const refresh = () =>
@@ -46,6 +48,7 @@ const progressSignature = () =>
     ]),
     research.levels,
     research.running.length,
+    alliance.state.mine?.alliance?.id,
   ]);
 
 /** Loads the beginner missions and reloads when the state their conditions read changes. */
@@ -94,6 +97,11 @@ async function hide(): Promise<void> {
   state.onboarding = null;
 }
 
-const onboardingStore = reactive({ state, start, claim, hide });
+async function show(): Promise<void> {
+  await apiClient.post('/me/onboarding/show');
+  await refresh();
+}
+
+const onboardingStore = reactive({ state, start, claim, hide, show, scheduleRefresh });
 
 export const useOnboardingStore = () => onboardingStore;

@@ -13,6 +13,8 @@ const fresh: OnboardingSnapshot = {
   research: {},
   researchStarted: false,
   spacecraft: { mole: 1 },
+  inAlliance: false,
+  expeditionsSent: 0,
 };
 
 const done: Record<OnboardingMissionKey, Partial<OnboardingSnapshot>> = {
@@ -24,6 +26,11 @@ const done: Record<OnboardingMissionKey, Partial<OnboardingSnapshot>> = {
   shipyard_2: { buildingLevels: { shipyard: 2 } },
   scanner_3: { buildingLevels: { scanner: 3 } },
   first_defense: { research: { weapons: 1 }, spacecraft: { merlin: 1 } },
+  join_alliance: { inAlliance: true },
+  spectral_analysis: { research: { spectral_analysis: 1 } },
+  long_range_survey: { research: { long_range_survey: 1 } },
+  first_expedition: { expeditionsSent: 1 },
+  colony_logistics: { research: { colony_logistics: 1 } },
 };
 
 test('every beginner mission is open on a fresh account and met by its own state', () => {

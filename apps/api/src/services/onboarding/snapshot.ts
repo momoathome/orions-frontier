@@ -1,7 +1,12 @@
 import { researchModifiers } from '@orions-frontier/game-config';
 import type { QueryDb } from '../../lib/db/index.js';
+import { getAllianceMemberships } from '../alliance/index.js';
 import { listMiningDeliveriesSince } from '../fleet/index.js';
 import { listStationAssignmentsWithAsteroid } from '../map/index.js';
+import {
+  countArrivedExpeditionsByUser,
+  countMovingWorldMissionsByUser,
+} from '../missions/index.js';
 import { listUserResearch, toResearchLevels } from '../research/index.js';
 import {
   highestBuildingLevels,
@@ -14,10 +19,15 @@ export async function loadOnboardingSnapshot(
   db: QueryDb,
   user: { id: string; createdAt: Date }
 ): Promise<OnboardingSnapshot> {
-  const [stations, researchRows] = await Promise.all([
+  const [stations, researchRows, memberships, arrived, moving] = await Promise.all([
     listActiveStationsByUser(db, user.id),
     listUserResearch(db, user.id),
+    getAllianceMemberships(db, [user.id]),
+    countArrivedExpeditionsByUser(db, user.id),
+    countMovingWorldMissionsByUser(db, user.id, 'expedition'),
   ]);
+  const inAlliance = memberships.has(user.id);
+  const expeditionsSent = arrived + moving;
   const research = toResearchLevels(researchRows);
   const researchStarted = researchRows.some((row) => row.level > 0 || row.completesAt !== null);
   const stationIds = stations.map((station) => station.id);
@@ -29,6 +39,8 @@ export async function loadOnboardingSnapshot(
       research,
       researchStarted,
       spacecraft: {},
+      inAlliance,
+      expeditionsSent,
     };
   }
 
@@ -61,5 +73,7 @@ export async function loadOnboardingSnapshot(
     research,
     researchStarted,
     spacecraft,
+    inAlliance,
+    expeditionsSent,
   };
 }

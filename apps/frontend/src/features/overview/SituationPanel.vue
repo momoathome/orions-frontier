@@ -13,6 +13,7 @@ const emit = defineEmits<{
   open: [stationId: string, section: StationSection | null];
   focus: [x: number, y: number];
   logbook: [];
+  alliance: [];
 }>();
 const overview = useOverviewStore();
 const stationStore = useStationStore();
@@ -74,7 +75,10 @@ function queueLabel(stationId: string): string {
     class="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-r border-ui-line bg-ui-panel p-4 text-left text-sm text-ui-text"
     aria-label="Situation overview"
   >
-    <BriefingCard @show="(section) => emit('open', activeStationId, section)" />
+    <BriefingCard
+      @show="(section) => emit('open', activeStationId, section)"
+      @alliance="emit('alliance')"
+    />
 
     <section v-if="overview.alerts.length > 0" class="flex flex-col gap-2">
       <h2 class="ui-label">Needs attention</h2>

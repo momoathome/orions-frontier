@@ -1,11 +1,16 @@
 import type { OnboardingMissionKey, ResearchKey } from '@orions-frontier/shared';
 import type { StationSection } from '../station/index.js';
 
-/** Where **Show** leads: a section of the home station or the research view. */
+/**
+ * Where **Show** leads: a section of the home station, the research view or the alliance window.
+ * For a research the card lists its open requirements, and **Show** opens the first one.
+ */
 export type MissionTarget =
-  { kind: 'station'; section: StationSection } | { kind: 'research'; focus: ResearchKey };
+  | { kind: 'station'; section: StationSection }
+  | { kind: 'research'; focus: ResearchKey }
+  | { kind: 'alliance' };
 
-export const CHAPTER_TITLES: Record<number, string> = { 1: 'Commissioning' };
+export const CHAPTER_TITLES: Record<number, string> = { 1: 'Commissioning', 2: 'Spreading Out' };
 
 export const MISSION_TEXT: Record<
   OnboardingMissionKey,
@@ -38,7 +43,7 @@ export const MISSION_TEXT: Record<
   },
   shipyard_2: {
     title: 'Upgrade the Shipyard to level 2',
-    why: 'Higher Shipyard levels unlock new classes: Merlin (also needs Weapons 1) and Collector (also needs Cargo Compression 1).',
+    why: 'Higher Shipyard levels unlock new classes: Merlin (also needs Weapons Technology 1) and Collector (also needs Cargo Compression 1).',
     target: { kind: 'station', section: 'buildings' },
   },
   scanner_3: {
@@ -47,8 +52,33 @@ export const MISSION_TEXT: Record<
     target: { kind: 'station', section: 'buildings' },
   },
   first_defense: {
-    title: 'Research Weapons 1 and build a Merlin',
+    title: 'Research Weapons Technology 1 and build a Merlin',
     why: 'Your station is safe from attacks only until the protection ends. Check the Defense tab.',
     target: { kind: 'station', section: 'defense' },
+  },
+  join_alliance: {
+    title: 'Join or found an alliance',
+    why: 'Allies share scanner views and can defend each other. Optional: skip it if you play alone.',
+    target: { kind: 'alliance' },
+  },
+  spectral_analysis: {
+    title: 'Research Spectral Analysis',
+    why: 'Kyber Crystal shows up in scans and can be mined. It also opens Tier 3 of the research.',
+    target: { kind: 'research', focus: 'spectral_analysis' },
+  },
+  long_range_survey: {
+    title: 'Research Long-Range Survey',
+    why: 'It allows expeditions: Voyager drones that chart unknown sectors beyond your own.',
+    target: { kind: 'research', focus: 'long_range_survey' },
+  },
+  first_expedition: {
+    title: 'Send a Voyager drone to an unknown sector',
+    why: 'A charted sector shows its asteroids and opens more space to expand into.',
+    target: { kind: 'station', section: 'frontier' },
+  },
+  colony_logistics: {
+    title: 'Research Colony Logistics',
+    why: 'The map then shows free places for colonies. Founding one is up to you.',
+    target: { kind: 'research', focus: 'colony_logistics' },
   },
 };

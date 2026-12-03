@@ -13,7 +13,7 @@ import { live } from '../../shared/lib/live.js';
 import { resourceColor } from '../../shared/lib/resources.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
-const emit = defineEmits<{ logbook: []; ranking: []; alliance: [] }>();
+const emit = defineEmits<{ logbook: []; ranking: []; alliance: []; settings: [] }>();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 const rankingStore = useRankingStore();
@@ -189,6 +189,29 @@ const runningResearch = computed(() => {
           <span v-if="rank" class="ui-num text-ui-bright">#{{ rank.rank }}</span>
         </button>
       </div>
+      <button
+        type="button"
+        class="ui-btn w-10 px-0"
+        aria-label="Settings"
+        title="Settings"
+        @click="emit('settings')"
+      >
+        <svg
+          class="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
       <!-- App.vue sends the player to the login once the token is cleared. -->
       <button
         type="button"

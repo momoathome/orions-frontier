@@ -29,7 +29,7 @@ after(async () => {
   await closeDb();
 });
 
-test('beginner missions are read, rejected with a reason, and hidden over HTTP', async () => {
+test('beginner missions are read, rejected with a reason, hidden and shown again over HTTP', async () => {
   const headers = authHeaders(app, userId);
 
   const state = await app.inject({ url: '/api/me/onboarding', headers });
@@ -52,4 +52,9 @@ test('beginner missions are read, rejected with a reason, and hidden over HTTP',
   const hidden = await app.inject({ url: '/api/me/onboarding', headers });
   assert.equal(hidden.statusCode, 200);
   assert.equal(hidden.json(), null);
+
+  const show = await app.inject({ method: 'POST', url: '/api/me/onboarding/show', headers });
+  assert.equal(show.statusCode, 204);
+  const shown = await app.inject({ url: '/api/me/onboarding', headers });
+  assert.equal(shown.json<OnboardingState>().current, 'assign_miner');
 });

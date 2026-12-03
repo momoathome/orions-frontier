@@ -1,8 +1,8 @@
 # Anfängermissionen: Umsetzungsplan
 
-Status: Plan für den ersten Schnitt aus der [Spec](./onboarding.md#erster-schnitt): Kapitel 1 mit
-Ressourcen und Mole, Briefing-Karte mit **Zeigen** und **Abholen**. Kapitel 2, Titel und Funkstimme
-kommen danach und brauchen nur neue Einträge in der Missionsliste.
+Status: Plan für den ersten Schnitt aus der [Spec](./onboarding.md#erster-schnitt): Kapitel 1 und
+2 mit Ressourcen und Mole, Briefing-Karte mit **Zeigen** und **Abholen**. Titel und Funkstimme
+kommen danach.
 
 ## Grundsatz
 
