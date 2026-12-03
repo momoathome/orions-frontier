@@ -136,7 +136,7 @@ export async function getFrontierTargets(
   return { targets, ...limits };
 }
 
-/** The map's sector layer: every sector and slot, settler travel times, frontier targets. */
+/** The map's sector layer: sectors, slots, settler travel times, frontier targets. */
 export async function getSectorMap(userId: string, stationId: string): Promise<SectorMapResponse> {
   const db = getDb();
   const station = await findOwnedStationWithSector(db, stationId, userId);
@@ -149,11 +149,14 @@ export async function getSectorMap(userId: string, stationId: string): Promise<S
     getStationResearchModifiers(db, stationId),
   ]);
   const settlerSpeed = requireSpacecraft(SETTLER_KEY).speed;
+  // Places for colonies stay hidden until Colony Logistics raises the limit above the home station.
+  const canColonize = modifiers.stationLimit > 1;
+  const visibleSlots = slots.filter((slot) => canColonize || slot.state === 'occupied');
   return {
     ...frontier,
     sectorSize: { width: WORLD_CONFIG.SECTOR.WIDTH, height: WORLD_CONFIG.SECTOR.HEIGHT },
     sectors,
-    slots: slots.map((slot) => {
+    slots: visibleSlots.map((slot) => {
       const distance = calcDistance(station, slot);
       return {
         ...slot,

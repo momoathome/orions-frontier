@@ -59,6 +59,9 @@ export const WORLD_CONFIG = {
   },
   /** One rare cloud on every point where four sectors meet; each sector keeps its quarter. */
   CORNER_FIELD: { RADIUS: 800, ASTEROIDS: { MIN: 6, MAX: 10 } },
+  /** Every slot has Kyber this near, the scanner range at level 5. */
+  SLOT_KYBER_RADIUS: 3_000,
+  SLOT_KYBER_SIZE_WEIGHTS: { small: 1, medium: 0, large: 0, massive: 0 },
 
   /** Salvage targets the generator places; starting values, to be checked in playtests. */
   WRECKS: {

@@ -90,7 +90,8 @@ onUnmounted(() => {
     <section>
       <h3 class="mb-2 text-xs uppercase tracking-[0.28em] text-cyan-300/70">Colonization</h3>
       <p class="mb-2 text-xs text-ui-muted">
-        Build a settler, then click a free slot on the map to found a colony.
+        With Colony Logistics the map shows free slots. Build a settler, then click one to found a
+        colony.
       </p>
       <p v-if="frontier" class="mb-2 text-xs text-ui-muted">
         Colonies

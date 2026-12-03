@@ -198,6 +198,29 @@ test('two new players founding on the same slot: one wins, one gets a conflict',
   assert.equal(pocket.length, 5, 'exactly one starter pocket');
 });
 
+test('a reused slot keeps one starter pocket and refills only mined-out rocks', async () => {
+  const sectorId = await newSector(432, 420);
+  const [slot] = await slotsOf(sectorId);
+  const pocketRocks = async () =>
+    (await getDb().select().from(asteroids).where(eq(asteroids.sectorId, sectorId))).filter(
+      (rock) =>
+        Math.hypot(rock.x - slot!.x, rock.y - slot!.y) <= WORLD_CONFIG.STARTER_POCKET.MAX_DIST
+    );
+  const first = await createStation(await newPlayer(), { name: 'First', slotId: slot!.id });
+  const [mined] = await pocketRocks();
+  await getDb().delete(asteroids).where(eq(asteroids.id, mined!.id));
+  await getDb()
+    .update(spawnSlots)
+    .set({ stationId: null })
+    .where(eq(spawnSlots.stationId, first.id));
+
+  await createStation(await newPlayer(), { name: 'Second', slotId: slot!.id });
+
+  const rocks = await pocketRocks();
+  assert.equal(rocks.length, 5);
+  assert.equal(new Set(rocks.map((rock) => `${rock.x}:${rock.y}`)).size, 5);
+});
+
 test('a player without a free slot anywhere opens a sector next to the known world', async () => {
   const known = await getDb().select().from(sectors);
   const free = await getDb().select().from(spawnSlots).where(isNull(spawnSlots.stationId));

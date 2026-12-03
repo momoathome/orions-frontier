@@ -112,6 +112,7 @@ export async function getVisibleChunkStations(
         chunkY: Math.floor(station.y / WORLD_CONFIG.CHUNK_SIZE),
         ownerType: station.botUserId ? ('bot' as const) : ('player' as const),
         ownerId: station.userId,
+        ownerName: station.ownerName,
         isOwn,
         scanned,
         integrity: scanned

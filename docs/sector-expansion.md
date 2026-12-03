@@ -144,7 +144,7 @@ Neue Schiffsrolle `colony`. Ein Schiff zum Start, in der Werft gebaut.
 
 - Sektorgrenzen werden gezeichnet. Der Ring unbekannter Nachbarsektoren erscheint als
   Nebel-Kachel, sonst nichts. Ein Klick startet die Drohne.
-- Freie Plätze sind Marker. Ein Klick öffnet „Kolonie gründen“ mit Flugzeit, Schiffswahl und
+- Freie Plätze sind Marker, sichtbar ab Colony Logistics. Ein Klick öffnet „Kolonie gründen“ mit Flugzeit, Schiffswahl und
   Fracht, bei Neuspielern „Hier starten“.
 - Die Listen im Frontier-Tab entfallen; dort bleiben nur die laufenden Missionen.
 - Die Karte markiert die Zielstation eines eingehenden Angriffs (Backlog-Punkt 1) über dieselbe

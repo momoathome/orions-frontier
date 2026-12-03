@@ -15,6 +15,7 @@ export {
   getSlotMap,
   insertDebrisAsteroid,
   insertGeneratedAsteroids,
+  insertStarterPocket,
   listSlotViews,
   openSectorNearCenter,
 } from './sector.js';

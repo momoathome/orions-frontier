@@ -131,6 +131,10 @@ test('founding on a slot taken meanwhile answers with a conflict', async () => {
 test('the sector map shows slot states, settler times and the frontier, but no mission details', async () => {
   const userId = await newUser();
   const station = await createStation(userId, { name: 'Mapper', sectorId });
+  const hidden = await fetchSectorMap(userId, station.id);
+  assert.ok(hidden.slots.some((slot) => slot.x === station.x && slot.y === station.y));
+  // Places for colonies appear only with Colony Logistics.
+  assert.ok(hidden.slots.every((slot) => slot.state === 'occupied'));
   await grantResearch(userId, { colony_logistics: 1 });
   await getDb()
     .insert(stationSpacecrafts)

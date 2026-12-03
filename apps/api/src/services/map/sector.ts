@@ -12,6 +12,7 @@ import {
   insertAsteroids,
   insertAsteroidVeins,
   listAsteroidPositions,
+  listAsteroidPositionsInSector,
 } from './repositories/asteroids.js';
 import {
   findSectorByCoordinates,
@@ -23,7 +24,7 @@ import {
   listFreeSpawnSlots,
   listSlotsWithStations,
 } from './repositories/spawn-slots.js';
-import { generateSector } from '../../lib/world-gen/sector-gen.js';
+import { generateSector, generateStarterPocket } from '../../lib/world-gen/sector-gen.js';
 import type { GeneratedAsteroid } from '../../lib/world-gen/types.js';
 import {
   createRealtimeExecutionContext,
@@ -76,6 +77,25 @@ export async function insertDebrisAsteroid(
     }))
   );
   return id;
+}
+
+/**
+ * Inserts the slot's starter pocket. A reused slot keeps what is left of the previous pocket; only
+ * asteroids mined out since then come back, so nothing is stacked twice. Call with the slot locked.
+ */
+export async function insertStarterPocket(
+  tx: Tx,
+  slot: { sectorId: string; slotIndex: number; x: number; y: number },
+  sectorSeed: string,
+  context: GameExecutionContext
+): Promise<void> {
+  const taken = new Set(
+    (await listAsteroidPositionsInSector(tx, slot.sectorId)).map(({ x, y }) => `${x}:${y}`)
+  );
+  const pocket = generateStarterPocket(slot, sectorSeed).filter(
+    ({ x, y }) => !taken.has(`${x}:${y}`)
+  );
+  await insertGeneratedAsteroids(tx, slot.sectorId, pocket, context);
 }
 
 export async function insertGeneratedAsteroids(

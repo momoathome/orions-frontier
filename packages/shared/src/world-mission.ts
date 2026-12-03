@@ -81,7 +81,7 @@ export const SectorMapResponseSchema = z
     sectors: z.array(
       z.object({ sectorX: z.number(), sectorY: z.number(), features: SectorFeaturesSchema })
     ),
-    slots: z.array(SectorSlotSchema),
+    slots: z.array(SectorSlotSchema).describe('Without Colony Logistics only occupied slots.'),
   })
   .meta({
     id: 'SectorMapResponse',

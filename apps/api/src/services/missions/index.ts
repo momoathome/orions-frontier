@@ -11,6 +11,7 @@ export {
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   countArrivedExpeditionsByUser,
+  countMovingWorldMissionsByUser,
   findNextWorldMissionDueAt,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,

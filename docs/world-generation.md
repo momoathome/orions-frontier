@@ -27,8 +27,9 @@ Stationsplätze ohne Typ. Um jeden Platz bleibt Raum für eine Startertasche; in
 liegen Plätze möglichst nah an Feldern.
 
 Ein Platz ist frei, reserviert (ein Kolonieschiff ist unterwegs) oder belegt. Plätze und ihr Zustand
-sind öffentlich; eine Reservierung verrät weder Mission noch Besitzer. Eine vernichtete Station gibt
-ihren Platz frei.
+sind öffentlich; eine Reservierung verrät weder Mission noch Besitzer. Die Startplatzwahl zeigt alle
+Plätze, die Karte (`GET /world/sectors`) freie und reservierte erst mit Colony Logistics. Eine
+vernichtete Station gibt ihren Platz frei.
 
 Die Startertasche entsteht erst bei der Gründung durch einen Neuspieler und enthält zwei Carbon-,
 zwei Titanium- und einen kleineren Hydrogenium-Asteroiden. Danach sind diese Asteroiden öffentlich
@@ -113,6 +114,10 @@ bis auf einen gleich viele Asteroiden; jeder Sektor übernimmt beim Erzeugen nur
 seltene Ressource entsteht in einem Ecken-Feld nicht; Felder und Hintergrund bestehen nur aus
 Grundrohstoffen.
 
+Liegt im eigenen Sektor kein Kyber-Asteroid im Umkreis von 3.000 (`SLOT_KYBER_RADIUS`, Scanner Stufe 5)
+eines Platzes, streut der Generator zuletzt einen kleinen Kyber-Asteroiden dorthin, außerhalb aller
+Startertaschen und Ecken-Felder. So findet jeder Spieler nach Spectral Analysis Kyber.
+
 Die Resource-Definition markiert Astatine und Kyber als `rare`. Massive Asteroiden dürfen `rare`
 Ressourcen nicht als Primär- oder Sekundärader enthalten; als Trace-Ader bleiben sie erlaubt.
 
@@ -142,6 +147,7 @@ neue kleine Basisasteroiden mit erneut endlichem Vorrat.
 - Es existiert nur ein aktiver Generatorpfad und ein Sektortyp.
 - Eine frische Welt enthält genau die konfigurierte zusammenhängende Sektormenge.
 - Jeder Sektor hat 6–8 Plätze mit Raum für eine Startertasche.
+- Jeder Platz hat Kyber im Umkreis von 3.000.
 - Jeder 2×2-Sektorblock hat genau einen Stern; er verdeckt keinen Platz.
 - Ruine und Tor liegen nie im selben Sektor und nie in der Startwelt; im Räumradius einer Ruine
   liegt kein Gestein und kein Platz.

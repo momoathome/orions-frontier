@@ -16,9 +16,8 @@ import { seedStationDefenseUpgrades } from './defense.js';
 import { seedStationSpacecrafts } from './spacecraft.js';
 import type { ResourceMap, Station } from '@orions-frontier/shared';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
-import { generateStarterPocket } from '../../lib/world-gen/sector-gen.js';
 import {
-  insertGeneratedAsteroids,
+  insertStarterPocket,
   openSectorNearCenter,
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
@@ -164,12 +163,7 @@ export const createStation = async (
     }
     await assignSpawnSlot(tx, slot.slot.id, station.id);
     await seedStationSpacecrafts(station.id, tx, context);
-    await insertGeneratedAsteroids(
-      tx,
-      slot.slot.sectorId,
-      generateStarterPocket(slot.slot, slot.sectorSeed),
-      context
-    );
+    await insertStarterPocket(tx, slot.slot, slot.sectorSeed, context);
 
     return created(station);
   });

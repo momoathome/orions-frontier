@@ -44,7 +44,7 @@ test('the sector seed picks 3, 4 or 5 fields with the matching background count'
   assert.deepEqual(generateSector(4, -2, DEV_WORLD_SEED), generateSector(4, -2, DEV_WORLD_SEED));
 });
 
-test('every sector, the start world included, has Kyber and Astatine only from its corners', () => {
+test('every sector, the start world included, has corner Kyber and Astatine; only small Kyber lies elsewhere', () => {
   const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
   for (const sector of sectors) {
     const rare = sector.asteroids.filter(
@@ -59,10 +59,18 @@ test('every sector, the start world included, has Kyber and Astatine only from i
       const cornerX = Math.round(asteroid.x / WIDTH + 0.5);
       const cornerY = Math.round(asteroid.y / HEIGHT + 0.5);
       const resource = rareResourceForCorner(cornerX, cornerY);
-      assert.ok(
-        Math.hypot(asteroid.x - (cornerX - 0.5) * WIDTH, asteroid.y - (cornerY - 0.5) * HEIGHT) <=
-          WORLD_CONFIG.CORNER_FIELD.RADIUS
+      const cornerDistance = Math.hypot(
+        asteroid.x - (cornerX - 0.5) * WIDTH,
+        asteroid.y - (cornerY - 0.5) * HEIGHT
       );
+      if (cornerDistance > WORLD_CONFIG.CORNER_FIELD.RADIUS) {
+        assert.equal(asteroid.size, 'small');
+        assert.deepEqual(
+          asteroid.veins.map((vein) => vein.resourceKey).filter((key) => RARE.has(key)),
+          ['kyber_crystal']
+        );
+        continue;
+      }
       assert.equal(asteroid.veins[0]!.resourceKey, resource);
       for (const vein of asteroid.veins) {
         assert.ok(!RARE.has(vein.resourceKey) || vein.resourceKey === resource);
@@ -130,6 +138,22 @@ test('every sector has 6 to 8 slots that leave room for a full starter pocket', 
     }
   }
   assert.ok(counts.size > 1, 'the slot count varies between sectors');
+});
+
+test('every slot has Kyber in its own sector within reach', () => {
+  for (const sector of sectors) {
+    const kyber = sector.asteroids.filter(
+      (rock) => rock.kind === 'asteroid' && rock.veins[0]!.resourceKey === 'kyber_crystal'
+    );
+    for (const slot of sector.spawnSlots) {
+      assert.ok(
+        kyber.some(
+          (rock) => Math.hypot(rock.x - slot.x, rock.y - slot.y) <= WORLD_CONFIG.SLOT_KYBER_RADIUS
+        ),
+        `${sector.seed} slot ${slot.slotIndex} has no Kyber`
+      );
+    }
+  }
 });
 
 test('one star per 2×2 block, inside its sector and clear of every slot', () => {

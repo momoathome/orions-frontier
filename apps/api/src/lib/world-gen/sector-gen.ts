@@ -458,5 +458,41 @@ export function generateSector(
     }
   }
 
+  // Last and from its own strand, so everything else in the sector stays as it was.
+  const kyberRng = new SeededRng(`${seed}:slot-kyber`);
+  const { SLOT_KYBER_RADIUS, SLOT_KYBER_SIZE_WEIGHTS, FIELD_BASE_RESOURCES } = WORLD_CONFIG;
+  const minimumShare = (WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS / SLOT_KYBER_RADIUS) ** 2;
+  // Corner clouds hold only their own rare resource.
+  const kyberKeepOut: KeepOut[] = [
+    ...keepOut,
+    ...[bounds.minX, bounds.maxX].flatMap((x) =>
+      [bounds.minY, bounds.maxY].map((y) => ({ x, y, radius: WORLD_CONFIG.CORNER_FIELD.RADIUS }))
+    ),
+  ];
+  for (const slot of spawnSlots) {
+    const hasKyber = asteroids.some(
+      (rock) =>
+        rock.kind === 'asteroid' &&
+        rock.veins.some((vein) => vein.resourceKey === 'kyber_crystal') &&
+        Math.hypot(rock.x - slot.x, rock.y - slot.y) <= SLOT_KYBER_RADIUS
+    );
+    for (let attempt = 0, placed = hasKyber; attempt < 64 && !placed; attempt += 1) {
+      const angle = kyberRng.next() * Math.PI * 2;
+      const distance = SLOT_KYBER_RADIUS * Math.sqrt(kyberRng.nextFloat(minimumShare, 1));
+      placed = addAsteroid(
+        { x: slot.x + Math.cos(angle) * distance, y: slot.y + Math.sin(angle) * distance },
+        'kyber_crystal',
+        FIELD_BASE_RESOURCES,
+        SLOT_KYBER_SIZE_WEIGHTS,
+        kyberRng,
+        bounds,
+        spawnSlots,
+        kyberKeepOut,
+        grid,
+        asteroids
+      );
+    }
+  }
+
   return { sectorX, sectorY, seed, fieldCount, asteroids, spawnSlots, features };
 }

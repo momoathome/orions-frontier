@@ -47,7 +47,7 @@ selbst aus.
 | Objekt                       | Außerhalb der Abdeckung                     | Innerhalb der Abdeckung                        |
 | ---------------------------- | ------------------------------------------- | ---------------------------------------------- |
 | Asteroid                     | Position (`scanned: false`, Details `null`) | Größe, Adern und Restmengen                    |
-| Fremde Station               | Name, Position, Besitzerart, neutrales Bild | grobes `visualProfile` (Tiers 0–3)             |
+| Fremde Station               | Name, Position, Besitzer, neutrales Bild    | grobes `visualProfile` (Tiers 0–3)             |
 | Trümmer (`kind` debris)      | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
 | Wrack (Frachter, Ruine, Tor) | wie ein Asteroid: Position, Größe, Art      | wie ein Asteroid: Adern und Restmengen         |
 | Kampfflotte, Mission         | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
@@ -101,7 +101,8 @@ keine zweite Distanzformel in SQL, Bots oder Frontend.
   `status = 'traveling'`. Positionen werden nicht laufend in die Datenbank geschrieben.
 - **Frontier:** Sektoren und Stationsplätze sind öffentliche Weltmetadaten. `GET /world/sectors`
   liefert alle Sektoren, alle Plätze mit Zustand (frei, reserviert, belegt; belegt mit Stationsname
-  und Besitzerart, reserviert ohne Mission oder Besitzer) und die unbekannten Randkoordinaten. Diese
+  und Besitzerart, reserviert ohne Mission oder Besitzer; freie und reservierte erst mit Colony
+  Logistics) und die unbekannten Randkoordinaten. Diese
   bestimmt SQL über die vier Nachbarn jedes Sektors (`NOT EXISTS`, nächste 32 Ziele). Drohne und
   Settler hängen nicht von der Objektsichtbarkeit ab.
 
