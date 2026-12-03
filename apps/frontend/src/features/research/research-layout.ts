@@ -113,10 +113,13 @@ export const leaves: Leaf[] = [
 /** Tier in which a research level is usually reached: 1, 2, 3–4, 5–6, 7+. */
 const LEVEL_TIER = [1, 1, 2, 3, 3, 4, 4] as const;
 
+/** Capital ships shown in a later tier than their research needs, as a late-game goal. */
+const LEAF_TIER_OVERRIDE: Record<string, number> = { 'ship:horus': 4, 'ship:reaper': 5 };
+
 /** A ship or defense sits in the tier its highest research level needs, never before that research. */
 const leafTier = (leaf: Leaf) =>
   Math.max(
-    1,
+    LEAF_TIER_OVERRIDE[leaf.id] ?? 1,
     ...entriesOf(leaf.requirements.research ?? {}).map(([key, level]) =>
       Math.max(getResearchDefinition(key)?.tier ?? 1, LEVEL_TIER[level] ?? 5)
     )

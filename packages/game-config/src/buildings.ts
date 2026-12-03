@@ -237,10 +237,15 @@ export const calculateProtectedStorage = (warehouseLevel: number, factor = 1): n
 
 /**
  * Crew places provided by a station hangar; the square term keeps late levels worth their cost,
- * and the 1.25 leaves room for a strike force beside the miners.
+ * the 1.25 leaves room for a strike force beside the miners, and +10 % per level above 1 lets
+ * late levels hold Horus and Reaper fleets.
  */
 export const calculateHangarCapacity = (hangarLevel: number): number =>
-  Math.floor((10 + hangarLevel * 10 + Math.max(0, hangarLevel - 1) ** 2) * 1.25);
+  Math.floor(
+    (10 + hangarLevel * 10 + Math.max(0, hangarLevel - 1) ** 2) *
+      1.25 *
+      (1 + Math.max(0, hangarLevel - 1) * 0.1)
+  );
 
 /** Crew the hangar holds once Fleet Coordination (`crewFactor`) is applied. */
 export const calculateCrewCapacity = (hangarLevel: number, crewFactor: number): number =>

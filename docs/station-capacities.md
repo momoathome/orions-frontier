@@ -25,8 +25,9 @@ Raid-Ziel, eine Welle nimmt 30 % vom ungeschützten Rest.
 
 ## Hangar und Crew
 
-Die `hangar_capacity` bezeichnet Crewplätze: `⌊(10 + 10 × Stufe + (Stufe − 1)²) × 1,25⌋` (Stufe 1:
-25, Stufe 5: 95, Stufe 10: 238, Stufe 20: 713). Jedes Schiff belegt die in seiner Definition
+Die `hangar_capacity` bezeichnet Crewplätze:
+`⌊(10 + 10 × Stufe + (Stufe − 1)²) × 1,25 × (1 + 0,1 × (Stufe − 1))⌋` (Stufe 1: 25, Stufe 5: 133,
+Stufe 10: 453, Stufe 20: 2069). Jedes Schiff belegt die in seiner Definition
 angegebene Crewzahl. Zur Belegung zählen alle vorhandenen Schiffe einschließlich reisender und
 gesperrter Schiffe sowie alle Schiffe in der Bauqueue.
 
