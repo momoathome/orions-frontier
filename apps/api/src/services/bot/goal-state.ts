@@ -3,6 +3,7 @@ import type {
   AsteroidSize,
   BuildingKey,
   DefenseUpgradeKey,
+  OnboardingMissionKey,
   ResearchKey,
   ResearchLevels,
   ResourceMap,
@@ -34,6 +35,7 @@ export interface StationSnapshot {
     asteroidId: string;
     spacecraftKey: string;
     assignedAmount: number;
+    recallRequestedAmount: number;
     status: string;
   }[];
   trips: {
@@ -86,6 +88,8 @@ export interface GoalBotState {
   combatReports: CombatReport[];
   /** Owners the bot learned are protected; raid and retaliation skip them for a while. */
   blockedRaidOwners?: ReadonlySet<string>;
+  /** The current beginner mission, set by the tick after its claim; bots work toward it first. */
+  onboarding?: { key: OnboardingMissionKey; done: boolean } | null;
   /** Authoritative diagnostic inputs which never participate in candidate selection. */
   conflictDiagnostics: {
     protectedOwnerIds: string[];

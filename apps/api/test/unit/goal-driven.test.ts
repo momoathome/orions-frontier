@@ -357,6 +357,7 @@ test('station stabilization uses real assignments and storage headroom', async (
     asteroidId: 'asteroid-1',
     spacecraftKey: 'mole',
     assignedAmount: 1,
+    recallRequestedAmount: 0,
     status: 'traveling_to_asteroid',
   };
   const stable = baseStation({ miningAssignments: [assignment] });
@@ -386,6 +387,7 @@ test('storage pressure keeps warehouse expansion urgent at higher levels', () =>
     asteroidId: 'asteroid-1',
     spacecraftKey: 'mole',
     assignedAmount: 1,
+    recallRequestedAmount: 0,
     status: 'mining',
   };
   const station = baseStation({
@@ -613,6 +615,7 @@ test('saving goals send an idle miner toward their missing resource', async () =
         asteroidId: 'carbon-field',
         spacecraftKey: 'mole',
         assignedAmount: 2,
+        recallRequestedAmount: 0,
         status: 'mining',
       },
     ],
@@ -729,6 +732,7 @@ test('research candidates require a reachable resource and laboratory path', () 
         asteroidId: 'asteroid-1',
         spacecraftKey: 'mole',
         assignedAmount: 1,
+        recallRequestedAmount: 0,
         status: 'mining',
       },
     ],
@@ -795,6 +799,62 @@ test('urgent miner maintenance acts on an unstable colony first', async () => {
   assert.equal(result.intent.type, 'assign_miner');
   assert.equal(result.intent.stationId, 'station-colony');
   assert.equal(result.intent.spacecraftKey, 'titan');
+});
+
+test('a lone miner on the wrong resource is recalled and sent to the starved one', async () => {
+  const asteroid = (id: string, x: number, remainingByResource: Record<string, number>) => ({
+    id,
+    x,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource,
+    remainingAmount: 4_000,
+  });
+  const visibleAsteroids = [
+    asteroid('hydrogenium-field', 50, { hydrogenium: 4_000 }),
+    asteroid('titanium-field', 400, { titanium: 4_000 }),
+  ];
+  const assignment = {
+    id: 'assignment-1',
+    asteroidId: 'hydrogenium-field',
+    spacecraftKey: 'mole',
+    assignedAmount: 1,
+    recallRequestedAmount: 0,
+    status: 'mining',
+  };
+  const stuck = baseStation({
+    resources: { carbon: 1_000, titanium: 20, hydrogenium: 900 },
+    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 1 }],
+    miningAssignments: [assignment],
+  });
+
+  // The Mole income goal stays alive instead of "No candidates available".
+  assert.ok(generateIncreaseIncomeCandidate(baseState(stuck, { visibleAsteroids }), stuck));
+  const recall = await checkUrgentMaintenance(baseState(stuck, { visibleAsteroids }));
+  assert.equal(recall?.type, 'success');
+  assert.deepEqual(recall.intent, {
+    type: 'recall_miner',
+    stationId: 'station-1',
+    assignmentId: 'assignment-1',
+    asteroidId: 'hydrogenium-field',
+  });
+
+  const recalling = baseStation({
+    ...stuck,
+    miningAssignments: [{ ...assignment, recallRequestedAmount: 1 }],
+  });
+  assert.equal(await checkUrgentMaintenance(baseState(recalling, { visibleAsteroids })), null);
+
+  const docked = baseStation({
+    ...stuck,
+    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 0 }],
+    miningAssignments: [],
+  });
+  const reassign = await checkUrgentMaintenance(baseState(docked, { visibleAsteroids }));
+  assert.equal(reassign?.type, 'success');
+  assert.equal(reassign.intent.type, 'assign_miner');
+  assert.equal(reassign.intent.asteroidId, 'titanium-field');
 });
 
 const shipyardAt = (level: number, laboratory = 1) =>
@@ -1599,4 +1659,121 @@ test('bot colonies carry the callsign with a Roman numeral', () => {
   assert.equal(colonyName([{ name: 'Pulsar-53' }]), 'Pulsar-53 II');
   assert.equal(colonyName([{ name: 'Pulsar-53' }, { name: 'Pulsar-53 II' }]), 'Pulsar-53 III');
   assert.equal(colonyName(Array.from({ length: 8 }, () => ({ name: 'Vega-10' }))), 'Vega-10 IX');
+});
+
+import { generateOnboardingCandidate } from '../../src/services/bot/goals/onboarding.js';
+import { generateEconomicCandidates } from '../../src/services/bot/goals/economy.js';
+
+test('the current beginner mission outranks every other goal and steps toward it', async () => {
+  const station = baseStation({
+    resources: { carbon: 1_400, titanium: 300, hydrogenium: 1_400 },
+    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 1 }],
+    miningAssignments: [
+      {
+        id: 'assignment-1',
+        asteroidId: 'asteroid-1',
+        spacecraftKey: 'mole',
+        assignedAmount: 1,
+        recallRequestedAmount: 0,
+        status: 'mining',
+      },
+    ],
+  });
+  const state = baseState(station, { onboarding: { key: 'warehouse_2', done: false } });
+  const onboarding = generateOnboardingCandidate(state);
+  assert.ok(onboarding);
+  for (const profile of ['industrialist', 'pioneer', 'technocrat', 'warlord'] as const) {
+    assert.equal(
+      selectGoal([...generateEconomicCandidates(state, profile), onboarding], profile, null)
+        .selected?.goalType,
+      'onboarding_mission'
+    );
+  }
+  const step = await determineNextStep(
+    state,
+    'warlord',
+    'onboarding_mission',
+    onboarding.targetRef
+  );
+  assert.ok(step.type === 'success');
+  assert.deepEqual(step.intent, {
+    type: 'upgrade_building',
+    stationId: station.id,
+    buildingKey: 'warehouse',
+  });
+
+  // A done mission waits for its claim and adds no goal; the bound goal completes.
+  const done = baseState(station, { onboarding: { key: 'warehouse_2', done: true } });
+  assert.equal(generateOnboardingCandidate(done), null);
+  assert.equal(
+    (await determineNextStep(done, 'warlord', 'onboarding_mission', onboarding.targetRef)).type,
+    'complete'
+  );
+});
+
+test('a research mission starts the first missing prerequisite', async () => {
+  const station = baseStation();
+  const state = baseState(station, { onboarding: { key: 'long_range_survey', done: false } });
+  const step = await determineNextStep(
+    state,
+    'pioneer',
+    'onboarding_mission',
+    `station:${station.id}:long_range_survey`
+  );
+  assert.ok(step.type === 'success' && step.intent.type === 'start_research');
+  assert.equal(step.intent.technologyKey, 'ion_propulsion');
+});
+
+test('spread miners recalls one of two miners on the same resource, then sends it elsewhere', async () => {
+  const visibleAsteroids = [
+    {
+      id: 'titanium-near',
+      x: 50,
+      y: 0,
+      size: 'small' as const,
+      kind: 'asteroid' as const,
+      remainingByResource: { titanium: 4_000 },
+      remainingAmount: 4_000,
+    },
+    {
+      id: 'carbon-far',
+      x: 600,
+      y: 0,
+      size: 'small' as const,
+      kind: 'asteroid' as const,
+      remainingByResource: { carbon: 4_000 },
+      remainingAmount: 4_000,
+    },
+  ];
+  const station = baseStation({
+    fleets: [{ spacecraftKey: 'mole', amount: 2, lockedAmount: 2 }],
+    miningAssignments: [
+      {
+        id: 'assignment-1',
+        asteroidId: 'titanium-near',
+        spacecraftKey: 'mole',
+        assignedAmount: 2,
+        recallRequestedAmount: 0,
+        status: 'mining',
+      },
+    ],
+  });
+  const onboarding = { key: 'spread_miners' as const, done: false };
+  const step = await determineNextStep(
+    baseState(station, { visibleAsteroids, onboarding }),
+    'industrialist',
+    'onboarding_mission',
+    `station:${station.id}:spread_miners`
+  );
+  assert.equal(step.type === 'success' && step.intent.type, 'recall_miner');
+
+  const docked = baseStation({
+    ...station,
+    fleets: [{ spacecraftKey: 'mole', amount: 2, lockedAmount: 1 }],
+    miningAssignments: [{ ...station.miningAssignments[0]!, assignedAmount: 1 }],
+  });
+  assert.equal(
+    selectBestAsteroid(baseState(docked, { visibleAsteroids }), docked, 'mole')?.id,
+    'carbon-far'
+  );
 });

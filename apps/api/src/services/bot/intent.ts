@@ -1,6 +1,6 @@
 import type { BuildingKey, DefenseUpgradeKey, ResourceMap } from '@orions-frontier/shared';
 import { AppError } from '@orions-frontier/shared';
-import { createAsteroidAssignment } from '../mining/index.js';
+import { createAsteroidAssignment, requestAsteroidAssignmentRecall } from '../mining/index.js';
 import {
   buildSpacecrafts,
   startBuildingUpgrade,
@@ -22,6 +22,7 @@ export type BotIntent =
       spacecraftKey: string;
       amount: number;
     }
+  | { type: 'recall_miner'; stationId: string; assignmentId: string; asteroidId: string }
   | { type: 'build_spacecraft'; stationId: string; spacecraftKey: string; amount: number }
   | { type: 'upgrade_building'; stationId: string; buildingKey: BuildingKey }
   | { type: 'start_research'; stationId: string; technologyKey: string }
@@ -95,6 +96,14 @@ export async function executeBotIntent(
           context
         );
         break;
+      case 'recall_miner': {
+        const recalled = await requestAsteroidAssignmentRecall(
+          { userId, assignmentId: intent.assignmentId, asteroidId: intent.asteroidId },
+          context
+        );
+        if (!recalled) throw new BotIntentRejected('waiting', 'Miner recall is already underway');
+        break;
+      }
       case 'build_spacecraft':
         await buildSpacecrafts(
           intent.stationId,

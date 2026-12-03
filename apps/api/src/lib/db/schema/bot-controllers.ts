@@ -16,6 +16,7 @@ export const goalTypes = [
   'raid',
   'retaliate',
   'salvage',
+  'onboarding_mission',
 ] as const;
 export type GoalType = (typeof goalTypes)[number];
 

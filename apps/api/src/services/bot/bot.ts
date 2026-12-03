@@ -318,6 +318,7 @@ async function handleGoalV1(
   userId: string,
   controller: BotControllerRow,
   context: GameExecutionContext,
+  onboarding: GoalBotState['onboarding'],
   observeConflictOpportunity?: (snapshot: ConflictOpportunitySnapshot) => void
 ): Promise<BotDecision> {
   const { now } = context;
@@ -332,6 +333,7 @@ async function handleGoalV1(
     };
   }
 
+  state.onboarding = onboarding;
   state.blockedRaidOwners = new Set(
     Object.keys(activeRaidBlocks(controller.raidBlockedOwners, now))
   );
@@ -382,22 +384,30 @@ async function handleGoalV1(
 
 /**
  * Claims the current beginner mission once it is done, as a player would, and skips optional
- * ones it has not done; it takes no decision slot. Returns the chapter it finished, if any.
+ * ones it has not done; it takes no decision slot. Returns the chapter it finished, if any, and
+ * the mission the bot works on next.
  */
 async function claimDoneOnboarding(
   userId: string,
   context: GameExecutionContext
-): Promise<number | null> {
+): Promise<{ chapter: number | null; mission: GoalBotState['onboarding'] }> {
   const state = await getOnboarding(userId, context);
   const mission = state?.missions.find((m) => m.key === state.current);
-  if (!mission || !(mission.done || mission.optional)) return null;
+  if (!mission) return { chapter: null, mission: null };
+  const current = { key: mission.key, done: mission.done };
+  if (!(mission.done || mission.optional)) return { chapter: null, mission: current };
   try {
     const after = await claimOnboardingMission(userId, mission.key, context);
     const next = after?.missions.find((m) => m.key === after.current);
-    return next?.chapter === mission.chapter ? null : mission.chapter;
+    return {
+      chapter: next?.chapter === mission.chapter ? null : mission.chapter,
+      mission: next ? { key: next.key, done: next.done } : null,
+    };
   } catch (error) {
     // A full warehouse or hangar is retried on a later decision.
-    if (error instanceof AppError && error.code === ErrorCode.VALIDATION_ERROR) return null;
+    if (error instanceof AppError && error.code === ErrorCode.VALIDATION_ERROR) {
+      return { chapter: null, mission: current };
+    }
     throw error;
   }
 }
@@ -427,14 +437,18 @@ export async function runBotDecisionTick(
     };
     let conflictOpportunity: ConflictOpportunitySnapshot | null = null;
     let onboardingChapterCompleted: number | null = null;
+    let onboarding: GoalBotState['onboarding'] = null;
     try {
-      onboardingChapterCompleted = await claimDoneOnboarding(bot.userId, context);
+      ({ chapter: onboardingChapterCompleted, mission: onboarding } = await claimDoneOnboarding(
+        bot.userId,
+        context
+      ));
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot onboarding claim failed');
     }
     try {
       if (claimed.strategy === 'goal_v1') {
-        decision = await handleGoalV1(bot.userId, claimed, context, (snapshot) => {
+        decision = await handleGoalV1(bot.userId, claimed, context, onboarding, (snapshot) => {
           conflictOpportunity = snapshot;
         });
       }

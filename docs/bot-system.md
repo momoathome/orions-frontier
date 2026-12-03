@@ -29,11 +29,11 @@ erforderlich.
 
 ## Strategie `goal_v1`
 
-Die zielorientierte Strategie verwendet elf Zieltypen, vier Profile und eine gewichtete
+Die zielorientierte Strategie verwendet zwölf Zieltypen, vier Profile und eine gewichtete
 Score-Funktion. Kandidatenerzeugung und Bewertung liegen in
 `apps/api/src/services/bot/goal-driven-v1.ts`.
 Kandidaten und Schritte je Zielfamilie liegen in `apps/api/src/services/bot/goals/` (`economy`,
-`research`, `expansion`, `military`, `conflict`, `salvage`; gemeinsame Helfer in `shared.ts`).
+`research`, `expansion`, `military`, `conflict`, `salvage`, `onboarding`; gemeinsame Helfer in `shared.ts`).
 
 ### Profile
 
@@ -56,7 +56,7 @@ Startgewichte):
 So verdrängen Bedarf und Gelegenheit (`baseNeed`, `opportunity`) ein stagnierendes Ziel, ohne dass
 das Profil seinen Spielstil verliert.
 
-### Elf Zieltypen
+### Zwölf Zieltypen
 
 | Zieltyp               | Kategorie | Beschreibung                                            |
 | --------------------- | --------- | ------------------------------------------------------- |
@@ -71,6 +71,13 @@ das Profil seinen Spielstil verliert.
 | `raid`                | conflict  | Opportunistischen Angriff auf sichtbare Station fliegen |
 | `retaliate`           | conflict  | Vergeltung gegen bekannten Angreifer                    |
 | `salvage`             | economy   | Collector per Mining-Zuweisung an sichtbare Trümmer     |
+| `onboarding_mission`  | economy   | Aktuelle Anfänger-Mission erfüllen, vor allen anderen   |
+
+Die Anfänger-Mission liefert der Entscheidungstick nach dem Abholen erledigter Missionen. Ihr Ziel
+ist so hoch bewertet, dass es jedes andere schlägt; ihre Belohnung finanziert den nächsten Schritt.
+Eine erledigte, noch nicht abholbare Mission (etwa bei vollem Lager) erzeugt kein Ziel. Forschungs-
+missionen starten zuerst die fehlende Vorforschung; „Miner verteilen“ ruft bei allen Minern auf
+einer Ressource einen zurück, und freie Miner bevorzugen eine noch nicht abgebaute Ressource.
 
 ### Zielbindung
 

@@ -23,6 +23,7 @@ export const GOAL_CATEGORY: Record<GoalType, GoalCategory> = {
   raid: 'conflict',
   retaliate: 'conflict',
   salvage: 'economy',
+  onboarding_mission: 'economy',
 };
 
 /**

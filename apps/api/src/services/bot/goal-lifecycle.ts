@@ -33,10 +33,12 @@ import {
 } from './goals/military.js';
 import { stepResearchTechnology } from './goals/research.js';
 import { generateSalvageCandidates, stepSalvage, salvageSource } from './goals/salvage.js';
+import { generateOnboardingCandidate, stepOnboardingMission } from './goals/onboarding.js';
 import {
   prioritizeStationsForStabilization,
   pickAvailableMinerKey,
   selectBestAsteroid,
+  starvedResource,
 } from './goals/shared.js';
 
 // ---------------------------------------------------------------------------
@@ -65,6 +67,36 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
         amount: 1,
       },
       reason: `Urgent: assigning free ${minerKey} miner at ${station.name} to asteroid ${asteroid.id}`,
+    };
+  }
+  // A miner stuck on the wrong resource is recalled; once docked the pass above reassigns it.
+  for (const station of prioritizeStationsForStabilization(state)) {
+    if (station.miningAssignments.some((assignment) => assignment.recallRequestedAmount > 0)) {
+      continue;
+    }
+    const starved = starvedResource(state, station);
+    if (!starved) continue;
+    const assignment = station.miningAssignments
+      .filter((candidate) => candidate.assignedAmount > 0)
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .find((candidate) => {
+        const target = selectBestAsteroid(state, station, candidate.spacecraftKey);
+        return (
+          target &&
+          (state.visibleAsteroids.find((a) => a.id === target.id)?.remainingByResource[starved] ??
+            0) > 0
+        );
+      });
+    if (!assignment) continue;
+    return {
+      type: 'success',
+      intent: {
+        type: 'recall_miner',
+        stationId: station.id,
+        assignmentId: assignment.id,
+        asteroidId: assignment.asteroidId,
+      },
+      reason: `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`,
     };
   }
   return null;
@@ -142,6 +174,9 @@ export async function generateGoalCandidates(
   const salvageCandidates = generateSalvageCandidates(state, usedProfile);
   economic.push(...salvageCandidates);
 
+  const onboarding = generateOnboardingCandidate(state);
+  if (onboarding) economic.push(onboarding);
+
   return [...economic, ...expansion, ...conflict];
 }
 
@@ -184,6 +219,8 @@ export async function determineNextStep(
       return stepRetaliate(state, station, targetRef, profile);
     case 'salvage':
       return stepSalvage(state, station, targetRef, profile);
+    case 'onboarding_mission':
+      return stepOnboardingMission(state, station, targetRef, profile);
   }
 }
 

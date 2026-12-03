@@ -196,6 +196,7 @@ function toStationSnapshot(
       asteroidId: assignment.asteroidId,
       spacecraftKey: assignment.spacecraftKey,
       assignedAmount: assignment.assignedAmount,
+      recallRequestedAmount: assignment.recallRequestedAmount,
       status: assignment.status,
     })),
     trips: rows.trips.map((trip) => ({

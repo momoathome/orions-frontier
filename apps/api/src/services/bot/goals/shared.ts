@@ -15,6 +15,7 @@ import {
   type BuildingKey,
   type BuildingLevels,
   type ResourceKey,
+  type ResourceMap,
   type SpacecraftRole,
 } from '@orions-frontier/shared';
 import { calculateMiningCycle } from '../../../lib/mining-cycle.js';
@@ -84,6 +85,46 @@ interface ResourceCost {
   amount: number;
 }
 
+const BASE_RESOURCES: readonly ResourceKey[] = ['carbon', 'titanium', 'hydrogenium'];
+
+/** A base resource below a quarter of storage is worth moving a busy miner onto. */
+const isStarved = (station: StationSnapshot, resourceKey: ResourceKey): boolean =>
+  BASE_RESOURCES.includes(resourceKey) &&
+  (station.resources[resourceKey] ?? 0) < station.storageCapacity * 0.25;
+
+/**
+ * The scarcest starved base resource that a visible asteroid holds and no unrecalled miner
+ * supplies; free miners go there first and a busy one is recalled for it.
+ */
+export function starvedResource(state: GoalBotState, station: StationSnapshot): ResourceKey | null {
+  const supplied = new Set(
+    station.miningAssignments
+      .filter((assignment) => assignment.assignedAmount > assignment.recallRequestedAmount)
+      .flatMap((assignment) =>
+        entriesOf(
+          state.visibleAsteroids.find((asteroid) => asteroid.id === assignment.asteroidId)
+            ?.remainingByResource ?? {}
+        )
+          .filter(([, amount]) => amount > 0)
+          .map(([resourceKey]) => resourceKey)
+      )
+  );
+  return (
+    BASE_RESOURCES.filter(
+      (resourceKey) =>
+        isStarved(station, resourceKey) &&
+        !supplied.has(resourceKey) &&
+        state.visibleAsteroids.some(
+          (asteroid) => (asteroid.remainingByResource[resourceKey] ?? 0) > 0
+        )
+    ).sort(
+      (left, right) =>
+        (station.resources[left] ?? 0) - (station.resources[right] ?? 0) ||
+        left.localeCompare(right)
+    )[0] ?? null
+  );
+}
+
 export function canAcquireCosts(
   state: GoalBotState,
   station: StationSnapshot,
@@ -93,6 +134,8 @@ export function canAcquireCosts(
   return costs
     .filter((cost) => (station.resources[cost.resourceKey] ?? 0) < cost.amount)
     .every((cost) => {
+      // Urgent maintenance recalls a busy miner for a starved resource (see starvedResource).
+      const canRecallMiner = isStarved(station, cost.resourceKey) && hasActiveMining(station);
       if (cost.amount > station.storageCapacity) return false;
       const resourceKey = cost.resourceKey;
       const hasVisibleDeposit = state.visibleAsteroids.some(
@@ -106,7 +149,7 @@ export function canAcquireCosts(
           assignment.assignedAmount > 0 && (asteroid?.remainingByResource[resourceKey] ?? 0) > 0
         );
       });
-      return hasVisibleDeposit && (canRedirectMiner || hasAssignedSupply);
+      return hasVisibleDeposit && (canRedirectMiner || canRecallMiner || hasAssignedSupply);
     });
 }
 
@@ -343,8 +386,31 @@ export function selectBestAsteroid(
     .filter((candidate) => candidate.storageFit > 0)
     .sort((a, b) => b.score - a.score || a.asteroid.id.localeCompare(b.asteroid.id));
 
-  return candidates[0]?.asteroid ?? null;
+  const starved = starvedResource(state, station);
+  const supplying = starved
+    ? candidates.find(({ asteroid }) => (asteroid.remainingByResource[starved] ?? 0) > 0)
+    : undefined;
+  // Next a base resource no miner mines yet, as the beginner mission "spread miners" asks.
+  const mined = new Set(
+    station.miningAssignments.map((assignment) =>
+      primaryResource(state.visibleAsteroids.find((a) => a.id === assignment.asteroidId))
+    )
+  );
+  const spreading = candidates.find(({ asteroid }) => {
+    const primary = primaryResource(asteroid);
+    return primary !== null && BASE_RESOURCES.includes(primary) && !mined.has(primary);
+  });
+  return (supplying ?? spreading ?? candidates[0])?.asteroid ?? null;
 }
+
+/** The resource an asteroid holds most of, as the beginner missions count it. */
+export const primaryResource = (asteroid?: {
+  remainingByResource: ResourceMap;
+}): ResourceKey | null =>
+  entriesOf(asteroid?.remainingByResource ?? {}).reduce<[ResourceKey, number] | null>(
+    (best, entry) => (entry[1] > 0 && (!best || entry[1] > best[1]) ? entry : best),
+    null
+  )?.[0] ?? null;
 
 /** Check hangar crew capacity remaining at a station. */
 export function freeCrewCapacity(station: StationSnapshot): number {
