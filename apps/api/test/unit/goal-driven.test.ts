@@ -1008,6 +1008,25 @@ test('a laboratory cap is raised at the station with the highest laboratory', as
   assert.equal(step.type === 'success' && step.intent.stationId, 'station-high');
 });
 
+test('a research bill larger than the storage upgrades the warehouse first', async () => {
+  // Extraction Algorithms 1 needs 300 carbon; the warehouse holds 250.
+  const station = baseStation({
+    storageCapacity: 250,
+    resources: { carbon: 240, titanium: 200, hydrogenium: 100 },
+  });
+  const step = await stepResearchTechnology(
+    baseState(station),
+    station,
+    'tech:station-1:extraction_algorithms:1',
+    'technocrat'
+  );
+  assert.equal(step.type === 'success' && step.intent.type, 'upgrade_building');
+  assert.equal(
+    step.type === 'success' && step.intent.type === 'upgrade_building' && step.intent.buildingKey,
+    'warehouse'
+  );
+});
+
 test('raid sends the smallest sufficient fighter group with every docked bomber', async () => {
   const station = baseStation({
     fleets: [

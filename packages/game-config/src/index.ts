@@ -15,6 +15,8 @@ export {
 export {
   calculateCrewUsage,
   canMineAsteroid,
+  fleetFormation,
+  fleetSizeClass,
   MASSIVE_ASTEROID_MINERS,
   getSpacecraft,
   missionCraft,
@@ -74,3 +76,4 @@ export { ALLIANCE, canAllianceAction, MAX_ALLIANCE_MEMBERS } from './alliance.js
 export type { AllianceAction } from './alliance.js';
 export { ONBOARDING_MISSIONS } from './onboarding.js';
 export type { OnboardingMissionDefinition } from './onboarding.js';
+export { MESSAGES } from './messages.js';

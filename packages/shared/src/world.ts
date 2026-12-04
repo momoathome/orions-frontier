@@ -176,6 +176,19 @@ export const UserTripSchema = z
   .meta({ id: 'UserTrip', description: "A traveling trip of one of the player's own stations." });
 export type UserTrip = z.infer<typeof UserTripSchema>;
 
+export const FleetFormationSchema = z
+  .object({
+    light: z.number(),
+    capital: z.number().describe('Ships that need Capital Hulls.'),
+  })
+  .meta({ id: 'FleetFormation', description: 'Ships of a fleet by hull class.' });
+export type FleetFormation = z.infer<typeof FleetFormationSchema>;
+
+export const FleetSizeClassSchema = z
+  .enum(['small', 'medium', 'large', 'huge'])
+  .describe('Fewer than 10, 10–49, 50–149 or 150 and more ships.');
+export type FleetSizeClass = z.infer<typeof FleetSizeClassSchema>;
+
 export const OwnWorldTripSchema = z
   .object({
     kind: z.literal('own_trip'),
@@ -198,6 +211,9 @@ export const OwnWorldTripSchema = z
       image: z.string().nullable(),
       role: MovementRoleSchema,
     }),
+    formation: FleetFormationSchema.optional().describe(
+      'Only on fleet legs: attacks, returns and garrison flights.'
+    ),
   })
   .meta({ id: 'OwnWorldTrip' });
 export type OwnWorldTrip = z.infer<typeof OwnWorldTripSchema>;
@@ -213,6 +229,12 @@ export const RadarContactSchema = z
     velocityY: z.number().describe('World units per second.'),
     signature: MovementRoleSchema.nullable().describe(
       'Null outside scanner coverage: an anonymous contact, civil or military.'
+    ),
+    sizeClass: FleetSizeClassSchema.optional().describe(
+      'A fleet leg inside scanner coverage: how big it is, roughly.'
+    ),
+    formation: FleetFormationSchema.optional().describe(
+      "An attack on the viewer's station, with the viewer's Signature Analysis."
     ),
   })
   .meta({ id: 'RadarContact' });

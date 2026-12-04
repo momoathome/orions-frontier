@@ -6,6 +6,7 @@ test('a new pilot registers, founds a station, sees the map and logs out', async
   await registerAndFound(page);
   await expect(page.getByRole('button', { name: /Logbook/ })).toBeVisible();
 
+  await page.getByLabel('Account').click();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).not.toHaveURL(/\/map$/);
 });

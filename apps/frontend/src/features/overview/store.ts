@@ -13,6 +13,7 @@ import { gameNow, guarded, live } from '../../shared/lib/live.js';
 import { resourceName } from '../../shared/lib/resources.js';
 import { useCombatStore } from '../combat/index.js';
 import { useLogbookStore } from '../logbook/index.js';
+import { useMessagesStore } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore, type StationSection } from '../station/index.js';
@@ -50,6 +51,7 @@ const state = reactive<{ trips: UserTrip[] }>({ trips: [] });
 const station = useStationStore();
 const combat = useCombatStore();
 const logbook = useLogbookStore();
+const messages = useMessagesStore();
 const ranking = useRankingStore();
 const research = useResearchStore();
 
@@ -73,6 +75,7 @@ async function refreshRest(): Promise<void> {
     combat.refreshCombats(),
     logbook.refreshLogbook(),
     ranking.refreshRanking(),
+    messages.refreshConversations(),
   ]);
 }
 
@@ -83,7 +86,7 @@ const scheduleProgress = debounced(
   500
 );
 
-/** Loads the account overview (stations, trips, combats, logbook, ranking) and keeps it current. */
+/** Loads the account overview (stations, trips, combats, logbook, ranking, messages) and keeps it current. */
 function start(): () => void {
   const stopStations = station.start();
   void station.stationsLoaded().then(refreshRest);
@@ -98,6 +101,7 @@ function start(): () => void {
     // Research changes station modifiers, and Parallel Construction starts queued upgrades.
     wsClient.on('research_completed', scheduleAll),
     wsClient.on('incoming_attack', () => void combat.refreshCombats()),
+    wsClient.on('message_received', messages.onMessageReceived),
     // Events sent while the socket was down are lost; reload everything once.
     wsClient.onReconnected(() => void refreshAll()),
   ];

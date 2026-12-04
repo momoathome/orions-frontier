@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef 
 import { useAuthStore } from '../auth/index.js';
 import { TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
+import { BlockedPlayers, MessagesTab, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { OnboardingSetting, useOnboardingStore } from '../onboarding/index.js';
@@ -66,6 +67,14 @@ const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
+const messages = useMessagesStore();
+// An envelope in the ranking or alliance window swaps that window for the inbox.
+watch(
+  () => messages.state.viewOpen,
+  (open) => {
+    if (open) accountModal.value = null;
+  }
+);
 // The research view is account-wide; chips in any panel open it through the store.
 const research = useResearchStore();
 const onboarding = useOnboardingStore();
@@ -155,6 +164,7 @@ async function loadTrips(): Promise<void> {
               arrivesAt: new Date(movement.arrivesAt).getTime(),
               purpose: movement.purpose,
               groupSize: movement.groupSize,
+              formation: movement.formation,
               miningStartedAt: movement.miningStartedAt
                 ? new Date(movement.miningStartedAt).getTime()
                 : undefined,
@@ -708,7 +718,13 @@ watch(canBypassScanner, (allowed) => {
       <RankingTab @focus="focusFromRanking" />
     </UiModal>
     <UiModal v-if="accountModal === 'settings'" title="Settings" @close="accountModal = null">
-      <OnboardingSetting />
+      <div class="flex flex-col gap-5">
+        <OnboardingSetting />
+        <BlockedPlayers />
+      </div>
+    </UiModal>
+    <UiModal v-if="messages.state.viewOpen" title="Messages" xwide @close="messages.closeView()">
+      <MessagesTab />
     </UiModal>
     <UiModal v-if="accountModal === 'alliance'" title="Alliance" full @close="accountModal = null">
       <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />

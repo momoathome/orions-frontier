@@ -1,8 +1,10 @@
 import { and, asc, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { required, type ResourceMap } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments } from '../../../lib/db/schema/asteroids.js';
 import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
+import { combatMissions, stationGarrisons } from '../../../lib/db/schema/combat-missions.js';
 import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
 import { stationSpacecrafts } from '../../../lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../../lib/db/schema/stations.js';
@@ -72,6 +74,9 @@ export interface WorldBounds {
 }
 
 /** Traveling trips whose path may cross the bounds, with spacecraft, owner and bot flag. */
+const targetStations = alias(stations, 'target_stations');
+
+/** Each trip with the fleet it carries (attack, return or garrison leg) and its target's owner. */
 export function listTravelingTripsInBounds(db: QueryDb, bounds: WorldBounds) {
   return db
     .select({
@@ -88,11 +93,27 @@ export function listTravelingTripsInBounds(db: QueryDb, bounds: WorldBounds) {
       spacecraftKey: stationSpacecrafts.spacecraftKey,
       userId: stations.userId,
       botUserId: botControllers.userId,
+      targetUserId: targetStations.userId,
+      attackFleet: combatMissions.attackerFleet,
+      attackSurvivors: combatMissions.attackerSurvivors,
+      garrisonFleet: stationGarrisons.fleet,
     })
     .from(spacecraftTrips)
     .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
     .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
     .leftJoin(botControllers, eq(botControllers.userId, stations.userId))
+    .leftJoin(
+      targetStations,
+      and(eq(spacecraftTrips.toType, 'station'), eq(targetStations.id, spacecraftTrips.toId))
+    )
+    .leftJoin(
+      combatMissions,
+      or(
+        eq(combatMissions.outboundTripId, spacecraftTrips.id),
+        eq(combatMissions.returnTripId, spacecraftTrips.id)
+      )
+    )
+    .leftJoin(stationGarrisons, eq(stationGarrisons.tripId, spacecraftTrips.id))
     .where(
       and(
         eq(spacecraftTrips.status, 'traveling'),

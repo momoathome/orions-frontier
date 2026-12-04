@@ -6,7 +6,7 @@
  */
 const LAYERS = [
   ['auth', 'research', 'map', 'logbook', 'fleet'],
-  ['alliance'],
+  ['alliance', 'messages'],
   ['station'],
   ['missions'],
   ['world', 'mining', 'combat', 'ranking', 'onboarding'],

@@ -9,7 +9,9 @@ import {
   asteroids,
   asteroidVeins,
 } from '../../src/lib/db/schema/asteroids.js';
+import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
+import { userResearch } from '../../src/lib/db/schema/user-research.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
@@ -497,6 +499,65 @@ test('foreign movement is a route-free contact while the owner keeps its full tr
   assert.equal(ownTrip?.kind, 'own_trip');
   assert.equal(ownTrip.fromX, 2_500);
   assert.equal(ownTrip.toX, -2_500);
+});
+
+test('a scanner sizes up a fleet; Signature Analysis breaks down only an attack on you', async () => {
+  const attackTripId = randomUUID();
+  const missionId = randomUUID();
+  const realNow = new Date();
+  const db = getDb();
+  // An hour of flight, so a running API worker cannot settle the trip during the test.
+  await db.insert(spacecraftTrips).values({
+    id: attackTripId,
+    stationSpacecraftId: targetFleetId,
+    groupSize: 32,
+    fromType: 'station',
+    fromId: visibleTargetStationId,
+    fromX: 1_500,
+    fromY: 0,
+    toType: 'station',
+    toId: viewerStationId,
+    toX: 0,
+    toY: 0,
+    departedAt: new Date(realNow.getTime() - 5_000),
+    arrivesAt: new Date(realNow.getTime() + 3_600_000),
+    purpose: 'combat',
+  });
+  await db.insert(combatMissions).values({
+    id: missionId,
+    userId: targetId,
+    attackerStationId: visibleTargetStationId,
+    defenderStationId: viewerStationId,
+    outboundTripId: attackTripId,
+    attackerFleet: { javelin: 30, ares: 2 },
+    attackerAmount: 32,
+  });
+  const seen = async (userId: string, id: string, when: Date) =>
+    (await getVisibleWorldMovements(range, userId, when)).find((movement) => movement.id === id);
+  try {
+    const blind = await seen(viewerId, attackTripId, realNow);
+    assert.equal(blind?.kind, 'radar_contact');
+    assert.equal(blind.sizeClass, 'medium');
+    assert.equal('formation' in blind, false);
+
+    const own = await seen(targetId, attackTripId, realNow);
+    assert.equal(own?.kind, 'own_trip');
+    assert.deepEqual(own.formation, { light: 30, capital: 2 });
+
+    await db
+      .insert(userResearch)
+      .values({ userId: viewerId, technologyKey: 'signature_analysis', level: 1 });
+    const analysed = await seen(viewerId, attackTripId, realNow);
+    assert.equal(analysed?.kind === 'radar_contact' && analysed.formation?.capital, 2);
+    // An attack on someone else stays a size class.
+    const passing = await seen(viewerId, tripId, now);
+    assert.equal(passing?.kind === 'radar_contact' && passing.sizeClass, 'small');
+    assert.equal(passing && 'formation' in passing, false);
+  } finally {
+    await db.delete(userResearch).where(eq(userResearch.userId, viewerId));
+    await db.delete(combatMissions).where(eq(combatMissions.id, missionId));
+    await db.delete(spacecraftTrips).where(eq(spacecraftTrips.id, attackTripId));
+  }
 });
 
 test('foreign civil traffic outside the scanner is an anonymous blip', async () => {

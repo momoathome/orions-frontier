@@ -2,14 +2,17 @@ import { Container, Graphics } from 'pixi.js';
 import {
   getMiningTripPhase,
   isKeyOf,
+  type FleetFormation,
+  type FleetSizeClass,
   type MovementRole,
   type WorldTripPurpose,
 } from '@orions-frontier/shared';
 import { ASTEROID_DEFAULT_RADIUS } from './constants.js';
+import { drawDashedLine } from './RouteLayer.js';
 import { gameNow } from '../../../shared/lib/live.js';
 
 // TripLayer
-// Renders in-flight spacecraft as animated dots moving along their trip path.
+// Renders in-flight spacecraft moving along their trip path: dots, fleets as wedges of arrowheads.
 // Position is interpolated client-side from departedAt/arrivesAt timestamps —
 // no polling needed. The layer redraws each ticker frame.
 //
@@ -28,6 +31,8 @@ export interface ActiveTrip {
   purpose: WorldTripPurpose;
   groupSize: number;
   miningStartedAt?: number; // ms timestamp, mining_return only
+  /** Fleet legs only: drawn as a wedge of light and capital ships. */
+  formation?: FleetFormation;
 }
 
 export interface ActiveRadarContact {
@@ -39,6 +44,10 @@ export interface ActiveRadarContact {
   velocityX: number;
   velocityY: number;
   signature: MovementRole | null;
+  /** A fleet inside the scanner: its rough size. */
+  sizeClass?: FleetSizeClass;
+  /** An attack on the viewer, broken down by Signature Analysis. */
+  formation?: FleetFormation;
 }
 
 export type ActiveMovement = ActiveTrip | ActiveRadarContact;
@@ -56,8 +65,9 @@ const PHASE_COLOR = {
 } as const;
 
 const PURPOSE_COLOR: Record<Exclude<ActiveTrip['purpose'], 'mine' | 'mining_return'>, number> = {
-  combat: 0xff4444, // red
-  combat_return: 0xff7777,
+  // Own attacks are orange: cyan belongs to miners, red to hostile fleets heading at you.
+  combat: 0xff9f1c,
+  combat_return: 0xc9935a,
   expedition: 0xaa88ff,
   colonization: 0xffcc66,
   relocate: 0x88ccaa,
@@ -92,6 +102,63 @@ const MIN_WAKE_PX = 8;
  */
 const dotSides = (screenRadius: number) => Math.min(32, Math.max(8, Math.ceil(screenRadius * 2)));
 
+/** Wedge spacing in world units: capital ships lead, light ships fill the rows behind them. */
+const CAPITAL_SIZE = 7.5;
+const CAPITAL_ROW = 9;
+const CAPITAL_GAP = 10.5;
+const LIGHT_SIZE = 3.2;
+const LIGHT_ROW = 5.2;
+const LIGHT_GAP = 4.6;
+const HOSTILE_FLEET_COLOR = 0xff5555;
+/** Without Signature Analysis a scanned fleet shows a typical light wedge for its size. */
+const SIZE_CLASS_SHIPS: Record<FleetSizeClass, number> = {
+  small: 5,
+  medium: 25,
+  large: 90,
+  huge: 200,
+};
+
+/** One-for-one up to 10 light and 3 capital ships; beyond that the wedge grows ever slower. */
+const visibleLight = (ships: number) =>
+  ships <= 10 ? ships : Math.round(10 + 7 * Math.log2(ships / 10));
+const visibleCapital = (ships: number) =>
+  ships <= 3 ? ships : Math.round(3 + 2.2 * Math.log2(ships / 3));
+
+interface WedgeLayout {
+  /** Flat (forward, lateral) pairs, the lead ship at 0,0 and the rows behind it. */
+  capital: number[];
+  light: number[];
+}
+
+/** A narrow filled wedge: each row holds one ship more than the row ahead. */
+function wedgeLayout({ light, capital }: FleetFormation): WedgeLayout {
+  const layout: WedgeLayout = { capital: [], light: [] };
+  const capitals = visibleCapital(capital);
+  let row = 0;
+  for (let placed = 0; placed < capitals; row += 1) {
+    const inRow = Math.min(row + 1, capitals - placed);
+    for (let index = 0; index < inRow; index += 1) {
+      layout.capital.push(-row * CAPITAL_ROW, (index - (inRow - 1) / 2) * CAPITAL_GAP);
+    }
+    placed += inRow;
+  }
+  const back = capitals > 0 ? row * CAPITAL_ROW + 2 : 0;
+  // Behind capital ships the light rows start as wide as the capital wedge.
+  const firstRow = capitals > 0 ? Math.max(2, row * 2) : 0;
+  const lights = visibleLight(light);
+  for (let placed = 0, lightRow = firstRow; placed < lights; lightRow += 1) {
+    const inRow = Math.min(lightRow + 1, lights - placed);
+    for (let index = 0; index < inRow; index += 1) {
+      layout.light.push(
+        -back - (lightRow - firstRow) * LIGHT_ROW,
+        (index - (inRow - 1) / 2) * LIGHT_GAP
+      );
+    }
+    placed += inRow;
+  }
+  return layout;
+}
+
 /** Stable start angle per contact, so blips sharing an asteroid spread around it. */
 const idAngle = (id: string) => {
   let hash = 0;
@@ -113,6 +180,8 @@ export class TripLayer {
   private zoom = 1;
   /** Grows ship markers once the camera zooms out far enough to shrink them below MIN_SHIP_PX. */
   private scale = 1;
+  /** Wedge layouts per formation; a few distinct fleets fly at once. */
+  private wedges = new Map<string, WedgeLayout>();
 
   constructor(private asteroidRadiusAt: AsteroidRadiusLookup) {
     this.container.addChild(this.graphics);
@@ -130,6 +199,56 @@ export class TripLayer {
   setZoom(zoom: number) {
     this.zoom = zoom;
     this.scale = Math.max(1, MIN_SHIP_PX / (SHIP_RADIUS * zoom));
+  }
+
+  /** Arrowhead pointing along (cos, sin), added to the current path. */
+  private arrow(x: number, y: number, cos: number, sin: number, size: number) {
+    const point = (forward: number, lateral: number) => [
+      x + forward * cos - lateral * sin,
+      y + forward * sin + lateral * cos,
+    ];
+    this.graphics.poly([
+      ...point(size, 0),
+      ...point(-0.8 * size, 0.6 * size),
+      ...point(-0.45 * size, 0),
+      ...point(-0.8 * size, -0.6 * size),
+    ]);
+  }
+
+  /** A fleet as a wedge flying along `angle`; zoomed far out, one arrow that grows with its size. */
+  private drawWedge(x: number, y: number, angle: number, formation: FleetFormation, color: number) {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    if (this.scale > 1) {
+      const ships = formation.light + formation.capital;
+      this.arrow(x, y, cos, sin, (4 + 1.2 * Math.log2(ships + 1)) / this.zoom);
+      this.graphics.fill({ color, alpha: 0.9 });
+      return;
+    }
+    const key = `${formation.light}:${formation.capital}`;
+    let layout = this.wedges.get(key);
+    if (!layout) {
+      layout = wedgeLayout(formation);
+      this.wedges.set(key, layout);
+    }
+    for (const [offsets, size, alpha] of [
+      [layout.capital, CAPITAL_SIZE, 0.95],
+      [layout.light, LIGHT_SIZE, 0.85],
+    ] as const) {
+      if (offsets.length === 0) continue;
+      for (let index = 0; index < offsets.length; index += 2) {
+        const forward = offsets[index] ?? 0;
+        const lateral = offsets[index + 1] ?? 0;
+        this.arrow(
+          x + forward * cos - lateral * sin,
+          y + forward * sin + lateral * cos,
+          cos,
+          sin,
+          size
+        );
+      }
+      this.graphics.fill({ color, alpha });
+    }
   }
 
   private drawFormation(x: number, y: number, color: number, groupSize: number) {
@@ -152,6 +271,22 @@ export class TripLayer {
         this.graphics.fill({ color, alpha: 0.9 });
       }
     }
+  }
+
+  /** Rotating crosshair on the station an own fleet attacks. */
+  private drawTargetReticle(x: number, y: number, color: number, line: number, now: number) {
+    const radius = (24 + 2 * Math.sin(now / 300)) * line;
+    const turn = now / 1_500;
+    this.graphics.circle(x, y, radius);
+    this.graphics.stroke({ color, alpha: 0.45, width: line });
+    for (let tick = 0; tick < 4; tick += 1) {
+      const angle = turn + (tick * Math.PI) / 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      this.graphics.moveTo(x + cos * (radius - 6 * line), y + sin * (radius - 6 * line));
+      this.graphics.lineTo(x + cos * (radius + 6 * line), y + sin * (radius + 6 * line));
+    }
+    this.graphics.stroke({ color, alpha: 0.9, width: 1.5 * line });
   }
 
   /** Point on the orbit facing the station: mining ships enter and leave the orbit here. */
@@ -198,6 +333,7 @@ export class TripLayer {
    */
   private drawContacts(contacts: ActiveRadarContact[], now: number) {
     const buckets = new Map<number, { blips: number[]; wakes: number[]; identified: boolean }>();
+    const fleets: { x: number; y: number; angle: number; formation: FleetFormation }[] = [];
     for (const contact of contacts) {
       const elapsedSeconds = Math.max(0, Math.min(7.5, (now - contact.observedAt) / 1_000));
       let x = contact.x + contact.velocityX * elapsedSeconds;
@@ -219,6 +355,13 @@ export class TripLayer {
       }
 
       const speed = Math.hypot(contact.velocityX, contact.velocityY);
+      const formation =
+        signature === null || !contact.sizeClass
+          ? undefined
+          : (contact.formation ?? { light: SIZE_CLASS_SHIPS[contact.sizeClass], capital: 0 });
+      if (formation && speed > 0) {
+        fleets.push({ x, y, angle: Math.atan2(contact.velocityY, contact.velocityX), formation });
+      }
       if (speed > 0) {
         const wake =
           Math.max(Math.min(speed * WAKE_SECONDS, WAKE_MAX_LENGTH), MIN_WAKE_PX / this.zoom) /
@@ -233,7 +376,7 @@ export class TripLayer {
           y = contact.y + Math.sin(angle) * radius;
         }
       }
-      bucket.blips.push(x, y);
+      if (!(formation && speed > 0)) bucket.blips.push(x, y);
     }
 
     const g = this.graphics;
@@ -273,13 +416,16 @@ export class TripLayer {
       }
       g.fill({ color, alpha: identified ? 0.9 : 0.75 });
     }
+    for (const fleet of fleets) {
+      this.drawWedge(fleet.x, fleet.y, fleet.angle, fleet.formation, HOSTILE_FLEET_COLOR);
+    }
   }
 
   /**
    * Redraws all in-flight ship markers at their interpolated positions.
-   * Call this every frame from the PixiJS ticker.
+   * Call this every frame from the PixiJS ticker; `phase` moves the route dashes toward the target.
    */
-  redraw() {
+  redraw(phase = 0) {
     this.graphics.clear();
     const now = gameNow();
     this.drawContacts(
@@ -327,13 +473,33 @@ export class TripLayer {
         continue;
       }
 
-      // Settlers, drones and fleets show the rest of their path and the target they head for.
+      // Like a mining route the line starts at the departure point: flown part faint, the rest dashed.
       const line = Math.max(1, 1 / this.zoom);
-      this.graphics.moveTo(x, y).lineTo(toX, toY);
-      this.graphics.stroke({ color, alpha: 0.3, width: line });
-      this.graphics.circle(toX, toY, 6 * line);
+      this.graphics.moveTo(fromX, fromY).lineTo(x, y);
+      this.graphics.stroke({ color, alpha: 0.15, width: line });
+      const returning = trip.purpose.endsWith('_return');
+      drawDashedLine(
+        this.graphics,
+        x,
+        y,
+        toX,
+        toY,
+        (returning ? 3 : 8) * line,
+        6 * line,
+        phase * line
+      );
       this.graphics.stroke({ color, alpha: 0.5, width: line });
+      if (trip.purpose === 'combat') {
+        this.drawTargetReticle(toX, toY, color, line, now);
+      } else {
+        this.graphics.circle(toX, toY, 6 * line);
+        this.graphics.stroke({ color, alpha: 0.5, width: line });
+      }
 
+      if (trip.formation) {
+        this.drawWedge(x, y, Math.atan2(toY - fromY, toX - fromX), trip.formation, color);
+        continue;
+      }
       const radius = Math.max(4 + Math.min(trip.groupSize - 1, 4), SHIP_RADIUS * this.scale);
       this.graphics.circle(x, y, radius + 3 * this.scale);
       this.graphics.fill({ color, alpha: 0.2 });

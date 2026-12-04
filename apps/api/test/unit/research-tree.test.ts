@@ -227,7 +227,7 @@ test('research modifiers follow the levels', () => {
   });
   assert.equal(full.miningRate, 1.5);
   assert.equal(full.yield, 1.3);
-  assert.equal(full.buildingCost, 0.8);
+  assert.equal(full.buildingCost, 0.75);
   assert.equal(full.buildSlots, 3);
   // Home station plus 10 colonies: 2 from Colony Logistics, one per Frontier Charter level.
   assert.equal(full.stationLimit, 11);
@@ -282,4 +282,25 @@ test('the effect shown in the tree matches what one level changes', () => {
       `${definition.key}: tree says ${definition.effect!.perLevel}, code changes ${delta}`
     );
   }
+});
+
+test('capital ships need Capital Hulls, and level II waits for the Tier 5 laboratory', () => {
+  const lines = { weapons: 5, armor: 5, shields: 4, ion_propulsion: 2, fabrication_lines: 3 };
+  const needs = (key: string) =>
+    spacecrafts.find((ship) => ship.key === key)?.requirements.research?.capital_hulls;
+  assert.equal(needs('ares'), 1);
+  assert.equal(needs('nova'), 1);
+  assert.equal(needs('horus'), 2);
+  assert.equal(needs('reaper'), 2);
+  assert.equal(needs('merlin'), undefined);
+
+  const labTen = { laboratory: 10 };
+  assert.deepEqual(researchBlockers('capital_hulls', lines, labTen), []);
+  assert.deepEqual(researchBlockers('capital_hulls', { ...lines, capital_hulls: 1 }, labTen), [
+    { type: 'building', key: 'laboratory', level: 11, current: 10 },
+  ]);
+  assert.deepEqual(
+    researchBlockers('capital_hulls', { ...lines, capital_hulls: 1 }, { laboratory: 11 }),
+    []
+  );
 });

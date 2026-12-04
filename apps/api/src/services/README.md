@@ -41,6 +41,7 @@ Daten wie Spieler.
 | `alliance`   | `alliances`, `alliance_members`, `alliance_requests`, `alliance_posts`                                                |
 | `bot`        | `bot_controllers`                                                                                                     |
 | `onboarding` | `user_onboarding`                                                                                                     |
+| `messages`   | `direct_messages`, `user_blocks`                                                                                      |
 
 Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die
 Schichten erreichen. Reisen liegen deshalb in `fleet` (Schicht 1), nicht in `transport`: Abbau,
@@ -81,7 +82,7 @@ darf sie dabei lesen, schreiben nur die eigenen.
 | ------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | 0       | `lib/`                                               | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                   |
 | 1       | `auth`, `research`, `map`, `logbook`, `fleet`        | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen                                   |
-| 2       | `alliance`                                           | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung                                              |
+| 2       | `alliance`, `messages`                               | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung; private Nachrichten und Blockieren          |
 | 3       | `station`                                            | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar) |
 | 4       | `missions`                                           | Weltmissionen (Expedition, Kolonie)                                                                                            |
 | 5       | `world`, `mining`, `combat`, `ranking`, `onboarding` | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen     |

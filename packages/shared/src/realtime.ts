@@ -17,6 +17,7 @@ export interface RealtimeEvents {
   research_completed: { technologyKey: string; newLevel: number };
   /** An attack on one of the player's stations was launched; composition stays hidden. */
   incoming_attack: { missionId: string; defenderStationId: string; arrivesAt: string };
+  message_received: { messageId: string; fromUserId: string; fromUsername: string };
 }
 
 export type RealtimeEventType = keyof RealtimeEvents;

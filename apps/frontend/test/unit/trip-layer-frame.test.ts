@@ -21,6 +21,8 @@ function busySky(now: number): ActiveMovement[] {
       velocityX: halted ? 0 : 40,
       velocityY: halted ? 0 : -25,
       signature: index % 4 === 0 ? 'fighter' : index % 4 === 1 ? 'miner' : null,
+      // Scanned fighters fly as wedges, the costliest marker.
+      ...(index % 4 === 0 && { sizeClass: 'large' as const }),
     });
   }
   for (let index = 0; index < OWN_TRIPS; index += 1) {
@@ -35,16 +37,18 @@ function busySky(now: number): ActiveMovement[] {
       arrivesAt: now + 50_000,
       purpose: index % 2 ? 'mine' : 'combat',
       groupSize: 12,
+      ...(index % 2 === 0 && { formation: { light: 120, capital: 6 } }),
     });
   }
   return movements;
 }
 
-test('redrawing a busy sky stays well inside one frame', () => {
+// Zoomed far out fleets are single arrows; at full zoom every wedge draws its ships.
+test.each([0.06, 1])('redrawing a busy sky at zoom %s stays well inside one frame', (zoom) => {
   // Every halted contact sits at an asteroid, the costlier orbit path.
   const layer = new TripLayer(() => 24);
   layer.setScannerCircles([{ x: 0, y: 0, range: 3_300 }]);
-  layer.setZoom(0.06);
+  layer.setZoom(zoom);
   layer.setTrips(busySky(Date.now()));
 
   for (let frame = 0; frame < 10; frame += 1) layer.redraw(); // warm up the JIT

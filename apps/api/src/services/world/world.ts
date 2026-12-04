@@ -5,6 +5,7 @@ import { gameNow } from '../../lib/game-execution-context.js';
 import { listTravelingTripsInBounds } from '../fleet/index.js';
 import { getAllianceTags } from '../alliance/index.js';
 import { listMovingWorldMissionsInBounds } from '../missions/index.js';
+import { getResearchModifiers } from '../research/index.js';
 import {
   required,
   AppError,
@@ -15,6 +16,8 @@ import {
 import {
   coarseIntegrity,
   currentIntegrity,
+  fleetFormation,
+  fleetSizeClass,
   isAttackProtected,
   missionCraft,
   requireSpacecraft,
@@ -166,13 +169,21 @@ export async function getVisibleWorldMovements(
 ): Promise<VisibleWorldMovement[]> {
   const db = getDb();
   const bounds = worldBounds(range);
-  const [trips, missions, coverages] = await Promise.all([
+  const [trips, missions, coverages, modifiers] = await Promise.all([
     listTravelingTripsInBounds(db, bounds),
     listMovingWorldMissionsInBounds(db, bounds, WORLD_CONFIG.SECTOR),
     scannerBypass ? Promise.resolve([]) : getUserScannerCoverages(userId),
+    getResearchModifiers(userId, db),
   ]);
 
-  const viewer = { userId, coverages, bounds, now, scannerBypass };
+  const viewer = {
+    userId,
+    coverages,
+    bounds,
+    now,
+    scannerBypass,
+    signatureAnalysis: modifiers.signatureAnalysis,
+  };
   return [
     ...trips.map((trip) => projectTrip(trip, viewer)),
     ...missions.map((mission) => projectMission(mission, viewer)),
@@ -189,21 +200,43 @@ interface MovementViewer {
   bounds: ReturnType<typeof worldBounds>;
   now: Date;
   scannerBypass: boolean;
+  signatureAnalysis: boolean;
 }
+
+const FLEET_PURPOSES: ReadonlySet<string> = new Set([
+  'combat',
+  'combat_return',
+  'support',
+  'support_return',
+]);
+
+/** The ships a fleet leg carries: the survivors on the way home, otherwise what was sent. */
+const tripFleet = (trip: TripRow) =>
+  (trip.purpose === 'combat_return' ? trip.attackSurvivors : trip.attackFleet) ??
+  trip.garrisonFleet ?? { [trip.spacecraftKey]: trip.groupSize };
 
 function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovement | null {
   const position = interpolateWorldPosition(trip, viewer.now);
   if (!isInsideWorldBounds(position, viewer.bounds)) return null;
   const spacecraft = requireSpacecraft(trip.spacecraftKey);
+  const fleetLeg = FLEET_PURPOSES.has(trip.purpose);
   if (trip.userId !== viewer.userId) {
     // Outside the scanner every movement is a bare blip: seen, but not what or whose.
     const scanned = viewer.scannerBypass || isPointVisible(viewer.coverages, position);
+    // Signature Analysis breaks down only attacks on the viewer, as in the combat report.
+    const analysed =
+      viewer.scannerBypass ||
+      (viewer.signatureAnalysis &&
+        trip.purpose === 'combat' &&
+        trip.targetUserId === viewer.userId);
     return {
       kind: 'radar_contact',
       id: trip.id,
       ...position,
       observedAt: viewer.now.toISOString(),
       signature: scanned ? spacecraft.role : null,
+      ...(scanned && fleetLeg && { sizeClass: fleetSizeClass(trip.groupSize) }),
+      ...(scanned && fleetLeg && analysed && { formation: fleetFormation(tripFleet(trip)) }),
     };
   }
   return {
@@ -220,6 +253,7 @@ function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovemen
     ...(trip.purpose === 'mining_return' && { miningStartedAt: trip.createdAt.toISOString() }),
     ownerType: trip.botUserId ? 'bot' : 'player',
     spacecraft: { name: spacecraft.name, image: spacecraft.image, role: spacecraft.role },
+    ...(fleetLeg && { formation: fleetFormation(tripFleet(trip)) }),
   };
 }
 

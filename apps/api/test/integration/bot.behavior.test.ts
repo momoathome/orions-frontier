@@ -289,7 +289,7 @@ test('typed economic intents execute through the authoritative domain services',
 
 test('a newly selected saving goal remains persisted', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser()).id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const localStationId = (
     await createTestStation({ userId: botUserId, sectorId, x: 20_000, y: 20_000 })
   ).id;
@@ -718,7 +718,7 @@ test('bot fortify and strike force goal generation', async () => {
 
 test('bot raid and retaliate goal generation with visible target', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser()).id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const targetUserId = (await createTestUser()).id;
 
   const stationOrigin5 = uniqueSectorCoordinate(randomUUID(), 600_000);

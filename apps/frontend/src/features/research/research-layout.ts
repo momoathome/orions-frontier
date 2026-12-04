@@ -67,6 +67,7 @@ const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   damage_control: 1,
   structural_reinforcement: 1,
   fleet_coordination: 0,
+  capital_hulls: 2,
   siege_doctrine: 0,
 };
 
@@ -113,8 +114,8 @@ export const leaves: Leaf[] = [
 /** Tier in which a research level is usually reached: 1, 2, 3–4, 5–6, 7+. */
 const LEVEL_TIER = [1, 1, 2, 3, 3, 4, 4] as const;
 
-/** Capital ships shown in a later tier than their research needs, as a late-game goal. */
-const LEAF_TIER_OVERRIDE: Record<string, number> = { 'ship:horus': 4, 'ship:reaper': 5 };
+/** Capital Hulls II waits for the Tier 5 laboratory; its Tier 4 entry alone would show them too early. */
+const LEAF_TIER_OVERRIDE: Record<string, number> = { 'ship:horus': 5, 'ship:reaper': 5 };
 
 /** A ship or defense sits in the tier its highest research level needs, never before that research. */
 const leafTier = (leaf: Leaf) =>

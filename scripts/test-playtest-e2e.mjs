@@ -86,12 +86,12 @@ assert.doesNotMatch(compose, /^\s+ports:/m);
 assert.match(compose, /internal: true/);
 assert.doesNotMatch(compose, /apps\/api\/src\/index|npm run dev|fastify/i);
 
-// 12 hours: with one starting Mole the first goal switch comes later than 6 hours.
-const smoke = run('e2e-smoke-4', 12).report;
+// 48 hours: bots follow the beginner missions first (1–2 days); goals switch only after them.
+const smoke = run('e2e-smoke-4', 48).report;
 assert.equal(smoke.status, 'success');
-assert.equal(smoke.virtualEnd, '2030-01-01T12:00:00.000Z');
-assert.equal(smoke.operations.ticks, 12 * 60 + 1);
-assert.equal(smoke.operations.snapshots, 25);
+assert.equal(smoke.virtualEnd, '2030-01-03T00:00:00.000Z');
+assert.equal(smoke.operations.ticks, 48 * 60 + 1);
+assert.equal(smoke.operations.snapshots, 97);
 // Two players, each bringing 1–2 bots from its seed: 1 + 1 for this seed.
 assert.equal(smoke.operations.maximumControlledPopulation, 4);
 assert.ok(smoke.collector.botDecisions > 2);

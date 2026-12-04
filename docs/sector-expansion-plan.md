@@ -1,6 +1,6 @@
 # Umsetzungsplan: Sektoren, Stationsplätze, Expedition und Kolonie
 
-Status: Plan für die [Spec](./sector-expansion.md), noch nicht begonnen.
+Status: umgesetzt nach der [Spec](./sector-expansion.md).
 
 ## Arbeitsweise: Red → Green → Refactor
 

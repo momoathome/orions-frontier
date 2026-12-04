@@ -34,3 +34,8 @@ gesperrter Schiffe sowie alle Schiffe in der Bauqueue.
 Der Bau reserviert die benötigte Kapazität atomar beim Einstellen des Auftrags. Seine Fertigstellung
 verschiebt nur die bereits reservierte Belegung von der Queue in die Flotte. Zerstörte Schiffe geben
 ihre Crewplätze unmittelbar frei. Crew ist kein gespeicherter oder verbrauchbarer Ressourcenbestand.
+
+Kampfschiffe folgen einer Regel: Kleine Schiffe holen mehr aus den Rohstoffen (Merlin, Comet,
+Javelin: 75–85 Angriff je 1.000), Großkampfschiffe mehr aus der Crew (Ares 22,5, Horus 27, Reaper
+33 Angriff je Crewplatz gegen 11–15 der kleinen). Früh, solange Rohstoffe knapp sind, lohnen kleine
+Schiffe; ist der Hangar voll, lohnen große. Großkampfschiffe brauchen Capital Hulls.

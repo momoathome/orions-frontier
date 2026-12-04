@@ -167,7 +167,7 @@ test('Research Network runs a second research in parallel', async () => {
 test('Nanite Assembly lowers the paid upgrade cost and cancel refunds what was paid', async () => {
   await grantResearch(userId, { nanite_assembly: 5 });
   const full = calculateBuildingUpgradeCost('warehouse', 2);
-  const paid = applyBuildingCostDiscount(full, 0.8);
+  const paid = applyBuildingCostDiscount(full, 0.75);
   assert.ok(paid.every((cost, index) => cost.amount < full[index]!.amount));
   const stock = Object.fromEntries(full.map((cost) => [cost.resourceKey, cost.amount]));
   await setTestResources(stationId, stock);

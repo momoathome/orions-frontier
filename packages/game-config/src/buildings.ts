@@ -16,7 +16,8 @@ export interface BuildingSeedDefinition {
   name: string;
   description: string;
   image: string | null;
-  baseBuildTime: number; // seconds for level 1
+  /** Seconds for level 1; long enough that a busy queue, not only resources, sets the pace. */
+  baseBuildTime: number;
   maxLevel: number;
   effectType: BuildingEffectType;
 }
@@ -28,7 +29,7 @@ export const buildings: BuildingSeedDefinition[] = [
     description:
       'The heart of your station. Each level speeds up building and defense upgrades by 2%.',
     image: '/assets/buildings/core.webp',
-    baseBuildTime: 60,
+    baseBuildTime: 360,
     maxLevel: 20,
     effectType: 'construction_speed',
   },
@@ -38,8 +39,8 @@ export const buildings: BuildingSeedDefinition[] = [
     description:
       'Constructs spacecraft. Higher levels unlock ship classes and build faster; Parallel Shipyards adds production slots.',
     image: '/assets/buildings/shipyard.webp',
-    baseBuildTime: 90,
-    maxLevel: 15,
+    baseBuildTime: 540,
+    maxLevel: 20,
     effectType: 'spacecraft_production_bonus',
   },
   {
@@ -47,7 +48,7 @@ export const buildings: BuildingSeedDefinition[] = [
     name: 'Warehouse',
     description: 'Expands resource storage capacity and protects stored goods from raids.',
     image: '/assets/buildings/warehouse.webp',
-    baseBuildTime: 45,
+    baseBuildTime: 270,
     maxLevel: 20,
     effectType: 'storage_capacity',
   },
@@ -57,8 +58,8 @@ export const buildings: BuildingSeedDefinition[] = [
     description:
       'Extends the circular detection range around this station for asteroids, wreckage and hostile vessels.',
     image: '/assets/buildings/scanner.webp',
-    baseBuildTime: 60,
-    maxLevel: 15,
+    baseBuildTime: 360,
+    maxLevel: 20,
     effectType: 'scanner_range',
   },
   {
@@ -66,7 +67,7 @@ export const buildings: BuildingSeedDefinition[] = [
     name: 'Hangar',
     description: 'Expands crew capacity, allowing the station to operate additional spacecraft.',
     image: '/assets/buildings/hangar.webp',
-    baseBuildTime: 120,
+    baseBuildTime: 720,
     maxLevel: 20,
     effectType: 'hangar_capacity',
   },
@@ -74,10 +75,10 @@ export const buildings: BuildingSeedDefinition[] = [
     key: 'laboratory',
     name: 'Laboratory',
     description:
-      'Opens research tiers and caps research levels. Each level above 1 shortens research by 2%.',
+      'Opens research tiers and caps research levels. Each level above 1 shortens research by 4%.',
     image: '/assets/buildings/laboratory.webp',
-    baseBuildTime: 90,
-    maxLevel: 15,
+    baseBuildTime: 540,
+    maxLevel: 20,
     effectType: 'research_speed',
   },
 ];
@@ -96,8 +97,9 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 300 },
       { resourceKey: 'titanium', baseAmount: 200 },
-      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
-      { resourceKey: 'astatine', baseAmount: 20, unlocksAtLevel: 10 },
+      { resourceKey: 'hydrogenium', baseAmount: 80, unlocksAtLevel: 5 },
+      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 8 },
+      { resourceKey: 'astatine', baseAmount: 20, unlocksAtLevel: 11 },
     ],
   },
   shipyard: {
@@ -105,8 +107,9 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 240 },
       { resourceKey: 'titanium', baseAmount: 160 },
-      { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 5 },
+      { resourceKey: 'hydrogenium', baseAmount: 80, unlocksAtLevel: 5 },
       { resourceKey: 'kyber_crystal', baseAmount: 30, unlocksAtLevel: 8 },
+      { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 12 },
     ],
   },
   warehouse: {
@@ -114,7 +117,9 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 160 },
       { resourceKey: 'titanium', baseAmount: 120 },
-      { resourceKey: 'hydrogenium', baseAmount: 40, unlocksAtLevel: 7 },
+      { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 7 },
+      { resourceKey: 'kyber_crystal', baseAmount: 20, unlocksAtLevel: 9 },
+      { resourceKey: 'astatine', baseAmount: 10, unlocksAtLevel: 12 },
     ],
   },
   scanner: {
@@ -122,17 +127,19 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 180 },
       { resourceKey: 'titanium', baseAmount: 140 },
-      { resourceKey: 'hydrogenium', baseAmount: 50, unlocksAtLevel: 6 },
-      { resourceKey: 'kyber_crystal', baseAmount: 20, unlocksAtLevel: 10 },
+      { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 6 },
+      { resourceKey: 'kyber_crystal', baseAmount: 20, unlocksAtLevel: 9 },
+      { resourceKey: 'astatine', baseAmount: 10, unlocksAtLevel: 13 },
     ],
   },
   hangar: {
     factor: 1.55,
     resourceCosts: [
+      { resourceKey: 'carbon', baseAmount: 220 },
       { resourceKey: 'titanium', baseAmount: 300 },
-      { resourceKey: 'hydrogenium', baseAmount: 80 },
+      { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 4 },
       { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
-      { resourceKey: 'astatine', baseAmount: 30, unlocksAtLevel: 10 },
+      { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 11 },
     ],
   },
   laboratory: {
@@ -141,9 +148,9 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
       // Kyber from level 6, a little after Spectral Analysis; Astatine after Deep Spectral Analysis.
       { resourceKey: 'carbon', baseAmount: 200 },
       { resourceKey: 'titanium', baseAmount: 150 },
-      { resourceKey: 'hydrogenium', baseAmount: 80, unlocksAtLevel: 2 },
+      { resourceKey: 'hydrogenium', baseAmount: 90, unlocksAtLevel: 2 },
       { resourceKey: 'kyber_crystal', baseAmount: 30, unlocksAtLevel: 6 },
-      { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 9 },
+      { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 11 },
     ],
   },
 };

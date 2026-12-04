@@ -77,7 +77,10 @@ selbst aus.
   Schiff heimkehrt; sonst nur die Gesamtzahl der Verteidigerverluste.
 - `visualProfile` enthält keine exakten Gebäudelevel, Flottenzahlen, Fracht- oder Auftragsdaten.
 - Ein Radarkontakt enthält keine Start- und Zielkoordinaten, keine Fracht, keine Assignment-ID,
-  keinen Missionsbesitzer und keine exakte Gruppengröße. Der Client interpoliert kurz zwischen den
+  keinen Missionsbesitzer und keine exakte Gruppengröße. Eine Flotte (Angriff, Rückflug,
+  Garnisonsflug) trägt in der Abdeckung nur ihre Größenklasse (`sizeClass`: unter 10, 10–49,
+  50–149, 150+); die Karte zeigt sie als roten Keil leichter Schiffe. Nur ein Angriff auf eine
+  eigene Station mit Signature Analysis bekommt die `formation` (leichte und Capital-Schiffe). Der Client interpoliert kurz zwischen den
   Fünf-Sekunden-Aktualisierungen.
 - Verliert ein Spieler eine Station, laufen eigene Aufträge weiter; die Abdeckung schrumpft sofort.
 - Kyber- und Astatine-Adern sind zusätzlich an Forschung gebunden (Spectral bzw. Deep Spectral

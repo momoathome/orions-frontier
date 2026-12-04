@@ -154,6 +154,7 @@ test('a station queue holds at most ten waiting jobs', async () => {
   await setTestResources(stationId, {
     carbon: plenty,
     titanium: plenty,
+    hydrogenium: plenty,
     kyber_crystal: plenty,
     astatine: plenty,
   });

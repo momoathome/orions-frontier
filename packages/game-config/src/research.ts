@@ -359,7 +359,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     kind: 'stat',
     maxLevel: 5,
     requirements: { research: { parallel_construction: 1, construction_robotics: 4 } },
-    effect: { label: 'Building cost', perLevel: 4, format: 'percent_less' },
+    effect: { label: 'Building cost', perLevel: 5, format: 'percent_less' },
   },
 
   // Military
@@ -430,6 +430,20 @@ export const researchDefinitions: ResearchDefinition[] = [
     effect: { label: 'Crew slots', perLevel: 5, format: 'percent' },
   },
   {
+    key: 'capital_hulls',
+    name: 'Capital Hulls',
+    description:
+      'Opens capital ships: level I the Ares and Nova, level II (Laboratory 11) the Horus and Reaper.',
+    lane: 'military',
+    tier: 4,
+    kind: 'capability',
+    maxLevel: 2,
+    // Level II waits for the Tier 5 laboratory, so the Horus and Reaper stay late-game goals.
+    requirements: { research: { armor: 3, fabrication_lines: 2 } },
+    levelRequirements: { 2: { buildings: { laboratory: 11 } } },
+    effect: null,
+  },
+  {
     key: 'siege_doctrine',
     name: 'Siege Doctrine',
     description: 'Surviving bombers wear down station integrity faster.',
@@ -450,12 +464,15 @@ const requireResearchDefinition = (key: ResearchKey): ResearchDefinition =>
 
 export const isResearchKey = (key: string): key is ResearchKey => isOneOf(researchKeys, key);
 
+/** Nanite Assembly grows slower, so every level pays off with home plus 2–4 built-up colonies. */
+const COST_GROWTH: Partial<Record<ResearchKey, number>> = { nanite_assembly: 1.3 };
+
 /**
  * Stat lines double per level up to Tier 3 and grow by √2 in Tier 4–5, so their long tail still
  * fits the storage; the parallel slot capabilities cost 4× for level II.
  */
-const costGrowth = ({ kind, tier }: ResearchDefinition): number =>
-  kind === 'stat' ? (tier <= 3 ? 2 : Math.SQRT2) : 4;
+const costGrowth = ({ key, kind, tier }: ResearchDefinition): number =>
+  COST_GROWTH[key] ?? (kind === 'stat' ? (tier <= 3 ? 2 : Math.SQRT2) : 4);
 
 const roundToTens = (amount: number) => Math.round(amount / 10) * 10;
 

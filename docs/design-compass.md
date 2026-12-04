@@ -179,23 +179,20 @@ hier.
    - **Sterne hübsch machen:** Die Karte zeichnet bis jetzt eine getönte Platzhalterscheibe.
      Entweder ein Bild `star.webp` (Prompt im Umsetzungsplan, Scheibe 6) oder guter generativer
      Code, der Oberfläche, Randverdunklung und Korona je Sternklasse zeichnet.
-4. **Anfängermissionen:** eine geführte Kette für das Early Game, die jeden Schritt erklärt und
-   belohnt. Missionen, Belohnungen und Entscheidungen in der [Spec](./onboarding.md).
-5. **Private Nachrichten** zwischen Spielern, mit Blockieren.
-6. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
+4. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
-7. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
+5. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
    Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
-8. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
-9. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
+6. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
+7. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
    als Nachschub für die Welt.
-10. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
-    der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
-    Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
-11. **Bots nutzen den Warp-Antrieb:** Bis jetzt fliegen Bots immer ohne Warp. Nach Flugzeit und
-    Hydrogenium-Vorrat entscheiden, wie Spieler es im Abflugdialog tun.
-12. **Overdrive (Engineering-Forschung):** Laufende Bauaufträge für Gebäude, Forschung und
+8. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
+   der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
+   Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
+9. **Bots nutzen den Warp-Antrieb:** Bis jetzt fliegen Bots immer ohne Warp. Nach Flugzeit und
+   Hydrogenium-Vorrat entscheiden, wie Spieler es im Abflugdialog tun.
+10. **Overdrive (Engineering-Forschung):** Laufende Bauaufträge für Gebäude, Forschung und
     Schiffe gegen Ressourcen beschleunigen. Preis „1 % Zeit = 1 % Preis“ im Ressourcenmix des
     jeweiligen Auftrags, einmal pro Auftrag. Später können Core-Items als alternative Bezahlung
     dienen.

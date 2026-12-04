@@ -67,5 +67,6 @@ export const apiClient = {
     request<T>('GET', path, undefined, config?.params),
   post: <T = void>(path: string, body?: object) => request<T>('POST', path, body),
   patch: <T = void>(path: string, body?: object) => request<T>('PATCH', path, body),
+  put: <T = void>(path: string, body?: object) => request<T>('PUT', path, body),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
 };

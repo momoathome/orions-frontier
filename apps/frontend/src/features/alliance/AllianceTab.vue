@@ -4,6 +4,7 @@ import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceMember, AllianceProfile, MyAlliance } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { useAuthStore } from '../auth/index.js';
+import { MessageButton } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
 import AllianceAttacks from './AllianceAttacks.vue';
 import AllianceBoard from './AllianceBoard.vue';
@@ -308,6 +309,12 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
                     {{ m.username }}
                   </button>
                   <template v-else>{{ m.username }}</template>
+                  <MessageButton
+                    v-if="m.userId !== myId"
+                    class="ml-1"
+                    :user-id="m.userId"
+                    :username="m.username"
+                  />
                 </td>
                 <td class="hidden truncate py-2 text-ui-muted sm:table-cell">
                   {{ ROLE_LABEL[m.role] }}

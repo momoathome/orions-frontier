@@ -1,6 +1,6 @@
 # Anfängermissionen: Umsetzungsplan
 
-Status: Plan für den ersten Schnitt aus der [Spec](./onboarding.md#erster-schnitt): Kapitel 1 und
+Status: umgesetzt, erster Schnitt aus der [Spec](./onboarding.md#erster-schnitt): Kapitel 1 und
 2 mit Ressourcen und Mole, Briefing-Karte mit **Zeigen** und **Abholen**. Titel und Funkstimme
 kommen danach.
 
@@ -158,9 +158,3 @@ anderen Features) und `BriefingCard.vue`.
 6. Frontend: Store, Briefing-Karte, Zeigen, Abholen, Ausblenden, Kapitelübersicht.
 7. `npm run verify`, danach ein Playtest-Durchlauf für die Belohnungswerte. Die Leitplanke aus der
    Spec gilt: Die zweite Station darf nicht unter etwa einen Tag rutschen.
-
-## Offen
-
-- Wiedereinblenden nach **Ausblenden** (z. B. ein Eintrag im Menü), falls jemand danach fragt.
-- Ob der Playtest-Bot die Kette als Messlatte mitlaufen lässt, um die Belohnungswerte zu
-  kalibrieren.

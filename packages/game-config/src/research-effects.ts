@@ -62,9 +62,9 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
     crew: percent('fleet_coordination', 5),
     yield: percent('deep_core_drilling', 6),
     constructionBonus: level('construction_robotics') * 6,
-    // 6 % per level: with the Shipyard's 45 % at level 15 it ends exactly at the 75 % floor.
+    // 6 % per level: with the Shipyard's 45 % at level 15 it reaches the 75 % floor; Shipyard 16–20 only helps without it.
     shipBuildBonus: level('fabrication_lines') * 6,
-    buildingCost: 1 - level('nanite_assembly') * 0.04,
+    buildingCost: 1 - level('nanite_assembly') * 0.05,
     researchSlots: 1 + level('research_network'),
     buildSlots: 1 + level('parallel_construction'),
     shipSlots: 1 + level('parallel_shipyards'),

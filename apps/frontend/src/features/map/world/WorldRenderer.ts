@@ -647,7 +647,7 @@ export class WorldRenderer {
 
     // Animate in-flight spacecraft dots
     this.tripLayer.setZoom(this.camera.zoom);
-    this.tripLayer.redraw();
+    this.tripLayer.redraw(this._routePhase);
 
     const now = Date.now();
     this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom, now);

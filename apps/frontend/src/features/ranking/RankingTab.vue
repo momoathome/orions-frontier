@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { InfluenceBreakdown } from '@orions-frontier/shared';
+import { MessageButton } from '../messages/index.js';
 import { useRankingStore } from './store.js';
 
 defineEmits<{ focus: [position: { x: number; y: number }] }>();
@@ -116,6 +117,12 @@ const breakdownRows = (influence: InfluenceBreakdown) => [
                 class="ml-1 text-xs uppercase tracking-[0.08em] text-emerald-300/60"
                 >bot</span
               >
+              <MessageButton
+                v-else-if="entry.userId !== ranking.me?.userId"
+                class="ml-1"
+                :user-id="entry.userId"
+                :username="entry.username"
+              />
             </td>
             <td class="py-2 text-right tabular-nums">{{ entry.stationCount }}</td>
             <td class="py-2 pr-3 text-right tabular-nums">

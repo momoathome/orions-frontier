@@ -6,6 +6,7 @@ import LaunchFleetModal from './LaunchFleetModal.vue';
 import { scoutingSummary } from './scouting.js';
 import { useCombatStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
+import { MessageButton } from '../messages/index.js';
 
 const { origin, station, allied, relation } = defineProps<{
   station: VisibleStation;
@@ -77,6 +78,11 @@ function onLaunched() {
         <span v-if="station.allianceTag" class="text-violet-300">[{{ station.allianceTag }}]</span>
         <span class="text-ui-bright">{{ station.ownerName }}</span>
         <span class="text-ui-muted">· {{ station.ownerType === 'bot' ? 'Bot' : 'Player' }}</span>
+        <MessageButton
+          v-if="station.ownerType !== 'bot' && !station.isOwn"
+          :user-id="station.ownerId"
+          :username="station.ownerName"
+        />
         <span v-if="relation" :class="relation.kind === 'war' ? 'text-ui-red' : 'text-ui-soft'">
           · {{ relation.label }}
         </span>

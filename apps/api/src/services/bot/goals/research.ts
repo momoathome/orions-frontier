@@ -22,12 +22,14 @@ import { GOAL_CATEGORY } from '../goal-driven-v1.js';
 import { unlockedFighters } from './military.js';
 import {
   assignMinerTowardCosts,
+  buildingCanUpgrade,
   buildingUpgradeCost,
   canAcquireCosts,
   canAfford,
   hasActiveMining,
   isUpgrading,
   stationBuildingLevels,
+  stepTowardBuildingLevel,
 } from './shared.js';
 
 // ---------------------------------------------------------------------------
@@ -207,6 +209,13 @@ export async function stepResearchTechnology(
   }
 
   const costs = calculateResearchCost(def.key, level);
+  // A bill larger than the storage needs a bigger warehouse first; saving alone never gets there.
+  if (
+    costs.some((cost) => cost.amount > station.storageCapacity) &&
+    buildingCanUpgrade(station, 'warehouse')
+  ) {
+    return stepTowardBuildingLevel(state, station, 'warehouse', `the ${def.name} bill`);
+  }
   if (!canAfford(station, costs)) {
     const reachable = hasActiveMining(station) && canAcquireCosts(state, station, costs);
     const supply = assignMinerTowardCosts(state, station, costs, def.name);

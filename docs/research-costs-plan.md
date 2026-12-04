@@ -43,8 +43,11 @@ Tier 3 kostet kein Kyber mehr.
 **Stufenfaktor:**
 
 - Werte-Linien in Tier 1–3: ×2 pro Level, also L5 = 16 × L1.
-- Werte-Linien in Tier 4–5 (Deep Core Drilling, Nanite Assembly, Fleet Coordination, Siege Doctrine): ×1,41 pro
+- Werte-Linien in Tier 4–5 (Deep Core Drilling, Fleet Coordination, Siege Doctrine): ×1,41 pro
   Level, also L5 = 4 × L1.
+- Nanite Assembly: ×1,3 pro Level, also L5 ≈ 2,9 × L1, bei 5 % statt 4 % pro Level. Jede Stufe
+  bezahlt sich mit der Heimat und 2–4 Kolonien, die auf Stufe 15 ausgebaut werden (L1–L3 ab 1,8–3,0,
+  L5 ab 5 Stationen). Auf der Heimatstation allein muss sie sich nicht lohnen.
 - Parallel Construction und Parallel Shipyards: zwei Stufen, ×1 und ×4.
 - Alle anderen Fähigkeiten haben genau eine Stufe.
 
@@ -70,7 +73,7 @@ prüft das.
 | Warp Drive                  | 4    | 70.000 (W6)   |             |         |             |               |
 | Autonomous Fleet            | 5    | 168.000 (W9)  |             |         |             |               |
 | Frontier Charter (L8: W14)  | 5    | 112.000 (W8)  | 158.000     | 224.000 | 317.000     | 448.000       |
-| Nanite Assembly             | 5    | 224.000 (W10) | 317.000     | 448.000 | 634.000     | 896.000 (W13) |
+| Nanite Assembly             | 5    | 224.000 (W10) | 291.000     | 379.000 | 492.000     | 640.000 (W13) |
 | Fleet Coordination          | 4    | 56.000 (W6)   | 79.000      | 112.000 | 158.000     | 224.000 (W10) |
 | Siege Doctrine              | 5    | 224.000 (W10) | 317.000     | 448.000 | 634.000     | 896.000 (W14) |
 | Structural Reinforcement    | 4    | 56.000 (W6)   |             |         |             |               |

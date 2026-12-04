@@ -281,6 +281,13 @@
       "when": 1785960000000,
       "tag": "0039_user_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1786046400000,
+      "tag": "0040_direct_messages",
+      "breakpoints": true
     }
   ]
 }

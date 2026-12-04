@@ -30,7 +30,7 @@ export interface RouteEntry {
  * `phase` is the offset into the dash cycle (world units) — increment each
  * frame to animate the dashes moving toward the destination.
  */
-function drawDashedLine(
+export function drawDashedLine(
   g: Graphics,
   x1: number,
   y1: number,

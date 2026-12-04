@@ -30,9 +30,10 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
   const db = getDb();
   const start = new Date();
   const established = new Date(start.getTime() - 48 * 60 * 60_000);
+  // Bots past the beginner missions, which would otherwise come before raids and salvage.
   const [warlord, neighbour, sector] = await Promise.all([
-    createTestUser({ createdAt: established }),
-    createTestUser({ createdAt: established }),
+    createTestUser({ createdAt: established, onboardingHiddenAt: start }),
+    createTestUser({ createdAt: established, onboardingHiddenAt: start }),
     createTestSector(),
   ]);
   const origin = sector.sectorX * 10;

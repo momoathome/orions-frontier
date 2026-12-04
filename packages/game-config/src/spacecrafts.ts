@@ -6,6 +6,8 @@ import {
   type ResourceMap,
   type AsteroidKind,
   type AsteroidSize,
+  type FleetFormation,
+  type FleetSizeClass,
 } from '@orions-frontier/shared';
 
 export interface SpacecraftSeedDefinition {
@@ -52,18 +54,18 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     description: 'Balanced interceptor with high speed and solid firepower.',
     role: 'fighter',
     image: '/assets/spacecrafts/comet.webp',
-    attack: 20,
-    defense: 12,
-    cargo: 75,
+    attack: 22,
+    defense: 14,
+    cargo: 100,
     speed: 100,
     miningRate: 0,
     buildTime: 45,
     crew: 2,
     requirements: { research: { weapons: 1, ion_propulsion: 1 }, buildings: { shipyard: 3 } },
     costs: [
-      { resourceKey: 'carbon', amount: 160 },
-      { resourceKey: 'titanium', amount: 120 },
-      { resourceKey: 'hydrogenium', amount: 40 },
+      { resourceKey: 'carbon', amount: 130 },
+      { resourceKey: 'titanium', amount: 100 },
+      { resourceKey: 'hydrogenium', amount: 30 },
     ],
   },
   {
@@ -78,12 +80,12 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 100,
     miningRate: 0,
     buildTime: 75,
-    crew: 4,
+    crew: 3,
     requirements: { research: { weapons: 2, armor: 2 }, buildings: { shipyard: 4 } },
     costs: [
-      { resourceKey: 'carbon', amount: 220 },
-      { resourceKey: 'titanium', amount: 200 },
-      { resourceKey: 'hydrogenium', amount: 80 },
+      { resourceKey: 'carbon', amount: 200 },
+      { resourceKey: 'titanium', amount: 175 },
+      { resourceKey: 'hydrogenium', amount: 70 },
     ],
   },
   {
@@ -98,12 +100,12 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 90,
     miningRate: 0,
     buildTime: 90,
-    crew: 5,
+    crew: 4,
     requirements: { research: { armor: 2, shields: 2 }, buildings: { shipyard: 4 } },
     costs: [
-      { resourceKey: 'carbon', amount: 200 },
-      { resourceKey: 'titanium', amount: 180 },
-      { resourceKey: 'hydrogenium', amount: 120 },
+      { resourceKey: 'carbon', amount: 180 },
+      { resourceKey: 'titanium', amount: 160 },
+      { resourceKey: 'hydrogenium', amount: 100 },
     ],
   },
   {
@@ -118,16 +120,16 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 90,
     miningRate: 0,
     buildTime: 360,
-    crew: 15,
+    crew: 10,
     requirements: {
-      research: { weapons: 3, armor: 3, ion_propulsion: 2 },
-      buildings: { shipyard: 7 },
+      research: { weapons: 3, armor: 3, ion_propulsion: 2, capital_hulls: 1 },
+      buildings: { shipyard: 8 },
     },
     costs: [
-      { resourceKey: 'carbon', amount: 450 },
-      { resourceKey: 'titanium', amount: 400 },
-      { resourceKey: 'hydrogenium', amount: 300 },
-      { resourceKey: 'kyber_crystal', amount: 100 },
+      { resourceKey: 'carbon', amount: 1150 },
+      { resourceKey: 'titanium', amount: 1000 },
+      { resourceKey: 'hydrogenium', amount: 750 },
+      { resourceKey: 'kyber_crystal', amount: 260 },
     ],
   },
   {
@@ -163,13 +165,16 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 80,
     miningRate: 0,
     buildTime: 400,
-    crew: 20,
-    requirements: { research: { armor: 3, shields: 2 }, buildings: { shipyard: 8 } },
+    crew: 14,
+    requirements: {
+      research: { armor: 3, shields: 2, capital_hulls: 1 },
+      buildings: { shipyard: 8 },
+    },
     costs: [
-      { resourceKey: 'carbon', amount: 500 },
-      { resourceKey: 'titanium', amount: 500 },
-      { resourceKey: 'hydrogenium', amount: 350 },
-      { resourceKey: 'kyber_crystal', amount: 100 },
+      { resourceKey: 'carbon', amount: 1300 },
+      { resourceKey: 'titanium', amount: 1300 },
+      { resourceKey: 'hydrogenium', amount: 920 },
+      { resourceKey: 'kyber_crystal', amount: 260 },
     ],
   },
   {
@@ -184,14 +189,17 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 60,
     miningRate: 0,
     buildTime: 1200,
-    crew: 60,
-    requirements: { research: { weapons: 4, armor: 4, shields: 3 }, buildings: { shipyard: 10 } },
+    crew: 30,
+    requirements: {
+      research: { weapons: 4, armor: 4, shields: 3, capital_hulls: 2 },
+      buildings: { shipyard: 12 },
+    },
     costs: [
-      { resourceKey: 'carbon', amount: 900 },
-      { resourceKey: 'titanium', amount: 950 },
-      { resourceKey: 'hydrogenium', amount: 750 },
-      { resourceKey: 'kyber_crystal', amount: 400 },
-      { resourceKey: 'astatine', amount: 100 },
+      { resourceKey: 'carbon', amount: 3500 },
+      { resourceKey: 'titanium', amount: 3700 },
+      { resourceKey: 'hydrogenium', amount: 2900 },
+      { resourceKey: 'kyber_crystal', amount: 1550 },
+      { resourceKey: 'astatine', amount: 400 },
     ],
   },
   {
@@ -206,17 +214,17 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     speed: 60,
     miningRate: 0,
     buildTime: 2400,
-    crew: 120,
+    crew: 60,
     requirements: {
-      research: { weapons: 5, armor: 5, shields: 4, fabrication_lines: 3 },
-      buildings: { shipyard: 12 },
+      research: { weapons: 5, armor: 5, shields: 4, fabrication_lines: 3, capital_hulls: 2 },
+      buildings: { shipyard: 14 },
     },
     costs: [
-      { resourceKey: 'carbon', amount: 1500 },
-      { resourceKey: 'titanium', amount: 1500 },
-      { resourceKey: 'hydrogenium', amount: 1500 },
-      { resourceKey: 'kyber_crystal', amount: 1000 },
-      { resourceKey: 'astatine', amount: 500 },
+      { resourceKey: 'carbon', amount: 7000 },
+      { resourceKey: 'titanium', amount: 7000 },
+      { resourceKey: 'hydrogenium', amount: 7000 },
+      { resourceKey: 'kyber_crystal', amount: 4700 },
+      { resourceKey: 'astatine', amount: 2300 },
     ],
   },
 
@@ -351,6 +359,20 @@ export const requireSpacecraft = (key: string) => required(getSpacecraft(key), `
 /** Name, image, role and speed of what flies a world mission: the drone or a ship. */
 export const missionCraft = (key: string) =>
   key === VOYAGER_DRONE.key ? VOYAGER_DRONE : requireSpacecraft(key);
+
+/** Ships of a fleet by hull: capital ships need Capital Hulls, the map draws them large. */
+export const fleetFormation = (fleet: Record<string, number>): FleetFormation => {
+  const formation = { light: 0, capital: 0 };
+  for (const [key, amount] of Object.entries(fleet)) {
+    const capital = (getSpacecraft(key)?.requirements.research?.capital_hulls ?? 0) > 0;
+    formation[capital ? 'capital' : 'light'] += amount;
+  }
+  return formation;
+};
+
+/** All a scanner tells of a fleet's size without Signature Analysis. */
+export const fleetSizeClass = (ships: number): FleetSizeClass =>
+  ships < 10 ? 'small' : ships < 50 ? 'medium' : ships < 150 ? 'large' : 'huge';
 
 /** Massive asteroids need a large miner: only these hulls can work them. */
 export const MASSIVE_ASTEROID_MINERS: readonly string[] = ['titan'];

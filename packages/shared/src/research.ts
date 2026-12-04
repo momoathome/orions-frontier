@@ -31,6 +31,7 @@ export const researchKeys = [
   'damage_control',
   'structural_reinforcement',
   'fleet_coordination',
+  'capital_hulls',
   'siege_doctrine',
 ] as const;
 

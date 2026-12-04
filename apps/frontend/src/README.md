@@ -24,6 +24,7 @@ die Regeln hier.
 | `auth`       | Konto, Sitzung, Login- und Registrierungsseite                                         |
 | `research`   | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                     |
 | `logbook`    | Logbuch, ungelesene Einträge                                                           |
+| `messages`   | Private Nachrichten, Brief-Knopf, Blockieren                                           |
 | `ranking`    | Rangliste                                                                              |
 | `station`    | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung  |
 | `fleet`      | Raumschiffe, Werft                                                                     |

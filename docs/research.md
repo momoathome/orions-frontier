@@ -50,50 +50,51 @@ Herleitung und Zielzeiten: `docs/research-costs-plan.md`.
 
 ## Baum
 
-| Ast                    | T1                                 | T2                                   | T3                                                            | T4                                 | T5                      |
-| ---------------------- | ---------------------------------- | ------------------------------------ | ------------------------------------------------------------- | ---------------------------------- | ----------------------- |
-| Extraction             | Extraction Algorithms, Cargo Comp. | Hardened Storage                     | Autonomous Rerouting                                          | Deep Core Drilling                 | Autonomous Mining Fleet |
-| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv   | Signature Analysis, Colony Logistics, Linked Alliance Scanner | Deep Spectral Analysis, Warp Drive | Frontier Charter        |
-| Engineering            | Construction Robotics              | Fabrication Lines, Parallel Shipyard | Parallel Construction, Research Network                       | Prefab Colonies                    | Nanite Assembly         |
-| Military               | Weapons, Armor                     | Shields                              | Damage Control                                                | Fleet Coordination, Structural R.  | Siege Doctrine          |
+| Ast                    | T1                                 | T2                                   | T3                                                            | T4                                               | T5                      |
+| ---------------------- | ---------------------------------- | ------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ | ----------------------- |
+| Extraction             | Extraction Algorithms, Cargo Comp. | Hardened Storage                     | Autonomous Rerouting                                          | Deep Core Drilling                               | Autonomous Mining Fleet |
+| Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv   | Signature Analysis, Colony Logistics, Linked Alliance Scanner | Deep Spectral Analysis, Warp Drive               | Frontier Charter        |
+| Engineering            | Construction Robotics              | Fabrication Lines, Parallel Shipyard | Parallel Construction, Research Network                       | Prefab Colonies                                  | Nanite Assembly         |
+| Military               | Weapons, Armor                     | Shields                              | Damage Control                                                | Fleet Coordination, Structural R., Capital Hulls | Siege Doctrine          |
 
 Werte-Linien haben 5 Stufen. Die genauen Voraussetzungen und Maximalstufen stehen in
 `researchDefinitions`.
 
 ## Wirkungen
 
-| Forschung                | Wirkung pro Stufe                                                  |
-| ------------------------ | ------------------------------------------------------------------ |
-| Extraction Algorithms    | +10 % Abbaurate                                                    |
-| Cargo Compression        | +10 % Laderaum (Mining, Salvage, Beute)                            |
-| Deep Core Drilling       | +6 % Lieferung, der Asteroid verliert nur die abgebaute Menge      |
-| Ion Propulsion           | Flugdauer ÷ (1 + 0,1 × Stufe)                                      |
-| Sensor Arrays            | +10 % Scannerreichweite                                            |
-| Weapons                  | +10 % Angriff eigener Schiffe, nicht der Stationsverteidigung      |
-| Armor                    | +10 % Verteidigung eigener Schiffe                                 |
-| Shields                  | +20 % Verteidigung der Station                                     |
-| Fleet Coordination       | +5 % Crew-Slots                                                    |
-| Damage Control           | −40 % Integritätsschaden an eigenen Stationen                      |
-| Siege Doctrine           | +10 % Integritätsschaden überlebender Bomber                       |
-| Structural Reinforcement | Maximale Integrität 125 statt 100                                  |
-| Prefab Colonies          | Neue Kolonien starten mit allen Gebäuden auf Stufe 5               |
-| Hardened Storage         | +20 % Lagerkapazität und geschützter Bestand                       |
-| Construction Robotics    | −6 % Bauzeit von Gebäuden und Verteidigung, addiert zum Core-Bonus |
-| Fabrication Lines        | −6 % Schiffsbauzeit, addiert zum Shipyard-Bonus                    |
-| Nanite Assembly          | −4 % Gebäudekosten                                                 |
-| Parallel Construction    | +1 Bau-Slot (Basis 1)                                              |
-| Research Network         | +1 Forschungs-Slot                                                 |
-| Parallel Shipyards       | +1 Produktions-Slot der Werft (Basis 1; II mit Shipyard 10)        |
-| Colony Logistics         | Kolonien und Settler (mit Shipyard 4), bis zu 2 Kolonien           |
-| Frontier Charter         | +1 Kolonie pro Stufe, 8 Stufen bis 10 Kolonien                     |
-| Long-Range Survey        | Voyager-Drohnen möglich                                            |
-| Spectral Analysis        | Kyber-Adern sichtbar und abbaubar                                  |
-| Deep Spectral Analysis   | Astatine-Adern sichtbar und abbaubar                               |
-| Signature Analysis       | Zusammensetzung und Herkunft anrückender Flotten sichtbar          |
-| Linked Alliance Scanner  | Allianz-Radar: Scannerabdeckung aller Mitglieder sichtbar          |
-| Warp Drive               | Warp beim Abflug: halbe Flugzeit gegen Hydrogenium (siehe unten)   |
-| Autonomous Rerouting     | Miner fliegen bei leerem Asteroiden den nächsten passenden an      |
-| Autonomous Mining Fl.    | Neue und freie Miner werden automatisch zugewiesen                 |
+| Forschung                | Wirkung pro Stufe                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Extraction Algorithms    | +10 % Abbaurate                                                                              |
+| Cargo Compression        | +10 % Laderaum (Mining, Salvage, Beute)                                                      |
+| Deep Core Drilling       | +6 % Lieferung, der Asteroid verliert nur die abgebaute Menge                                |
+| Ion Propulsion           | Flugdauer ÷ (1 + 0,1 × Stufe)                                                                |
+| Sensor Arrays            | +10 % Scannerreichweite                                                                      |
+| Weapons                  | +10 % Angriff eigener Schiffe, nicht der Stationsverteidigung                                |
+| Armor                    | +10 % Verteidigung eigener Schiffe                                                           |
+| Shields                  | +20 % Verteidigung der Station                                                               |
+| Fleet Coordination       | +5 % Crew-Slots                                                                              |
+| Damage Control           | −40 % Integritätsschaden an eigenen Stationen                                                |
+| Siege Doctrine           | +10 % Integritätsschaden überlebender Bomber                                                 |
+| Structural Reinforcement | Maximale Integrität 125 statt 100                                                            |
+| Prefab Colonies          | Neue Kolonien starten mit allen Gebäuden auf Stufe 5                                         |
+| Hardened Storage         | +20 % Lagerkapazität und geschützter Bestand                                                 |
+| Construction Robotics    | −6 % Bauzeit von Gebäuden und Verteidigung, addiert zum Core-Bonus                           |
+| Fabrication Lines        | −6 % Schiffsbauzeit, addiert zum Shipyard-Bonus                                              |
+| Nanite Assembly          | −5 % Gebäudekosten                                                                           |
+| Parallel Construction    | +1 Bau-Slot (Basis 1)                                                                        |
+| Research Network         | +1 Forschungs-Slot                                                                           |
+| Parallel Shipyards       | +1 Produktions-Slot der Werft (Basis 1; II mit Shipyard 10)                                  |
+| Colony Logistics         | Kolonien und Settler (mit Shipyard 4), bis zu 2 Kolonien                                     |
+| Frontier Charter         | +1 Kolonie pro Stufe, 8 Stufen bis 10 Kolonien                                               |
+| Long-Range Survey        | Voyager-Drohnen möglich                                                                      |
+| Spectral Analysis        | Kyber-Adern sichtbar und abbaubar                                                            |
+| Deep Spectral Analysis   | Astatine-Adern sichtbar und abbaubar                                                         |
+| Signature Analysis       | Zusammensetzung und Herkunft anrückender Flotten sichtbar                                    |
+| Linked Alliance Scanner  | Allianz-Radar: Scannerabdeckung aller Mitglieder sichtbar                                    |
+| Warp Drive               | Warp beim Abflug: halbe Flugzeit gegen Hydrogenium (siehe unten)                             |
+| Autonomous Rerouting     | Miner fliegen bei leerem Asteroiden den nächsten passenden an                                |
+| Autonomous Mining Fl.    | Neue und freie Miner werden automatisch zugewiesen                                           |
+| Capital Hulls            | I: Ares und Nova (Shipyard 8); II mit Labor 11: Horus (Shipyard 12) und Reaper (Shipyard 14) |
 
 Bau- und Schiffsbauzeit sind auf höchstens 75 % Verkürzung begrenzt. Siege Doctrine und Damage
 Control wirken auf den Wellenschaden nach seiner Obergrenze von 35 und werden multipliziert. `researchModifiers(levels)`
