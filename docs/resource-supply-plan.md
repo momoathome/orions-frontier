@@ -208,9 +208,14 @@ wochenlang an einem Asteroiden, und auf der Karte waren Large und Massive kaum z
 - **Karte:** Radius Large 48 statt 36, Massive 96 statt 56 mit eigenem Schein, im Überblick heller.
 
 Ergebnis über 50 Seeds: etwa 24 Large und 1–2 Massive pro Sektor; fairer Anteil pro Platz im
-Median 1,26 Mio. (95 % von Ziel A), Kyber 50–75k. `orions-frontier-v11-39` hat den stärksten
-schwächsten Platz (Median 1,74 Mio., schwächster Platz 1,07 Mio. und 41k Kyber); Dev läuft auf
-diesem Seed (`compose.yaml`).
+Median 1,26 Mio. (95 % von Ziel A), Kyber 50–75k.
+
+**Nach der Sichtprüfung mit Testkonto:** Hintergrund halbiert (54 / 45 / 34), damit die Felder
+zwischen den Plätzen als Felder lesbar sind; Plätze an zufälligen Punkten statt dicht gepackt (sah
+wie ein Raster aus), dafür 6–8 statt 6–9 pro Sektor, meist 6–7; die Startplatzwahl zeigt Large und
+Massive größer. Über 50 Seeds liegt der faire Anteil pro Platz jetzt im Median bei 1,33 Mio.
+(Ziel A). `orions-frontier-v12-43` hat den stärksten schwächsten Platz mit genug Seltenem (Median
+1,64 Mio., schwächster Platz 1,05 Mio. und 41k Kyber); Dev läuft auf diesem Seed (`compose.yaml`).
 
 ## Nicht in diesem Plan
 

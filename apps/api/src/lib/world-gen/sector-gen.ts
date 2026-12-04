@@ -114,28 +114,20 @@ export function generateSpawnSlots(
 
   // Half the spacing from the edge, so slots of neighboring sectors keep it too.
   const margin = SLOT_SPACING / 2;
-  // Of the fitting candidates the one closest to the slots or the edge wins: random spots alone
-  // leave gaps, and the sector would fit fewer slots than `SLOTS.MIN`.
-  const slack = (point: Point) =>
-    Math.min(
-      ...slots.map((slot) => Math.hypot(slot.x - point.x, slot.y - point.y) - SLOT_SPACING),
-      point.x - bounds.minX - margin,
-      bounds.maxX - margin - point.x,
-      point.y - bounds.minY - margin,
-      bounds.maxY - margin - point.y
-    );
-  for (let index = 0; index < count; index += 1) {
-    let best: Point | undefined;
-    for (let attempt = 0, found = 0; attempt < SPAWN_SLOT_ATTEMPTS * 4 && found < 8; attempt += 1) {
-      const point = {
-        x: Math.round(rng.nextFloat(bounds.minX + margin, bounds.maxX - margin)),
-        y: Math.round(rng.nextFloat(bounds.minY + margin, bounds.maxY - margin)),
-      };
-      if (!fits(point)) continue;
-      found += 1;
-      if (!best || slack(point) < slack(best)) best = point;
+  // Random spots look natural but now and then leave too little room; then the sector tries again.
+  for (let round = 0; round < 8 && slots.length < SLOTS.MIN; round += 1) {
+    slots.length = 0;
+    for (let index = 0; index < count; index += 1) {
+      for (let attempt = 0; attempt < SPAWN_SLOT_ATTEMPTS * 4; attempt += 1) {
+        const point = {
+          x: Math.round(rng.nextFloat(bounds.minX + margin, bounds.maxX - margin)),
+          y: Math.round(rng.nextFloat(bounds.minY + margin, bounds.maxY - margin)),
+        };
+        if (!fits(point)) continue;
+        slots.push({ slotIndex: slots.length, ...point });
+        break;
+      }
     }
-    if (best) slots.push({ slotIndex: slots.length, ...best });
   }
   return slots;
 }

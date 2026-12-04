@@ -188,8 +188,8 @@ test('starter miners make substantial trips and deplete small asteroids within h
   const starterRunwayHours = pocketReserves.map(
     (reserve) => reserve / (3 * referenceDeliveryPerHour)
   );
-  // Seed v8: ~80 days with three Moles per station; a midgame station mines many times that.
-  assert.ok(fullSectorRunwayDays >= 60);
+  // Seed v8: ~60 days with three Moles per station; a midgame station mines many times that.
+  assert.ok(fullSectorRunwayDays >= 40);
   assert.ok(fullSectorRunwayDays <= 400);
   assert.ok(Math.min(...starterRunwayHours) >= 24);
   assert.ok(Math.max(...starterRunwayHours) <= 72);

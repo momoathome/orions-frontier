@@ -10,6 +10,9 @@ const creating = ref(false);
 const map = ref<SlotMapResponse | null>(null);
 const selectedId = ref<string | null>(null);
 
+/** World radius per size, as on the map: large reads at a glance, massive stands out. */
+const ROCK_RADIUS = { small: 25, medium: 35, large: 75, massive: 110 } as const;
+
 const viewBox = computed(() => {
   if (!map.value) return '0 0 1 1';
   const { x, y, width, height } = mapBounds(map.value);
@@ -25,6 +28,7 @@ const legend = [
   { dot: 'bg-ui-muted', label: 'Taken' },
   { dot: 'bg-ui-amber', label: 'Colony on its way' },
   { dot: 'bg-ui-dim', label: 'Asteroid' },
+  { dot: 'bg-ui-text', label: 'Massive asteroid' },
 ];
 const slotLabel = (slot: SlotView) =>
   slot.station
@@ -83,8 +87,8 @@ onMounted(() =>
           :key="index"
           :cx="rock.x"
           :cy="rock.y"
-          r="30"
-          class="fill-ui-dim"
+          :r="ROCK_RADIUS[rock.size]"
+          :class="rock.size === 'massive' ? 'fill-ui-text' : 'fill-ui-dim'"
         />
         <g v-for="slot in map.slots" :key="slot.id">
           <circle

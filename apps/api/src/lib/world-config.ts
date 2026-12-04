@@ -20,7 +20,7 @@ export const WORLD_CONFIG = {
   SECTOR: {
     WIDTH: 8_000,
     HEIGHT: 8_000,
-    SLOTS: { MIN: 6, MAX: 9 },
+    SLOTS: { MIN: 6, MAX: 8 },
     /** Least distance between two slots, so neighbors and their fields keep apart. */
     SLOT_SPACING: 2_200,
     /** Asteroid-free radius around a slot; covers the starter pocket (MAX_DIST + min distance). */
@@ -87,7 +87,8 @@ export const WORLD_CONFIG = {
   DISTRIBUTION: {
     ASTEROIDS_PER_FIELD: 22,
     FIELD_COUNTS: [6, 7, 8],
-    BACKGROUND_BY_FIELD_COUNT: { 6: 107, 7: 89, 8: 68 },
+    // Thin, so the fields between the slots read as fields.
+    BACKGROUND_BY_FIELD_COUNT: { 6: 54, 7: 45, 8: 34 },
   },
   /** One rare cloud on every point where four sectors meet; each sector keeps its quarter. */
   CORNER_FIELD: { RADIUS: 1_100, ASTEROIDS: { MIN: 10, MAX: 14 } },
@@ -115,7 +116,7 @@ export const WORLD_CONFIG = {
       CLEAR_RADIUS: 1_500,
       /** The gate stands alone: its sector has 1–2 fields and half the background. */
       FIELDS: [2, 3],
-      BACKGROUND: 43,
+      BACKGROUND: 22,
     },
     /** Share of a ruin's or megastructure's reserve in Kyber and Astatine. */
     LANDMARK_RARE_SHARE: 0.5,

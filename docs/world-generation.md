@@ -21,13 +21,13 @@ Seltene Rohstoffe liegen dort wie überall an den Sektor-Ecken.
 
 ## Sektoren und Plätze
 
-Es gibt einen Sektortyp. Zuerst entstehen 6–9 Stationsplätze ohne Typ (meist 7–8), mindestens
-2.200 voneinander und 1.100 vom Sektorrand entfernt, damit auch Plätze benachbarter Sektoren den
-Abstand halten. Von mehreren passenden Kandidaten gewinnt der, der am dichtesten an den
-vorhandenen Plätzen liegt; zufällige Punkte allein ließen Lücken.
+Es gibt einen Sektortyp. Zuerst entstehen 6–8 Stationsplätze ohne Typ (meist 6–7) an zufälligen
+Punkten, mindestens 2.200 voneinander und 1.100 vom Sektorrand entfernt, damit auch Plätze
+benachbarter Sektoren den Abstand halten. Passen weniger als 6, würfelt der Sektor seine Plätze
+neu (bis zu achtmal); ein dichteres Packen sähe wie ein Raster aus.
 
 Danach erhält jeder Sektor aus seinem Seed 6, 7 oder 8 Felder mit je 22 Asteroiden; der
-Hintergrund hängt an der Feldzahl (6 → 107, 7 → 89, 8 → 68). Jedes Feldzentrum ist der beste von
+Hintergrund hängt an der Feldzahl (6 → 54, 7 → 45, 8 → 34; dünn, damit die Felder als Felder erkennbar sind). Jedes Feldzentrum ist der beste von
 24 Kandidaten: möglichst weit von allen Plätzen und anderen Feldern. Felder liegen so zwischen den
 Plätzen. Wolken haben einen Radius von 800–1.300, Gürtel sind 1.600–2.600 lang und 350–650 breit;
 Asteroiden halten 200 Abstand zueinander.
@@ -181,7 +181,7 @@ neue kleine Basisasteroiden mit erneut endlichem Vorrat.
 - Derselbe Seed und dieselben Koordinaten erzeugen denselben Sektor.
 - Es existiert nur ein aktiver Generatorpfad und ein Sektortyp.
 - Eine frische Welt enthält genau die konfigurierte zusammenhängende Sektormenge.
-- Jeder Sektor hat 6–9 Plätze mit Raum für eine Startertasche, mindestens 2.200 auseinander.
+- Jeder Sektor hat 6–8 Plätze mit Raum für eine Startertasche, mindestens 2.200 auseinander.
 - Jeder Platz hat mindestens 30.000 Kyber und 15.000 Astatine im Umkreis von 3.000.
 - Die Startwelt des Dev-Seeds erreicht Ziel A im Median, Seltenes macht über 6 % des Vorrats aus.
 - Jeder 2×2-Sektorblock hat genau einen Stern; er verdeckt keinen Platz.

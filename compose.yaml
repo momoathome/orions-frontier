@@ -35,7 +35,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       JWT_SECRET: ${JWT_SECRET:-local-development-secret}
       # Chosen from 50 seeds for the fairest supply per slot (`npm run world:report -- --supply`).
-      WORLD_SEED: ${WORLD_SEED:-orions-frontier-v11-39}
+      WORLD_SEED: ${WORLD_SEED:-orions-frontier-v12-43}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}

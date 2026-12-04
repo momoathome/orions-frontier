@@ -93,9 +93,9 @@ const chunk = (sector: number, axis: 'WIDTH' | 'HEIGHT') =>
 test('the start view holds no more than anyone sees outside scanner coverage', async () => {
   const viewerId = await newUser();
   const map = await fetchSlots(viewerId);
-  // Asteroids are bare positions: no id to look up, no veins or amounts.
+  // Asteroids are bare positions and sizes: no id to look up, no veins or amounts.
   assert.ok(map.asteroids.length > 0);
-  assert.ok(map.asteroids.every((rock) => Object.keys(rock).sort().join() === 'x,y'));
+  assert.ok(map.asteroids.every((rock) => Object.keys(rock).sort().join() === 'size,x,y'));
 
   // Without a station there is no coverage, so the chunk view has no details or debris.
   const response = await app.inject({

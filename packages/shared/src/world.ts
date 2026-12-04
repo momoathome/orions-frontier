@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VisibleAsteroidSchema } from './asteroid.js';
+import { AsteroidSizeSchema, VisibleAsteroidSchema } from './asteroid.js';
 import { buildingKeys } from './building.js';
 import { defenseUpgradeKeys } from './defense.js';
 import { ResourceMapSchema } from './resource.js';
@@ -272,8 +272,8 @@ export const SlotMapResponseSchema = z
     sectors: z.array(z.object({ sectorX: z.number(), sectorY: z.number() })),
     slots: z.array(SlotViewSchema),
     asteroids: z
-      .array(z.object({ x: z.number(), y: z.number() }))
-      .describe('Positions only, as outside scanner coverage.'),
+      .array(z.object({ x: z.number(), y: z.number(), size: AsteroidSizeSchema }))
+      .describe('Positions and sizes only, as outside scanner coverage.'),
     preselectedSlotId: z.string().nullable().describe('The free slot nearest the world center.'),
   })
   .meta({ id: 'SlotMapResponse', description: 'What everyone sees, without scanner details.' });

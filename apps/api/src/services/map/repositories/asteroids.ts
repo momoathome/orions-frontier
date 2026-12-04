@@ -328,8 +328,9 @@ export async function deleteStationAssignments(tx: Tx, stationId: string) {
   await tx.delete(asteroidAssignments).where(eq(asteroidAssignments.stationId, stationId));
 }
 
+/** The start view: size is public like on the map, the composition needs a scanner. */
 export function listAsteroidPositions(db: QueryDb) {
-  return db.select({ x: asteroids.x, y: asteroids.y }).from(asteroids);
+  return db.select({ x: asteroids.x, y: asteroids.y, size: asteroids.size }).from(asteroids);
 }
 
 export function listAsteroidPositionsInSector(db: QueryDb, sectorId: string) {
