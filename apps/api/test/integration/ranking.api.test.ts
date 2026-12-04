@@ -78,28 +78,28 @@ test('players are ranked server-wide by the Influence of all their stations and 
   const leaderView = await fetchRanking(leader);
   const runnerUpView = await fetchRanking(runnerUp);
   assert.ok(leaderView.me && runnerUpView.me);
-  // Core upgrades 2080 + 800 resources, 2 Moles at half of 190 each.
+  // Core upgrades 2030 + 790 resources, 2 Moles at half of 190 each.
   assert.deepEqual(leaderView.me.breakdown, {
-    buildings: 29,
+    buildings: 28,
     research: 0,
     defense: 0,
     fleet: 2,
-    total: 31,
+    total: 30,
   });
   assert.equal(leaderView.me.stationCount, 2);
   assert.equal(leaderView.me.ownerType, 'player');
   // The name jumps the map to the oldest station, not the newest colony.
   assert.deepEqual({ x: leaderView.me.x, y: leaderView.me.y }, leaderHomeAt);
-  assert.equal(runnerUpView.me.influence, 22);
+  assert.equal(runnerUpView.me.influence, 21);
   assert.ok(leaderView.me.rank < runnerUpView.me.rank);
 
   // Lost ships only reduce the fleet share.
   await setMoles(stationIds[2] ?? '', 0);
   const afterLosses = (await fetchRanking(runnerUp)).me;
   assert.ok(afterLosses);
-  assert.equal(afterLosses.breakdown.buildings, 21);
+  assert.equal(afterLosses.breakdown.buildings, 20);
   assert.equal(afterLosses.breakdown.fleet, 0);
-  assert.equal(afterLosses.influence, 21);
+  assert.equal(afterLosses.influence, 20);
 
   // The list is ordered and the own row matches the player's place in it.
   const scores = leaderView.top.map((entry) => entry.influence);

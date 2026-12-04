@@ -80,7 +80,11 @@ async function stationNear(
     });
   await getDb()
     .insert(stationBuildings)
-    .values({ stationId: id, buildingKey: 'scanner', level: 1 });
+    .values([
+      { stationId: id, buildingKey: 'scanner', level: 1 },
+      // Room for the largest vein of a small freighter.
+      { stationId: id, buildingKey: 'warehouse', level: 4 },
+    ]);
   await getDb()
     .insert(stationSpacecrafts)
     .values(

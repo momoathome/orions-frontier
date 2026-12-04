@@ -2,11 +2,17 @@ import { parseArgs } from 'node:util';
 import { WORLD_CONFIG, worldSeed } from '../lib/world-config.js';
 import { calcDistance } from '../lib/travel.js';
 import { generateSector } from '../lib/world-gen/sector-gen.js';
+import { measureSupply } from '../lib/world-gen/supply.js';
 
-// Usage: tsx src/tools/world-report.ts [--radius 8] [--seeds a,b,c]
+// Usage: tsx src/tools/world-report.ts [--radius 8] [--seeds a,b,c] [--supply]
 // Without --seeds it prints the reserve table of the starting world for the configured seed.
+// --supply prints what the starting world holds per sector and per slot (see supply.ts).
 const { values } = parseArgs({
-  options: { radius: { type: 'string' }, seeds: { type: 'string' } },
+  options: {
+    radius: { type: 'string' },
+    seeds: { type: 'string' },
+    supply: { type: 'boolean' },
+  },
 });
 
 const reserveByResource = (sector: ReturnType<typeof generateSector>) => {
@@ -61,7 +67,16 @@ function wreckReport(seed: string, radius: number) {
   return row;
 }
 
-if (values.seeds) {
+if (values.supply) {
+  const seeds = values.seeds?.split(',') ?? [worldSeed()];
+  console.log('Starting world: reserve per sector and fair share per slot within reach');
+  console.table(
+    seeds.map((seed) => {
+      const supply = measureSupply(seed);
+      return { ...supply, rareShare: `${(supply.rareShare * 100).toFixed(1)} %` };
+    })
+  );
+} else if (values.seeds) {
   const radius = Number(values.radius ?? 8);
   console.log(`Wrecks per seed in ${(radius * 2 + 1) ** 2} sectors; nearest = sector ring`);
   console.table(values.seeds.split(',').map((seed) => wreckReport(seed, radius)));

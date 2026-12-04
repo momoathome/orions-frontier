@@ -95,8 +95,8 @@ test('research cost: tier price × weight × growth, split by the lane profile',
     { resourceKey: 'titanium', amount: 300 },
     { resourceKey: 'hydrogenium', amount: 150 },
   ]);
-  // Tier 1–3 stat lines double per level, Tier 4–5 lines grow by √2.
-  assert.equal(total(calculateResearchCost('weapons', 5)), 9_600);
+  // Tier 1–3 stat lines grow ×1.8 per level, Tier 4–5 lines by √2.
+  assert.equal(total(calculateResearchCost('weapons', 5)), 6_290);
   assert.equal(total(calculateResearchCost('deep_core_drilling', 5)), 224_000);
   // Weights: Colony Logistics and Research Network 2, Warp Drive 1.25 (Tier 4), Linked Alliance
   // Scanner and Frontier Charter 0.5.

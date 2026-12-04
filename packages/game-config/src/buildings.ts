@@ -91,9 +91,14 @@ export const getBuilding = (key: BuildingKey) =>
 
 // Upgrade Cost Config
 
+/** Kyber and Astatine grow slower than the base costs, so the sector can carry them. */
+const RARE_GROWTH = 1.4;
+// Base growth 0.025 below the first cut: levels 1–8 stay close, level 12 costs ~13 % less.
+
 const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
   core: {
-    factor: 1.6,
+    factor: 1.575,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 300 },
       { resourceKey: 'titanium', baseAmount: 200 },
@@ -103,7 +108,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     ],
   },
   shipyard: {
-    factor: 1.5,
+    factor: 1.475,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 240 },
       { resourceKey: 'titanium', baseAmount: 160 },
@@ -113,7 +119,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     ],
   },
   warehouse: {
-    factor: 1.45,
+    factor: 1.425,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 160 },
       { resourceKey: 'titanium', baseAmount: 120 },
@@ -123,7 +130,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     ],
   },
   scanner: {
-    factor: 1.5,
+    factor: 1.475,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 180 },
       { resourceKey: 'titanium', baseAmount: 140 },
@@ -133,7 +141,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     ],
   },
   hangar: {
-    factor: 1.55,
+    factor: 1.525,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 220 },
       { resourceKey: 'titanium', baseAmount: 300 },
@@ -143,7 +152,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
     ],
   },
   laboratory: {
-    factor: 1.5,
+    factor: 1.475,
+    rareFactor: RARE_GROWTH,
     resourceCosts: [
       // Kyber from level 6, a little after Spectral Analysis; Astatine after Deep Spectral Analysis.
       { resourceKey: 'carbon', baseAmount: 200 },

@@ -62,7 +62,7 @@ export const getDefenseUpgrade = (key: DefenseUpgradeKey) =>
 
 const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
   armor_plating: {
-    factor: 1.36,
+    factor: 1.34,
     resourceCosts: [
       { resourceKey: 'titanium', baseAmount: 130 },
       { resourceKey: 'carbon', baseAmount: 70 },
@@ -70,7 +70,7 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
     ],
   },
   guardian_cannon: {
-    factor: 1.42,
+    factor: 1.4,
     resourceCosts: [
       { resourceKey: 'titanium', baseAmount: 170 },
       { resourceKey: 'hydrogenium', baseAmount: 50 },
@@ -79,7 +79,7 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
     ],
   },
   defense_drones: {
-    factor: 1.38,
+    factor: 1.36,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 110 },
       { resourceKey: 'titanium', baseAmount: 90 },
@@ -88,7 +88,7 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
     ],
   },
   minefield: {
-    factor: 1.4,
+    factor: 1.38,
     resourceCosts: [
       { resourceKey: 'carbon', baseAmount: 90 },
       { resourceKey: 'titanium', baseAmount: 120 },
@@ -120,7 +120,7 @@ const BASE_DEFENSE_SCORE: Record<DefenseUpgradeKey, number> = {
 };
 
 /**
- * Growth of each level's score. Costs grow by 1.36–1.42 per level, so the price per point still
+ * Growth of each level's score. Costs grow by 1.34–1.4 per level, so the price per point still
  * rises, but slowly enough that late levels stay worth building next to the ships of that phase.
  */
 const DEFENSE_SCORE_GROWTH = 1.3;

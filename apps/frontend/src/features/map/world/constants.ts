@@ -22,12 +22,12 @@ export const MAX_CHUNK_AXIS = 15;
 /** Minimum pointer movement (px) to be treated as a pan, not a click */
 export const CLICK_MOVE_THRESHOLD = 10;
 
-/** Asteroid visual radius per size category (world units) */
+/** Asteroid visual radius per size category (world units): large reads at a glance, massive stands out. */
 export const ASTEROID_SIZE_RADIUS: Record<string, number> = {
   small: 14,
   medium: 24,
-  large: 36,
-  massive: 56,
+  large: 48,
+  massive: 96,
 };
 /** Fallback radius for unknown size */
 export const ASTEROID_DEFAULT_RADIUS = 8;

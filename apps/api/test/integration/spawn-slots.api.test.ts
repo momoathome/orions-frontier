@@ -9,7 +9,7 @@ import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { startColonization } from '../../src/services/missions/world-mission.js';
 import { ensureSector } from '../../src/services/map/sector.js';
-import { worldSeed } from '../../src/lib/world-config.js';
+import { WORLD_CONFIG, worldSeed } from '../../src/lib/world-config.js';
 import { generateSector } from '../../src/lib/world-gen/sector-gen.js';
 import { createStation } from '../../src/services/station/station.js';
 import {
@@ -87,6 +87,9 @@ test('a new player sees every slot, with the free one nearest the center presele
   assert.ok(map.sectors.some((sector) => sector.sectorX === 610 && sector.sectorY === 600));
 });
 
+const chunk = (sector: number, axis: 'WIDTH' | 'HEIGHT') =>
+  (sector * WORLD_CONFIG.SECTOR[axis]) / WORLD_CONFIG.CHUNK_SIZE;
+
 test('the start view holds no more than anyone sees outside scanner coverage', async () => {
   const viewerId = await newUser();
   const map = await fetchSlots(viewerId);
@@ -97,7 +100,8 @@ test('the start view holds no more than anyone sees outside scanner coverage', a
   // Without a station there is no coverage, so the chunk view has no details or debris.
   const response = await app.inject({
     method: 'GET',
-    url: '/api/world/chunks?minChunkX=3657&maxChunkX=3663&minChunkY=3597&maxChunkY=3603',
+    // The chunks around the center of sector (610, 600).
+    url: `/api/world/chunks?minChunkX=${chunk(610, 'WIDTH') - 3}&maxChunkX=${chunk(610, 'WIDTH') + 3}&minChunkY=${chunk(600, 'HEIGHT') - 3}&maxChunkY=${chunk(600, 'HEIGHT') + 3}`,
     headers: authHeaders(app, viewerId),
   });
   assert.equal(response.statusCode, 200);

@@ -63,12 +63,21 @@ test('generates the same valid sector for the same seed', () => {
   }
 });
 
-test('sectors are dense and mostly contain small asteroids', () => {
+test('sectors are dense and hold most of their reserve in large and massive asteroids', () => {
+  // Seed v8: ~70 %; small and medium stay starter-sized.
   const sector = generateSector(0, 0, DEV_WORLD_SEED);
-  const smallCount = sector.asteroids.filter((asteroid) => asteroid.size === 'small').length;
+  const reserve = (asteroids: typeof sector.asteroids) =>
+    asteroids.reduce(
+      (sum, asteroid) =>
+        sum + asteroid.veins.reduce((veins, vein) => veins + vein.remainingAmount, 0),
+      0
+    );
+  const big = sector.asteroids.filter(
+    (asteroid) => asteroid.size === 'large' || asteroid.size === 'massive'
+  );
 
   assert.ok(sector.asteroids.length >= 50);
-  assert.ok(smallCount / sector.asteroids.length >= 0.6);
+  assert.ok(reserve(big) / reserve(sector.asteroids) >= 0.6);
 });
 
 test('starter pocket is separate and guarantees all three core resources', () => {
@@ -179,9 +188,9 @@ test('starter miners make substantial trips and deplete small asteroids within h
   const starterRunwayHours = pocketReserves.map(
     (reserve) => reserve / (3 * referenceDeliveryPerHour)
   );
-  // known-limit: 3–5 base fields last 14–23 days per full sector (was ≤ 9); lift after the playtest.
-  assert.ok(fullSectorRunwayDays >= 3);
-  assert.ok(fullSectorRunwayDays <= 25);
+  // Seed v8: ~80 days with three Moles per station; a midgame station mines many times that.
+  assert.ok(fullSectorRunwayDays >= 60);
+  assert.ok(fullSectorRunwayDays <= 400);
   assert.ok(Math.min(...starterRunwayHours) >= 24);
   assert.ok(Math.max(...starterRunwayHours) <= 72);
 });

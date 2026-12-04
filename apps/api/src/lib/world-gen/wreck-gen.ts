@@ -74,20 +74,14 @@ export function freighterResources(freighterClass: FreighterClass, rng: SeededRn
   return [...rare, ...shuffled(BASE, rng).slice(0, 2)];
 }
 
-export function buildFreighter(
-  x: number,
-  y: number,
-  rng: SeededRng,
-  startingWorld: boolean
-): GeneratedAsteroid {
+export function buildFreighter(x: number, y: number, rng: SeededRng): GeneratedAsteroid {
   let roll = rng.next() * WRECKS.FREIGHTER_SIZES.reduce((sum, entry) => sum + entry.weight, 0);
   const sizeEntry = required(
     WRECKS.FREIGHTER_SIZES.find((entry) => (roll -= entry.weight) < 0) ?? WRECKS.FREIGHTER_SIZES[0],
     'freighter size'
   );
   const amount = rng.nextInt(sizeEntry.amount.min, sizeEntry.amount.max);
-  // The starting world keeps its base-resource character.
-  const freighterClass = startingWorld ? 'normal' : pickClass(rng);
+  const freighterClass = pickClass(rng);
   return {
     x,
     y,

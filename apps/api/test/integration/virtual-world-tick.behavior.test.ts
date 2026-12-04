@@ -37,7 +37,7 @@ let asteroidId = '';
 before(async () => {
   await runMigrations();
   await initDb();
-  const suffix = Number.parseInt(randomUUID().slice(0, 6), 16) % 100_000;
+  const suffix = Number.parseInt(randomUUID().slice(0, 6), 16) % 50_000;
   const sector = await createTestSector({
     sectorX: 200_000 + suffix,
     sectorY: -(200_000 + suffix),

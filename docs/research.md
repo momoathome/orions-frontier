@@ -37,7 +37,7 @@ Herleitung und Zielzeiten: `docs/research-costs-plan.md`.
 - **Gewicht** nach Wirkung: Colony Logistics und Research Network 2; Parallel Construction und
   Parallel Shipyards 1,5; Warp Drive 1,25; Autonomous Rerouting, Signature Analysis und Autonomous
   Mining Fleet 0,75; Linked Alliance Scanner und Frontier Charter 0,5; alle anderen 1.
-- **Wachstum:** Werte-Linien in Tier 1–3 ×2 pro Stufe, in Tier 4–5 ×√2. Fähigkeiten haben eine
+- **Wachstum:** Werte-Linien in Tier 1–3 ×1,8 pro Stufe (seit dem Rohstoffplan, vorher ×2), in Tier 4–5 ×√2. Fähigkeiten haben eine
   Stufe; nur Parallel Construction und Parallel Shipyards haben zwei (×1, ×4).
 - **Dauer:** Tier-Minuten (10 / 30 / 180 / 580 / 1.400) × 1,5 pro Stufe. Mehrstufige Forschungen
   starten in Tier 2, 4 und 5 kürzer: 20 / 360 / 720 Minuten.

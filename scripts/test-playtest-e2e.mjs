@@ -92,15 +92,14 @@ assert.equal(smoke.status, 'success');
 assert.equal(smoke.virtualEnd, '2030-01-03T00:00:00.000Z');
 assert.equal(smoke.operations.ticks, 48 * 60 + 1);
 assert.equal(smoke.operations.snapshots, 97);
-// Two players, each bringing 1–2 bots from its seed: 1 + 1 for this seed.
-assert.equal(smoke.operations.maximumControlledPopulation, 4);
+// Two players, each bringing 1–2 bots from its user id. The ids count every inserted row, so world
+// generation shifts the split; the rule, not one split, is checked.
+const residents = smoke.population.filter((member) => member.populationKind === 'resident_bot');
+assert.ok(residents.length >= 2 && residents.length <= 4, `${residents.length} resident bots`);
+assert.equal(smoke.operations.maximumControlledPopulation, 2 + residents.length);
 assert.ok(smoke.collector.botDecisions > 2);
 assert.equal(
   smoke.population.filter((member) => member.populationKind === 'synthetic_player').length,
-  2
-);
-assert.equal(
-  smoke.population.filter((member) => member.populationKind === 'resident_bot').length,
   2
 );
 assert.ok(resourceTotal(smoke.metrics.run.economy.deliveredResources) > 0);

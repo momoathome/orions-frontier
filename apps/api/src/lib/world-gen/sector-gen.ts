@@ -77,33 +77,28 @@ interface FieldPlan {
 }
 
 const SPAWN_SLOT_ATTEMPTS = 64;
+const FIELD_CENTER_CANDIDATES = 24;
+const MASSIVE_ONLY = { small: 0, medium: 0, large: 0, massive: 1 };
 /** Candidate points per field, so asteroids that hit a slot or a neighbor are replaced. */
-const FIELD_CANDIDATES = WORLD_CONFIG.DISTRIBUTION.ASTEROIDS_PER_FIELD * 4;
+const FIELD_CANDIDATES = WORLD_CONFIG.DISTRIBUTION.ASTEROIDS_PER_FIELD * 10;
 
 /**
- * Slots go first, next to a field, so field and background asteroids keep clear of every starter
- * pocket. A slot that finds no spot near a field falls back to any clear spot in the sector.
+ * Slots go first, at least `SLOT_SPACING` apart; the fields then fill the space between them, so
+ * field and background asteroids keep clear of every starter pocket.
  */
 export function generateSpawnSlots(
   sectorX: number,
   sectorY: number,
   sectorSeed: string,
-  fields: readonly FieldPlan[],
   keepOut: readonly KeepOut[] = []
 ): GeneratedSpawnSlot[] {
-  const { SLOTS, SAFE_SPAWN_RADIUS } = WORLD_CONFIG.SECTOR;
+  const { SLOTS, SAFE_SPAWN_RADIUS, SLOT_SPACING } = WORLD_CONFIG.SECTOR;
   const bounds = sectorBounds(sectorX, sectorY);
   const rng = new SeededRng(`${sectorSeed}:slots`);
   const count = rng.nextInt(SLOTS.MIN, SLOTS.MAX);
   const slots: GeneratedSpawnSlot[] = [];
   const fits = (point: Point) =>
-    point.x >= bounds.minX + SAFE_SPAWN_RADIUS &&
-    point.x <= bounds.maxX - SAFE_SPAWN_RADIUS &&
-    point.y >= bounds.minY + SAFE_SPAWN_RADIUS &&
-    point.y <= bounds.maxY - SAFE_SPAWN_RADIUS &&
-    slots.every(
-      (slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= (SAFE_SPAWN_RADIUS * 2) ** 2
-    ) &&
+    slots.every((slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= SLOT_SPACING ** 2) &&
     // The starter pocket stays outside a landmark's cleared area.
     keepOut.every(
       (area) => Math.hypot(point.x - area.x, point.y - area.y) >= area.radius + SAFE_SPAWN_RADIUS
@@ -117,27 +112,30 @@ export function generateSpawnSlots(
       )
     );
 
+  // Half the spacing from the edge, so slots of neighboring sectors keep it too.
+  const margin = SLOT_SPACING / 2;
+  // Of the fitting candidates the one closest to the slots or the edge wins: random spots alone
+  // leave gaps, and the sector would fit fewer slots than `SLOTS.MIN`.
+  const slack = (point: Point) =>
+    Math.min(
+      ...slots.map((slot) => Math.hypot(slot.x - point.x, slot.y - point.y) - SLOT_SPACING),
+      point.x - bounds.minX - margin,
+      bounds.maxX - margin - point.x,
+      point.y - bounds.minY - margin,
+      bounds.maxY - margin - point.y
+    );
   for (let index = 0; index < count; index += 1) {
-    let placed: Point | undefined;
-    for (let attempt = 0; attempt < SPAWN_SLOT_ATTEMPTS * 2 && !placed; attempt += 1) {
-      const field = fields[(index + attempt) % fields.length];
-      const point =
-        field && attempt < SPAWN_SLOT_ATTEMPTS
-          ? (() => {
-              const angle = rng.next() * Math.PI * 2;
-              const distance = field.extent + rng.nextFloat(100, 400);
-              return {
-                x: Math.round(field.center.x + Math.cos(angle) * distance),
-                y: Math.round(field.center.y + Math.sin(angle) * distance),
-              };
-            })()
-          : {
-              x: Math.round(rng.nextFloat(bounds.minX, bounds.maxX)),
-              y: Math.round(rng.nextFloat(bounds.minY, bounds.maxY)),
-            };
-      if (fits(point)) placed = point;
+    let best: Point | undefined;
+    for (let attempt = 0, found = 0; attempt < SPAWN_SLOT_ATTEMPTS * 4 && found < 8; attempt += 1) {
+      const point = {
+        x: Math.round(rng.nextFloat(bounds.minX + margin, bounds.maxX - margin)),
+        y: Math.round(rng.nextFloat(bounds.minY + margin, bounds.maxY - margin)),
+      };
+      if (!fits(point)) continue;
+      found += 1;
+      if (!best || slack(point) < slack(best)) best = point;
     }
-    if (placed) slots.push({ slotIndex: slots.length, ...placed });
+    if (best) slots.push({ slotIndex: slots.length, ...best });
   }
   return slots;
 }
@@ -151,8 +149,12 @@ function isInsideSector(point: Point, bounds: ReturnType<typeof sectorBounds>): 
   );
 }
 
-function isOutsideSpawnZones(point: Point, slots: readonly Point[]): boolean {
-  const minimumDistanceSquared = WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS ** 2;
+function isOutsideSpawnZones(
+  point: Point,
+  slots: readonly Point[],
+  radius: number = WORLD_CONFIG.SECTOR.CLEARANCE_RADIUS
+): boolean {
+  const minimumDistanceSquared = radius ** 2;
   return slots.every(
     (slot) => (slot.x - point.x) ** 2 + (slot.y - point.y) ** 2 >= minimumDistanceSquared
   );
@@ -161,11 +163,19 @@ function isOutsideSpawnZones(point: Point, slots: readonly Point[]): boolean {
 const isOutsideKeepOut = (point: Point, keepOut: readonly KeepOut[]): boolean =>
   keepOut.every((area) => Math.hypot(area.x - point.x, area.y - point.y) >= area.radius);
 
+/** Size weights of a field asteroid at this point: larger the farther it lies from every slot. */
+function fieldSizeWeights(point: Point, slots: readonly Point[]): SizeWeights {
+  const nearest = Math.min(...slots.map((slot) => Math.hypot(slot.x - point.x, slot.y - point.y)));
+  const tiers = WORLD_CONFIG.FIELD_SIZE_BY_DISTANCE;
+  // The last tier reaches to Infinity, so one always matches.
+  return (tiers.find((tier) => nearest < tier.upTo) ?? tiers[2]).weights;
+}
+
 function addAsteroid(
   point: Point,
   primaryResource: ResourceKey,
   pool: readonly { resource: ResourceKey; weight: number }[],
-  sizeWeights: SizeWeights,
+  sizeWeights: SizeWeights | ((point: Point) => SizeWeights),
   rng: SeededRng,
   bounds: ReturnType<typeof sectorBounds>,
   slots: GeneratedSpawnSlot[],
@@ -182,7 +192,8 @@ function addAsteroid(
     return false;
   }
   grid.add(point);
-  result.push(buildAsteroid(point.x, point.y, primaryResource, pool, rng, sizeWeights));
+  const weights = typeof sizeWeights === 'function' ? sizeWeights(point) : sizeWeights;
+  result.push(buildAsteroid(point.x, point.y, primaryResource, pool, rng, weights));
   return true;
 }
 
@@ -301,6 +312,52 @@ function placeLandmark(
   return { x: bounds.centerX, y: bounds.centerY, radius };
 }
 
+/**
+ * Spots for the sector's massive asteroids: of a few candidates per rock the one farthest from the
+ * slots, at least `MIN_SLOT_DISTANCE` from each, `SPACING` from each other and half of it from the
+ * sector edge, so massives of neighboring sectors keep it too.
+ */
+function placeMassives(
+  bounds: ReturnType<typeof sectorBounds>,
+  slots: readonly Point[],
+  keepOut: readonly KeepOut[],
+  rng: SeededRng
+): KeepOut[] {
+  const { COUNT, MIN_SLOT_DISTANCE, CLEAR_RADIUS, SPACING } = WORLD_CONFIG.MASSIVE;
+  const margin = SPACING / 2;
+  const corners = [bounds.minX, bounds.maxX].flatMap((x) =>
+    [bounds.minY, bounds.maxY].map((y) => ({ x, y, radius: WORLD_CONFIG.CORNER_FIELD.RADIUS }))
+  );
+  const placed: KeepOut[] = [];
+  const count = rng.nextInt(COUNT.MIN, COUNT.MAX);
+  for (let index = 0; index < count; index += 1) {
+    let best: Point | undefined;
+    let bestDistance: number = MIN_SLOT_DISTANCE;
+    for (let attempt = 0; attempt < 96; attempt += 1) {
+      const point = {
+        x: Math.round(rng.nextFloat(bounds.minX + margin, bounds.maxX - margin)),
+        y: Math.round(rng.nextFloat(bounds.minY + margin, bounds.maxY - margin)),
+      };
+      const slotDistance = Math.min(
+        ...slots.map((slot) => Math.hypot(slot.x - point.x, slot.y - point.y)),
+        Infinity
+      );
+      if (
+        slotDistance >= bestDistance &&
+        placed.every((other) => Math.hypot(other.x - point.x, other.y - point.y) >= SPACING) &&
+        [...keepOut, ...corners].every(
+          (area) => Math.hypot(area.x - point.x, area.y - point.y) >= area.radius + CLEAR_RADIUS
+        )
+      ) {
+        best = point;
+        bestDistance = slotDistance;
+      }
+    }
+    if (best) placed.push({ ...best, radius: CLEAR_RADIUS });
+  }
+  return placed;
+}
+
 export function generateSector(
   sectorX: number,
   sectorY: number,
@@ -310,7 +367,7 @@ export function generateSector(
   const { ASTEROIDS_PER_FIELD, BACKGROUND_BY_FIELD_COUNT } = WORLD_CONFIG.DISTRIBUTION;
   const { WRECKS } = WORLD_CONFIG;
   const layoutRng = new SeededRng(`${seed}:layout`);
-  const layoutFieldCount = layoutRng.pick([3, 4, 5] as const);
+  const layoutFieldCount = layoutRng.pick(WORLD_CONFIG.DISTRIBUTION.FIELD_COUNTS);
   // Wrecks draw from their own strands, so sectors without a landmark stay as they were.
   const startingWorld =
     Math.max(Math.abs(sectorX), Math.abs(sectorY)) <= WORLD_CONFIG.INITIAL_SECTOR_RADIUS;
@@ -321,33 +378,62 @@ export function generateSector(
 
   const rng = new SeededRng(seed);
   const bounds = sectorBounds(sectorX, sectorY);
-  const fields: FieldPlan[] = Array.from({ length: fieldCount }, (_, field) => {
-    const center = {
-      x: rng.nextFloat(bounds.minX + 1_250, bounds.maxX - 1_250),
-      y: rng.nextFloat(bounds.minY + 1_250, bounds.maxY - 1_250),
-    };
-    if (field % 2 === 0) {
-      const radius = rng.nextFloat(600, 1_100);
-      return { center, extent: radius, shape: { kind: 'cloud', radius } };
-    }
-    const length = rng.nextFloat(1_250, 2_250);
-    const width = rng.nextFloat(250, 500);
-    return { center, extent: length / 2, shape: { kind: 'belt', length, width } };
-  });
   // The landmark goes before the slots so their starter pockets stay out of its cleared area.
   const clearing = landmark ? placeLandmark(landmark, bounds, landmarkRng) : null;
-  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, fields, clearing ? [clearing] : []);
+  const spawnSlots = generateSpawnSlots(sectorX, sectorY, seed, clearing ? [clearing] : []);
+  // Massive asteroids come next from their own strand; their clear area keeps everything else off.
+  const massiveRng = new SeededRng(`${seed}:massive`);
+  const massives = placeMassives(bounds, spawnSlots, clearing ? [clearing] : [], massiveRng);
+  // Each field center is the best of a few candidates: far from the slots and from other fields.
+  const fields: FieldPlan[] = [];
+  for (let field = 0; field < fieldCount; field += 1) {
+    let center: Point = { x: bounds.centerX, y: bounds.centerY };
+    let best = -1;
+    for (let candidate = 0; candidate < FIELD_CENTER_CANDIDATES; candidate += 1) {
+      const point = {
+        x: rng.nextFloat(bounds.minX + 1_250, bounds.maxX - 1_250),
+        y: rng.nextFloat(bounds.minY + 1_250, bounds.maxY - 1_250),
+      };
+      const score = Math.min(
+        ...spawnSlots.map((slot) => Math.hypot(slot.x - point.x, slot.y - point.y)),
+        // Fields may lie a little closer to each other than to a slot.
+        ...fields.map(
+          (other) => Math.hypot(other.center.x - point.x, other.center.y - point.y) * 0.8
+        ),
+        Infinity
+      );
+      if (score > best) {
+        best = score;
+        center = point;
+      }
+    }
+    if (field % 2 === 0) {
+      const radius = rng.nextFloat(800, 1_300);
+      fields.push({ center, extent: radius, shape: { kind: 'cloud', radius } });
+      continue;
+    }
+    const length = rng.nextFloat(1_600, 2_600);
+    const width = rng.nextFloat(350, 650);
+    fields.push({ center, extent: length / 2, shape: { kind: 'belt', length, width } });
+  }
   // The star comes before the asteroids so they keep off it; its own seed strand leaves them as is.
   const features = generateSectorFeatures(
     sectorX,
     sectorY,
     worldSeed,
     bounds,
-    [...fields, ...(clearing ? [{ center: clearing, extent: clearing.radius }] : [])],
+    [
+      ...fields,
+      ...[...(clearing ? [clearing] : []), ...massives].map((area) => ({
+        center: area,
+        extent: area.radius,
+      })),
+    ],
     spawnSlots
   );
   const keepOut: KeepOut[] = [
     ...(clearing ? [clearing] : []),
+    ...massives,
     ...(features.star
       ? [{ ...features.star, radius: features.star.radius + WORLD_CONFIG.ASTEROID_MIN_DISTANCE }]
       : []),
@@ -358,6 +444,19 @@ export function generateSector(
     const wreck = buildLandmark(landmark, clearing.x, clearing.y, landmarkRng);
     grid.add(wreck);
     asteroids.push(wreck);
+  }
+  for (const spot of massives) {
+    grid.add(spot);
+    asteroids.push(
+      buildAsteroid(
+        spot.x,
+        spot.y,
+        pickWeighted(WORLD_CONFIG.FIELD_BASE_RESOURCES, massiveRng),
+        WORLD_CONFIG.FIELD_SECONDARY_RESOURCES,
+        massiveRng,
+        MASSIVE_ONLY
+      )
+    );
   }
 
   // Corner quarters go first so fields and background keep clear of them.
@@ -370,7 +469,8 @@ export function generateSector(
     for (const rock of generateCornerField(cornerX, cornerY, worldSeed)) {
       if (
         !isInsideSector(rock, bounds) ||
-        !isOutsideSpawnZones(rock, spawnSlots) ||
+        // Corner quarters stay whole: only the starter zone keeps them off a slot.
+        !isOutsideSpawnZones(rock, spawnSlots, WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS) ||
         !isOutsideKeepOut(rock, keepOut)
       ) {
         continue;
@@ -393,8 +493,8 @@ export function generateSector(
         addAsteroid(
           point,
           primaryResource,
-          WORLD_CONFIG.FIELD_BASE_RESOURCES,
-          WORLD_CONFIG.FIELD_SIZE_WEIGHTS,
+          WORLD_CONFIG.FIELD_SECONDARY_RESOURCES,
+          (point) => fieldSizeWeights(point, spawnSlots),
           rng,
           bounds,
           spawnSlots,
@@ -453,44 +553,53 @@ export function generateSector(
         continue;
       }
       grid.add(point);
-      asteroids.push(buildFreighter(point.x, point.y, wreckRng, startingWorld));
+      asteroids.push(buildFreighter(point.x, point.y, wreckRng));
       break;
     }
   }
 
   // Last and from its own strand, so everything else in the sector stays as it was.
-  const kyberRng = new SeededRng(`${seed}:slot-kyber`);
-  const { SLOT_KYBER_RADIUS, SLOT_KYBER_SIZE_WEIGHTS, FIELD_BASE_RESOURCES } = WORLD_CONFIG;
-  const minimumShare = (WORLD_CONFIG.SECTOR.SAFE_SPAWN_RADIUS / SLOT_KYBER_RADIUS) ** 2;
+  const rareRng = new SeededRng(`${seed}:slot-kyber`);
+  const { SLOT_RARE_RADIUS, SLOT_RARE_MIN, SLOT_RARE_SIZE_WEIGHTS, FIELD_BASE_RESOURCES } =
+    WORLD_CONFIG;
+  const minimumShare = (WORLD_CONFIG.SECTOR.CLEARANCE_RADIUS / SLOT_RARE_RADIUS) ** 2;
   // Corner clouds hold only their own rare resource.
-  const kyberKeepOut: KeepOut[] = [
+  const rareKeepOut: KeepOut[] = [
     ...keepOut,
     ...[bounds.minX, bounds.maxX].flatMap((x) =>
       [bounds.minY, bounds.maxY].map((y) => ({ x, y, radius: WORLD_CONFIG.CORNER_FIELD.RADIUS }))
     ),
   ];
   for (const slot of spawnSlots) {
-    const hasKyber = asteroids.some(
-      (rock) =>
-        rock.kind === 'asteroid' &&
-        rock.veins.some((vein) => vein.resourceKey === 'kyber_crystal') &&
-        Math.hypot(rock.x - slot.x, rock.y - slot.y) <= SLOT_KYBER_RADIUS
-    );
-    for (let attempt = 0, placed = hasKyber; attempt < 64 && !placed; attempt += 1) {
-      const angle = kyberRng.next() * Math.PI * 2;
-      const distance = SLOT_KYBER_RADIUS * Math.sqrt(kyberRng.nextFloat(minimumShare, 1));
-      placed = addAsteroid(
-        { x: slot.x + Math.cos(angle) * distance, y: slot.y + Math.sin(angle) * distance },
-        'kyber_crystal',
-        FIELD_BASE_RESOURCES,
-        SLOT_KYBER_SIZE_WEIGHTS,
-        kyberRng,
-        bounds,
-        spawnSlots,
-        kyberKeepOut,
-        grid,
-        asteroids
-      );
+    for (const resource of ['kyber_crystal', 'astatine'] as const) {
+      const minimum = SLOT_RARE_MIN[resource];
+      const near = asteroids
+        .filter(
+          (rock) =>
+            rock.kind === 'asteroid' &&
+            Math.hypot(rock.x - slot.x, rock.y - slot.y) <= SLOT_RARE_RADIUS
+        )
+        .flatMap((rock) => rock.veins)
+        .filter((vein) => vein.resourceKey === resource)
+        .reduce((sum, vein) => sum + vein.remainingAmount, 0);
+      // One medium rock holds 8k–16k of its primary resource, so several may be needed.
+      for (let attempt = 0, amount = near; attempt < 64 && amount < minimum; attempt += 1) {
+        const angle = rareRng.next() * Math.PI * 2;
+        const distance = SLOT_RARE_RADIUS * Math.sqrt(rareRng.nextFloat(minimumShare, 1));
+        const placed = addAsteroid(
+          { x: slot.x + Math.cos(angle) * distance, y: slot.y + Math.sin(angle) * distance },
+          resource,
+          FIELD_BASE_RESOURCES,
+          SLOT_RARE_SIZE_WEIGHTS,
+          rareRng,
+          bounds,
+          spawnSlots,
+          rareKeepOut,
+          grid,
+          asteroids
+        );
+        if (placed) amount += asteroids.at(-1)?.veins[0]?.remainingAmount ?? 0;
+      }
     }
   }
 

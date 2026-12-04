@@ -468,11 +468,11 @@ export const isResearchKey = (key: string): key is ResearchKey => isOneOf(resear
 const COST_GROWTH: Partial<Record<ResearchKey, number>> = { nanite_assembly: 1.3 };
 
 /**
- * Stat lines double per level up to Tier 3 and grow by √2 in Tier 4–5, so their long tail still
+ * Stat lines grow ×1.8 per level up to Tier 3 and by √2 in Tier 4–5, so their long tail still
  * fits the storage; the parallel slot capabilities cost 4× for level II.
  */
 const costGrowth = ({ key, kind, tier }: ResearchDefinition): number =>
-  COST_GROWTH[key] ?? (kind === 'stat' ? (tier <= 3 ? 2 : Math.SQRT2) : 4);
+  COST_GROWTH[key] ?? (kind === 'stat' ? (tier <= 3 ? 1.8 : Math.SQRT2) : 4);
 
 const roundToTens = (amount: number) => Math.round(amount / 10) * 10;
 

@@ -115,8 +115,8 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
   Weiterfliegen zum nächsten Ziel. Miner bauen keine Wracks und Trümmer ab, Salvager keine
   Asteroiden. Alle Werte sind Startwerte, per Playtest zu prüfen.
   - **Frachterwrack** (zerbrochener Rumpf, treibende Container): 0–4 pro Sektor, auch in der
-    Startwelt. Größen wie bei Asteroiden: klein ~1.000–3.000, mittel ~3.000–8.000, groß
-    ~8.000–20.000. Drei Inhaltsklassen:
+    Startwelt. Klein ~5.000–15.000, mittel ~15.000–40.000, groß ~40.000–100.000 (seit dem
+    [Rohstoffplan](./resource-supply-plan.md) das Fünffache). Drei Inhaltsklassen:
 
     | Klasse    | Inhalt                                                  | Anteil |
     | --------- | ------------------------------------------------------- | ------ |
@@ -124,15 +124,14 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
     | rare      | Kyber und/oder Astatin, dafür fehlt eine Grundressource | 25 %   |
     | very rare | nur Kyber und Astatin                                   | 5 %    |
 
-    Vorschlag: In der Startwelt nur normal, damit sie ihren Grundsatz ohne seltenen Schwerpunkt
-    behält.
+    Seit dem Rohstoffplan gelten die Klassen auch in der Startwelt.
 
   - **Stationsruine** (Ringsegmente, tote Solarflügel): in etwa 9 % der Sektoren außerhalb der
-    Startwelt, ~20.000, davon etwa 50 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
+    Startwelt, ~100.000, davon etwa 50 % Kyber oder Astatin. Eine alte Zivilisation hat um sie
     herum abgebaut: Im Radius von etwa 1.200 Einheiten entstehen keine Asteroiden.
   - **Altes Tor, Megastruktur** (riesiger zerbrochener Ring, schwaches Leuchten): in etwa 2 % der
-    Sektoren außerhalb der Startwelt, ~80.000, davon etwa 50 % Kyber oder Astatin. Sie steht für
-    sich: Der Sektor hat deutlich weniger Asteroiden, Vorschlag 1–2 Felder statt 3–5 und halber
+    Sektoren außerhalb der Startwelt, ~400.000, davon etwa 50 % Kyber oder Astatin. Sie steht für
+    sich: Der Sektor hat deutlich weniger Asteroiden, 2–3 Felder statt 6–8 und halber
     Hintergrund.
   - Ruine und Megastruktur schließen sich aus; Frachter kommen in jedem Sektor dazu.
   - Playtest: Über mehrere Seeds zählen, wie viele Ruinen und Megastrukturen entstehen und wie weit
@@ -149,7 +148,7 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
     - Offen: Ob ein entdeckter Sektor mit Megastruktur öffentlich schwach leuchtet. Dann wäre ihre
       Existenz öffentliche Sektormetadaten, nicht ihre Position; Entscheidung nach dem Playtest.
 
-  Zum Vergleich: Ein kleiner bis mittlerer seltener Asteroid hält 2.700–21.000. Technisch ist ein
+  Zum Vergleich: Ein großer Asteroid hält 200.000–300.000. Technisch ist ein
   Wrack ein Asteroid mit eigener Form (`asteroids.kind`), wie Kampftrümmer auch.
 
 - **Planeten** sind eine nie leere Quelle für eine Grundressource, geben aber weniger als

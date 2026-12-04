@@ -9,6 +9,7 @@ import {
   asteroids,
   asteroidVeins,
 } from '../../src/lib/db/schema/asteroids.js';
+import { WORLD_CONFIG } from '../../src/lib/world-config.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
@@ -56,8 +57,8 @@ before(async () => {
     seed: `virtual-travel-${coordinateSuffix}`,
   });
   sectorIds.push(settlement.id);
-  const centerX = sectorX * 6_000;
-  const centerY = sectorY * 6_000;
+  const centerX = sectorX * WORLD_CONFIG.SECTOR.WIDTH;
+  const centerY = sectorY * WORLD_CONFIG.SECTOR.HEIGHT;
 
   const owner = await createTestUser();
   const target = await createTestUser({

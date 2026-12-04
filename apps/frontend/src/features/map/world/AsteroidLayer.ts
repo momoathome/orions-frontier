@@ -33,6 +33,11 @@ const MAX_ASTEROID_RADIUS = Math.max(MAX_WRECK_RADIUS, ...Object.values(ASTEROID
 /** The gate shows from afar: its overview glow is wider and brighter than a rock's. */
 const GATE_GLOW_SCALE = 3;
 const GATE_GLOW_ALPHA = 0.4;
+/** A massive asteroid stands alone: a halo up close and a brighter glow in the overview. */
+const MASSIVE_HALO_SCALE = 6;
+const MASSIVE_HALO_ALPHA = 0.22;
+const MASSIVE_GLOW_SCALE = 1.8;
+const MASSIVE_GLOW_ALPHA = 0.3;
 
 export interface AsteroidHit {
   id: string;
@@ -145,6 +150,9 @@ export class AsteroidLayer {
       if (a.kind === 'megastructure') {
         glow.width = glow.height = CLUSTER_GLOW_SIZE * GATE_GLOW_SCALE;
         glow.alpha = GATE_GLOW_ALPHA;
+      } else if (a.size === 'massive') {
+        glow.width = glow.height = CLUSTER_GLOW_SIZE * MASSIVE_GLOW_SCALE;
+        glow.alpha = MASSIVE_GLOW_ALPHA;
       }
       clusterContainer.addChild(glow);
 
@@ -169,6 +177,16 @@ export class AsteroidLayer {
       sprite.position.set(a.x, a.y);
 
       const r = asteroidRadius(a.size);
+      if (a.size === 'massive') {
+        const halo = new Sprite(glowTexture());
+        halo.anchor.set(0.5);
+        halo.position.set(a.x, a.y);
+        halo.width = halo.height = r * MASSIVE_HALO_SCALE;
+        halo.blendMode = 'add';
+        halo.alpha = MASSIVE_HALO_ALPHA;
+        halo.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
+        (a.scanned ? chunkContainer : unscannedContainer).addChild(halo);
+      }
       if (!a.scanned) {
         sprite.width = r * 2.4;
         sprite.height = r * 2.4;

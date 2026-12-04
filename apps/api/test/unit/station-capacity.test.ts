@@ -43,3 +43,16 @@ test('warehouse storage always fits the next upgrade of any building at the same
     }
   }
 });
+
+test('rare building costs keep their unlock price and then grow by 1.4 per level', () => {
+  const kyber = (level: number) =>
+    calculateBuildingUpgradeCost('core', level).find((cost) => cost.resourceKey === 'kyber_crystal')
+      ?.amount;
+  assert.equal(kyber(7), undefined);
+  assert.equal(kyber(8), Math.round((40 * 1.575 ** 7) / 10) * 10);
+  assert.equal(kyber(12), Math.round((40 * 1.575 ** 7 * 1.4 ** 4) / 10) * 10);
+  const carbon = calculateBuildingUpgradeCost('core', 12).find(
+    (cost) => cost.resourceKey === 'carbon'
+  );
+  assert.equal(carbon?.amount, Math.round((300 * 1.575 ** 11) / 10) * 10);
+});

@@ -23,28 +23,33 @@ const hasLandmark = (sector: (typeof sectors)[number]) =>
     (asteroid) => asteroid.kind === 'ruin' || asteroid.kind === 'megastructure'
   );
 
-test('the sector seed picks 3, 4 or 5 fields with the matching background count', () => {
-  const { BACKGROUND_BY_FIELD_COUNT, ASTEROIDS_PER_FIELD } = WORLD_CONFIG.DISTRIBUTION;
+test('the sector seed picks 6, 7 or 8 fields with the matching background count', () => {
+  const { BACKGROUND_BY_FIELD_COUNT, ASTEROIDS_PER_FIELD, FIELD_COUNTS } =
+    WORLD_CONFIG.DISTRIBUTION;
   // A landmark clears or thins its sector; its own test covers those.
   const plain = sectors.filter((sector) => !hasLandmark(sector));
-  assert.deepEqual(new Set(plain.map((sector) => sector.fieldCount)), new Set([3, 4, 5]));
+  assert.deepEqual(new Set(plain.map((sector) => sector.fieldCount)), new Set(FIELD_COUNTS));
   const background: Record<number, number> = BACKGROUND_BY_FIELD_COUNT;
   const kept = plain.map((sector) => {
     const planned = sector.fieldCount * ASTEROIDS_PER_FIELD + (background[sector.fieldCount] ?? 0);
     const own = sector.asteroids.filter(
-      (asteroid) => asteroid.kind === 'asteroid' && !RARE.has(asteroid.veins[0]!.resourceKey)
+      (asteroid) =>
+        asteroid.kind === 'asteroid' &&
+        asteroid.size !== 'massive' &&
+        !RARE.has(asteroid.veins[0]!.resourceKey)
     );
     assert.ok(own.length <= planned);
     return own.length / planned;
   });
   // Overlapping fields still crowd each other out now and then, as before the slots existed.
   kept.sort((left, right) => left - right);
-  assert.ok(kept[0]! >= 0.6, `worst sector kept ${kept[0]}`);
-  assert.ok(kept[Math.floor(kept.length / 2)]! >= 0.9, 'median sector keeps its asteroids');
+  assert.ok(kept[0]! >= 0.55, `worst sector kept ${kept[0]}`);
+  // The clearance around every slot takes a little more (seed v8: median 0.85).
+  assert.ok(kept[Math.floor(kept.length / 2)]! >= 0.8, 'median sector keeps its asteroids');
   assert.deepEqual(generateSector(4, -2, DEV_WORLD_SEED), generateSector(4, -2, DEV_WORLD_SEED));
 });
 
-test('every sector, the start world included, has corner Kyber and Astatine; only small Kyber lies elsewhere', () => {
+test('every sector, the start world included, has corner Kyber and Astatine; elsewhere rare lies only in side veins and slot rocks', () => {
   const { WIDTH, HEIGHT } = WORLD_CONFIG.SECTOR;
   for (const sector of sectors) {
     const rare = sector.asteroids.filter(
@@ -63,12 +68,10 @@ test('every sector, the start world included, has corner Kyber and Astatine; onl
         asteroid.x - (cornerX - 0.5) * WIDTH,
         asteroid.y - (cornerY - 0.5) * HEIGHT
       );
+      if (!RARE.has(asteroid.veins[0]!.resourceKey)) continue; // field rock with a rare side vein
       if (cornerDistance > WORLD_CONFIG.CORNER_FIELD.RADIUS) {
-        assert.equal(asteroid.size, 'small');
-        assert.deepEqual(
-          asteroid.veins.map((vein) => vein.resourceKey).filter((key) => RARE.has(key)),
-          ['kyber_crystal']
-        );
+        // The rare rocks a slot is guaranteed when too little lies near it.
+        assert.equal(asteroid.size, 'medium');
         continue;
       }
       assert.equal(asteroid.veins[0]!.resourceKey, resource);
@@ -104,8 +107,8 @@ test('the four sectors at a corner share one field without gaps or duplicates', 
   );
 });
 
-test('every sector has 6 to 8 slots that leave room for a full starter pocket', () => {
-  const { WIDTH, HEIGHT, SAFE_SPAWN_RADIUS, SLOTS } = WORLD_CONFIG.SECTOR;
+test('every sector has 6 to 9 slots that leave room for a full starter pocket', () => {
+  const { WIDTH, HEIGHT, SAFE_SPAWN_RADIUS, SLOTS, SLOT_SPACING } = WORLD_CONFIG.SECTOR;
   const pocketClearance = WORLD_CONFIG.STARTER_POCKET.MAX_DIST + WORLD_CONFIG.ASTEROID_MIN_DISTANCE;
   const counts = new Set<number>();
 
@@ -127,31 +130,38 @@ test('every sector has 6 to 8 slots that leave room for a full starter pocket', 
       );
       assert.ok(Math.min(...distances) >= pocketClearance, `${sector.seed} slot ${slot.slotIndex}`);
       assert.ok(
-        Math.min(...distances) <= 1_500,
+        Math.min(...distances) <= 2_000,
         `${sector.seed} slot ${slot.slotIndex} is far from rocks`
       );
       assert.equal(generateStarterPocket(slot, sector.seed).length, 5);
       for (const other of slots) {
         if (other === slot) continue;
-        assert.ok(Math.hypot(other.x - slot.x, other.y - slot.y) >= SAFE_SPAWN_RADIUS * 2);
+        assert.ok(Math.hypot(other.x - slot.x, other.y - slot.y) >= SLOT_SPACING);
       }
     }
   }
   assert.ok(counts.size > 1, 'the slot count varies between sectors');
 });
 
-test('every slot has Kyber in its own sector within reach', () => {
+test('every slot has at least the minimum Kyber and Astatine in its own sector within reach', () => {
+  const { SLOT_RARE_RADIUS, SLOT_RARE_MIN } = WORLD_CONFIG;
   for (const sector of sectors) {
-    const kyber = sector.asteroids.filter(
-      (rock) => rock.kind === 'asteroid' && rock.veins[0]!.resourceKey === 'kyber_crystal'
-    );
     for (const slot of sector.spawnSlots) {
-      assert.ok(
-        kyber.some(
-          (rock) => Math.hypot(rock.x - slot.x, rock.y - slot.y) <= WORLD_CONFIG.SLOT_KYBER_RADIUS
-        ),
-        `${sector.seed} slot ${slot.slotIndex} has no Kyber`
-      );
+      for (const [resource, minimum] of Object.entries(SLOT_RARE_MIN)) {
+        const amount = sector.asteroids
+          .filter(
+            (rock) =>
+              rock.kind === 'asteroid' &&
+              Math.hypot(rock.x - slot.x, rock.y - slot.y) <= SLOT_RARE_RADIUS
+          )
+          .flatMap((rock) => rock.veins)
+          .filter((vein) => vein.resourceKey === resource)
+          .reduce((sum, vein) => sum + vein.remainingAmount, 0);
+        assert.ok(
+          amount >= minimum,
+          `${sector.seed} slot ${slot.slotIndex} has ${amount} ${resource}`
+        );
+      }
     }
   }
 });
@@ -207,7 +217,7 @@ const inStartingWorld = (sector: (typeof sectors)[number]) =>
 const total = (asteroid: (typeof sectors)[number]['asteroids'][number]) =>
   asteroid.veins.reduce((sum, vein) => sum + vein.remainingAmount, 0);
 
-test('0–4 freighters per sector, sized and classed by weight, only normal in the starting world', () => {
+test('0–4 freighters per sector, sized and classed by weight, the starting world included', () => {
   const { FREIGHTER_SIZES } = WORLD_CONFIG.WRECKS;
   const counts = new Set<number>();
   const classes = { normal: 0, rare: 0, very_rare: 0 };
@@ -226,8 +236,7 @@ test('0–4 freighters per sector, sized and classed by weight, only normal in t
         freighter.veins.length - rare,
         { normal: 3, rare: 2, very_rare: 0 }[freighterClass]
       );
-      if (inStartingWorld(sector)) assert.equal(freighterClass, 'normal', sector.seed);
-      else classes[freighterClass] += 1;
+      classes[freighterClass] += 1;
       for (const slot of sector.spawnSlots) {
         assert.ok(
           Math.hypot(slot.x - freighter.x, slot.y - freighter.y) >=
@@ -278,10 +287,54 @@ test('ruins clear their surroundings and the megastructure thins its sector, nev
       );
     }
     if (landmark.kind === 'megastructure') {
-      assert.ok(sector.fieldCount <= 2, sector.seed);
-      assert.ok(wrecksOf(sector, 'asteroid').length < 70, `${sector.seed} is not thinned out`);
+      assert.ok(sector.fieldCount <= 3, sector.seed);
+      assert.ok(wrecksOf(sector, 'asteroid').length < 130, `${sector.seed} is not thinned out`);
     }
   }
   assert.ok(Math.abs(ruins / outside.length - RUIN.CHANCE) < 0.03, `${ruins} ruins`);
   assert.ok(megastructures >= 1, 'no megastructure in the test grid');
+});
+
+test('field asteroids grow with the distance to the nearest slot', () => {
+  const [near] = WORLD_CONFIG.FIELD_SIZE_BY_DISTANCE;
+  for (const sector of sectors) {
+    for (const rock of sector.asteroids) {
+      // Corner clouds keep their own size mix.
+      if (rock.kind !== 'asteroid' || rock.size !== 'large') continue;
+      if (RARE.has(rock.veins[0]!.resourceKey)) continue;
+      const nearest = Math.min(
+        ...sector.spawnSlots.map((slot) => Math.hypot(slot.x - rock.x, slot.y - rock.y))
+      );
+      assert.ok(nearest >= near.upTo, `${sector.seed} large rock at ${nearest}`);
+    }
+  }
+});
+
+test('massive asteroids stand alone, far from slots and from each other', () => {
+  const { MIN_SLOT_DISTANCE, CLEAR_RADIUS, SPACING } = WORLD_CONFIG.MASSIVE;
+  const massives = sectors.flatMap((sector) =>
+    sector.asteroids
+      .filter((rock) => rock.kind === 'asteroid' && rock.size === 'massive')
+      .map((rock) => ({ rock, sector }))
+  );
+  assert.ok(massives.length >= sectors.length, `${massives.length} massives`);
+  for (const { rock, sector } of massives) {
+    for (const slot of sector.spawnSlots) {
+      assert.ok(Math.hypot(slot.x - rock.x, slot.y - rock.y) >= MIN_SLOT_DISTANCE);
+    }
+    for (const other of sector.asteroids) {
+      if (other === rock) continue;
+      assert.ok(
+        Math.hypot(other.x - rock.x, other.y - rock.y) >= CLEAR_RADIUS,
+        `${sector.seed} ${other.kind} next to a massive`
+      );
+    }
+  }
+  // Neighbors across a sector border keep the spacing too.
+  for (const { rock } of massives) {
+    for (const { rock: other } of massives) {
+      if (other === rock) continue;
+      assert.ok(Math.hypot(other.x - rock.x, other.y - rock.y) >= SPACING);
+    }
+  }
 });

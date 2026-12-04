@@ -53,8 +53,9 @@ const asteroidIds = [randomUUID(), randomUUID(), randomUUID()] as const;
 const testNow = new Date(Date.now() + 24 * 60 * 60 * 1_000);
 let sectorId = '';
 
+// Bands 20,000 wide; sector × 8,000 must stay inside the integer coordinates of a slot.
 function uniqueSectorCoordinate(suffix: string, band: number): number {
-  return band + (Number.parseInt(suffix.slice(0, 8), 16) % 100_000);
+  return band + (Number.parseInt(suffix.slice(0, 8), 16) % 20_000);
 }
 
 before(async () => {
@@ -598,7 +599,7 @@ test('bot exploration and colonization goal generation', async () => {
   // A full nearest sector is skipped for the next one with a free slot.
   const isolatedUserId = (await createTestUser()).id;
   const fillerUserId = (await createTestUser()).id;
-  const base = uniqueSectorCoordinate(randomUUID(), 240_000);
+  const base = uniqueSectorCoordinate(randomUUID(), -200_000);
   const { WIDTH } = WORLD_CONFIG.SECTOR;
   const isolatedHomeId = (await createTestSector({ sectorX: base, sectorY: base })).id;
   const fullFrontierId = await db.transaction((tx) => ensureSector(tx, base + 1, base));
