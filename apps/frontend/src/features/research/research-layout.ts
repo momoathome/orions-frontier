@@ -42,6 +42,7 @@ const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   cargo_compression: 1,
   hardened_storage: 0,
   auto_reroute: 0,
+  smart_mining: 1,
   deep_core_drilling: 1,
   autonomous_fleet: 0,
   ion_propulsion: 0,

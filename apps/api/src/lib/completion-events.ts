@@ -26,6 +26,14 @@ export interface WarpSkippedEvent extends CompletionEventBase {
   amount: number;
 }
 
+/** Smart Miners came home: every vein left on the asteroid is full at the station. */
+export interface StorageFullEvent extends CompletionEventBase {
+  type: 'storage_full';
+  asteroidId: string;
+  spacecraftKey: string;
+  amount: number;
+}
+
 /** Idle miners sent to a new asteroid by Autonomous Rerouting or the Autonomous Mining Fleet. */
 export interface MinersAssignedEvent extends CompletionEventBase {
   type: 'miners_assigned';
@@ -153,6 +161,7 @@ export type PlaytestCompletionEvent =
   | FleetLossesEvent
   | DebrisCreatedEvent
   | WarpSkippedEvent
+  | StorageFullEvent
   | OnboardingChapterCompletedEvent;
 
 /** The logbook event for a queued job a queue dropped at `at`. */

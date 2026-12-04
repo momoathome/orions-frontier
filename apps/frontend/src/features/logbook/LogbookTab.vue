@@ -19,6 +19,7 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   spacecraft_completed: { label: 'Shipyard', dot: 'bg-indigo-400' },
   miners_assigned: { label: 'Mining', dot: 'bg-yellow-300' },
   warp_skipped: { label: 'Warp', dot: 'bg-fuchsia-400' },
+  storage_full: { label: 'Mining', dot: 'bg-yellow-300' },
   research_completed: { label: 'Research', dot: 'bg-green-400' },
   queue_job_dropped: { label: 'Queue', dot: 'bg-slate-400' },
   world_mission_completed: { label: 'Mission', dot: 'bg-amber-300' },
@@ -39,7 +40,7 @@ const FILTERS = {
   },
   fleet: {
     label: 'Fleet',
-    types: ['spacecraft_completed', 'miners_assigned', 'warp_skipped'],
+    types: ['spacecraft_completed', 'miners_assigned', 'warp_skipped', 'storage_full'],
   },
   research: { label: 'Research', types: ['research_completed'] },
   missions: { label: 'Missions', types: ['world_mission_completed', 'colony_established'] },

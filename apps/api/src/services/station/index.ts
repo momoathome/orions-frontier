@@ -12,6 +12,7 @@ export {
   getDeliveredResourceRates,
   getStationResources,
   getStationStorageCapacity,
+  resourcesWithRoom,
 } from './resources.js';
 export {
   addRewardSpacecraft,

@@ -3,6 +3,7 @@ import {
   insertStationResource,
   insertStationResources,
   listOwnedStationResources,
+  listStationResources,
   listStationResourcesInKeyOrderForUpdate,
   setStationResourceAmount,
 } from './repositories/station-resources.js';
@@ -18,6 +19,7 @@ import {
   ErrorCode,
   entriesOf,
   resourceKeys,
+  type ResourceKey,
   type ResourceMap,
 } from '@orions-frontier/shared';
 import {
@@ -107,6 +109,21 @@ export const creditStationResources = async (
   }
 
   return credited;
+};
+
+/** Resources the station still has warehouse room for; Smart Miners skip the rest. */
+export const resourcesWithRoom = async (
+  tx: Tx,
+  stationId: string,
+  keys: ResourceKey[]
+): Promise<ResourceKey[]> => {
+  const warehouseLevel = await findBuildingLevel(tx, stationId, 'warehouse');
+  const { storage } = await getStationResearchModifiers(tx, stationId);
+  const capacity = calculateStorageCapacity(warehouseLevel ?? 0, storage);
+  const amounts = new Map(
+    (await listStationResources(tx, stationId)).map((row) => [row.resourceKey, row.amount])
+  );
+  return keys.filter((key) => (amounts.get(key) ?? 0) < capacity);
 };
 
 // Get actual mining deliveries during the last hour.

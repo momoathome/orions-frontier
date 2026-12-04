@@ -6,6 +6,7 @@ export const researchKeys = [
   'cargo_compression',
   'hardened_storage',
   'auto_reroute',
+  'smart_mining',
   'deep_core_drilling',
   'autonomous_fleet',
   'ion_propulsion',

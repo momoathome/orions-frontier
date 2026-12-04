@@ -156,6 +156,13 @@ function normalizeCompletion(
         rerouted: event.rerouted,
       });
       break;
+    case 'storage_full':
+      Object.assign(details, {
+        asteroidAlias: aliases.entity('asteroid', event.asteroidId),
+        spacecraftKey: event.spacecraftKey,
+        amount: event.amount,
+      });
+      break;
     case 'warp_skipped':
       Object.assign(details, { spacecraftKey: event.spacecraftKey, amount: event.amount });
       break;

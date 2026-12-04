@@ -18,6 +18,7 @@ import {
   reserveSpacecraft,
   findStationForUpdate,
   getUserScannerCoverages,
+  resourcesWithRoom,
 } from '../station/index.js';
 import {
   isPointVisible,
@@ -149,18 +150,26 @@ export async function assignIdleMiners(
   // Station first, like every station write, before the asteroid and fleet locks below.
   const station = await findStationForUpdate(tx, params.stationId);
   if (!station || station.destroyedAt) return null;
-  const candidates = (
-    await listVisibleMiningTargets(tx, station.userId, modifiers.visibleResources)
-  ).filter((target) => canMineAsteroid(params.spacecraftKey, target.size, target.kind));
+  // Smart Miners only head for resources the station still has room for.
+  const minable = modifiers.smartMining
+    ? await resourcesWithRoom(tx, params.stationId, modifiers.visibleResources)
+    : modifiers.visibleResources;
+  const resourceKey =
+    params.resourceKey && minable.includes(params.resourceKey) ? params.resourceKey : null;
+  if (minable.length === 0 || (resourceKey === null && !modifiers.autonomousFleet)) return null;
+  const candidates = (await listVisibleMiningTargets(tx, station.userId, minable)).filter(
+    (target) => canMineAsteroid(params.spacecraftKey, target.size, target.kind)
+  );
   const deliveryPerHour = firstTripDeliveryPerHour({
     speed: spacecraft.speed * modifiers.speed,
     miningRate: spacecraft.miningRate * modifiers.miningRate,
     cargoCapacity: spacecraft.cargo * modifiers.cargo,
     minerCount: params.amount,
   });
-  const sameResource = reroute
-    ? selectMiningTarget(station, candidates, params.resourceKey, deliveryPerHour)
-    : null;
+  const sameResource =
+    reroute && resourceKey
+      ? selectMiningTarget(station, candidates, resourceKey, deliveryPerHour)
+      : null;
   const target =
     sameResource ??
     (modifiers.autonomousFleet
@@ -200,7 +209,7 @@ export async function assignIdleMiners(
     spacecraftKey: params.spacecraftKey,
     amount: params.amount,
     resourceKey:
-      (sameResource ? params.resourceKey : largestResource(target.remainingByResource)) ?? 'carbon',
+      (sameResource ? resourceKey : largestResource(target.remainingByResource)) ?? 'carbon',
     rerouted: sameResource !== null,
   };
 }

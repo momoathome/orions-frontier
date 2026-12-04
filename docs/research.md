@@ -52,7 +52,7 @@ Herleitung und Zielzeiten: `docs/research-costs-plan.md`.
 
 | Ast                    | T1                                 | T2                                   | T3                                                            | T4                                               | T5                      |
 | ---------------------- | ---------------------------------- | ------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ | ----------------------- |
-| Extraction             | Extraction Algorithms, Cargo Comp. | Hardened Storage                     | Autonomous Rerouting                                          | Deep Core Drilling                               | Autonomous Mining Fleet |
+| Extraction             | Extraction Algorithms, Cargo Comp. | Hardened Storage                     | Autonomous Rerouting, Smart Miners                            | Deep Core Drilling                               | Autonomous Mining Fleet |
 | Navigation and Sensors | Ion Propulsion, Sensor Arrays      | Spectral Analysis, Long-Range Surv   | Signature Analysis, Colony Logistics, Linked Alliance Scanner | Deep Spectral Analysis, Warp Drive               | Frontier Charter        |
 | Engineering            | Construction Robotics              | Fabrication Lines, Parallel Shipyard | Parallel Construction, Research Network                       | Prefab Colonies                                  | Nanite Assembly         |
 | Military               | Weapons, Armor                     | Shields                              | Damage Control                                                | Fleet Coordination, Structural R., Capital Hulls | Siege Doctrine          |
@@ -93,6 +93,7 @@ Werte-Linien haben 5 Stufen. Die genauen Voraussetzungen und Maximalstufen stehe
 | Linked Alliance Scanner  | Allianz-Radar: Scannerabdeckung aller Mitglieder sichtbar                                    |
 | Warp Drive               | Warp beim Abflug: halbe Flugzeit gegen Hydrogenium (siehe unten)                             |
 | Autonomous Rerouting     | Miner fliegen bei leerem Asteroiden den nächsten passenden an                                |
+| Smart Miners             | Miner lassen Adern liegen, deren Rohstoff im Lager voll ist; ist alles voll, kehren sie heim |
 | Autonomous Mining Fl.    | Neue und freie Miner werden automatisch zugewiesen                                           |
 | Capital Hulls            | I: Ares und Nova (Shipyard 8); II mit Labor 11: Horus (Shipyard 12) und Reaper (Shipyard 14) |
 

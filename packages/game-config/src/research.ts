@@ -140,6 +140,18 @@ export const researchDefinitions: ResearchDefinition[] = [
     effect: null,
   },
   {
+    key: 'smart_mining',
+    name: 'Smart Miners',
+    description:
+      'Miners leave veins alone whose resource is full at the station and fill up from the others. When every vein is full, they come home.',
+    lane: 'extraction',
+    tier: 3,
+    kind: 'capability',
+    maxLevel: 1,
+    requirements: { research: { extraction_algorithms: 2, hardened_storage: 1 } },
+    effect: null,
+  },
+  {
     key: 'deep_core_drilling',
     name: 'Deep Core Drilling',
     description: 'Deliveries carry more than the asteroid loses.',

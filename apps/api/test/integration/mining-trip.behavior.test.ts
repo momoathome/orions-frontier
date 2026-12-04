@@ -617,6 +617,158 @@ test('cargo compression claims whole units and deep core drilling delivers more 
   }
 });
 
+test('Smart Miners skip full resources and come home once every vein is full', async () => {
+  const db = getDb();
+  await resetMiningState();
+  await db.insert(asteroidVeins).values({
+    asteroidId,
+    veinType: 'secondary',
+    resourceKey: 'titanium',
+    remainingAmount: 150,
+  });
+  // No warehouse: capacity 3,400. Carbon is full, Titanium has room for 50.
+  await db.insert(stationResources).values([
+    { stationId, resourceKey: 'carbon', amount: 3_400 },
+    { stationId, resourceKey: 'titanium', amount: 3_350 },
+  ]);
+  await grantResearch(userId, { smart_mining: 1 });
+  const tripOf = async (id: string, purpose: 'mine' | 'mining_return') =>
+    (
+      await db
+        .select()
+        .from(spacecraftTrips)
+        .where(
+          and(
+            eq(spacecraftTrips.assignmentId, id),
+            eq(spacecraftTrips.purpose, purpose),
+            eq(spacecraftTrips.status, 'traveling')
+          )
+        )
+    )[0];
+
+  try {
+    const created = await createAsteroidAssignment({
+      userId,
+      asteroidId,
+      stationId,
+      spacecraftKey,
+      assignedAmount: 1,
+    });
+    const outbound = await tripOf(created.id, 'mine');
+    assert.ok(outbound);
+    await settleTripArrival(outbound);
+
+    // The full Carbon vein stays untouched; the whole hold comes from Titanium.
+    const returnTrip = await tripOf(created.id, 'mining_return');
+    assert.ok(returnTrip);
+    assert.deepEqual(returnTrip.cargoManifest, { titanium: 100 });
+    const veins = await db
+      .select({ resourceKey: asteroidVeins.resourceKey, remaining: asteroidVeins.remainingAmount })
+      .from(asteroidVeins)
+      .where(eq(asteroidVeins.asteroidId, asteroidId));
+    assert.deepEqual(Object.fromEntries(veins.map((vein) => [vein.resourceKey, vein.remaining])), {
+      carbon: 150,
+      titanium: 50,
+    });
+
+    // Titanium fills up on delivery: every vein left is full, so the miner stays home.
+    const { events } = await settleTripArrival(returnTrip);
+    assert.ok(events.some((event) => event.type === 'storage_full'));
+    assert.equal(await tripOf(created.id, 'mine'), undefined);
+    const assignments = await db
+      .select()
+      .from(asteroidAssignments)
+      .where(eq(asteroidAssignments.id, created.id));
+    assert.equal(assignments.length, 0);
+    const [fleet] = await db
+      .select({ lockedAmount: stationSpacecrafts.lockedAmount })
+      .from(stationSpacecrafts)
+      .where(eq(stationSpacecrafts.id, stationSpacecraftId));
+    assert.equal(fleet?.lockedAmount, 0);
+  } finally {
+    await db
+      .delete(asteroidVeins)
+      .where(
+        and(eq(asteroidVeins.asteroidId, asteroidId), eq(asteroidVeins.resourceKey, 'titanium'))
+      );
+    await resetMiningState();
+    await db.delete(userResearch).where(eq(userResearch.userId, userId));
+  }
+});
+
+test('with full storage the Autonomous Mining Fleet sends Smart Miners to a resource with room', async () => {
+  const db = getDb();
+  await resetMiningState();
+  const hydroId = randomUUID();
+  await db.insert(asteroids).values({
+    id: hydroId,
+    x: 1700,
+    y: 200,
+    chunkX: 1,
+    chunkY: 0,
+    size: 'small',
+    sectorId,
+  });
+  await db.insert(asteroidVeins).values([
+    {
+      asteroidId: hydroId,
+      veinType: 'primary',
+      resourceKey: 'hydrogenium',
+      remainingAmount: 500,
+    },
+  ]);
+  await db.insert(stationResources).values([
+    { stationId, resourceKey: 'carbon', amount: 3_400 },
+    { stationId, resourceKey: 'titanium', amount: 3_400 },
+  ]);
+  await grantResearch(userId, { smart_mining: 1, auto_reroute: 1, autonomous_fleet: 1 });
+
+  try {
+    const created = await createAsteroidAssignment({
+      userId,
+      asteroidId,
+      stationId,
+      spacecraftKey,
+      assignedAmount: 1,
+    });
+    const [outbound] = await db
+      .select()
+      .from(spacecraftTrips)
+      .where(
+        and(eq(spacecraftTrips.assignmentId, created.id), eq(spacecraftTrips.purpose, 'mine'))
+      );
+    assert.ok(outbound);
+    await settleTripArrival(outbound);
+    const [returnTrip] = await db
+      .select()
+      .from(spacecraftTrips)
+      .where(
+        and(
+          eq(spacecraftTrips.assignmentId, created.id),
+          eq(spacecraftTrips.purpose, 'mining_return')
+        )
+      );
+    // Only Carbon on the rock and it is full: the miner flies home empty.
+    assert.equal(returnTrip?.cargoManifest ?? null, null);
+
+    const { events } = await settleTripArrival(returnTrip!);
+    // The nearer Carbon rock would win on delivery per hour; full Carbon rules it out.
+    const assigned = events.find((event) => event.type === 'miners_assigned');
+    assert.ok(assigned?.type === 'miners_assigned');
+    assert.equal(assigned.asteroidId, hydroId);
+    assert.equal(assigned.resourceKey, 'hydrogenium');
+    assert.ok(!events.some((event) => event.type === 'storage_full'));
+  } finally {
+    await db
+      .delete(spacecraftTrips)
+      .where(eq(spacecraftTrips.stationSpacecraftId, stationSpacecraftId));
+    await db.delete(asteroidAssignments).where(eq(asteroidAssignments.asteroidId, hydroId));
+    await db.delete(asteroids).where(eq(asteroids.id, hydroId));
+    await resetMiningState();
+    await db.delete(userResearch).where(eq(userResearch.userId, userId));
+  }
+});
+
 test('the exhausted asteroid remains until the last mining group returns', async () => {
   const db = getDb();
   await resetMiningState();

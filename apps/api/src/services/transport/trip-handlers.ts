@@ -18,6 +18,7 @@ import {
   findStationForUpdate,
   payStationCosts,
   releaseSpacecraftClamped,
+  resourcesWithRoom,
 } from '../station/index.js';
 import { applySpeed, getStationResearchModifiers } from '../research/index.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
@@ -65,10 +66,14 @@ export async function handleMineArrival(
   const modifiers = await getStationResearchModifiers(tx, assignment.stationId);
   const effectiveCargo = spacecraft.cargo * modifiers.cargo;
   const cargoCapacity = Math.floor(activeGroupSize * effectiveCargo);
+  // Smart Miners leave veins alone whose resource is already full at the station.
+  const claimable = modifiers.smartMining
+    ? await resourcesWithRoom(tx, assignment.stationId, modifiers.visibleResources)
+    : modifiers.visibleResources;
   const claim =
-    activeGroupSize === 0
+    activeGroupSize === 0 || claimable.length === 0
       ? { claimedAmount: 0, cargoManifest: {} }
-      : await claimMiningCargo(tx, trip.toId, cargoCapacity, modifiers.visibleResources);
+      : await claimMiningCargo(tx, trip.toId, cargoCapacity, claimable);
   const effectiveRate = spacecraft.miningRate * modifiers.miningRate;
   const miningHours =
     claim.claimedAmount === 0 ? 0 : claim.claimedAmount / (activeGroupSize * effectiveRate);
@@ -159,10 +164,20 @@ export async function handleMiningReturnArrival(
   const { visibleResources } = modifiers;
   const exhausted =
     (await sumAsteroidRemainingAmount(tx, assignment.asteroidId, visibleResources)) <= 0;
+  // Smart Miners come home once every vein still left is full at the station.
+  // known-limit: wrecks and freighters show every vein, so Smart Miners skip nothing there; lift if
+  // salvage overflow becomes a complaint.
+  const withRoom = modifiers.smartMining
+    ? await resourcesWithRoom(tx, assignment.stationId, visibleResources)
+    : visibleResources;
+  const storageFull =
+    !exhausted &&
+    (withRoom.length === 0 ||
+      (await sumAsteroidRemainingAmount(tx, assignment.asteroidId, withRoom)) <= 0);
 
-  // Recalls stop the arriving miners; an exhausted asteroid stops all of them.
+  // Recalls stop the arriving miners; an exhausted asteroid or full storage stops all of them.
   const recalledAmount = Math.min(assignment.recallRequestedAmount, trip.groupSize);
-  const stoppingAmount = exhausted ? trip.groupSize : recalledAmount;
+  const stoppingAmount = exhausted || storageFull ? trip.groupSize : recalledAmount;
   const continuingAmount = trip.groupSize - stoppingAmount;
 
   if (stoppingAmount > 0) {
@@ -181,8 +196,8 @@ export async function handleMiningReturnArrival(
     }
   }
 
-  if (exhausted) {
-    if (delivery) delivery.asteroidExhausted = true;
+  if (exhausted || storageFull) {
+    if (delivery) delivery.asteroidExhausted = exhausted;
     // Miners that came back empty still reroute to the asteroid's main resource.
     const resourceKey =
       largestResource(trip.cargoManifest ?? {}) ??
@@ -195,24 +210,39 @@ export async function handleMiningReturnArrival(
         )
       );
     if (
+      exhausted &&
       (await sumAsteroidRemainingAmount(tx, assignment.asteroidId)) <= 0 &&
       !(await hasAsteroidAssignments(tx, assignment.asteroidId))
     ) {
       await deleteAsteroid(tx, assignment.asteroidId);
     }
-    // Recalled miners stay home; the rest may move on to the next asteroid.
+    // Recalled miners stay home; the rest may move on to the next asteroid. With full storage
+    // only the Autonomous Mining Fleet finds them one, for a resource that still has room.
+    const homeAmount = trip.groupSize - recalledAmount;
     const rerouted = await assignIdleMiners(
       tx,
       {
         stationId: assignment.stationId,
         spacecraftKey: assignment.spacecraftKey,
-        amount: trip.groupSize - recalledAmount,
+        amount: homeAmount,
         resourceKey,
         departedAt: trip.arrivesAt,
       },
       context
     );
     if (rerouted) events.push(rerouted);
+    else if (storageFull && station && homeAmount > 0) {
+      events.push({
+        type: 'storage_full',
+        eventId: completionEventId('storage_full', trip.id),
+        occurredAt: trip.arrivesAt,
+        userId: station.userId,
+        stationId: assignment.stationId,
+        asteroidId: assignment.asteroidId,
+        spacecraftKey: assignment.spacecraftKey,
+        amount: homeAmount,
+      });
+    }
   }
 
   if (continuingAmount <= 0) return events;
