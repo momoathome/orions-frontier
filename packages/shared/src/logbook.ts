@@ -7,6 +7,7 @@ export const logbookEntryTypes = [
   'miners_assigned',
   'warp_skipped',
   'storage_full',
+  'transport_delivered',
   'research_completed',
   'queue_job_dropped',
   'world_mission_completed',

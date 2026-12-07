@@ -93,6 +93,7 @@ function decision(decidedAt: Date, overrides: Partial<BotDecisionOutcome>): BotD
     decidedAt,
     onboardingChapterCompleted: null,
     strategy: 'goal_v1',
+    goalStationId: null,
     profile: 'technocrat',
     activeGoalBefore: null,
     activeGoalTargetBefore: null,

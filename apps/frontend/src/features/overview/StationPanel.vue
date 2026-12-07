@@ -4,6 +4,9 @@ import { DefenseTab } from '../combat/index.js';
 import { FleetTab } from '../fleet/index.js';
 import { LogisticsTab } from '../mining/index.js';
 import { FrontierTab } from '../missions/index.js';
+import { TransportSection } from '../transport/index.js';
+import { useResearchStore } from '../research/index.js';
+import { useOverviewStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
 import {
   BuildingsTab,
@@ -18,6 +21,8 @@ const { stationId } = defineProps<{ stationId: string }>();
 const section = defineModel<StationSection>('section', { default: 'buildings' });
 const emit = defineEmits<{ close: [] }>();
 const stationStore = useStationStore();
+const overview = useOverviewStore();
+const research = useResearchStore();
 
 const LABELS: Record<StationSection, string> = {
   buildings: 'Buildings',
@@ -32,6 +37,10 @@ const queue = computed(() => stationStore.stationQueue(stationId));
 const station = computed(() =>
   stationStore.state.stations.find((candidate) => candidate.id === stationId)
 );
+function onTransportSent() {
+  void overview.refreshTrips();
+  void stationStore.refreshStation(stationId);
+}
 const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hangar ?? null);
 </script>
 
@@ -100,7 +109,14 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
       v-if="section === 'logistics'"
       :station-id="stationId"
       class="flex flex-1 flex-col overflow-hidden"
-    />
+    >
+      <TransportSection
+        v-if="(research.levels.colony_logistics ?? 0) > 0"
+        :station-id="stationId"
+        :trips="overview.state.trips"
+        @sent="onTransportSent"
+      />
+    </LogisticsTab>
     <FrontierTab
       v-if="section === 'frontier'"
       :station-id="stationId"

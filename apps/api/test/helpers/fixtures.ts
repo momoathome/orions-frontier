@@ -12,6 +12,7 @@ import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
+import { transportRoutes } from '../../src/lib/db/schema/transport-routes.js';
 import { userResearch } from '../../src/lib/db/schema/user-research.js';
 import { users } from '../../src/lib/db/schema/users.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
@@ -178,6 +179,14 @@ export async function deleteTestData({
       or(
         inArray(worldMissions.userId, userIds),
         inArray(worldMissions.originStationId, allStationIds)
+      )
+    );
+  await db
+    .delete(transportRoutes)
+    .where(
+      or(
+        inArray(transportRoutes.fromStationId, allStationIds),
+        inArray(transportRoutes.toStationId, allStationIds)
       )
     );
   for (const table of [

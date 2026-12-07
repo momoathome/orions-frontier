@@ -338,6 +338,52 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
       { resourceKey: 'hydrogenium', amount: 3000 },
     ],
   },
+  // Transport
+  // known-limit: couriers and haulers reuse the collector and titan art; swap once own art exists.
+  {
+    key: 'courier',
+    name: 'Courier',
+    description: 'Quick freighter that moves resources between your own stations.',
+    role: 'transport',
+    image: '/assets/spacecrafts/collector.webp',
+    attack: 0,
+    defense: 5,
+    cargo: 500,
+    speed: 100,
+    miningRate: 0,
+    buildTime: 120,
+    crew: 2,
+    requirements: { research: { colony_logistics: 1 }, buildings: { shipyard: 4 } },
+    costs: [
+      { resourceKey: 'carbon', amount: 200 },
+      { resourceKey: 'titanium', amount: 150 },
+      { resourceKey: 'hydrogenium', amount: 80 },
+    ],
+  },
+  {
+    key: 'hauler',
+    name: 'Hauler',
+    description: 'Slow bulk freighter with a huge hold for supplying colonies.',
+    role: 'transport',
+    image: '/assets/spacecrafts/titan.webp',
+    attack: 0,
+    defense: 15,
+    cargo: 2000,
+    speed: 60,
+    miningRate: 0,
+    buildTime: 480,
+    crew: 6,
+    requirements: {
+      research: { colony_logistics: 1, cargo_compression: 2 },
+      buildings: { shipyard: 7 },
+    },
+    costs: [
+      { resourceKey: 'carbon', amount: 900 },
+      { resourceKey: 'titanium', amount: 800 },
+      { resourceKey: 'hydrogenium', amount: 400 },
+      { resourceKey: 'kyber_crystal', amount: 80 },
+    ],
+  },
 ];
 
 /** Launched against resources, never built or docked; flies one way to chart a sector. */

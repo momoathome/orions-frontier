@@ -256,7 +256,8 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'colony_logistics',
     name: 'Colony Logistics',
-    description: 'Opens colonies and the Settler: up to 2 colonies besides the home station.',
+    description:
+      'Opens colonies and the Settler: up to 2 colonies besides the home station. Freighters move resources between your stations, from Logistics.',
     lane: 'sensors',
     tier: 3,
     kind: 'capability',

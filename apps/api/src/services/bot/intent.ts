@@ -9,6 +9,7 @@ import {
 } from '../station/index.js';
 import { startColonization, startExpedition } from '../missions/index.js';
 import { startAttack } from '../combat/index.js';
+import { startTransport } from '../transport/index.js';
 import {
   resolveGameExecutionContext,
   type GameExecutionContext,
@@ -40,6 +41,14 @@ export type BotIntent =
       stationId: string;
       targetStationId: string;
       fleet: Record<string, number>;
+    }
+  | {
+      type: 'start_transport';
+      stationId: string;
+      targetStationId: string;
+      spacecraftKey: string;
+      amount: number;
+      cargo: ResourceMap;
     };
 
 export type BotIntentRejectionKind = 'waiting' | 'saving' | 'blocked';
@@ -62,7 +71,7 @@ function classifyDomainError(error: AppError): BotIntentRejected {
     return new BotIntentRejected('waiting', message, PROTECTED_TARGET_RETRY_MS);
   }
   if (
-    /already underway|already upgrading|already started|already running|no free (build|research) slot|not enough spacecraft|no (miner|spacecraft) is available|spacecraft available|no spacecraft of this type|assigned by another request/i.test(
+    /already underway|already upgrading|already started|already running|no free (build|research) slot|not enough spacecraft|no (miner|spacecraft) is available|spacecraft available|no spacecraft of this type|not enough freighters|assigned by another request/i.test(
       message
     )
   ) {
@@ -150,6 +159,17 @@ export async function executeBotIntent(
           stationId: intent.stationId,
           targetStationId: intent.targetStationId,
           fleet: intent.fleet,
+          context,
+        });
+        break;
+      case 'start_transport':
+        await startTransport({
+          userId,
+          stationId: intent.stationId,
+          targetStationId: intent.targetStationId,
+          spacecraftKey: intent.spacecraftKey,
+          amount: intent.amount,
+          cargo: intent.cargo,
           context,
         });
         break;

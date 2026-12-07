@@ -34,7 +34,7 @@ Daten wie Spieler.
 | `research`   | `user_research`                                                                                                       |
 | `map`        | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`                                       |
 | `logbook`    | `logbook_entries`                                                                                                     |
-| `fleet`      | `spacecraft_trips`                                                                                                    |
+| `fleet`      | `spacecraft_trips`, `transport_routes`                                                                                |
 | `station`    | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
 | `missions`   | `world_missions`                                                                                                      |
 | `combat`     | `combat_missions`, `station_garrisons`                                                                                |

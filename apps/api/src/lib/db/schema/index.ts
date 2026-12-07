@@ -4,6 +4,7 @@ export * from './station-spacecrafts.js';
 export * from './station-resources.js';
 export * from './spacecraft-build-orders.js';
 export * from './spacecraft-trips.js';
+export * from './transport-routes.js';
 export * from './station-buildings.js';
 export * from './asteroids.js';
 export * from './spawn-slots.js';

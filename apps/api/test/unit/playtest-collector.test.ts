@@ -147,6 +147,7 @@ test('collector deduplicates completions, removes UUIDs and bounds per-bot diagn
     onboardingChapterCompleted: null,
     strategy: 'goal_v1',
     profile: 'technocrat',
+    goalStationId: null,
     activeGoalBefore: null,
     activeGoalTargetBefore: null,
     activeGoalAfter: 'research_technology',

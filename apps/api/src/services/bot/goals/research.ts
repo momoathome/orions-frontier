@@ -58,6 +58,28 @@ export function highestBuildingLevels(state: GoalBotState): BuildingLevels {
 const isBuildingBlocker = (blocker: RequirementBlocker) =>
   blocker.type === 'lab_cap' || blocker.type === 'building';
 
+/** The building a gate waits on, raised where it is highest: the gate counts the highest level. */
+function gateUpgrade(
+  state: GoalBotState,
+  station: StationSnapshot,
+  blockers: RequirementBlocker[]
+) {
+  const blocker = blockers[0];
+  const buildingKey: BuildingKey = blocker?.type === 'building' ? blocker.key : 'laboratory';
+  const levelAt = (own: StationSnapshot) => stationBuildingLevels(own)[buildingKey] ?? 0;
+  const target = state.ownStations.reduce(
+    (best, own) => (levelAt(own) > levelAt(best) ? own : best),
+    station
+  );
+  return { buildingKey, target, costs: buildingUpgradeCost(target, buildingKey) };
+}
+
+/** Without a way to pay where it is built, the goal could only block until transport exists. */
+const canFundGate = (state: GoalBotState, gate: ReturnType<typeof gateUpgrade>) =>
+  isUpgrading(gate.target, gate.buildingKey) ||
+  canAfford(gate.target, gate.costs) ||
+  (hasActiveMining(gate.target) && canAcquireCosts(state, gate.target, gate.costs));
+
 /**
  * Research that unblocks a goal: the Titan and Collector, a first fighter, and expansion past
  * its limits. Each need is walked back through its research prerequisites.
@@ -107,6 +129,7 @@ export function generateResearchCandidates(
     const blockers = researchBlockers(def.key, state.research.levels, buildings);
     // A needed step that only waits on a building still counts; the step upgrades that building.
     if (blockers.length > 0 && !(need && blockers.every(isBuildingBlocker))) continue;
+    if (blockers.length > 0 && !canFundGate(state, gateUpgrade(state, station, blockers))) continue;
     const level = (state.research.levels[def.key] ?? 0) + 1;
     const costs = calculateResearchCost(def.key, level);
     const affordable = canAfford(station, costs);
@@ -174,22 +197,14 @@ export async function stepResearchTechnology(
     if (!blockers.every(isBuildingBlocker)) {
       return { type: 'blocked', reason: `${def.name} is locked` };
     }
-    const blocker = blockers[0];
-    const buildingKey: BuildingKey = blocker?.type === 'building' ? blocker.key : 'laboratory';
+    const { buildingKey, target, costs } = gateUpgrade(state, station, blockers);
     const name = getBuilding(buildingKey).name;
-    // The gate counts the highest level across stations, so raise it where it is highest.
-    const levelAt = (own: StationSnapshot) => stationBuildingLevels(own)[buildingKey] ?? 0;
-    const target = state.ownStations.reduce(
-      (best, own) => (levelAt(own) > levelAt(best) ? own : best),
-      station
-    );
     if (isUpgrading(target, buildingKey)) {
       return {
         type: 'waiting',
         reason: `Waiting for ${name} for ${def.name}`,
       };
     }
-    const costs = buildingUpgradeCost(target, buildingKey);
     if (canAfford(target, costs)) {
       return {
         type: 'success',

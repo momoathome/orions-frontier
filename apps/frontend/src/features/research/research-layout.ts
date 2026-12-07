@@ -92,11 +92,11 @@ export type Leaf =
       upgrade: DefenseUpgradeSeedDefinition;
     };
 
-// Miners and salvagers sit in Extraction, combat ships and defenses in Military.
+// Miners, salvagers and freighters sit in Extraction, combat ships and defenses in Military.
 export const leaves: Leaf[] = [
   ...spacecrafts.map((ship): Leaf => ({
     id: `ship:${ship.key}`,
-    lane: ship.role === 'miner' || ship.role === 'salvager' ? 'extraction' : 'military',
+    lane: ['miner', 'salvager', 'transport'].includes(ship.role) ? 'extraction' : 'military',
     kind: 'ship',
     name: ship.name,
     requirements: ship.requirements,

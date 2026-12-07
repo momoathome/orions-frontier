@@ -183,6 +183,8 @@ const MISSION_TITLES: Partial<Record<WorldTripPurpose, string>> = {
   relocate: 'Fleet relocating',
   support: 'Support fleet en route',
   support_return: 'Support fleet returning',
+  transport: 'Cargo en route',
+  transport_return: 'Freighters returning',
 };
 
 const operations = computed<Operation[]>(() => {
@@ -218,7 +220,13 @@ const operations = computed<Operation[]>(() => {
       title,
       detail: `${ships} from ${station.stationName(stationId)}`,
       stationId,
-      section: phase ? 'logistics' : trip.purpose.startsWith('combat') ? 'defense' : 'frontier',
+      section: phase
+        ? 'logistics'
+        : trip.purpose.startsWith('combat')
+          ? 'defense'
+          : trip.purpose.startsWith('transport')
+            ? 'logistics'
+            : 'frontier',
       endsAt,
     });
   }

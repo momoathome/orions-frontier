@@ -31,6 +31,7 @@ die Regeln hier.
 | `mining`     | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                  |
 | `combat`     | Kampfberichte, Angriffsziel, Verteidigung der Station                                  |
 | `missions`   | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                        |
+| `transport`  | Transporte zwischen eigenen Stationen: einmalig oder als Route                         |
 | `onboarding` | Anfängermissionen: Briefing-Karte, Abholen, Kapitelübersicht                           |
 | `overview`   | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel |
 | `map`        | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen     |

@@ -249,6 +249,7 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
     onboardingChapterCompleted: null,
     strategy: 'goal_v1',
     profile: 'industrialist' as const,
+    goalStationId: null,
     activeGoalBefore: null,
     activeGoalAfter: 'increase_income',
     activeGoalTargetBefore: null,
@@ -272,6 +273,15 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
     assert.ok(codes.includes('unverified_visible_target'));
     return true;
   });
+  // Each station of a bot pursues its own goal, so two stations may both act in one tick.
+  await new PlaytestInvariantAuditor(aliases()).auditTick(
+    tick({
+      botDecisions: [
+        { ...decision, goalStationId: stationId },
+        { ...decision, goalStationId: randomUUID() },
+      ],
+    })
+  );
 });
 
 test('auditor detects a station owner mutation without exposing either database id', async () => {

@@ -22,6 +22,7 @@ import {
   hasActiveMining,
   hasInBuild,
   hasMinerInBuild,
+  hasMinerSupply,
   hasStorageHeadroom,
   hasVisibleAsteroids,
   initialStationId,
@@ -234,6 +235,7 @@ export function generateEconomicCandidates(
 
     const inc = generateIncreaseIncomeCandidate(state, station);
     if (inc) candidates.push(inc);
+    if (!hasMinerSupply(station)) continue;
 
     const cap = generateIncreaseCapacityCandidate(state, station, profile);
     if (cap) candidates.push(cap);

@@ -20,6 +20,15 @@ export const goalTypes = [
 ] as const;
 export type GoalType = (typeof goalTypes)[number];
 
+/** The goal of a station other than the home station, which keeps its goal in the columns. */
+export interface StoredGoalSlot {
+  goalType: GoalType;
+  targetRef: string;
+  goalStartedAt: string | null;
+  lastProgressAt: string | null;
+  blockedCount: number;
+}
+
 export const botControllers = pgTable(
   'bot_controllers',
   {
@@ -37,6 +46,11 @@ export const botControllers = pgTable(
     goalStartedAt: timestamp('goal_started_at'),
     lastProgressAt: timestamp('last_progress_at'),
     blockedCount: integer('blocked_count').notNull().default(0),
+    /** Each further station's own goal, keyed by station id. */
+    stationGoals: jsonb('station_goals')
+      .$type<Record<string, StoredGoalSlot>>()
+      .notNull()
+      .default({}),
     /** Owners whose stations turned out to be protected: owner id to ISO time until skipped. */
     raidBlockedOwners: jsonb('raid_blocked_owners')
       .$type<Record<string, string>>()
