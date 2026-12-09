@@ -18,15 +18,20 @@ import {
 // Columns are tiers, bands are lanes; the graph is laid out once in content pixels.
 export const NODE_WIDTH = 184;
 export const NODE_HEIGHT = 54;
-export const LEAF_WIDTH = 150;
-export const LEAF_HEIGHT = 28;
 const COLUMN_WIDTH = 236;
 const GUTTER = 24;
 const HEADER_HEIGHT = 64;
 const BAND_TITLE = 28;
-const ROW_HEIGHT = 70;
+/** Room below each node for the unit badges that hang off its bottom edge. */
+const ROW_HEIGHT = 80;
 const BAND_PAD = 14;
-const LEAF_STEP = 36;
+/** Rails run below the node rows of their band, one track each. */
+const RAIL_GAP = 10;
+const RAIL_STEP = 18;
+/** Wires keep this far apart where several share a gutter between two columns. */
+const WIRE_STEP = 7;
+const WIRE_INSET = 9;
+const TICK_STEP = 17;
 
 export const LANES: { key: ResearchLane; label: string; color: string }[] = [
   { key: 'extraction', label: 'Extraction', color: '#e3a94f' },
@@ -112,20 +117,23 @@ export const leaves: Leaf[] = [
   })),
 ];
 
-/** Tier in which a research level is usually reached: 1, 2, 3–4, 5–6, 7+. */
-const LEVEL_TIER = [1, 1, 2, 3, 3, 4, 4] as const;
+/** Units without research requirements (Mole, Armor Plating) are no step in the tree. */
+const treeLeaves = leaves.filter(
+  (leaf) => Object.keys(leaf.requirements.research ?? {}).length > 0
+);
 
-/** Capital Hulls II waits for the Tier 5 laboratory; its Tier 4 entry alone would show them too early. */
-const LEAF_TIER_OVERRIDE: Record<string, number> = { 'ship:horus': 5, 'ship:reaper': 5 };
-
-/** A ship or defense sits in the tier its highest research level needs, never before that research. */
-const leafTier = (leaf: Leaf) =>
-  Math.max(
-    LEAF_TIER_OVERRIDE[leaf.id] ?? 1,
-    ...entriesOf(leaf.requirements.research ?? {}).map(([key, level]) =>
-      Math.max(getResearchDefinition(key)?.tier ?? 1, LEVEL_TIER[level] ?? 5)
-    )
-  );
+/**
+ * Each unit shows as a badge on the research that opens it last: the latest tier, then the
+ * highest level. Hauler needs Cargo Compression 2 and Colony Logistics, so it sits on the latter.
+ */
+export const unlocks = new Map<ResearchKey, { leaf: Leaf; level: number }[]>();
+for (const leaf of treeLeaves) {
+  const [key, level] = entriesOf(leaf.requirements.research ?? {}).reduce((best, entry) => {
+    const tier = (key: ResearchKey) => getResearchDefinition(key)?.tier ?? 1;
+    return tier(entry[0]) * 10 + entry[1] > tier(best[0]) * 10 + best[1] ? entry : best;
+  });
+  unlocks.set(key, [...(unlocks.get(key) ?? []), { leaf, level }]);
+}
 
 export interface NodeBox {
   x: number;
@@ -134,79 +142,206 @@ export interface NodeBox {
   height: number;
 }
 
-/** Units without research requirements (Mole, Armor Plating) are no step in the tree. */
-export const treeLeaves = leaves.filter(
-  (leaf) => Object.keys(leaf.requirements.research ?? {}).length > 0
-);
-
 export interface Band {
   lane: (typeof LANES)[number];
   top: number;
   height: number;
 }
 
-// Each lane cell holds its research rows, then its unlocked units stacked below them.
+type Point = [number, number];
+/** A prerequisite as a wire of straight segments. */
+export interface Edge {
+  from: ResearchKey;
+  to: ResearchKey;
+  level: number;
+  points: Point[];
+}
+/** The level a rail asks for, on the corner where it turns into the research that needs it. */
+export interface RailTick {
+  from: ResearchKey;
+  to: ResearchKey;
+  level: number;
+  x: number;
+  y: number;
+}
+
+const prerequisites = researchDefinitions.flatMap((definition) =>
+  entriesOf(definition.requirements.research ?? {}).map(([from, level]) => ({
+    from,
+    to: definition.key,
+    level,
+  }))
+);
+const definitionOf = (key: ResearchKey) => getResearchDefinition(key);
+
+/**
+ * A prerequisite in the same lane that skips a tier or asks for a later level runs on the source's
+ * rail: out of the source, down to its track below the band, along it, and up into the target.
+ * That turns the long curves from Tier 1 into short, readable steps.
+ */
+const onRail = (edge: (typeof prerequisites)[number]) => {
+  const from = definitionOf(edge.from);
+  const to = definitionOf(edge.to);
+  return !!from && !!to && from.lane === to.lane && (edge.level > 1 || to.tier - from.tier > 1);
+};
+const railSources = [...new Set(prerequisites.filter(onRail).map((edge) => edge.from))];
+
 export const boxes = new Map<string, NodeBox>();
 export const bands: Band[] = [];
+export const edges: Edge[] = [];
+export const ticks: RailTick[] = [];
+const centerY = (box: NodeBox) => box.y + box.height / 2;
+const right = (box: NodeBox) => box.x + box.width;
+
+// Wires that share the gutter left of a column take the next free slot, so they never overlap.
+const slots = new Map<string, number>();
+const takeSlot = (key: string) => {
+  const slot = slots.get(key) ?? 0;
+  slots.set(key, slot + 1);
+  return slot;
+};
+
 let bandTop = HEADER_HEIGHT;
 for (const lane of LANES) {
-  let bottom = BAND_TITLE + 2 * ROW_HEIGHT;
-  for (const tier of TIERS) {
-    const cell = researchDefinitions.filter(
-      (definition) => definition.lane === lane.key && definition.tier === tier
-    );
-    for (const definition of cell) {
-      boxes.set(definition.key, {
-        x: columnX(tier),
-        y: bandTop + BAND_TITLE + LANE_ROW[definition.key] * ROW_HEIGHT,
-        width: NODE_WIDTH,
-        height: NODE_HEIGHT,
-      });
-    }
-    let y = BAND_TITLE + Math.max(0, ...cell.map((d) => LANE_ROW[d.key] + 1)) * ROW_HEIGHT;
-    for (const leaf of treeLeaves.filter((l) => l.lane === lane.key && leafTier(l) === tier)) {
-      boxes.set(leaf.id, {
-        x: columnX(tier) + 8,
-        y: bandTop + y,
-        width: LEAF_WIDTH,
-        height: LEAF_HEIGHT,
-      });
-      y += LEAF_STEP;
-    }
-    bottom = Math.max(bottom, y);
+  const inLane = researchDefinitions.filter((definition) => definition.lane === lane.key);
+  for (const definition of inLane) {
+    boxes.set(definition.key, {
+      x: columnX(definition.tier),
+      y: bandTop + BAND_TITLE + LANE_ROW[definition.key] * ROW_HEIGHT,
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+    });
   }
+  const rows = Math.max(2, ...inLane.map((definition) => LANE_ROW[definition.key] + 1));
+  const trackTop =
+    bandTop + BAND_TITLE + rows * ROW_HEIGHT + RAIL_GAP - (ROW_HEIGHT - NODE_HEIGHT) / 2;
+  // Rails that start further right lie higher, so no rail climbs across another one's start.
+  const rails = railSources
+    .filter((key) => definitionOf(key)?.lane === lane.key)
+    .sort(
+      (a, b) =>
+        (definitionOf(b)?.tier ?? 0) - (definitionOf(a)?.tier ?? 0) || LANE_ROW[a] - LANE_ROW[b]
+    );
+  rails.forEach((source, index) => {
+    const from = boxes.get(source);
+    if (!from) return;
+    const trackY = trackTop + index * RAIL_STEP;
+    const tier = definitionOf(source)?.tier ?? 1;
+    const outX = right(from) + WIRE_INSET + takeSlot(`out:${lane.key}:${tier}`) * WIRE_STEP;
+    const risers = new Map<number, number>();
+    for (const edge of prerequisites.filter((e) => e.from === source && onRail(e))) {
+      const to = boxes.get(edge.to);
+      const toTier = definitionOf(edge.to)?.tier ?? 1;
+      if (!to) continue;
+      // One riser per column; a second target in that column branches off it.
+      const x =
+        risers.get(toTier) ??
+        columnX(toTier) - WIRE_INSET - takeSlot(`in:${lane.key}:${toTier}`) * WIRE_STEP;
+      risers.set(toTier, x);
+      if (edge.level > 1) {
+        // Several labels into one research step down their own risers, so they never overlap.
+        const below = ticks.filter((tick) => tick.to === edge.to).length * TICK_STEP;
+        ticks.push({ from: source, to: edge.to, level: edge.level, x, y: centerY(to) + below });
+      }
+      edges.push({
+        ...edge,
+        points: [
+          [right(from), centerY(from)],
+          [outX, centerY(from)],
+          [outX, trackY],
+          [x, trackY],
+          [x, centerY(to)],
+          [to.x, centerY(to)],
+        ],
+      });
+    }
+  });
+  const bottom =
+    rails.length > 0
+      ? trackTop - bandTop + rails.length * RAIL_STEP
+      : BAND_TITLE + rows * ROW_HEIGHT;
   bands.push({ lane, top: bandTop, height: bottom + BAND_PAD });
   bandTop += bottom + BAND_PAD;
+}
+
+// The rest: neighbouring tiers in one lane, and the few links between lanes. They turn in the
+// gutter left of the target; a link between lanes first climbs in the source's gutter to the gap
+// above the target's row, so it never runs through a node.
+for (const edge of prerequisites.filter((e) => !onRail(e))) {
+  const from = boxes.get(edge.from);
+  const to = boxes.get(edge.to);
+  const fromDef = definitionOf(edge.from);
+  const toDef = definitionOf(edge.to);
+  if (!from || !to || !fromDef || !toDef) continue;
+  const inX =
+    columnX(toDef.tier) - WIRE_INSET - takeSlot(`in:${toDef.lane}:${toDef.tier}`) * WIRE_STEP;
+  if (fromDef.lane === toDef.lane) {
+    edges.push({
+      ...edge,
+      points: [
+        [right(from), centerY(from)],
+        [inX, centerY(from)],
+        [inX, centerY(to)],
+        [to.x, centerY(to)],
+      ],
+    });
+    continue;
+  }
+  const outX =
+    right(from) + WIRE_INSET + takeSlot(`out:${fromDef.lane}:${fromDef.tier}`) * WIRE_STEP;
+  // Just above the target, below the unit badges of the row over it.
+  const gapY = to.y - 4;
+  edges.push({
+    ...edge,
+    points: [
+      [right(from), centerY(from)],
+      [outX, centerY(from)],
+      [outX, gapY],
+      [inX, gapY],
+      [inX, centerY(to)],
+      [to.x, centerY(to)],
+    ],
+  });
 }
 
 export const CONTENT_WIDTH = columnX(TIERS.length) + NODE_WIDTH + GUTTER;
 export const CONTENT_HEIGHT = bandTop;
 
-/** Research prerequisites as edges; `leaf` edges only show around the selected node. */
-export interface Edge {
-  from: ResearchKey;
-  to: string;
-  level: number;
-  leaf: boolean;
+/** Every research a node needs before it, tier gates included, with the level each asks for. */
+export function prerequisiteLevels(key: string): Map<ResearchKey, number> {
+  const needed = new Map<ResearchKey, number>();
+  const visit = (requirements: Requirements | undefined) => {
+    for (const [from, level] of entriesOf(requirements?.research ?? {})) {
+      if ((needed.get(from) ?? 0) >= level) continue;
+      needed.set(from, level);
+      visit(definitionOf(from)?.requirements);
+      visit(tierRequirements(from));
+    }
+  };
+  const definition = researchDefinitions.find((entry) => entry.key === key);
+  const leaf = leaves.find((entry) => entry.id === key);
+  visit(definition?.requirements ?? leaf?.requirements);
+  if (definition) visit(RESEARCH_TIERS[definition.tier].requirements);
+  return needed;
 }
-export const edges: Edge[] = [
-  ...researchDefinitions.flatMap((definition) =>
-    entriesOf(definition.requirements.research ?? {}).map(([from, level]) => ({
-      from,
-      to: definition.key,
-      level,
-      leaf: false,
-    }))
-  ),
-  ...treeLeaves.flatMap((leaf) =>
-    entriesOf(leaf.requirements.research ?? {}).map(([from, level]) => ({
-      from,
-      to: leaf.id,
-      level,
-      leaf: true,
-    }))
-  ),
-];
+const tierRequirements = (key: ResearchKey) => {
+  const tier = definitionOf(key)?.tier;
+  return tier ? RESEARCH_TIERS[tier].requirements : undefined;
+};
+
+/** Every research that needs this one, directly or further down the tree. */
+export function dependents(key: string): Set<ResearchKey> {
+  const found = new Set<ResearchKey>();
+  const visit = (from: string) => {
+    for (const edge of prerequisites) {
+      if (edge.from !== from || found.has(edge.to)) continue;
+      found.add(edge.to);
+      visit(edge.to);
+    }
+  };
+  visit(key);
+  return found;
+}
 
 /** "Laboratory 5, Spectral Analysis" under each tier heading. */
 export const tierGate = (tier: ResearchTier) => {
