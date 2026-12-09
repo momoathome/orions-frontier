@@ -61,7 +61,7 @@ const scannerBypass = ref(localStorage.getItem('dev_scanner_bypass') === 'true')
 
 const stationId = ref<string | null>(null);
 const stationPanelOpen = ref(false);
-const stationSection = ref<StationSection>('buildings');
+const stationSection = ref<StationSection>('overview');
 const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | null>(null);
 const overview = useOverviewStore();
 const stopOverview = overview.start();
@@ -576,7 +576,7 @@ watch(canBypassScanner, (allowed) => {
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
       @settings="openAccountModal('settings')"
-      @open="(id) => openStation(id, null)"
+      @open="(id) => openStation(id, 'overview')"
     />
 
     <div class="flex min-h-0 flex-1">

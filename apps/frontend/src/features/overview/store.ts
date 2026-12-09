@@ -1,11 +1,5 @@
 import { computed, reactive } from 'vue';
-import {
-  getMiningTripPhase,
-  getMiningTripPhaseEndsAt,
-  type ResearchKey,
-  type UserTrip,
-  type WorldTripPurpose,
-} from '@orions-frontier/shared';
+import type { UserTrip } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { wsClient } from '../../shared/api/ws-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
@@ -15,7 +9,6 @@ import { useCombatStore } from '../combat/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { useMessagesStore } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
-import { useResearchStore } from '../research/index.js';
 import { useStationStore, type StationSection } from '../station/index.js';
 
 export type AlertTone = 'danger' | 'warning' | 'info';
@@ -28,23 +21,6 @@ export interface Alert {
   section: StationSection;
 }
 
-interface OperationBase {
-  id: string;
-  title: string;
-  detail: string;
-  endsAt: number;
-}
-/** Station work opens its station section; research is account-wide and opens the research view. */
-export type Operation = OperationBase &
-  (
-    | {
-        kind: 'outbound' | 'mining' | 'returning' | 'mission' | 'build';
-        stationId: string;
-        section: StationSection;
-      }
-    | { kind: 'research'; research: ResearchKey }
-  );
-
 const STORAGE_WARNING = 0.9;
 
 const state = reactive<{ trips: UserTrip[] }>({ trips: [] });
@@ -53,7 +29,6 @@ const combat = useCombatStore();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
 const ranking = useRankingStore();
-const research = useResearchStore();
 
 let tripsRequest = 0;
 const refreshTrips = () =>
@@ -169,98 +144,6 @@ const alerts = computed<Alert[]>(() => {
   return list;
 });
 
-function tripStationId(trip: UserTrip): string {
-  return trip.fromType === 'station' && station.state.stations.some((s) => s.id === trip.fromId)
-    ? trip.fromId
-    : trip.toId;
-}
-
-const MISSION_TITLES: Partial<Record<WorldTripPurpose, string>> = {
-  combat: 'Attack fleet en route',
-  combat_return: 'Attack fleet returning',
-  expedition: 'Expedition',
-  colonization: 'Colony ship en route',
-  relocate: 'Fleet relocating',
-  support: 'Support fleet en route',
-  support_return: 'Support fleet returning',
-  transport: 'Cargo en route',
-  transport_return: 'Freighters returning',
-};
-
-const operations = computed<Operation[]>(() => {
-  const now = live.now;
-  const list: Operation[] = [];
-  for (const tech of research.running) {
-    list.push({
-      id: `research:${tech.definition.key}`,
-      kind: 'research',
-      title: `${tech.definition.name} ${tech.level + 1}`,
-      detail: 'Research',
-      research: tech.definition.key,
-      endsAt: Date.parse(tech.completesAt ?? ''),
-    });
-  }
-  for (const trip of state.trips) {
-    const timing = {
-      purpose: trip.purpose,
-      departedAt: Date.parse(trip.departedAt),
-      arrivesAt: Date.parse(trip.arrivesAt),
-    };
-    const stationId = tripStationId(trip);
-    const ships = `${trip.groupSize}× ${trip.spacecraft?.name ?? 'spacecraft'}`;
-    const phase = getMiningTripPhase(timing, now);
-    const endsAt = phase ? getMiningTripPhaseEndsAt(timing, now) : timing.arrivesAt;
-    if (!endsAt || endsAt <= now) continue;
-    const title = phase
-      ? { outbound: 'Flying to asteroid', mining: 'Mining', returning: 'Delivering cargo' }[phase]
-      : (MISSION_TITLES[trip.purpose] ?? 'Fleet en route');
-    list.push({
-      id: trip.id,
-      kind: phase ?? 'mission',
-      title,
-      detail: `${ships} from ${station.stationName(stationId)}`,
-      stationId,
-      section: phase
-        ? 'logistics'
-        : trip.purpose.startsWith('combat')
-          ? 'defense'
-          : trip.purpose.startsWith('transport')
-            ? 'logistics'
-            : 'frontier',
-      endsAt,
-    });
-  }
-  for (const own of station.state.stations) {
-    const detail = station.state.details[own.id];
-    for (const building of detail?.buildings ?? []) {
-      if (!building.isUpgrading || !building.upgradeEndsAt) continue;
-      list.push({
-        id: `building:${own.id}:${building.definition.key}`,
-        kind: 'build',
-        title: `${building.definition.name} Lv. ${building.level + 1}`,
-        detail: own.name,
-        stationId: own.id,
-        section: 'buildings',
-        endsAt: Date.parse(building.upgradeEndsAt),
-      });
-    }
-    for (const ship of detail?.fleet?.spacecrafts ?? []) {
-      for (const order of ship.buildOrders) {
-        list.push({
-          id: `order:${order.id}`,
-          kind: 'build',
-          title: `${order.amount}× ${ship.definition.name}`,
-          detail: `Shipyard at ${own.name}`,
-          stationId: own.id,
-          section: 'fleet',
-          endsAt: Date.parse(order.endsAt),
-        });
-      }
-    }
-  }
-  return list.filter((op) => op.endsAt > now).sort((a, b) => a.endsAt - b.endsAt);
-});
-
-const overviewStore = reactive({ state, alerts, operations, start, refreshTrips });
+const overviewStore = reactive({ state, alerts, start, refreshTrips });
 
 export const useOverviewStore = () => overviewStore;

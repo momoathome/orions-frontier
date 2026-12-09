@@ -1,39 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { QUEUE_LIMIT } from '@orions-frontier/shared';
 import { apiErrorMessage } from '../../shared/api/api-client';
-import { live } from '../../shared/lib/live.js';
-import { queuedJobName, type QueueItem, type RunningItem } from '../../shared/lib/queue';
 import QueueDock from '../../shared/ui/QueueDock.vue';
-import { estimateQueueTimes } from './queue-times';
+import { useResearchQueue } from './research-queue';
 import { useResearchStore } from './store.js';
 
 /** What is being researched and what waits; stays visible whatever the tree has selected. */
 const research = useResearchStore();
 
-const running = computed<RunningItem[]>(() =>
-  research.running.map((tech) => {
-    const endsAt = Date.parse(tech.completesAt ?? '');
-    return {
-      id: tech.definition.key,
-      name: tech.definition.name,
-      tag: `Lv. ${tech.level + 1}`,
-      startedAt: tech.startedAt ? Date.parse(tech.startedAt) : endsAt,
-      endsAt,
-    };
-  })
-);
-const queue = computed<QueueItem[]>(() => {
-  const state = research.state.research;
-  if (!state) return [];
-  const times = estimateQueueTimes(state, live.now);
-  return state.queue.map((job) => ({
-    id: job.id,
-    name: queuedJobName(job),
-    tag: `Lv. ${job.targetLevel}`,
-    ...times.get(job.id),
-  }));
-});
+const { running, queue } = useResearchQueue();
 
 /** Technology key or queue job that is being cancelled. */
 const busy = ref<string | null>(null);

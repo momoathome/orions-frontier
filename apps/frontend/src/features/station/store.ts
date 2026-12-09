@@ -30,8 +30,23 @@ export interface StationDetail {
   assignments: StationMiningAssignment[];
 }
 
-export const stationSections = ['buildings', 'fleet', 'defense', 'logistics', 'frontier'] as const;
+export const stationSections = [
+  'overview',
+  'buildings',
+  'fleet',
+  'defense',
+  'logistics',
+  'frontier',
+] as const;
 export type StationSection = (typeof stationSections)[number];
+export const stationSectionLabels: Record<StationSection, string> = {
+  overview: 'Overview',
+  buildings: 'Buildings',
+  fleet: 'Fleet',
+  defense: 'Defense',
+  logistics: 'Logistics',
+  frontier: 'Frontier',
+};
 
 interface StationState {
   stations: Station[];
