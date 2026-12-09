@@ -22,14 +22,14 @@ import {
   CONTENT_HEIGHT,
   CONTENT_WIDTH,
   dependents,
-  edges,
   LANES,
   NODE_WIDTH,
   prerequisiteLevels,
-  ticks,
+  prerequisites,
   TIERS,
   tierGate,
   unlocks,
+  wireRouter,
   type NodeBox,
 } from './research-layout';
 
@@ -79,7 +79,6 @@ const BORDER: Record<NodeState, number> = {
   running: 100,
   maxed: 100,
 };
-const NEUTRAL_WIRE = '#23344c';
 
 const box = (id: string): NodeBox => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 };
 
@@ -189,39 +188,45 @@ function wirePath(points: [number, number][]): string {
 }
 
 const colorOf = (key: ResearchKey) => laneColor(getResearchDefinition(key)?.lane ?? 'sensors');
-const met = (from: ResearchKey, level: number) => (research.levels[from] ?? 0) >= level;
-const edgePaths = computed(() =>
-  edges
-    .map((edge) => {
-      const active = !!focus.value && focus.value.has(edge.from) && focus.value.has(edge.to);
-      const done = met(edge.from, edge.level);
-      const color = colorOf(edge.from);
-      return {
-        id: `${edge.from}-${edge.to}`,
-        d: wirePath(edge.points),
-        active,
-        // Met wires take a muted lane colour, the focused chain the full one.
-        stroke: active ? color : done ? tint(color, 55) : NEUTRAL_WIRE,
-        opacity: focus.value && !active ? 0.25 : 1,
-        order: active ? 2 : done ? 1 : 0,
-      };
-    })
-    // Lit wires on top of grey ones, the focused chain on top of all.
-    .sort((a, b) => a.order - b.order)
-);
-const tickMarks = computed(() =>
-  ticks.map((tick) => {
-    const color = colorOf(tick.from);
-    const done = met(tick.from, tick.level);
-    return {
-      ...tick,
-      id: `${tick.from}-${tick.to}`,
-      stroke: done ? color : tint(color, 35),
-      text: done ? color : tint(color, 60),
-      opacity: focus.value && !(focus.value.has(tick.from) && focus.value.has(tick.to)) ? 0.25 : 1,
-    };
-  })
-);
+
+/**
+ * Wires only for the focused node: what it needs, all the way back, in lane colour, and what it
+ * opens next, dashed. With nothing in focus the tree shows no wires at all.
+ */
+const wires = computed(() => {
+  const id = focusId.value;
+  if (!id) return [];
+  const route = wireRouter();
+  const chain = new Set<string>([id, ...prerequisiteLevels(id).keys()]);
+  const paths: { id: string; d: string; stroke: string; width: number; dashed: boolean }[] = [];
+  for (const edge of prerequisites) {
+    if (!chain.has(edge.to)) continue;
+    const wire = route(edge.from, edge.to);
+    if (!wire) continue;
+    const color = colorOf(edge.from);
+    const direct = edge.to === id;
+    paths.push({
+      id: `${edge.from}-${edge.to}`,
+      d: wirePath(wire),
+      stroke: direct ? color : tint(color, 70),
+      width: direct ? 2.25 : 1.5,
+      dashed: false,
+    });
+  }
+  // A unit badge opens nothing, so only research gets the dashed wires.
+  for (const edge of prerequisites.filter((entry) => entry.from === id)) {
+    const wire = route(edge.from, edge.to);
+    if (!wire) continue;
+    paths.push({
+      id: `${edge.from}-${edge.to}-next`,
+      d: wirePath(wire),
+      stroke: '#6f849c',
+      width: 1.5,
+      dashed: true,
+    });
+  }
+  return paths;
+});
 
 // Pan and zoom: one CSS transform on the content, driven by pointer and wheel events.
 const MIN_SCALE = 0.3;
@@ -391,37 +396,15 @@ watch(() => research.state.focus, takeFocus);
         aria-hidden="true"
       >
         <path
-          v-for="edge in edgePaths"
-          :key="edge.id"
-          :d="edge.d"
+          v-for="wire in wires"
+          :key="wire.id"
+          :d="wire.d"
           fill="none"
-          :stroke="edge.stroke"
-          :stroke-opacity="edge.opacity"
-          :stroke-width="edge.active ? 2.25 : 1.5"
+          :stroke="wire.stroke"
+          :stroke-width="wire.width"
+          :stroke-dasharray="wire.dashed ? '4 4' : undefined"
           stroke-linejoin="round"
         />
-        <!-- The level a rail asks for, where it turns into the research that needs it. -->
-        <g v-for="tick in tickMarks" :key="tick.id" :opacity="tick.opacity">
-          <circle
-            :cx="tick.x"
-            :cy="tick.y"
-            r="7.5"
-            fill="var(--color-ui-bg)"
-            :stroke="tick.stroke"
-            stroke-width="1.5"
-          />
-          <text
-            :x="tick.x"
-            :y="tick.y + 3.5"
-            text-anchor="middle"
-            font-size="10"
-            font-weight="600"
-            :fill="tick.text"
-            class="ui-num"
-          >
-            {{ tick.level }}
-          </text>
-        </g>
       </svg>
 
       <template v-for="node in nodes" :key="node.id">
@@ -521,8 +504,8 @@ watch(() => research.state.focus, takeFocus);
             node.dim && !inFocus(badge.leaf.id) ? 'opacity-30' : '',
           ]"
           :style="{
-            left: `${node.box.x + node.box.width - 30 - index * 28}px`,
-            top: `${node.box.y + node.box.height - 6}px`,
+            left: `${node.box.x + node.box.width - 30 - (node.badges.length - 1 - index) * 28}px`,
+            top: `${node.box.y + node.box.height - 8}px`,
             borderColor: badge.unlocked ? node.color : tint(node.color, 35),
           }"
           :title="`${badge.leaf.name}${badge.level > 1 ? ` (level ${badge.level})` : ''}`"
@@ -544,12 +527,6 @@ watch(() => research.state.focus, takeFocus);
             class="text-[10px]"
             :class="badge.unlocked ? 'text-ui-soft' : 'text-ui-dim'"
             >{{ badge.leaf.kind === 'ship' ? '▲' : '◆' }}</span
-          >
-          <span
-            v-if="badge.level > 1"
-            class="ui-num absolute -right-1.5 -top-1.5 rounded-full bg-ui-bg px-1 text-[9px] leading-tight"
-            :style="{ color: node.color }"
-            >{{ badge.level }}</span
           >
         </button>
       </template>

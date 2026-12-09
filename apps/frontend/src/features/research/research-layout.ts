@@ -17,21 +17,17 @@ import {
 
 // Columns are tiers, bands are lanes; the graph is laid out once in content pixels.
 export const NODE_WIDTH = 184;
-export const NODE_HEIGHT = 54;
+export const NODE_HEIGHT = 48;
 const COLUMN_WIDTH = 236;
 const GUTTER = 24;
 const HEADER_HEIGHT = 64;
 const BAND_TITLE = 28;
 /** Room below each node for the unit badges that hang off its bottom edge. */
-const ROW_HEIGHT = 80;
-const BAND_PAD = 14;
-/** Rails run below the node rows of their band, one track each. */
-const RAIL_GAP = 10;
-const RAIL_STEP = 18;
+const ROW_HEIGHT = 68;
+const BAND_PAD = 4;
 /** Wires keep this far apart where several share a gutter between two columns. */
-const WIRE_STEP = 7;
-const WIRE_INSET = 9;
-const TICK_STEP = 17;
+const WIRE_STEP = 6;
+const WIRE_INSET = 10;
 
 export const LANES: { key: ResearchLane; label: string; color: string }[] = [
   { key: 'extraction', label: 'Extraction', color: '#e3a94f' },
@@ -148,24 +144,10 @@ export interface Band {
   height: number;
 }
 
-type Point = [number, number];
-/** A prerequisite as a wire of straight segments. */
-export interface Edge {
-  from: ResearchKey;
-  to: ResearchKey;
-  level: number;
-  points: Point[];
-}
-/** The level a rail asks for, on the corner where it turns into the research that needs it. */
-export interface RailTick {
-  from: ResearchKey;
-  to: ResearchKey;
-  level: number;
-  x: number;
-  y: number;
-}
+export type Point = [number, number];
 
-const prerequisites = researchDefinitions.flatMap((definition) =>
+/** Every research prerequisite of the tree, as `from` needed at `level` by `to`. */
+export const prerequisites = researchDefinitions.flatMap((definition) =>
   entriesOf(definition.requirements.research ?? {}).map(([from, level]) => ({
     from,
     to: definition.key,
@@ -174,33 +156,8 @@ const prerequisites = researchDefinitions.flatMap((definition) =>
 );
 const definitionOf = (key: ResearchKey) => getResearchDefinition(key);
 
-/**
- * A prerequisite in the same lane that skips a tier or asks for a later level runs on the source's
- * rail: out of the source, down to its track below the band, along it, and up into the target.
- * That turns the long curves from Tier 1 into short, readable steps.
- */
-const onRail = (edge: (typeof prerequisites)[number]) => {
-  const from = definitionOf(edge.from);
-  const to = definitionOf(edge.to);
-  return !!from && !!to && from.lane === to.lane && (edge.level > 1 || to.tier - from.tier > 1);
-};
-const railSources = [...new Set(prerequisites.filter(onRail).map((edge) => edge.from))];
-
 export const boxes = new Map<string, NodeBox>();
 export const bands: Band[] = [];
-export const edges: Edge[] = [];
-export const ticks: RailTick[] = [];
-const centerY = (box: NodeBox) => box.y + box.height / 2;
-const right = (box: NodeBox) => box.x + box.width;
-
-// Wires that share the gutter left of a column take the next free slot, so they never overlap.
-const slots = new Map<string, number>();
-const takeSlot = (key: string) => {
-  const slot = slots.get(key) ?? 0;
-  slots.set(key, slot + 1);
-  return slot;
-};
-
 let bandTop = HEADER_HEIGHT;
 for (const lane of LANES) {
   const inLane = researchDefinitions.filter((definition) => definition.lane === lane.key);
@@ -213,99 +170,57 @@ for (const lane of LANES) {
     });
   }
   const rows = Math.max(2, ...inLane.map((definition) => LANE_ROW[definition.key] + 1));
-  const trackTop =
-    bandTop + BAND_TITLE + rows * ROW_HEIGHT + RAIL_GAP - (ROW_HEIGHT - NODE_HEIGHT) / 2;
-  // Rails that start further right lie higher, so no rail climbs across another one's start.
-  const rails = railSources
-    .filter((key) => definitionOf(key)?.lane === lane.key)
-    .sort(
-      (a, b) =>
-        (definitionOf(b)?.tier ?? 0) - (definitionOf(a)?.tier ?? 0) || LANE_ROW[a] - LANE_ROW[b]
-    );
-  rails.forEach((source, index) => {
-    const from = boxes.get(source);
-    if (!from) return;
-    const trackY = trackTop + index * RAIL_STEP;
-    const tier = definitionOf(source)?.tier ?? 1;
-    const outX = right(from) + WIRE_INSET + takeSlot(`out:${lane.key}:${tier}`) * WIRE_STEP;
-    const risers = new Map<number, number>();
-    for (const edge of prerequisites.filter((e) => e.from === source && onRail(e))) {
-      const to = boxes.get(edge.to);
-      const toTier = definitionOf(edge.to)?.tier ?? 1;
-      if (!to) continue;
-      // One riser per column; a second target in that column branches off it.
-      const x =
-        risers.get(toTier) ??
-        columnX(toTier) - WIRE_INSET - takeSlot(`in:${lane.key}:${toTier}`) * WIRE_STEP;
-      risers.set(toTier, x);
-      if (edge.level > 1) {
-        // Several labels into one research step down their own risers, so they never overlap.
-        const below = ticks.filter((tick) => tick.to === edge.to).length * TICK_STEP;
-        ticks.push({ from: source, to: edge.to, level: edge.level, x, y: centerY(to) + below });
-      }
-      edges.push({
-        ...edge,
-        points: [
-          [right(from), centerY(from)],
-          [outX, centerY(from)],
-          [outX, trackY],
-          [x, trackY],
-          [x, centerY(to)],
-          [to.x, centerY(to)],
-        ],
-      });
-    }
-  });
-  const bottom =
-    rails.length > 0
-      ? trackTop - bandTop + rails.length * RAIL_STEP
-      : BAND_TITLE + rows * ROW_HEIGHT;
-  bands.push({ lane, top: bandTop, height: bottom + BAND_PAD });
-  bandTop += bottom + BAND_PAD;
-}
-
-// The rest: neighbouring tiers in one lane, and the few links between lanes. They turn in the
-// gutter left of the target; a link between lanes first climbs in the source's gutter to the gap
-// above the target's row, so it never runs through a node.
-for (const edge of prerequisites.filter((e) => !onRail(e))) {
-  const from = boxes.get(edge.from);
-  const to = boxes.get(edge.to);
-  const fromDef = definitionOf(edge.from);
-  const toDef = definitionOf(edge.to);
-  if (!from || !to || !fromDef || !toDef) continue;
-  const inX =
-    columnX(toDef.tier) - WIRE_INSET - takeSlot(`in:${toDef.lane}:${toDef.tier}`) * WIRE_STEP;
-  if (fromDef.lane === toDef.lane) {
-    edges.push({
-      ...edge,
-      points: [
-        [right(from), centerY(from)],
-        [inX, centerY(from)],
-        [inX, centerY(to)],
-        [to.x, centerY(to)],
-      ],
-    });
-    continue;
-  }
-  const outX =
-    right(from) + WIRE_INSET + takeSlot(`out:${fromDef.lane}:${fromDef.tier}`) * WIRE_STEP;
-  // Just above the target, below the unit badges of the row over it.
-  const gapY = to.y - 4;
-  edges.push({
-    ...edge,
-    points: [
-      [right(from), centerY(from)],
-      [outX, centerY(from)],
-      [outX, gapY],
-      [inX, gapY],
-      [inX, centerY(to)],
-      [to.x, centerY(to)],
-    ],
-  });
+  const height = BAND_TITLE + rows * ROW_HEIGHT + BAND_PAD;
+  bands.push({ lane, top: bandTop, height });
+  bandTop += height;
 }
 
 export const CONTENT_WIDTH = columnX(TIERS.length) + NODE_WIDTH + GUTTER;
 export const CONTENT_HEIGHT = bandTop;
+
+/**
+ * Wires for the few prerequisites on show at a time. A wire into the next column turns in the
+ * gutter left of its target; a longer one climbs in the source's gutter to the gap above the
+ * target's row first, so it never runs through a node. Wires sharing a gutter keep apart.
+ */
+export function wireRouter() {
+  const slots = new Map<string, number>();
+  const takeSlot = (key: string) => {
+    const slot = slots.get(key) ?? 0;
+    slots.set(key, slot + 1);
+    return slot * WIRE_STEP;
+  };
+  return (from: ResearchKey, to: ResearchKey): Point[] | null => {
+    const a = boxes.get(from);
+    const b = boxes.get(to);
+    const fromDef = definitionOf(from);
+    const toDef = definitionOf(to);
+    if (!a || !b || !fromDef || !toDef) return null;
+    const startX = a.x + a.width;
+    const startY = a.y + a.height / 2;
+    const endY = b.y + b.height / 2;
+    const riserX = b.x - WIRE_INSET - takeSlot(`in:${toDef.tier}`);
+    if (toDef.tier === fromDef.tier + 1) {
+      return [
+        [startX, startY],
+        [riserX, startY],
+        [riserX, endY],
+        [b.x, endY],
+      ];
+    }
+    const outX = startX + WIRE_INSET + takeSlot(`out:${fromDef.tier}`);
+    // Just above the target, below the unit badges of the row over it.
+    const gapY = b.y - 3;
+    return [
+      [startX, startY],
+      [outX, startY],
+      [outX, gapY],
+      [riserX, gapY],
+      [riserX, endY],
+      [b.x, endY],
+    ];
+  };
+}
 
 /** Every research a node needs before it, tier gates included, with the level each asks for. */
 export function prerequisiteLevels(key: string): Map<ResearchKey, number> {
