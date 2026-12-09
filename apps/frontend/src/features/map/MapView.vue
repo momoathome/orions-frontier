@@ -576,6 +576,7 @@ watch(canBypassScanner, (allowed) => {
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
       @settings="openAccountModal('settings')"
+      @open="(id) => openStation(id, null)"
     />
 
     <div class="flex min-h-0 flex-1">
@@ -583,7 +584,6 @@ watch(canBypassScanner, (allowed) => {
         v-if="stationId"
         :active-station-id="stationId"
         @open="openStation"
-        @focus="focusMap"
         @logbook="openAccountModal('logbook')"
         @alliance="openAccountModal('alliance')"
       />
