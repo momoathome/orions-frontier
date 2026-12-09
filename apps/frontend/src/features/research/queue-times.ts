@@ -1,8 +1,8 @@
 import {
   calculateResearchDuration,
+  calculateResearchSlots,
   getResearchDefinition,
   requirementBlockers,
-  researchModifiers,
   researchRequirements,
 } from '@orions-frontier/game-config';
 import type { ResearchKey, ResearchLevels, ResearchState } from '@orions-frontier/shared';
@@ -35,18 +35,14 @@ export function estimateQueueTimes(state: ResearchState, now: number): Map<strin
   let at = now;
   while (waiting.length > 0) {
     for (const job of waiting) {
-      if (running.length >= researchModifiers(levels).researchSlots) break;
+      if (running.length >= calculateResearchSlots(levels, state.laboratories)) break;
       const key = getResearchDefinition(job.key)?.key;
       if (!key || running.some((entry) => entry.key === key)) continue;
       if (job.targetLevel !== (levels[key] ?? 0) + 1) continue;
       // Building levels were checked when the job was queued.
       const blocked = requirementBlockers(researchRequirements(key, job.targetLevel), levels, {});
       if (blocked.some((blocker) => blocker.type === 'research')) continue;
-      const durationSeconds = calculateResearchDuration(
-        key,
-        job.targetLevel,
-        state.highestLaboratory
-      );
+      const durationSeconds = calculateResearchDuration(key, job.targetLevel, state.laboratories);
       const endsAt = at + durationSeconds * 1_000;
       times.set(job.id, { durationSeconds, endsAt });
       running.push({ key, endsAt });

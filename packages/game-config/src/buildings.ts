@@ -75,7 +75,7 @@ export const buildings: BuildingSeedDefinition[] = [
     key: 'laboratory',
     name: 'Laboratory',
     description:
-      'Opens research tiers and caps research levels. Each level above 1 shortens research by 4%.',
+      'Opens research tiers and speeds up research. From level 8, each Laboratory beyond your best adds a research slot.',
     image: '/assets/buildings/laboratory.webp',
     baseBuildTime: 540,
     maxLevel: 20,

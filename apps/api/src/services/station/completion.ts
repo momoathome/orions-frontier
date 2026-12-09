@@ -16,6 +16,7 @@ import { addBuiltSpacecraft } from './repositories/station-spacecrafts.js';
 import { findStationForUpdate } from './repositories/stations.js';
 import { advanceStationQueue, dropStationUpgrade } from './construction.js';
 import { defenseUpgradeMaxLevel } from './defense.js';
+import { startWaitingResearch } from './research-queue.js';
 
 const logger = rootLogger.child({ name: 'station-completion' });
 
@@ -60,6 +61,12 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
       });
       if (!completed) continue;
       result.completed += 1;
+      // Own transaction after the station's: research locks come before station locks.
+      if (building.buildingKey === 'laboratory') {
+        await startWaitingResearch(building.userId, endsAt).catch((error: unknown) => {
+          logger.error({ userId: building.userId, error }, 'Research start after lab failed');
+        });
+      }
       result.events.push(...completed.dropped);
       if (isOneOf(defenseUpgradeKeys, building.buildingKey)) {
         result.events.push({

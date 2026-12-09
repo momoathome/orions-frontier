@@ -19,14 +19,17 @@ import {
   getResearchDefinition,
   researchBlockers,
   researchDefinitions,
-  researchModifiers,
+  calculateResearchSlots,
   researchRequirements,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { logger } from '../../lib/logger.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { publishUserEvent } from '../../lib/realtime.js';
-import { listHighestBuildingLevelsByUser } from './repositories/station-buildings.js';
+import {
+  listHighestBuildingLevelsByUser,
+  listLaboratoryLevelsByUser,
+} from './repositories/station-buildings.js';
 import {
   listStationResources,
   listStationResourcesForUpdate,
@@ -95,9 +98,10 @@ export async function getResearchState(
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<ResearchState> {
   const db = getDb();
-  const [rows, buildings, queue] = await Promise.all([
+  const [rows, buildings, laboratories, queue] = await Promise.all([
     listUserResearch(db, userId),
     highestBuildingLevels(db, userId),
+    listLaboratoryLevelsByUser(db, userId),
     listResearchQueue(db, userId),
   ]);
   const levels = toResearchLevels(rows);
@@ -105,8 +109,9 @@ export async function getResearchState(
   const byKey = new Map(rows.map((row) => [row.technologyKey, row]));
   const laboratory = buildings.laboratory ?? 0;
   return {
-    slots: researchModifiers(levels).researchSlots,
+    slots: calculateResearchSlots(levels, laboratories),
     highestLaboratory: laboratory,
+    laboratories,
     queue: queue.map(toQueuedJob),
     technologies: researchDefinitions.map((definition) => {
       const row = byKey.get(definition.key);
@@ -126,7 +131,7 @@ export async function getResearchState(
             : {
                 level: nextLevel,
                 costs: calculateResearchCost(definition.key, nextLevel),
-                durationSeconds: calculateResearchDuration(definition.key, nextLevel, laboratory),
+                durationSeconds: calculateResearchDuration(definition.key, nextLevel, laboratories),
                 requirements: researchRequirements(definition.key, nextLevel),
               },
         blockers: researchBlockers(definition.key, planned, buildings),
@@ -253,14 +258,15 @@ async function dropBrokenResearchJobs(
 async function startQueuedResearch(tx: Tx, userId: string, at: Date): Promise<string[]> {
   const jobs = await listResearchQueue(tx, userId);
   if (jobs.length === 0) return [];
-  const [rows, buildings] = await Promise.all([
+  const [rows, buildings, laboratories] = await Promise.all([
     listUserResearch(tx, userId),
     highestBuildingLevels(tx, userId),
+    listLaboratoryLevelsByUser(tx, userId),
   ]);
   const levels = toResearchLevels(rows);
   const busy = new Set(rows.filter((row) => row.completesAt).map((row) => row.technologyKey));
   let free =
-    researchModifiers(levels).researchSlots -
+    calculateResearchSlots(levels, laboratories) -
     rows.filter((row) => row.completesAt && row.completesAt > at).length;
   const started: string[] = [];
   for (const job of jobs) {
@@ -269,11 +275,7 @@ async function startQueuedResearch(tx: Tx, userId: string, at: Date): Promise<st
     if (!definition || busy.has(definition.key)) continue;
     if (job.targetLevel !== (levels[definition.key] ?? 0) + 1) continue;
     if (researchBlockers(definition.key, levels, buildings).length > 0) continue;
-    const duration = calculateResearchDuration(
-      definition.key,
-      job.targetLevel,
-      buildings.laboratory ?? 0
-    );
+    const duration = calculateResearchDuration(definition.key, job.targetLevel, laboratories);
     const startAt = Math.max(at.getTime(), job.createdAt.getTime());
     // The job's id becomes the research row's id if the technology has none yet.
     const ok = await startResearchLevel(tx, {
@@ -314,9 +316,10 @@ export async function startResearch(
     const station = await findOwnedStationForUpdate(tx, stationId, userId);
     if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
 
-    const [rows, buildings, jobs] = await Promise.all([
+    const [rows, buildings, laboratories, jobs] = await Promise.all([
       listUserResearch(tx, userId),
       highestBuildingLevels(tx, userId),
+      listLaboratoryLevelsByUser(tx, userId),
       listResearchQueue(tx, userId),
     ]);
     const levels = toResearchLevels(rows);
@@ -333,7 +336,7 @@ export async function startResearch(
       if (blockers.length > 0) {
         throw new AppError(ErrorCode.VALIDATION_ERROR, describeBlockers(blockers));
       }
-      if (running.length >= researchModifiers(levels).researchSlots) {
+      if (running.length >= calculateResearchSlots(levels, laboratories)) {
         throw new AppError(ErrorCode.VALIDATION_ERROR, 'No free research slot');
       }
     }
@@ -457,6 +460,14 @@ export async function recheckResearchQueue(
     const dropped = await dropBrokenResearchJobs(tx, userId, at, credit);
     await startQueuedResearch(tx, userId, at);
     return dropped;
+  });
+}
+
+/** Starts waiting research once a Laboratory upgrade may have added a slot. */
+export async function startWaitingResearch(userId: string, at: Date): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    await lockUserResearch(tx, userId);
+    await startQueuedResearch(tx, userId, at);
   });
 }
 

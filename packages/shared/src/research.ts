@@ -147,6 +147,9 @@ export const ResearchStateSchema = z
   .object({
     slots: z.number(),
     highestLaboratory: z.number(),
+    laboratories: z
+      .array(z.number())
+      .describe('Laboratory level at each active station; together they set research speed.'),
     queue: z.array(QueuedJobSchema).describe('Research waiting for a slot, in order.'),
     technologies: z.array(ResearchTechnologySchema),
   })

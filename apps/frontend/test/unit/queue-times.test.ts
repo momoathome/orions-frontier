@@ -14,6 +14,7 @@ function state(
   return {
     slots: 1,
     highestLaboratory: LAB,
+    laboratories: [LAB],
     queue: queue.map(([key, targetLevel], index) => ({
       id: `job${index + 1}`,
       kind: 'research',
@@ -38,7 +39,7 @@ function state(
 }
 
 const duration = (key: ResearchKey, level: number) =>
-  calculateResearchDuration(key, level, LAB) * 1_000;
+  calculateResearchDuration(key, level, [LAB]) * 1_000;
 
 describe('research queue times', () => {
   test('waiting jobs follow the running research one after another', () => {

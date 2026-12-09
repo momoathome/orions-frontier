@@ -143,6 +143,22 @@ export async function completeBuildingUpgrade(
 }
 
 /** Highest level of each building across the user's active stations. */
+/** Laboratory level at each of the user's active stations. */
+export async function listLaboratoryLevelsByUser(db: QueryDb, userId: string): Promise<number[]> {
+  const rows = await db
+    .select({ level: stationBuildings.level })
+    .from(stationBuildings)
+    .innerJoin(stations, eq(stations.id, stationBuildings.stationId))
+    .where(
+      and(
+        eq(stations.userId, userId),
+        isNull(stations.destroyedAt),
+        eq(stationBuildings.buildingKey, 'laboratory')
+      )
+    );
+  return rows.map((row) => row.level);
+}
+
 export function listHighestBuildingLevelsByUser(db: QueryDb, userId: string) {
   return db
     .select({

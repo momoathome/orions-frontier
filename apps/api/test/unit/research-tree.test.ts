@@ -5,6 +5,8 @@ import {
   calculateStorageCapacity,
   calculateResearchCost,
   calculateResearchDuration,
+  calculateResearchSlots,
+  laboratoryBonus,
   defenseUpgrades,
   researchBlockers,
   researchDefinitions,
@@ -125,20 +127,29 @@ test('research cost: tier price × weight × growth, split by the lane profile',
 });
 
 test('research duration grows ×1.5 per level, every Laboratory level takes 4 % off', () => {
-  assert.equal(calculateResearchDuration('weapons', 1, 1), 600);
-  assert.equal(calculateResearchDuration('weapons', 2, 1), 900);
+  assert.equal(calculateResearchDuration('weapons', 1, [1]), 600);
+  assert.equal(calculateResearchDuration('weapons', 2, [1]), 900);
   // Laboratory 11 takes 40 % off.
-  assert.equal(calculateResearchDuration('weapons', 1, 11), 360);
-  assert.equal(calculateResearchDuration('frontier_charter', 1, 11), 25_920);
+  assert.equal(calculateResearchDuration('weapons', 1, [11]), 360);
+  assert.equal(calculateResearchDuration('frontier_charter', 1, [11]), 25_920);
+});
+
+test('the highest laboratory counts fully, every other one at half and from level 8 as a slot', () => {
+  assert.deepEqual(laboratoryBonus([]), { speed: 0, slots: 0 });
+  assert.deepEqual(laboratoryBonus([11]), { speed: 40, slots: 0 });
+  // 7 → 6 levels × 2 %, 8 → 7 × 2 % and a slot; the order of stations does not matter.
+  assert.deepEqual(laboratoryBonus([7, 11, 8]), { speed: 40 + 12 + 14, slots: 1 });
+  assert.deepEqual(laboratoryBonus([20, 20, 20, 20, 20]), { speed: 85, slots: 4 });
+  assert.equal(calculateResearchSlots({ research_network: 1 }, [20, 8, 8, 5]), 4);
 });
 
 test('researches with several levels start shorter in Tier 2, 4 and 5', () => {
-  assert.equal(calculateResearchDuration('spectral_analysis', 1, 1), 30 * 60);
-  assert.equal(calculateResearchDuration('hardened_storage', 1, 1), 20 * 60);
-  assert.equal(calculateResearchDuration('auto_reroute', 1, 1), 180 * 60);
-  assert.equal(calculateResearchDuration('warp_drive', 1, 1), 580 * 60);
-  assert.equal(calculateResearchDuration('deep_core_drilling', 1, 1), 6 * 3_600);
-  assert.equal(calculateResearchDuration('frontier_charter', 1, 1), 12 * 3_600);
+  assert.equal(calculateResearchDuration('spectral_analysis', 1, [1]), 30 * 60);
+  assert.equal(calculateResearchDuration('hardened_storage', 1, [1]), 20 * 60);
+  assert.equal(calculateResearchDuration('auto_reroute', 1, [1]), 180 * 60);
+  assert.equal(calculateResearchDuration('warp_drive', 1, [1]), 580 * 60);
+  assert.equal(calculateResearchDuration('deep_core_drilling', 1, [1]), 6 * 3_600);
+  assert.equal(calculateResearchDuration('frontier_charter', 1, [1]), 12 * 3_600);
 });
 
 test('every research bill fits a warehouse: up to Tier 4 level 10, the rest the endgame level 14', () => {

@@ -52,9 +52,11 @@ export type { DefenseUpgradeSeedDefinition } from './defense.js';
 export {
   calculateResearchCost,
   calculateResearchDuration,
+  calculateResearchSlots,
   getResearchDefinition,
   isResearchKey,
   LAB_SPEED_PER_LEVEL,
+  laboratoryBonus,
   requirementBlockers,
   researchBlockers,
   researchDefinitions,

@@ -17,6 +17,7 @@ import {
   type ResourceKey,
 } from '@orions-frontier/shared';
 import { defenseUpgrades } from './defense.js';
+import { researchModifiers } from './research-effects.js';
 import { spacecrafts } from './spacecrafts.js';
 
 /**
@@ -89,8 +90,12 @@ const COST_WEIGHTS: Partial<Record<ResearchKey, number>> = {
 
 /** Durations grow by this factor per research level. */
 const DURATION_FACTOR = 1.5;
-/** Percent each Laboratory level above 1 takes off research time. */
+/** Percent each level above 1 of the highest Laboratory takes off research time; others give half. */
 export const LAB_SPEED_PER_LEVEL = 4;
+/** All Laboratories together take at most this percent off research time. */
+export const LAB_SPEED_CAP = 85;
+/** Every Laboratory but the highest adds a research slot from this level. */
+export const LAB_SLOT_LEVEL = 8;
 
 export const researchDefinitions: ResearchDefinition[] = [
   // Extraction
@@ -500,18 +505,41 @@ export function calculateResearchCost(key: ResearchKey, level: number): Research
 }
 
 /**
+ * What the Laboratories of the account's active stations add up to: the highest takes 4% off
+ * research time per level above 1, every other one 2%, together at most 85%; every other one from
+ * level 8 adds a research slot.
+ */
+export function laboratoryBonus(laboratories: readonly number[]): { speed: number; slots: number } {
+  const [highest = 0, ...others] = [...laboratories].sort((a, b) => b - a);
+  const above1 = (level: number) => Math.max(0, level - 1);
+  const speed =
+    above1(highest) * LAB_SPEED_PER_LEVEL +
+    others.reduce((sum, level) => sum + (above1(level) * LAB_SPEED_PER_LEVEL) / 2, 0);
+  return {
+    speed: Math.min(LAB_SPEED_CAP, speed),
+    slots: others.filter((level) => level >= LAB_SLOT_LEVEL).length,
+  };
+}
+
+/** Research slots: one, Research Network, and the extra Laboratories. */
+export const calculateResearchSlots = (
+  research: ResearchLevels,
+  laboratories: readonly number[]
+): number => researchModifiers(research).researchSlots + laboratoryBonus(laboratories).slots;
+
+/**
  * Research time in seconds: the tier's minutes (`repeatMinutes` for several levels), ×1.5 per
- * level, every Laboratory level above 1 takes 4% off.
+ * level, minus the Laboratories' bonus (`laboratories`: their levels at the account's stations).
  */
 export function calculateResearchDuration(
   key: ResearchKey,
   level: number,
-  laboratoryLevel: number
+  laboratories: readonly number[]
 ): number {
   const definition = requireResearchDefinition(key);
   const tier = RESEARCH_TIERS[definition.tier];
   const base = ((definition.maxLevel > 1 ? tier.repeatMinutes : undefined) ?? tier.minutes) * 60;
-  const labFactor = 1 - (Math.max(1, laboratoryLevel) - 1) * (LAB_SPEED_PER_LEVEL / 100);
+  const labFactor = 1 - laboratoryBonus(laboratories).speed / 100;
   return Math.round(base * DURATION_FACTOR ** (level - 1) * labFactor);
 }
 
