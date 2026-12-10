@@ -223,7 +223,7 @@ async function claim() {
     </div>
     <div
       v-if="mission.reward.resources.length > 0 || mission.reward.spacecraft"
-      class="flex flex-col gap-1"
+      class="flex flex-wrap items-center gap-x-2 gap-y-1"
     >
       <span class="text-xs text-ui-muted">Reward</span>
       <CostList :costs="mission.reward.resources" />

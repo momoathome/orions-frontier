@@ -5,7 +5,7 @@ import { searchVisibleResource } from '../../../services/world/index.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 
 const QuerySchema = z.object({
-  resource: ResourceKeySchema,
+  resource: z.union([ResourceKeySchema, z.literal('wreck')]),
   x: z.coerce.number(),
   y: z.coerce.number(),
 });
@@ -16,9 +16,9 @@ export default defineRoute(async (app) => {
     {
       onRequest: [authenticate],
       schema: {
-        summary: 'Search a resource in scanner coverage',
+        summary: 'Search a resource or wrecks in scanner coverage',
         description:
-          'Asteroids, wrecks and debris inside scanner coverage that still hold the resource, nearest to x/y first. Veins the viewer has not researched stay hidden, as on the map.',
+          'Asteroids, wrecks and debris inside scanner coverage that still hold the resource, nearest to x/y first; `resource=wreck` lists every wreck and debris field with anything left. Veins the viewer has not researched stay hidden, as on the map.',
         querystring: QuerySchema,
         response: { 200: ResourceSearchResponseSchema, ...errorResponses },
       },

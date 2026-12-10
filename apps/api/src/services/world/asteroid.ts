@@ -96,11 +96,12 @@ const RESOURCE_SEARCH_LIMIT = 50;
 
 /**
  * Asteroids, wrecks and debris inside the viewer's scanner coverage that hold `resource`, nearest
- * to `origin` first. Same coverage and vein research rules as the map; nothing outside is listed.
+ * to `origin` first; with 'wreck', every wreck and debris field with anything left. Same coverage
+ * and vein research rules as the map; nothing outside is listed.
  */
 export async function searchVisibleResource(
   userId: string,
-  resource: ResourceKey,
+  resource: ResourceKey | 'wreck',
   origin: { x: number; y: number }
 ): Promise<ResourceSearchResponse> {
   const db = getDb();
@@ -113,7 +114,7 @@ export async function searchVisibleResource(
   const rows = await listAsteroidsWithResourceInChunks(
     db,
     bounds,
-    resource,
+    resource === 'wreck' ? null : resource,
     modifiers.visibleResources
   );
   const distance = (row: { x: number; y: number }) =>

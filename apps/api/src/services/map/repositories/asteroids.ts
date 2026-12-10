@@ -121,14 +121,16 @@ export function listAsteroidSummariesInChunks(
  * Asteroids in any of the chunk ranges with a visible vein of `resource` left, and how much of it.
  * The caller still checks the exact scanner circles.
  */
+/** With `resource` null: every wreck and debris field that still holds something visible. */
 export function listAsteroidsWithResourceInChunks(
   db: QueryDb,
   boundsList: readonly ChunkBounds[],
-  resource: ResourceKey,
+  resource: ResourceKey | null,
   resourceKeys: VisibleResources
 ) {
   const resourceVeins = sql`FROM asteroid_veins v
-    WHERE v.asteroid_id = ${outerAsteroidId} AND v.resource_key = ${resource}
+    WHERE v.asteroid_id = ${outerAsteroidId}
+      ${resource === null ? sql`` : sql`AND v.resource_key = ${resource}`}
       AND v.remaining_amount > 0 AND ${veinVisibleSql(resourceKeys)}`;
   return db
     .select({
@@ -150,6 +152,7 @@ export function listAsteroidsWithResourceInChunks(
             )
           )
         ),
+        resource === null ? ne(asteroids.kind, 'asteroid') : undefined,
         sql`EXISTS (SELECT 1 ${resourceVeins})`
       )
     );

@@ -7,7 +7,14 @@ import { BlockedPlayers, MessagesTab, useMessagesStore } from '../messages/index
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { OnboardingSetting, useOnboardingStore } from '../onboarding/index.js';
-import { SituationPanel, StationPanel, TopHud, useOverviewStore } from '../overview/index.js';
+import {
+  attentionPrefs,
+  AttentionSetting,
+  SituationPanel,
+  StationPanel,
+  TopHud,
+  useOverviewStore,
+} from '../overview/index.js';
 import { RankingTab } from '../ranking/index.js';
 import {
   AllianceTab,
@@ -280,7 +287,7 @@ const distanceTo = (asteroid: { x: number; y: number }) =>
 
 // Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
 // known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
-const searchResource = ref<ResourceKey | ''>('');
+const searchResource = ref<ResourceKey | 'wreck' | ''>('');
 const searchResult = ref<ResourceSearchResponse | null>(null);
 const searchError = ref<string | null>(null);
 
@@ -298,7 +305,8 @@ async function runResourceSearch() {
     });
     if (searchResource.value !== resource) return;
     searchResult.value = result;
-    renderer?.setSearchHits(result.hits, Number.parseInt(resourceColor(resource).slice(1), 16));
+    const color = resource === 'wreck' ? '#c27cff' : resourceColor(resource);
+    renderer?.setSearchHits(result.hits, Number.parseInt(color.slice(1), 16));
   } catch (error) {
     searchError.value = apiErrorMessage(error, 'Search failed');
   }
@@ -586,7 +594,13 @@ watch(canBypassScanner, (allowed) => {
         @open="openStation"
         @logbook="openAccountModal('logbook')"
         @alliance="openAccountModal('alliance')"
-      />
+      >
+        <ResourcePicker
+          v-model="searchResource"
+          class="min-w-0 flex-1"
+          @update:model-value="runResourceSearch"
+        />
+      </SituationPanel>
 
       <div class="relative min-w-0 flex-1" :class="cursorClass()">
         <!-- PixiJS canvas mount point -->
@@ -594,7 +608,11 @@ watch(canBypassScanner, (allowed) => {
 
         <div v-if="stationId" class="absolute left-3 top-3 z-10 flex flex-col items-start gap-2">
           <div class="flex gap-2">
-            <ResourcePicker v-model="searchResource" @update:model-value="runResourceSearch" />
+            <ResourcePicker
+              v-if="attentionPrefs.collapsed"
+              v-model="searchResource"
+              @update:model-value="runResourceSearch"
+            />
             <AdminMenu
               v-if="canBypassScanner"
               :scanner-bypass="scannerBypass"
@@ -611,8 +629,9 @@ watch(canBypassScanner, (allowed) => {
           >
             <div class="flex items-center justify-between gap-2 px-1">
               <span class="text-ui-soft">
-                {{ resourceName(searchResource) }} · {{ searchResult.hits.length
-                }}{{ searchResult.truncated ? '+' : '' }} in scanner range
+                {{ searchResource === 'wreck' ? 'Wrecks' : resourceName(searchResource) }} ·
+                {{ searchResult.hits.length }}{{ searchResult.truncated ? '+' : '' }} in scanner
+                range
               </span>
               <button
                 type="button"
@@ -720,6 +739,7 @@ watch(canBypassScanner, (allowed) => {
     <UiModal v-if="accountModal === 'settings'" title="Settings" @close="accountModal = null">
       <div class="flex flex-col gap-5">
         <OnboardingSetting />
+        <AttentionSetting />
         <BlockedPlayers />
       </div>
     </UiModal>

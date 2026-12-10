@@ -809,17 +809,19 @@ export class WorldRenderer {
     el.addEventListener('pointerup', onPointerEnd, { signal });
     el.addEventListener('pointercancel', onPointerEnd, { signal });
 
-    window.addEventListener(
-      'resize',
-      () => {
-        const w = el.clientWidth;
-        const h = el.clientHeight;
-        this.camera.resize(w, h);
-        this.app.renderer.resize(w, h);
-        this.streamer.scheduleUpdate(this.camera);
-      },
-      { signal }
-    );
+    // The element, not the window: folding the side column changes the map's width too.
+    const resize = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w === 0 || h === 0) return;
+      this.camera.resize(w, h);
+      this.app.renderer.resize(w, h);
+      this.streamer.scheduleUpdate(this.camera);
+    });
+    resize.observe(el);
+    signal.addEventListener('abort', () => {
+      resize.disconnect();
+    });
   }
 
   private _pickAt(clientX: number, clientY: number): Pick {
