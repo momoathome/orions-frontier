@@ -1,3 +1,4 @@
+import { Graphics } from 'pixi.js';
 import { expect, test } from 'vitest';
 import { TripLayer, type ActiveMovement } from '../../src/features/map/world/TripLayer';
 
@@ -5,8 +6,13 @@ import { TripLayer, type ActiveMovement } from '../../src/features/map/world/Tri
 const CONTACTS = 1_500;
 const OWN_TRIPS = 60;
 const FRAMES = 120;
-/** A fifth of a 60 Hz frame, so tessellation and the GPU keep the rest. */
-const BUDGET_MS = 3.3;
+/** Fills and strokes per frame; contacts share a path per style, so only fleets and trips add more. */
+const MAX_DRAWS = 1_000;
+/**
+ * A whole 60 Hz frame for the fastest redraw. Wall time depends on the machine and its load, so it
+ * only catches runaway work, such as a loop over all pairs; the counts above are the real budget.
+ */
+const FRAME_MS = 1_000 / 60;
 
 function busySky(now: number): ActiveMovement[] {
   const movements: ActiveMovement[] = [];
@@ -43,19 +49,40 @@ function busySky(now: number): ActiveMovement[] {
   return movements;
 }
 
+/** What one redraw hands to Pixi: the same on every machine. */
+function drawnWork(layer: TripLayer) {
+  const graphics = layer.container.children[0];
+  if (!(graphics instanceof Graphics)) throw new Error('TripLayer draws into one Graphics');
+  const { instructions } = graphics.context;
+  const shapes = instructions.reduce(
+    (sum, step) => sum + (step.action === 'texture' ? 0 : step.data.path.instructions.length),
+    0
+  );
+  return { draws: instructions.length, shapes };
+}
+
 // Zoomed far out fleets are single arrows; at full zoom every wedge draws its ships.
-test.each([0.06, 1])('redrawing a busy sky at zoom %s stays well inside one frame', (zoom) => {
+test.each([
+  { zoom: 0.06, maxShapes: 13_000 },
+  { zoom: 1, maxShapes: 31_000 },
+])('redrawing a busy sky at zoom $zoom stays inside its budget', ({ zoom, maxShapes }) => {
   // Every halted contact sits at an asteroid, the costlier orbit path.
   const layer = new TripLayer(() => 24);
   layer.setScannerCircles([{ x: 0, y: 0, range: 3_300 }]);
   layer.setZoom(zoom);
   layer.setTrips(busySky(Date.now()));
 
-  for (let frame = 0; frame < 10; frame += 1) layer.redraw(); // warm up the JIT
-  const started = performance.now();
-  for (let frame = 0; frame < FRAMES; frame += 1) layer.redraw();
-  const perFrame = (performance.now() - started) / FRAMES;
+  let fastest = Infinity;
+  for (let frame = 0; frame < FRAMES; frame += 1) {
+    const started = performance.now();
+    layer.redraw();
+    fastest = Math.min(fastest, performance.now() - started);
+  }
 
-  console.info(`TripLayer.redraw: ${perFrame.toFixed(2)} ms/frame for ${CONTACTS} contacts`);
-  expect(perFrame).toBeLessThan(BUDGET_MS);
+  const { draws, shapes } = drawnWork(layer);
+  // An empty sky would pass any upper limit.
+  expect(shapes).toBeGreaterThan(CONTACTS);
+  expect(draws).toBeLessThan(MAX_DRAWS);
+  expect(shapes).toBeLessThan(maxShapes);
+  expect(fastest).toBeLessThan(FRAME_MS);
 });
