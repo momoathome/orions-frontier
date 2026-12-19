@@ -51,33 +51,33 @@ const envSchema = z
   })
   .refine((env) => (env.ADMIN_EMAIL === undefined) === (env.ADMIN_PASSWORD === undefined), {
     path: ['ADMIN_PASSWORD'],
-    message: 'ADMIN_EMAIL and ADMIN_PASSWORD must be set together',
+    error: 'ADMIN_EMAIL and ADMIN_PASSWORD must be set together',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.ADMIN_PASSWORD !== DEV_ADMIN_PASSWORD, {
     path: ['ADMIN_PASSWORD'],
-    message: 'needs its own value in production, no placeholder',
+    error: 'needs its own value in production, no placeholder',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.CORS_ORIGIN !== undefined, {
     path: ['CORS_ORIGIN'],
-    message: 'required in production, otherwise every origin may call the API',
+    error: 'required in production, otherwise every origin may call the API',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.WORLD_SEED !== undefined, {
     path: ['WORLD_SEED'],
-    message: 'required in production, otherwise anyone can compute the map from the public seed',
+    error: 'required in production, otherwise anyone can compute the map from the public seed',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.TIME_LAPSE_SCALE === undefined, {
     path: ['TIME_LAPSE_SCALE'],
-    message: 'not allowed in production, it moves every timestamp into the future',
+    error: 'not allowed in production, it moves every timestamp into the future',
   })
   .refine((env) => env.TIME_LAPSE_SCALE === undefined || env.TIME_LAPSE_STARTED_AT !== undefined, {
     path: ['TIME_LAPSE_STARTED_AT'],
-    message: 'required with TIME_LAPSE_SCALE',
+    error: 'required with TIME_LAPSE_SCALE',
   })
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' ||
       (env.JWT_SECRET.length >= 32 && !DEV_JWT_SECRETS.has(env.JWT_SECRET)),
-    { path: ['JWT_SECRET'], message: 'needs 32+ random characters in production, no placeholder' }
+    { path: ['JWT_SECRET'], error: 'needs 32+ random characters in production, no placeholder' }
   );
 
 export type Env = z.infer<typeof envSchema>;
