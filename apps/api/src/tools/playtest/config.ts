@@ -17,7 +17,7 @@ const profileWeightsSchema = z
     warlord: z.number().nonnegative(),
   })
   .refine((weights) => Object.values(weights).some((weight) => weight > 0), {
-    message: 'At least one profile weight must be positive',
+    error: 'At least one profile weight must be positive',
   });
 
 const softlockThresholdSchema = z
