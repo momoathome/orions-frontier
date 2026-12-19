@@ -46,6 +46,7 @@ const status = computed<StationStatus[]>(() =>
       id: s.id,
       name: s.name,
       attackAt: arrivals.length > 0 ? Math.min(...arrivals) : null,
+      attacks: arrivals.length,
       idleMiners: stationStore.stationFleet(s.id).idleMiners,
       storage: stationStore.stationStorage(s.id),
       freeBuildSlots: slots ? Math.max(0, slots.total - slots.used) : 0,
@@ -122,6 +123,16 @@ const events = computed<UpcomingEvent[]>(() => {
         stationId: s.id,
         tone: 'build',
       });
+    for (const ship of detail?.fleet?.spacecrafts ?? [])
+      for (const order of ship.buildOrders)
+        list.push({
+          key: `ship:${order.id}`,
+          at: Date.parse(order.endsAt),
+          title:
+            order.amount > 1 ? `${ship.definition.name} ×${order.amount}` : ship.definition.name,
+          stationId: s.id,
+          tone: 'build',
+        });
     const { missions } = summarizeStationTrips(overview.state.trips, s.id, ids.value, now.value);
     for (const mission of missions)
       list.push({

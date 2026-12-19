@@ -9,6 +9,7 @@ export interface StationStatus {
   name: string;
   /** Soonest incoming attack, if any. */
   attackAt: number | null;
+  attacks: number;
   idleMiners: number;
   storage: { fill: number; resourceKey: string | null };
   freeBuildSlots: number;
@@ -45,11 +46,12 @@ export function attentionItems(
     .filter((s) => s.attackAt !== null)
     .sort((a, b) => (a.attackAt ?? 0) - (b.attackAt ?? 0));
   const first = attacked[0];
+  const attackTotal = attacked.reduce((sum, s) => sum + s.attacks, 0);
   if (first?.attackAt != null)
     items.push({
       key: 'attack',
       tone: 'danger',
-      title: attacked.length === 1 ? 'Incoming attack' : `${attacked.length} incoming attacks`,
+      title: attackTotal === 1 ? 'Incoming attack' : `${attackTotal} incoming attacks`,
       detail: where(attacked),
       badge: formatCountdown(first.attackAt, now),
       stationId: first.id,

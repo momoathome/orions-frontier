@@ -10,8 +10,15 @@ const auth = useAuthStore();
 const seenKey = () => `logbook_seen_at:${auth.user?.id ?? ''}`;
 const PAGE = 100;
 
-const state = reactive<{ logbook: LogbookEntry[]; logbookSeenAt: number; allLoaded: boolean }>({
+const state = reactive<{
+  logbook: LogbookEntry[];
+  /** The first page has arrived; an empty logbook is then really empty. */
+  loaded: boolean;
+  logbookSeenAt: number;
+  allLoaded: boolean;
+}>({
   logbook: [],
+  loaded: false,
   logbookSeenAt: 0,
   allLoaded: false,
 });
@@ -22,6 +29,7 @@ const refreshLogbook = () =>
     const page = await apiClient.get<LogbookEntry[]>('/me/logbook', { params: { limit: PAGE } });
     state.logbookSeenAt = Number(localStorage.getItem(seenKey()) ?? 0);
     state.logbook = mergeById(page, state.logbook);
+    state.loaded = true;
   });
 
 async function loadOlderLogbook(): Promise<void> {

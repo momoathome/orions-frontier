@@ -119,9 +119,9 @@ export function listAsteroidSummariesInChunks(
 
 /**
  * Asteroids in any of the chunk ranges with a visible vein of `resource` left, and how much of it.
+ * With `resource` null: every wreck and debris field that still holds something visible.
  * The caller still checks the exact scanner circles.
  */
-/** With `resource` null: every wreck and debris field that still holds something visible. */
 export function listAsteroidsWithResourceInChunks(
   db: QueryDb,
   boundsList: readonly ChunkBounds[],

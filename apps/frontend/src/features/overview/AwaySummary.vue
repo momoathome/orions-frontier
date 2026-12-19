@@ -8,21 +8,18 @@ import UiModal from '../../shared/ui/UiModal.vue';
 
 const emit = defineEmits<{ logbook: [] }>();
 // "Since your last visit" once per browser session, when the first logbook page brings news.
+// Only that first page counts: entries that arrive while playing are not from the time away.
 const SHOWN_KEY = 'away_summary_shown';
 const logbook = useLogbookStore();
 const stationStore = useStationStore();
 const open = ref(false);
 
-const stop = watch(
-  () => logbook.state.logbook.length,
-  (length) => {
-    if (length === 0) return;
-    if (!sessionStorage.getItem(SHOWN_KEY) && logbook.unseenLogbook.length > 0) open.value = true;
-    sessionStorage.setItem(SHOWN_KEY, '1');
-    stop();
-  },
-  { immediate: true }
-);
+function showOnce() {
+  if (!sessionStorage.getItem(SHOWN_KEY) && logbook.unseenLogbook.length > 0) open.value = true;
+  sessionStorage.setItem(SHOWN_KEY, '1');
+}
+if (logbook.state.loaded) showOnce();
+else watch(() => logbook.state.loaded, showOnce, { once: true });
 
 // The logbook loads one page; a full page means there may be more.
 const newCount = computed(() => {

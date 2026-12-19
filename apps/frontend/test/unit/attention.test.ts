@@ -11,6 +11,7 @@ const station = (id: string, patch: Partial<StationStatus> = {}): StationStatus 
   id,
   name: id,
   attackAt: null,
+  attacks: 0,
   idleMiners: 0,
   storage: { fill: 0.2, resourceKey: 'carbon' },
   freeBuildSlots: 0,
@@ -26,14 +27,19 @@ test('groups each kind across stations, worst station first, attacks on top', ()
   const items = attentionItems(
     [
       station('a', { idleMiners: 2, freeBuildSlots: 1 }),
-      station('b', { idleMiners: 3, attackAt: NOW + 6 * 60_000 }),
+      station('b', { idleMiners: 3, attackAt: NOW + 6 * 60_000, attacks: 3 }),
       station('c', { storage: { fill: 0.96, resourceKey: 'titanium' }, freeBuildSlots: 2 }),
     ],
     { free: 1, running: 1, slots: 2 },
     NOW
   );
   expect(items.map((item) => item.key)).toEqual(['attack', 'idle', 'storage', 'build', 'research']);
-  expect(items[0]).toMatchObject({ stationId: 'b', badge: '6:00', section: 'defense' });
+  expect(items[0]).toMatchObject({
+    title: '3 incoming attacks',
+    stationId: 'b',
+    badge: '6:00',
+    section: 'defense',
+  });
   expect(items[1]).toMatchObject({
     title: '5 miners idle',
     detail: 'b and 1 more',
