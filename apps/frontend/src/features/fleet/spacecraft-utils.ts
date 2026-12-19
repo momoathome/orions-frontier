@@ -38,6 +38,13 @@ export const roleThemes: Record<SpacecraftRole, RoleTheme> = {
     statValue: 'text-emerald-200',
     amount: 'text-emerald-300',
   },
+  transport: {
+    topBar: 'bg-sky-500',
+    badge: 'bg-sky-500/15 border-sky-500/30',
+    badgeText: 'text-sky-300',
+    statValue: 'text-sky-200',
+    amount: 'text-sky-300',
+  },
 };
 
 /** `@error`-Handler für Bilder: blendet ein nicht ladbares Bild aus. */

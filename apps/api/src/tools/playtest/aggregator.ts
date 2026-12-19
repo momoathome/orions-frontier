@@ -30,11 +30,16 @@ import type {
   PlaytestStationSnapshot,
 } from './snapshot-loader.js';
 
-interface BotAggregationState {
-  metrics: BotMetrics;
+/** Goal timing of one station's decision stream; each station of a bot has a goal of its own. */
+interface GoalTracking {
   currentGoal: string | null;
   bindingStartedAt: number | null;
   lastDecisionAt: number | null;
+}
+
+interface BotAggregationState {
+  metrics: BotMetrics;
+  goalSlots: Map<string, GoalTracking>;
   colonyFoundedAt: Map<string, number>;
   colonyStableAt: Map<string, number>;
 }
@@ -66,9 +71,7 @@ function createBot(
       conflict: emptyConflictMetrics(),
       salvage: emptySalvageMetrics(),
     },
-    currentGoal: null,
-    bindingStartedAt: null,
-    lastDecisionAt: null,
+    goalSlots: new Map(),
     colonyFoundedAt: new Map(),
     colonyStableAt: new Map(),
   };
@@ -347,13 +350,20 @@ export class PlaytestAggregator {
   consumeDecision(decision: BotDecisionOutcome): void {
     const state = this.bot(decision.botUserId, decision.profile, decision.decidedAt);
     const now = decision.decidedAt.getTime();
+    const slotKey = decision.goalStationId ?? '';
+    const slot = state.goalSlots.get(slotKey) ?? {
+      currentGoal: null,
+      bindingStartedAt: null,
+      lastDecisionAt: null,
+    };
+    state.goalSlots.set(slotKey, slot);
     if (decision.onboardingChapterCompleted === 1) {
       recordMilestone(state.metrics.milestones, 'onboardingChapter1', decision.decidedAt);
     }
-    if (state.currentGoal && state.lastDecisionAt !== null) {
-      goal(state.metrics, state.currentGoal).activeDurationMs += Math.max(
+    if (slot.currentGoal && slot.lastDecisionAt !== null) {
+      goal(state.metrics, slot.currentGoal).activeDurationMs += Math.max(
         0,
-        now - state.lastDecisionAt
+        now - slot.lastDecisionAt
       );
     }
 
@@ -369,14 +379,14 @@ export class PlaytestAggregator {
       const selected = goal(state.metrics, after);
       selected.selections += 1;
       if (before && completedGoalType !== before) selected.switches += 1;
-      if (state.bindingStartedAt !== null && state.currentGoal) {
-        const duration = Math.max(0, now - state.bindingStartedAt);
-        const previous = goal(state.metrics, state.currentGoal);
+      if (slot.bindingStartedAt !== null && slot.currentGoal) {
+        const duration = Math.max(0, now - slot.bindingStartedAt);
+        const previous = goal(state.metrics, slot.currentGoal);
         previous.maximumBindingDurationMs = Math.max(previous.maximumBindingDurationMs, duration);
       }
-      state.bindingStartedAt = now;
-    } else if (after && state.bindingStartedAt === null) {
-      state.bindingStartedAt = now;
+      slot.bindingStartedAt = now;
+    } else if (after && slot.bindingStartedAt === null) {
+      slot.bindingStartedAt = now;
     }
     const attributedGoal = after ?? before ?? 'none';
     const result = goal(state.metrics, attributedGoal);
@@ -385,12 +395,12 @@ export class PlaytestAggregator {
     else if (decision.resultKind === 'waiting') result.waiting += 1;
     else if (decision.resultKind === 'saving') result.saving += 1;
     else if (decision.resultKind === 'blocked') result.blocked += 1;
-    if (before && !after && state.bindingStartedAt !== null) {
+    if (before && !after && slot.bindingStartedAt !== null) {
       result.maximumBindingDurationMs = Math.max(
         result.maximumBindingDurationMs,
-        now - state.bindingStartedAt
+        now - slot.bindingStartedAt
       );
-      state.bindingStartedAt = null;
+      slot.bindingStartedAt = null;
     }
     if (
       (decision.resultKind === 'blocked' || decision.resultKind === 'saving') &&
@@ -420,8 +430,8 @@ export class PlaytestAggregator {
       state.metrics.conflict.retaliations += 1;
       recordMilestone(state.metrics.milestones, 'firstRetaliation', decision.decidedAt);
     }
-    state.currentGoal = after;
-    state.lastDecisionAt = now;
+    slot.currentGoal = after;
+    slot.lastDecisionAt = now;
   }
 
   consumeCompletion(event: PlaytestCompletionEvent): void {
@@ -584,13 +594,14 @@ export class PlaytestAggregator {
     const end = virtualEnd.getTime();
     if (this.finalizedAt === null) {
       for (const state of this.bots.values()) {
-        if (state.currentGoal && state.lastDecisionAt !== null) {
-          const current = goal(state.metrics, state.currentGoal);
-          current.activeDurationMs += Math.max(0, end - state.lastDecisionAt);
-          if (state.bindingStartedAt !== null) {
+        for (const slot of state.goalSlots.values()) {
+          if (!slot.currentGoal || slot.lastDecisionAt === null) continue;
+          const current = goal(state.metrics, slot.currentGoal);
+          current.activeDurationMs += Math.max(0, end - slot.lastDecisionAt);
+          if (slot.bindingStartedAt !== null) {
             current.maximumBindingDurationMs = Math.max(
               current.maximumBindingDurationMs,
-              end - state.bindingStartedAt
+              end - slot.bindingStartedAt
             );
           }
         }

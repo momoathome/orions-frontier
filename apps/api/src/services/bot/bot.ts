@@ -16,8 +16,9 @@ import {
   resolveGameExecutionContext,
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
-import type { BotProfile, GoalType } from '../../lib/db/schema/bot-controllers.js';
-import { AppError, ErrorCode, isOneOf } from '@orions-frontier/shared';
+import type { BotProfile, GoalType, StoredGoalSlot } from '../../lib/db/schema/bot-controllers.js';
+import { initialStationId } from './goals/shared.js';
+import { AppError, ErrorCode, isOneOf, required } from '@orions-frontier/shared';
 import { claimOnboardingMission, getOnboarding } from '../onboarding/index.js';
 import {
   analyzeConflictOpportunities,
@@ -44,6 +45,8 @@ export interface BotDecisionOutcome {
   decidedAt: Date;
   strategy: string;
   profile: BotProfile;
+  /** The station whose goal slot this decision belongs to; one decision per station a tick. */
+  goalStationId: string | null;
   activeGoalBefore: string | null;
   activeGoalTargetBefore: string | null;
   activeGoalAfter: string | null;
@@ -65,9 +68,6 @@ interface BotActionResult {
   hasProgress: boolean;
   completedGoalType: string | null;
 }
-
-/** One decision's logged result and the controller fields it changes. */
-type BotDecision = BotActionResult & { update: BotControllerUpdate };
 
 function normalizeBotDecisionReason(reason: string): string {
   return reason
@@ -254,7 +254,8 @@ export async function chooseGoalStep(
     'activeGoalType' | 'activeGoalTarget' | 'goalStartedAt' | 'lastProgressAt'
   >,
   weights: CategoryWeights,
-  now: Date
+  now: Date,
+  stationId?: string
 ): Promise<GoalChoice> {
   const stepToward = async (goalType: GoalType, targetRef: string) => ({
     goal: { goalType, targetRef },
@@ -285,7 +286,8 @@ export async function chooseGoalStep(
           profile,
           active.goal,
           weights,
-          commitment
+          commitment,
+          stationId
         );
         const mayLeave =
           selection.activeCandidateFound || (active.step.type === 'waiting' && commitment === 0);
@@ -306,7 +308,7 @@ export async function chooseGoalStep(
   }
 
   // Select a new goal, including saving or waiting first steps.
-  const selection = await selectGoalForState(state, profile, null, weights);
+  const selection = await selectGoalForState(state, profile, null, weights, undefined, stationId);
   if (!selection.selected) return { completedGoalType, goal: null, reason: selection.reason };
   return {
     completedGoalType,
@@ -314,71 +316,191 @@ export async function chooseGoalStep(
   };
 }
 
+/** A station's goal slot; the home station keeps its slot in the controller's goal columns. */
+type GoalSlot = Pick<
+  BotControllerRow,
+  'activeGoalType' | 'activeGoalTarget' | 'goalStartedAt' | 'lastProgressAt' | 'blockedCount'
+>;
+
+/** One station's decision in a tick: what it did and its goal slot before and after. */
+type SlotDecision = BotActionResult & {
+  stationId: string | null;
+  before: GoalSlot;
+  after: GoalSlot;
+};
+
+const homeSlot = (controller: GoalSlot): GoalSlot => ({
+  activeGoalType: controller.activeGoalType,
+  activeGoalTarget: controller.activeGoalTarget,
+  goalStartedAt: controller.goalStartedAt,
+  lastProgressAt: controller.lastProgressAt,
+  blockedCount: controller.blockedCount,
+});
+
+const fromStoredSlot = (stored: StoredGoalSlot | undefined): GoalSlot => ({
+  activeGoalType: stored?.goalType ?? null,
+  activeGoalTarget: stored?.targetRef ?? null,
+  goalStartedAt: stored?.goalStartedAt ? new Date(stored.goalStartedAt) : null,
+  lastProgressAt: stored?.lastProgressAt ? new Date(stored.lastProgressAt) : null,
+  blockedCount: stored?.blockedCount ?? 0,
+});
+
+const toStoredSlot = (slot: GoalSlot): StoredGoalSlot | null =>
+  slot.activeGoalType && slot.activeGoalTarget
+    ? {
+        goalType: slot.activeGoalType,
+        targetRef: slot.activeGoalTarget,
+        goalStartedAt: slot.goalStartedAt?.toISOString() ?? null,
+        lastProgressAt: slot.lastProgressAt?.toISOString() ?? null,
+        blockedCount: slot.blockedCount,
+      }
+    : null;
+
+const applySlotUpdate = (slot: GoalSlot, update: BotControllerUpdate): GoalSlot => ({
+  activeGoalType: update.activeGoalType === undefined ? slot.activeGoalType : update.activeGoalType,
+  activeGoalTarget:
+    update.activeGoalTarget === undefined ? slot.activeGoalTarget : update.activeGoalTarget,
+  goalStartedAt: update.goalStartedAt === undefined ? slot.goalStartedAt : update.goalStartedAt,
+  lastProgressAt: update.lastProgressAt === undefined ? slot.lastProgressAt : update.lastProgressAt,
+  blockedCount: update.blockedCount ?? slot.blockedCount,
+});
+
+/**
+ * One decision interval: urgent maintenance, or one step for every station toward a goal of its
+ * own, the home station first. A station's success reloads the state for the next one.
+ */
 async function handleGoalV1(
   userId: string,
   controller: BotControllerRow,
   context: GameExecutionContext,
   onboarding: GoalBotState['onboarding'],
   observeConflictOpportunity?: (snapshot: ConflictOpportunitySnapshot) => void
-): Promise<BotDecision> {
+): Promise<{ decisions: SlotDecision[]; update: BotControllerUpdate }> {
   const { now } = context;
-  const state = await loadGoalBotState(userId, now);
+  let raidBlockedOwners = controller.raidBlockedOwners;
+  const load = async () => {
+    const loaded = await loadGoalBotState(userId, now);
+    if (loaded) {
+      loaded.onboarding = onboarding;
+      loaded.blockedRaidOwners = new Set(Object.keys(activeRaidBlocks(raidBlockedOwners, now)));
+    }
+    return loaded;
+  };
+  const home = homeSlot(controller);
+  let state = await load();
   if (!state || state.ownStations.length === 0) {
     return {
-      action: 'wait',
-      reason: 'Bot has no station',
-      hasProgress: false,
-      completedGoalType: null,
+      decisions: [
+        {
+          action: 'wait',
+          reason: 'Bot has no station',
+          hasProgress: false,
+          completedGoalType: null,
+          stationId: null,
+          before: home,
+          after: home,
+        },
+      ],
       update: {},
     };
   }
-
-  state.onboarding = onboarding;
-  state.blockedRaidOwners = new Set(
-    Object.keys(activeRaidBlocks(controller.raidBlockedOwners, now))
-  );
 
   const profile = controller.profile;
   const weights = categoryWeightsFor(profile, controller.categoryWeights);
   if (profile === 'warlord') {
     observeConflictOpportunity?.(analyzeConflictOpportunities(state, profile));
   }
+  const homeId = initialStationId(state);
 
   // Urgent maintenance uses the regular dispatcher and consumes this interval's action.
   const maintenance = await checkUrgentMaintenance(state);
   if (maintenance?.type === 'success') {
     const run = await runStep(userId, maintenance, context);
     return {
-      action: run.action,
-      reason: run.reason,
-      hasProgress: run.type === 'success',
-      completedGoalType: null,
+      decisions: [
+        {
+          action: run.action,
+          reason: run.reason,
+          hasProgress: run.type === 'success',
+          completedGoalType: null,
+          stationId: homeId,
+          before: home,
+          after: home,
+        },
+      ],
       update: {},
     };
   }
 
-  const choice = await chooseGoalStep(state, profile, controller, weights, now);
-  const { completedGoalType } = choice;
-  if (!choice.goal) {
-    return {
-      action: 'wait',
-      reason: choice.reason,
-      hasProgress: false,
-      completedGoalType,
-      update: completedGoalType ? CLEARED_GOAL : {},
-    };
+  // With one station every goal is its own, as before stations had goal slots.
+  const perStation = state.ownStations.length > 1;
+  const stationIds = [
+    ...state.ownStations.filter((station) => station.id === homeId),
+    ...state.ownStations.filter((station) => station.id !== homeId),
+  ].map((station) => station.id);
+  const decisions: SlotDecision[] = [];
+  let stale = false;
+  for (const stationId of stationIds) {
+    if (stale) {
+      const reloaded = await load();
+      if (!reloaded) break;
+      state = reloaded;
+      stale = false;
+    }
+    const slot = stationId === homeId ? home : fromStoredSlot(controller.stationGoals[stationId]);
+    const choice = await chooseGoalStep(
+      state,
+      profile,
+      slot,
+      weights,
+      now,
+      perStation ? stationId : undefined
+    );
+    const { completedGoalType } = choice;
+    const current = completedGoalType ? applySlotUpdate(slot, CLEARED_GOAL) : slot;
+    if (!choice.goal) {
+      decisions.push({
+        action: 'wait',
+        reason: choice.reason,
+        hasProgress: false,
+        completedGoalType,
+        stationId,
+        before: slot,
+        after: current,
+      });
+      continue;
+    }
+    const run = await runStep(userId, choice.step, context);
+    stale = run.type === 'success';
+    const { update, result } = goalOutcome(
+      { ...current, raidBlockedOwners },
+      { ...choice.goal, ownerId: targetOwnerId(state, choice.goal.targetRef) },
+      run,
+      now
+    );
+    if (update.raidBlockedOwners) raidBlockedOwners = update.raidBlockedOwners;
+    decisions.push({
+      ...result,
+      completedGoalType: result.completedGoalType ?? completedGoalType,
+      stationId,
+      before: slot,
+      after: applySlotUpdate(current, update),
+    });
   }
-  const run = await runStep(userId, choice.step, context);
-  const { update, result } = goalOutcome(
-    completedGoalType ? { ...controller, ...CLEARED_GOAL } : controller,
-    { ...choice.goal, ownerId: targetOwnerId(state, choice.goal.targetRef) },
-    run,
-    now
-  );
+
+  const homeAfter = decisions.find((decision) => decision.stationId === homeId)?.after ?? home;
   return {
-    ...result,
-    completedGoalType: result.completedGoalType ?? completedGoalType,
-    update,
+    decisions,
+    update: {
+      ...homeAfter,
+      stationGoals: Object.fromEntries(
+        decisions.flatMap((decision) => {
+          const stored = decision.stationId === homeId ? null : toStoredSlot(decision.after);
+          return stored && decision.stationId ? [[decision.stationId, stored]] : [];
+        })
+      ),
+      raidBlockedOwners,
+    },
   };
 }
 
@@ -428,11 +550,19 @@ export async function runBotDecisionTick(
     const claimed = await claimBotDecision(db, bot.userId, now, nextDecisionAt);
     if (!claimed) continue;
 
-    let decision: BotDecision = {
-      action: 'wait',
-      reason: `Unknown bot strategy: ${claimed.strategy}`,
-      hasProgress: false,
-      completedGoalType: null,
+    const home = homeSlot(claimed);
+    let run: { decisions: SlotDecision[]; update: BotControllerUpdate } = {
+      decisions: [
+        {
+          action: 'wait',
+          reason: `Unknown bot strategy: ${claimed.strategy}`,
+          hasProgress: false,
+          completedGoalType: null,
+          stationId: null,
+          before: home,
+          after: home,
+        },
+      ],
       update: {},
     };
     let conflictOpportunity: ConflictOpportunitySnapshot | null = null;
@@ -448,69 +578,82 @@ export async function runBotDecisionTick(
     }
     try {
       if (claimed.strategy === 'goal_v1') {
-        decision = await handleGoalV1(bot.userId, claimed, context, onboarding, (snapshot) => {
+        run = await handleGoalV1(bot.userId, claimed, context, onboarding, (snapshot) => {
           conflictOpportunity = snapshot;
         });
       }
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot action failed');
-      decision = {
-        action: 'wait_failed',
-        reason: error instanceof Error ? error.message : 'Unknown bot error',
-        hasProgress: false,
-        completedGoalType: null,
+      run = {
+        decisions: [
+          {
+            action: 'wait_failed',
+            reason: error instanceof Error ? error.message : 'Unknown bot error',
+            hasProgress: false,
+            completedGoalType: null,
+            stationId: null,
+            before: home,
+            after: home,
+          },
+        ],
         update: {},
       };
     }
 
-    const { action, reason, hasProgress, completedGoalType, update } = decision;
-    const resultKind = decisionResultKind(action, hasProgress);
-    const activeGoalAfter =
-      update.activeGoalType === undefined ? claimed.activeGoalType : update.activeGoalType;
-    const activeGoalTargetAfter =
-      update.activeGoalTarget === undefined ? claimed.activeGoalTarget : update.activeGoalTarget;
+    const decisions = run.decisions.map((decision) => ({
+      ...decision,
+      resultKind: decisionResultKind(decision.action, decision.hasProgress),
+    }));
+    const lead =
+      decisions.find((decision) => decision.hasProgress) ?? required(decisions[0], 'decisions[0]');
     // One failed bookkeeping write must not end the tick for every bot after this one.
     try {
       await updateBotController(db, bot.userId, {
-        ...update,
+        ...run.update,
         ...(claimed.strategy === 'goal_v1'
           ? {
               categoryWeights: adaptCategoryWeights(
                 categoryWeightsFor(claimed.profile, claimed.categoryWeights),
                 claimed.profile,
-                weightSignals(
-                  claimed.activeGoalType,
-                  activeGoalAfter,
-                  completedGoalType,
-                  resultKind
+                decisions.flatMap((decision) =>
+                  weightSignals(
+                    decision.before.activeGoalType,
+                    decision.after.activeGoalType,
+                    decision.completedGoalType,
+                    decision.resultKind
+                  )
                 )
               ),
             }
           : {}),
-        lastAction: action,
-        lastReason: reason.slice(0, 255),
+        lastAction: lead.action,
+        lastReason: lead.reason.slice(0, 255),
         updatedAt: now,
       });
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot controller update failed');
     }
-    outcomes.push({
-      botUserId: bot.userId,
-      decidedAt: now,
-      strategy: claimed.strategy,
-      profile: claimed.profile,
-      activeGoalBefore: claimed.activeGoalType,
-      activeGoalTargetBefore: claimed.activeGoalTarget,
-      activeGoalAfter,
-      activeGoalTargetAfter,
-      completedGoalType,
-      action,
-      resultKind,
-      reason,
-      normalizedReason: normalizeBotDecisionReason(reason),
-      hasProgress,
-      conflictOpportunity,
-      onboardingChapterCompleted,
+    decisions.forEach((decision, index) => {
+      outcomes.push({
+        botUserId: bot.userId,
+        decidedAt: now,
+        strategy: claimed.strategy,
+        profile: claimed.profile,
+        goalStationId: decision.stationId,
+        activeGoalBefore: decision.before.activeGoalType,
+        activeGoalTargetBefore: decision.before.activeGoalTarget,
+        activeGoalAfter: decision.after.activeGoalType,
+        activeGoalTargetAfter: decision.after.activeGoalTarget,
+        completedGoalType: decision.completedGoalType,
+        action: decision.action,
+        resultKind: decision.resultKind,
+        reason: decision.reason,
+        normalizedReason: normalizeBotDecisionReason(decision.reason),
+        hasProgress: decision.hasProgress,
+        // Account-wide observations belong to the tick, not to every station's decision.
+        conflictOpportunity: index === 0 ? conflictOpportunity : null,
+        onboardingChapterCompleted: index === 0 ? onboardingChapterCompleted : null,
+      });
     });
   }
   return outcomes;

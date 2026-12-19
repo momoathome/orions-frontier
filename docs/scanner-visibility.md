@@ -32,7 +32,8 @@ gescannt(p) = eigenes Objekt
   oder Rauswurf gilt sofort wieder nur das eigene Netz.
 - **Ressourcensuche** (`GET /world/resource-search`): listet Asteroiden, Wracks und Trümmer mit
   einer Ressource nur innerhalb der Abdeckung, mit derselben Adern-Forschungssperre wie die Karte,
-  nächste zuerst und auf 50 begrenzt.
+  nächste zuerst und auf 50 begrenzt. Mit `resource=wreck` listet sie alle Wracks und Trümmer mit
+  Restladung.
 - Die Karte zeichnet die Allianzabdeckung als eine Fläche mit einer Außenkontur; Lücken im Netz
   erscheinen als eigene Kontur. Testdaten: `apps/api/src/tools/dev-alliance.ts`.
 

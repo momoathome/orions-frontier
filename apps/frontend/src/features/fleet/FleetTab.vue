@@ -30,6 +30,7 @@ const ROLE_GLOW: Record<SpacecraftRole, string> = {
   miner: 'rgb(245 158 11 / 0.08)',
   salvager: 'rgb(167 139 250 / 0.08)',
   colony: 'rgb(16 185 129 / 0.08)',
+  transport: 'rgb(14 165 233 / 0.08)',
 };
 
 const activeShipGlow = computed(() =>

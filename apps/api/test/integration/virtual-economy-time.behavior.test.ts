@@ -196,7 +196,8 @@ test('all economic work starts from one virtual time with deterministic work IDs
   assert.equal(
     research.completesAt?.toISOString(),
     new Date(
-      actionContext.now.getTime() + calculateResearchDuration('extraction_algorithms', 1, 1) * 1000
+      actionContext.now.getTime() +
+        calculateResearchDuration('extraction_algorithms', 1, [1]) * 1000
     ).toISOString()
   );
 

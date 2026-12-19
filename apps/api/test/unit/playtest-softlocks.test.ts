@@ -60,6 +60,7 @@ function decision(
     kind: 'bot_decision',
     botAlias: 'player-001',
     decidedAt: new Date(start + minutes * 60_000).toISOString(),
+    goalStation: null,
     strategy: 'goal_v1',
     profile: 'technocrat',
     activeGoalBefore: 'increase_income',
@@ -208,10 +209,9 @@ test('every softlock detector has a positive evidence-backed path', () => {
     {
       code: 'hangar_capacity_bottleneck',
       candidate: bot(),
-      diagnostics: [
-        decision(0, { normalizedReason: 'Need Hangar capacity' }),
-        decision(120, { normalizedReason: 'Need Hangar capacity' }),
-      ],
+      diagnostics: [0, 40, 80, 120].map((minutes) =>
+        decision(minutes, { resultKind: 'saving', normalizedReason: 'Saving for Hangar' })
+      ),
     },
     {
       code: 'shipyard_capacity_bottleneck',
@@ -383,6 +383,28 @@ test('waiting on timed work is not an unsuccessful repeated action', () => {
   ];
 
   assert.ok(!analyze(bot(), diagnostics).includes('repeated_action_without_progress'));
+});
+
+test('hangar upgrades and short saving phases are not a hangar bottleneck', () => {
+  const saving = (minutes: number) =>
+    decision(minutes, { resultKind: 'saving', normalizedReason: 'Saving for Hangar' });
+  const diagnostics: PlaytestDiagnostic[] = [
+    saving(0),
+    saving(40),
+    decision(70, {
+      action: 'upgrade_building',
+      resultKind: 'success',
+      hasProgress: true,
+      normalizedReason: 'Upgrading Hangar',
+    }),
+    decision(100, { normalizedReason: 'Waiting for Hangar' }),
+    saving(110),
+    saving(150),
+    // Days later a new crew need starts a phase of its own.
+    saving(3_000),
+  ];
+
+  assert.ok(!analyze(bot(), diagnostics).includes('hangar_capacity_bottleneck'));
 });
 
 test('storage bottlenecks require a qualifying station instead of summed bot time', () => {

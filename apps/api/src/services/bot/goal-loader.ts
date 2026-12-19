@@ -18,6 +18,7 @@ import type { ResearchKey, ResearchLevels } from '@orions-frontier/shared';
 import {
   calculateStorageCapacity,
   isResearchKey,
+  calculateResearchSlots,
   researchModifiers,
 } from '@orions-frontier/game-config';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
@@ -68,7 +69,12 @@ export async function loadGoalBotState(
     completedExpeditions,
     research: {
       ...own.research,
-      slots: researchModifiers(own.research.levels).researchSlots,
+      slots: calculateResearchSlots(
+        own.research.levels,
+        own.stations.flatMap((station) =>
+          station.buildings.filter((b) => b.buildingKey === 'laboratory').map((b) => b.level)
+        )
+      ),
     },
     ownStations: own.stations,
     ...world,

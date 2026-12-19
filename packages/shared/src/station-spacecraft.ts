@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { ResourceCostSchema } from './building.js';
 import { RequirementBlockerSchema, RequirementsSchema } from './research.js';
 
-export const SpacecraftRoleSchema = z.enum(['fighter', 'bomber', 'miner', 'salvager', 'colony']);
+export const SpacecraftRoleSchema = z.enum([
+  'fighter',
+  'bomber',
+  'miner',
+  'salvager',
+  'colony',
+  'transport',
+]);
 export type SpacecraftRole = z.infer<typeof SpacecraftRoleSchema>;
 
 /** What can fly across the map: a ship, or the Voyager drone of an expedition. */

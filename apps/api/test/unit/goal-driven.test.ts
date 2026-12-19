@@ -292,7 +292,10 @@ import {
   selectBestAsteroid,
 } from '../../src/services/bot/goals/shared.js';
 import type { GoalBotState } from '../../src/services/bot/goal-state.js';
-import { checkUrgentMaintenance } from '../../src/services/bot/goal-lifecycle.js';
+import {
+  checkUrgentMaintenance,
+  generateGoalCandidates,
+} from '../../src/services/bot/goal-lifecycle.js';
 
 const baseStation = (overrides: Partial<StationSnapshot> = {}): StationSnapshot => ({
   id: 'station-1',
@@ -780,6 +783,38 @@ test('an unstable colony is prioritized ahead of the initial station', () => {
   );
 });
 
+test('a colony without a miner spends its cargo only on its first Mole', async () => {
+  const initial = baseStation({
+    id: 'station-initial',
+    createdAt: new Date(0),
+    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 0 }],
+  });
+  // Fresh colony: the settler cargo and no ships, as foundColony lands it.
+  const colony = baseStation({
+    id: 'station-colony',
+    createdAt: new Date(1),
+    resources: { carbon: 250, titanium: 300, hydrogenium: 275 },
+    defense: [{ upgradeKey: 'armor_plating', level: 0, upgradeEndsAt: null }],
+  });
+  const state = baseState(initial, { ownStations: [initial, colony] });
+
+  const colonyGoals = (await generateGoalCandidates(state, 'warlord')).filter(
+    (candidate) => candidate.targetRef === 'station:station-colony'
+  );
+  assert.deepEqual([...new Set(colonyGoals.map((candidate) => candidate.goalType))].sort(), [
+    'increase_income',
+    'stabilize_station',
+  ]);
+  const step = await stepStabilizeStation(state, colony, 'warlord');
+  assert.equal(step.type, 'success');
+  assert.deepEqual(step.intent, {
+    type: 'build_spacecraft',
+    stationId: 'station-colony',
+    spacecraftKey: 'mole',
+    amount: 1,
+  });
+});
+
 test('urgent miner maintenance acts on an unstable colony first', async () => {
   const initial = baseStation({
     id: 'station-initial',
@@ -855,6 +890,79 @@ test('a lone miner on the wrong resource is recalled and sent to the starved one
   assert.equal(reassign?.type, 'success');
   assert.equal(reassign.intent.type, 'assign_miner');
   assert.equal(reassign.intent.asteroidId, 'titanium-field');
+});
+
+test('a miner on a resource the storage cannot take moves to one with room', async () => {
+  const asteroid = (id: string, x: number, remainingByResource: Record<string, number>) => ({
+    id,
+    x,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource,
+    remainingAmount: 4_000,
+  });
+  const visibleAsteroids = [
+    asteroid('hydrogenium-field', 50, { hydrogenium: 4_000 }),
+    asteroid('titanium-field', 400, { titanium: 4_000 }),
+  ];
+  const assignment = {
+    id: 'assignment-1',
+    asteroidId: 'hydrogenium-field',
+    spacecraftKey: 'mole',
+    assignedAmount: 1,
+    recallRequestedAmount: 0,
+    status: 'mining',
+  };
+  // Titanium is well above a quarter of storage, so the starved-resource rule stays silent.
+  const station = (hydrogenium: number) =>
+    baseStation({
+      resources: { carbon: 700, titanium: 700, hydrogenium },
+      fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 1 }],
+      miningAssignments: [assignment],
+    });
+
+  const recall = await checkUrgentMaintenance(baseState(station(1_500), { visibleAsteroids }));
+  assert.ok(recall?.type === 'success');
+  assert.deepEqual(recall.intent, {
+    type: 'recall_miner',
+    stationId: 'station-1',
+    assignmentId: 'assignment-1',
+    asteroidId: 'hydrogenium-field',
+  });
+  assert.equal(await checkUrgentMaintenance(baseState(station(700), { visibleAsteroids })), null);
+});
+
+test('a lone miner on one starved resource is not recalled for another starved one', async () => {
+  const asteroid = (id: string, x: number, remainingByResource: Record<string, number>) => ({
+    id,
+    x,
+    y: 0,
+    size: 'small' as const,
+    kind: 'asteroid' as const,
+    remainingByResource,
+    remainingAmount: 4_000,
+  });
+  const visibleAsteroids = [
+    asteroid('carbon-field', 50, { carbon: 4_000 }),
+    asteroid('titanium-field', 400, { titanium: 4_000 }),
+  ];
+  // Every base resource is starved and no asteroid holds Hydrogenium, as at a fresh colony.
+  const colony = baseStation({
+    resources: { carbon: 170, titanium: 240, hydrogenium: 225 },
+    fleets: [{ spacecraftKey: 'mole', amount: 1, lockedAmount: 1 }],
+    miningAssignments: [
+      {
+        id: 'assignment-1',
+        asteroidId: 'carbon-field',
+        spacecraftKey: 'mole',
+        assignedAmount: 1,
+        recallRequestedAmount: 0,
+        status: 'mining',
+      },
+    ],
+  });
+  assert.equal(await checkUrgentMaintenance(baseState(colony, { visibleAsteroids })), null);
 });
 
 const shipyardAt = (level: number, laboratory = 1) =>
@@ -985,6 +1093,28 @@ test('a needed research behind the laboratory cap upgrades the laboratory first'
     stationId: 'station-1',
     buildingKey: 'laboratory',
   });
+});
+
+test('a research whose laboratory cannot be paid where it is raised is no candidate', () => {
+  const research = { extraction_algorithms: 1, cargo_compression: 2 };
+  const station = baseStation({
+    buildings: shipyardAt(5, 0),
+    resources: { carbon: 5_000, titanium: 5_000, hydrogenium: 5_000, kyber_crystal: 500 },
+    fleets: [{ spacecraftKey: 'mole', amount: 3, lockedAmount: 0 }],
+    research,
+  });
+  // The highest laboratory stands at an empty station without miners: no transport brings the bill.
+  const high = baseStation({
+    id: 'station-high',
+    buildings: shipyardAt(1, 1),
+    resources: {},
+    research,
+  });
+  const state = baseState(station, { ownStations: [station, high] });
+  const extraction = generateResearchCandidates(state, station).find((candidate) =>
+    candidate.targetRef.endsWith(':extraction_algorithms:2')
+  );
+  assert.equal(extraction, undefined);
 });
 
 test('a laboratory cap is raised at the station with the highest laboratory', async () => {

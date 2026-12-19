@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
-import { resources } from '@orions-frontier/game-config';
-import { resourceKeys } from '@orions-frontier/shared';
 import { useAuthStore } from '../auth/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { EnvelopeIcon, useMessagesStore } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
 import { useAllianceCombats, useAllianceStore } from '../alliance/index.js';
 import { useResearchStore } from '../research/index.js';
-import { useStationStore } from '../station/index.js';
-import { formatAmount, formatCountdown } from '../../shared/lib/format.js';
+import StationSwitcher from './StationSwitcher.vue';
+import { formatCountdown } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
-import { resourceColor } from '../../shared/lib/resources.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
-const emit = defineEmits<{ logbook: []; ranking: []; alliance: []; settings: [] }>();
-const stationStore = useStationStore();
+const emit = defineEmits<{
+  logbook: [];
+  ranking: [];
+  alliance: [];
+  settings: [];
+  open: [stationId: string];
+}>();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
 const rankingStore = useRankingStore();
@@ -25,35 +27,6 @@ const allianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? nu
 const { incoming: memberAttacks } = useAllianceCombats();
 const research = useResearchStore();
 
-const summary = computed(() => stationStore.state.details[stationId]?.resources ?? null);
-const entries = computed(() => {
-  const value = summary.value;
-  if (!value) return [];
-  return (
-    resourceKeys
-      // Kyber and Astatine stay hidden until Spectral scans reveal them or the station holds some.
-      .filter(
-        (key) =>
-          value.resources[key] !== undefined &&
-          (research.modifiers.visibleResources.includes(key) || (value.resources[key] ?? 0) > 0)
-      )
-      .map((key) => {
-        const amount = value.resources[key] ?? 0;
-        const fill = value.storageCapacity > 0 ? amount / value.storageCapacity : 0;
-        return {
-          key,
-          name: resources[key].name,
-          image: resources[key].image,
-          amount,
-          capacity: value.storageCapacity,
-          // Expected mining income, the same figure as the Logistics tab.
-          rate: stationStore.state.details[stationId]?.income?.perHour[key] ?? 0,
-          fill: Math.min(1, fill),
-          barColor: fill >= 0.9 ? 'var(--color-ui-amber)' : resourceColor(key),
-        };
-      })
-  );
-});
 const rank = computed(() => rankingStore.state.ranking?.me ?? null);
 
 const accountMenu = useTemplateRef<HTMLDetailsElement>('accountMenu');
@@ -91,71 +64,15 @@ const runningResearch = computed(() => {
 
 <template>
   <header
-    class="flex h-[72px] shrink-0 items-center gap-6 border-b border-ui-line bg-ui-panel px-5 text-left"
+    class="flex h-[72px] shrink-0 items-center gap-4 border-b border-ui-line bg-ui-panel px-5 text-left"
   >
-    <!-- Stock belongs to one station; name it so a second station never reads as a total. -->
-    <div class="flex w-[276px] shrink-0 flex-col gap-0.5">
-      <span class="text-[11px] font-semibold uppercase tracking-[0.2em] text-ui-dim">
-        Orion's Frontier
-      </span>
-      <div class="flex min-w-0 items-center gap-2">
-        <span
-          class="h-2 w-2 shrink-0 rounded-full"
-          :class="live.online ? 'bg-ui-green' : 'bg-ui-red'"
-          :title="live.online ? 'Online' : 'Offline'"
-        />
-        <span class="truncate text-[15px] font-semibold text-ui-bright">{{
-          stationStore.stationName(stationId)
-        }}</span>
-        <span class="shrink-0 text-xs" :class="live.online ? 'sr-only' : 'text-ui-red'">{{
-          live.online ? 'Online' : 'Offline'
-        }}</span>
-      </div>
-    </div>
-
-    <ul
-      data-resource-bar
-      class="flex min-w-0 flex-1 items-center gap-6"
-      :aria-label="`Stock at ${stationStore.stationName(stationId)}`"
+    <span
+      class="flex w-24 shrink-0 flex-col text-[11px] leading-tight font-semibold tracking-[0.2em] text-ui-dim uppercase"
     >
-      <li
-        v-for="entry in entries"
-        :key="entry.key"
-        class="@container flex min-w-0 max-w-[180px] flex-1 flex-col gap-1.5 py-2"
-        :title="entry.name"
-      >
-        <div class="flex items-center gap-1.5">
-          <img :src="entry.image" :alt="entry.name" class="h-5 w-5 shrink-0 object-contain" />
-          <!-- Only once the column fits the longest name, so names never truncate again. -->
-          <span
-            class="hidden text-[11px] whitespace-nowrap text-ui-muted @[150px]:inline"
-            aria-hidden="true"
-            >{{ entry.name }}</span
-          >
-          <span
-            v-if="entry.rate > 0"
-            class="ui-num text-xs text-ui-green"
-            title="Expected mining income"
-            >+{{ formatAmount(Math.round(entry.rate)) }}/h</span
-          >
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="ui-num text-base font-semibold text-ui-bright">{{
-            formatAmount(entry.amount)
-          }}</span>
-          <span class="ui-num text-xs whitespace-nowrap text-ui-dim"
-            >/ {{ formatAmount(entry.capacity) }}</span
-          >
-        </div>
-        <div class="h-[3px] w-full overflow-hidden rounded-full bg-ui-line">
-          <div
-            class="h-full rounded-full"
-            :style="{ width: `${entry.fill * 100}%`, background: entry.barColor }"
-          />
-        </div>
-      </li>
-      <li v-if="entries.length === 0" class="text-sm text-ui-dim">Loading resources…</li>
-    </ul>
+      <span>Orion's</span><span>Frontier</span>
+    </span>
+    <!-- Name and stock belong to one station; the switcher opens the list of all of them. -->
+    <StationSwitcher :station-id="stationId" @open="(id) => emit('open', id)" />
 
     <nav class="flex shrink-0 items-center gap-3">
       <!-- Below 1680px (every MacBook) the labels collapse to icons so five resources keep their room. -->

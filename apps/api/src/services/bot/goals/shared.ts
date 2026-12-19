@@ -61,6 +61,13 @@ export const minerCount = (station: StationSnapshot): number =>
     .filter((fleet) => getSpacecraft(fleet.spacecraftKey)?.role === 'miner')
     .reduce((sum, fleet) => sum + fleet.amount, 0);
 
+/**
+ * A station without a miner, docked or in the shipyard, has no income and nothing can be shipped
+ * to it: it spends only on its first miner, or a new colony loses its cargo for good.
+ */
+export const hasMinerSupply = (station: StationSnapshot): boolean =>
+  minerCount(station) > 0 || hasMinerInBuild(station);
+
 export const getHangarLevel = (station: StationSnapshot): number => {
   const b = station.buildings.find((bld) => bld.buildingKey === 'hangar');
   return b?.level ?? 0;
@@ -88,7 +95,7 @@ interface ResourceCost {
 const BASE_RESOURCES: readonly ResourceKey[] = ['carbon', 'titanium', 'hydrogenium'];
 
 /** A base resource below a quarter of storage is worth moving a busy miner onto. */
-const isStarved = (station: StationSnapshot, resourceKey: ResourceKey): boolean =>
+export const isStarved = (station: StationSnapshot, resourceKey: ResourceKey): boolean =>
   BASE_RESOURCES.includes(resourceKey) &&
   (station.resources[resourceKey] ?? 0) < station.storageCapacity * 0.25;
 
@@ -339,6 +346,19 @@ export const hasStorageHeadroom = (state: GoalBotState, station: StationSnapshot
     (resourceKey) => (station.resources[resourceKey] ?? 0) < station.storageCapacity
   );
 };
+
+/** Share of an asteroid's yield that is of resources already at the station's storage cap. */
+export function discardedYieldShare(
+  station: StationSnapshot,
+  asteroid: GoalBotState['visibleAsteroids'][number]
+): number {
+  const resources = entriesOf(asteroid.remainingByResource).filter(([, amount]) => amount > 0);
+  const total = resources.reduce((sum, [, amount]) => sum + amount, 0);
+  const full = resources
+    .filter(([resourceKey]) => (station.resources[resourceKey] ?? 0) >= station.storageCapacity)
+    .reduce((sum, [, amount]) => sum + amount, 0);
+  return total > 0 ? full / total : 0;
+}
 
 function asteroidStorageFit(
   station: StationSnapshot,

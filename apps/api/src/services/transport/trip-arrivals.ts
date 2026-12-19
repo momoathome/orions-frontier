@@ -1,6 +1,7 @@
 import { getDb } from '../../lib/db/index.js';
 import { claimTripArrival, type TripRow } from '../fleet/index.js';
 import { handleMineArrival, handleMiningReturnArrival } from './trip-handlers.js';
+import { handleTransportArrival, handleTransportReturnArrival } from './shipments.js';
 import {
   handleCombatTripArrival,
   handleRelocateArrival,
@@ -46,6 +47,10 @@ export async function settleTripArrival(
       await handleRelocateArrival(tx, trip);
     } else if (trip.purpose === 'support' || trip.purpose === 'support_return') {
       await handleSupportArrival(tx, trip, context);
+    } else if (trip.purpose === 'transport') {
+      events = await handleTransportArrival(tx, trip, context);
+    } else if (trip.purpose === 'transport_return') {
+      await handleTransportReturnArrival(tx, trip, context);
     }
 
     return { settled: true, events };

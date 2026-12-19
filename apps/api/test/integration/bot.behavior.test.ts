@@ -46,6 +46,7 @@ import {
 import { generateSalvageCandidates, stepSalvage } from '../../src/services/bot/goals/salvage.js';
 import { executeBotIntent } from '../../src/services/bot/intent.js';
 import { WORLD_CONFIG } from '../../src/lib/world-config.js';
+import { required } from '@orions-frontier/shared';
 
 const userId = randomUUID();
 const stationId = randomUUID();
@@ -361,6 +362,50 @@ test('a newly selected saving goal remains persisted', async () => {
 
   await deleteTestData({ userIds: [botUserId] });
   await db.delete(asteroids).where(eq(asteroids.id, localAsteroidId));
+});
+
+test('each station of a bot pursues its own goal in the same decision', async () => {
+  const db = getDb();
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
+  const stationIds = [
+    (await createTestStation({ userId: botUserId, sectorId, x: 40_000, y: 40_000 })).id,
+    (await createTestStation({ userId: botUserId, sectorId, x: 40_500, y: 40_000 })).id,
+  ];
+  // Neither station has a miner, so each one's own goal is to build its first Mole.
+  await db.delete(stationSpacecrafts).where(inArray(stationSpacecrafts.stationId, stationIds));
+  for (const id of stationIds) await setTestResources(id, 1_000);
+  const now = new Date();
+  await db.insert(botControllers).values({
+    userId: botUserId,
+    strategy: 'goal_v1',
+    profile: 'industrialist',
+    nextDecisionAt: now,
+  });
+
+  const outcomes = (await runBotDecisionTick(now)).filter((o) => o.botUserId === botUserId);
+
+  assert.deepEqual(outcomes.map((o) => o.goalStationId).sort(), [...stationIds].sort());
+  assert.deepEqual(
+    outcomes.map((o) => o.action),
+    ['build_spacecraft', 'build_spacecraft']
+  );
+  const orders = await db
+    .select()
+    .from(spacecraftBuildOrders)
+    .where(inArray(spacecraftBuildOrders.stationId, stationIds));
+  assert.deepEqual(orders.map((order) => order.stationId).sort(), [...stationIds].sort());
+  const [controller] = await db
+    .select()
+    .from(botControllers)
+    .where(eq(botControllers.userId, botUserId));
+  assert.ok(controller);
+  const home = required(outcomes[0]?.goalStationId, 'home station');
+  const colony = required(outcomes[1]?.goalStationId, 'colony station');
+  assert.equal(controller.activeGoalTarget, `station:${home}`);
+  assert.deepEqual(Object.keys(controller.stationGoals), [colony]);
+  assert.equal(controller.stationGoals[colony]?.targetRef, `station:${colony}`);
+
+  await deleteTestData({ userIds: [botUserId] });
 });
 
 test('a bot decision limit leaves the remaining due bots for the next tick', async () => {

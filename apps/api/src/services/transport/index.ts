@@ -1,2 +1,8 @@
 export { settleTripArrival } from './trip-arrivals.js';
 export { getActiveUserTrips } from './trips.js';
+export {
+  createTransportRoute,
+  deleteUserTransportRoute,
+  listTransportRoutes,
+  startTransport,
+} from './shipments.js';

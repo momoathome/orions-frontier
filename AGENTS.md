@@ -29,6 +29,9 @@ gameplay need.
 
 ## Verification
 
+In the local dev database, check the UI only as `tester@dev.test` (password `dev-tester-password`),
+seeded and topped up by `apps/api/src/tools/dev-tester.ts`; never use or create other accounts there.
+
 Run `npm run check` after code changes and the smallest relevant unit or integration test. Run
 `npm run verify` for a new or changed game mechanic. Documentation-only changes need only a focused
 Prettier check.

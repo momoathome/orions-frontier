@@ -15,6 +15,7 @@ import { spacecraftBuildOrders } from '../../src/lib/db/schema/spacecraft-build-
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
+import { stations } from '../../src/lib/db/schema/stations.js';
 import { userResearch } from '../../src/lib/db/schema/user-research.js';
 import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { applyConstructionSpeed } from '../../src/services/research/index.js';
@@ -519,8 +520,48 @@ test('queued research starts when the running level completes, also while nobody
     .filter((event) => event.type === 'research_completed' && event.userId === userId)
     .map((event) => event.occurredAt.getTime());
   // Weapons 2 began when weapons 1 ended, not at the tick.
-  assert.deepEqual(ends, [firstEnd, firstEnd + calculateResearchDuration('weapons', 2, 3) * 1000]);
+  assert.deepEqual(ends, [
+    firstEnd,
+    firstEnd + calculateResearchDuration('weapons', 2, [3]) * 1000,
+  ]);
   assert.deepEqual((await getResearchState(userId)).queue, []);
+});
+
+test('a second laboratory reaching level 8 adds a research slot and starts the waiting research', async () => {
+  await setLevel('laboratory', 9);
+  const colony = await createTestStation({ userId, sectorId, x: 2_000 });
+  const labDone = new Date(Date.now() + 60_000);
+  try {
+    await getDb()
+      .update(stationBuildings)
+      .set({ level: 7, upgradeEndsAt: labDone, upgradePaidCost: [] })
+      .where(
+        and(
+          eq(stationBuildings.stationId, colony.id),
+          eq(stationBuildings.buildingKey, 'laboratory')
+        )
+      );
+    await startResearch(userId, stationId, 'weapons', undefined, true); // runs
+    await startResearch(userId, stationId, 'extraction_algorithms', undefined, true); // waits
+    assert.equal((await getResearchState(userId)).slots, 1);
+
+    await runWorldTick(new Date(labDone.getTime() + 1_000));
+    const state = await getResearchState(userId);
+    assert.equal(state.slots, 2);
+    assert.deepEqual(state.queue, []);
+    const started = state.technologies.find((t) => t.definition.key === 'extraction_algorithms');
+    // It began when the laboratory finished, not at the tick; both labs set its time.
+    assert.equal(Date.parse(started!.startedAt!), labDone.getTime());
+    assert.equal(
+      Date.parse(started!.completesAt!) - labDone.getTime(),
+      calculateResearchDuration('extraction_algorithms', 1, [9, 8]) * 1000
+    );
+  } finally {
+    await getDb()
+      .update(stations)
+      .set({ destroyedAt: new Date() })
+      .where(eq(stations.id, colony.id));
+  }
 });
 
 test('a laboratory that is only upgrading or queued does not unlock the next research level', async () => {

@@ -15,7 +15,7 @@ const slots = defineSlots<{
   footer?(): unknown;
 }>();
 const sectionClass = computed(() => {
-  if (full) return 'h-full sm:h-[92vh] sm:max-w-[1440px] sm:rounded-xl';
+  if (full) return 'h-full overflow-hidden sm:h-[92vh] sm:max-w-[1440px] sm:rounded-xl';
   if (xwide) return 'max-h-[85vh] max-w-[900px] rounded-xl';
   return ['max-h-[85vh] rounded-xl', wide ? 'max-w-[720px]' : 'max-w-[520px]'];
 });

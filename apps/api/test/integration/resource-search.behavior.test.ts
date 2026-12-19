@@ -82,6 +82,12 @@ test('resource search lists only scanned hits the viewer may see, nearest first'
     );
 
   assert.deepEqual(await search(), [wreck], 'wrecks show every resource without research');
+  const wrecks = await searchVisibleResource(viewer!.id, 'wreck', { x: baseX, y: 0 });
+  assert.deepEqual(
+    wrecks.hits.map((hit) => hit.id),
+    [wreck],
+    'the wreck search skips asteroids and anything outside the scanner'
+  );
 
   await grantResearch(viewer!.id, { spectral_analysis: 1 });
   assert.deepEqual(await search(), [nearAsteroid, wreck, farAsteroid]);

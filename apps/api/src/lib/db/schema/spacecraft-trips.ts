@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { stationSpacecrafts } from './station-spacecrafts.js';
 import { asteroidAssignments } from './asteroids.js';
+import { transportRoutes } from './transport-routes.js';
 import { sql } from 'drizzle-orm';
 import type { ResourceMap } from '@orions-frontier/shared';
 
@@ -22,6 +23,8 @@ export const tripPurposeEnum = pgEnum('trip_purpose', [
   'relocate',
   'support',
   'support_return',
+  'transport',
+  'transport_return',
 ]);
 
 export const tripStatusEnum = pgEnum('trip_status', ['traveling', 'arrived', 'cancelled']);
@@ -42,6 +45,8 @@ export const spacecraftTrips = pgTable(
     assignmentId: uuid('assignment_id').references(() => asteroidAssignments.id, {
       onDelete: 'set null',
     }),
+    /** Standing transport route this leg belongs to; null for one-off transports. */
+    routeId: uuid('route_id').references(() => transportRoutes.id, { onDelete: 'set null' }),
     groupSize: integer('group_size').notNull(),
     fromType: tripEndpointTypeEnum('from_type').notNull(),
     fromId: uuid('from_id').notNull(),
@@ -66,6 +71,7 @@ export const spacecraftTrips = pgTable(
   (table) => [
     index('spacecraft_trips_station_spacecraft_id_idx').on(table.stationSpacecraftId),
     index('spacecraft_trips_assignment_id_idx').on(table.assignmentId),
+    index('spacecraft_trips_route_id_idx').on(table.routeId),
     index('spacecraft_trips_status_idx').on(table.status),
     index('spacecraft_trips_active_arrives_at_idx')
       .on(table.arrivesAt)

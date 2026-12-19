@@ -4,10 +4,15 @@ import { DefenseTab } from '../combat/index.js';
 import { FleetTab } from '../fleet/index.js';
 import { LogisticsTab } from '../mining/index.js';
 import { FrontierTab } from '../missions/index.js';
+import { TransportSection } from '../transport/index.js';
+import { useResearchStore } from '../research/index.js';
+import StationOverview from './StationOverview.vue';
+import { useOverviewStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
 import {
   BuildingsTab,
   stationSections,
+  stationSectionLabels,
   useStationStore,
   type StationSection,
 } from '../station/index.js';
@@ -15,23 +20,21 @@ import { formatCountdown } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
-const section = defineModel<StationSection>('section', { default: 'buildings' });
+const section = defineModel<StationSection>('section', { default: 'overview' });
 const emit = defineEmits<{ close: [] }>();
 const stationStore = useStationStore();
-
-const LABELS: Record<StationSection, string> = {
-  buildings: 'Buildings',
-  fleet: 'Fleet',
-  defense: 'Defense',
-  logistics: 'Logistics',
-  frontier: 'Frontier',
-};
+const overview = useOverviewStore();
+const research = useResearchStore();
 
 // Read from the station store so the queue is right before any tab was opened.
 const queue = computed(() => stationStore.stationQueue(stationId));
 const station = computed(() =>
   stationStore.state.stations.find((candidate) => candidate.id === stationId)
 );
+function onTransportSent() {
+  void overview.refreshTrips();
+  void stationStore.refreshStation(stationId);
+}
 const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hangar ?? null);
 </script>
 
@@ -81,11 +84,16 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
           :aria-current="section === tab ? 'page' : undefined"
           @click="section = tab"
         >
-          {{ LABELS[tab] }}
+          {{ stationSectionLabels[tab] }}
         </button>
       </nav>
     </template>
 
+    <StationOverview
+      v-if="section === 'overview'"
+      :station-id="stationId"
+      @section="(next) => (section = next)"
+    />
     <BuildingsTab
       v-if="section === 'buildings'"
       :station-id="stationId"
@@ -100,7 +108,14 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
       v-if="section === 'logistics'"
       :station-id="stationId"
       class="flex flex-1 flex-col overflow-hidden"
-    />
+    >
+      <TransportSection
+        v-if="(research.levels.colony_logistics ?? 0) > 0"
+        :station-id="stationId"
+        :trips="overview.state.trips"
+        @sent="onTransportSent"
+      />
+    </LogisticsTab>
     <FrontierTab
       v-if="section === 'frontier'"
       :station-id="stationId"

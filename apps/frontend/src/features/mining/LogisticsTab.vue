@@ -1,50 +1,29 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { resources } from '@orions-frontier/game-config';
-import { resourceKeys } from '@orions-frontier/shared';
 import { formatAmount, formatCountdown, formatRate, formatWait } from '../../shared/lib/format';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { live } from '../../shared/lib/live.js';
+import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import AsteroidPanel from './AsteroidPanel.vue';
+import { forecastStorage } from './storage-forecast';
 import CostList from '../../shared/ui/CostList.vue';
 
 const { stationId } = defineProps<{ stationId: string }>();
+defineSlots<{ default?(): unknown }>();
 const stationStore = useStationStore();
+const research = useResearchStore();
 const selectedAsteroidId = ref<string | null>(null);
 
 const now = computed(() => live.now);
 const detail = computed(() => stationStore.state.details[stationId] ?? null);
 const income = computed(() => detail.value?.income ?? null);
 const idleMiners = computed(() => stationStore.stationFleet(stationId).idleMiners);
-const FULL_SOON_HOURS = 6;
-
-// One row per resource the station stores or earns, in the header's order.
 const rows = computed(() => {
   const summary = detail.value?.resources;
   if (!summary || !income.value) return [];
-  const { perHour, inTransit } = income.value;
-  return resourceKeys
-    .filter((key) => summary.resources[key] !== undefined || (perHour[key] ?? 0) > 0)
-    .map((key) => {
-      const stock = summary.resources[key] ?? 0;
-      const rate = perHour[key] ?? 0;
-      const free = summary.storageCapacity - stock;
-      const hoursToFull = rate > 0 && free > 0 ? free / rate : null;
-      return {
-        key,
-        name: resources[key].name,
-        image: resources[key].image,
-        rate,
-        stock,
-        capacity: summary.storageCapacity,
-        fill: summary.storageCapacity > 0 ? Math.min(1, stock / summary.storageCapacity) : 0,
-        inTransit: inTransit[key] ?? 0,
-        full: free <= 0,
-        hoursToFull,
-        fullSoon: hoursToFull !== null && hoursToFull < FULL_SOON_HOURS,
-      };
-    });
+  return forecastStorage(summary, income.value, research.modifiers.visibleResources);
 });
 
 const arrivals = computed(() =>
@@ -197,6 +176,9 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
           No miners assigned. Select an asteroid on the map to start mining.
         </p>
       </section>
+
+      <!-- Freighters between own stations, given by the panel once researched. -->
+      <slot />
     </div>
     <p v-else class="animate-pulse px-[18px] py-4 text-ui-muted">Loading income…</p>
 

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { getBuilding, getResearchDefinition } from '@orions-frontier/game-config';
+import {
+  getBuilding,
+  getResearchDefinition,
+  researchDefinitions,
+} from '@orions-frontier/game-config';
 import {
   buildingKeys,
   getCostShortfall,
@@ -22,7 +26,7 @@ import {
 import { useResearchStore } from './store.js';
 import CostList from '../../shared/ui/CostList.vue';
 import ResearchDock from './ResearchDock.vue';
-import { LANES, leaves } from './research-layout';
+import { LANES, leaves, unlocks } from './research-layout';
 
 // Stations come in as props: research sits below the station feature and does not import it.
 const { nodeId, stationId, stations, details } = defineProps<{
@@ -114,7 +118,42 @@ const requirements = computed(() => {
   return leaf.value ? requirementRows(leaf.value.requirements, stationBuilding) : [];
 });
 
-const lane = computed(() => LANES.find((entry) => entry.key === tech.value?.definition.lane));
+const laneOf = (key: string | undefined) => LANES.find((entry) => entry.key === key);
+/** "Level 2 of 5", or for a one-level research whether it is done. */
+const levelText = computed(() => {
+  const value = tech.value;
+  if (!value) return '';
+  if (value.definition.maxLevel > 1) return `Level ${value.level} of ${value.definition.maxLevel}`;
+  return value.level > 0 ? 'Researched' : 'Not researched';
+});
+/** Heads the cost card: the level it buys, or just "Research" for a one-level research. */
+const costTitle = computed(() => {
+  const value = tech.value;
+  return value?.next && value.definition.maxLevel > 1 ? `Level ${value.next.level}` : 'Research';
+});
+const lane = computed(() => laneOf(tech.value?.definition.lane ?? leaf.value?.lane));
+/** Research that asks for this one, with the level it asks for. */
+const leadsTo = computed(() => {
+  const key = tech.value?.definition.key;
+  if (!key) return [];
+  return researchDefinitions.flatMap((definition) => {
+    const level = definition.requirements.research?.[key];
+    return level === undefined
+      ? []
+      : [
+          {
+            key: definition.key,
+            name: definition.name,
+            level,
+            color: laneOf(definition.lane)?.color,
+          },
+        ];
+  });
+});
+const opens = computed(() => {
+  const key = tech.value?.definition.key;
+  return key ? (unlocks.get(key) ?? []) : [];
+});
 const effect = computed(() => {
   const value = tech.value;
   const definition = value?.definition;
@@ -206,10 +245,14 @@ const shipStats = computed(() => {
       <template v-if="tech">
         <header class="flex items-start justify-between gap-3">
           <div class="flex flex-col gap-1">
-            <span class="ui-label">Tier {{ tech.definition.tier }} {{ lane?.label }}</span>
-            <h3 class="text-lg font-semibold text-ui-bright">{{ tech.definition.name }}</h3>
+            <span class="text-xs font-semibold" :style="{ color: lane?.color }"
+              >{{ lane?.label }} · Tier {{ tech.definition.tier }}</span
+            >
+            <h3 class="text-[22px] font-semibold leading-tight text-ui-bright">
+              {{ tech.definition.name }}
+            </h3>
             <span class="ui-num text-[13px] text-ui-muted"
-              >Level {{ tech.level }} of {{ tech.definition.maxLevel
+              >{{ levelText
               }}<span v-if="tech.queuedLevel > tech.level" class="text-ui-amber">
                 · queued to {{ tech.queuedLevel }}</span
               ></span
@@ -224,23 +267,30 @@ const shipStats = computed(() => {
             ✕
           </button>
         </header>
-        <p class="text-[13px] text-ui-soft">{{ tech.definition.description }}</p>
+        <p class="leading-relaxed text-ui-soft">{{ tech.definition.description }}</p>
 
-        <div v-if="effect" class="flex items-baseline gap-2 text-[13px] text-ui-soft">
+        <div
+          v-if="effect"
+          class="flex items-baseline justify-between gap-3 rounded-md border border-ui-line bg-ui-card px-3 py-2 text-[13px] text-ui-soft"
+        >
           <span>{{ effect.label }}</span>
-          <span class="ui-num text-ui-bright">{{ effect.now }}</span>
-          <template v-if="effect.next">
-            <span class="text-ui-dim">→</span>
-            <span class="ui-num font-semibold text-ui-green">{{ effect.next }}</span>
-          </template>
+          <span class="flex items-baseline gap-2">
+            <span class="ui-num text-ui-bright">{{ effect.now }}</span>
+            <template v-if="effect.next">
+              <span class="text-ui-dim">→</span>
+              <span class="ui-num font-semibold text-ui-green">{{ effect.next }}</span>
+            </template>
+          </span>
         </div>
       </template>
 
       <template v-else-if="leaf">
         <header class="flex items-start justify-between gap-3">
           <div class="flex flex-col gap-1">
-            <span class="ui-label">{{ leaf.kind === 'ship' ? 'Spacecraft' : 'Defense' }}</span>
-            <h3 class="text-lg font-semibold text-ui-bright">{{ leaf.name }}</h3>
+            <span class="text-xs font-semibold" :style="{ color: lane?.color }">{{
+              leaf.kind === 'ship' ? 'Spacecraft' : 'Defense'
+            }}</span>
+            <h3 class="text-[22px] font-semibold leading-tight text-ui-bright">{{ leaf.name }}</h3>
           </div>
           <button
             type="button"
@@ -251,7 +301,7 @@ const shipStats = computed(() => {
             ✕
           </button>
         </header>
-        <p class="text-[13px] text-ui-soft">
+        <p class="leading-relaxed text-ui-soft">
           {{ leaf.kind === 'ship' ? leaf.ship.description : leaf.upgrade.description }}
         </p>
         <dl v-if="shipStats.length > 0" class="grid grid-cols-3 gap-2 text-xs text-ui-muted">
@@ -263,17 +313,19 @@ const shipStats = computed(() => {
         <CostList v-if="leaf.kind === 'ship'" :costs="leaf.ship.costs" />
       </template>
 
-      <section v-if="requirements.length > 0" class="flex flex-col gap-1.5">
-        <h4 class="ui-label">
-          {{ tech?.next ? `Requirements for level ${tech.next.level}` : 'Requirements' }}
-        </h4>
+      <section
+        v-if="requirements.length > 0"
+        class="flex flex-col gap-1.5 border-t border-ui-line pt-4"
+      >
+        <h4 class="ui-label">Requires</h4>
         <ul class="flex flex-col gap-1 text-[13px]">
-          <li v-for="row in requirements" :key="row.id" class="flex items-baseline gap-2">
+          <li v-for="row in requirements" :key="row.id" class="flex items-center gap-2.5">
             <span
-              :class="row.current >= row.level ? 'text-ui-green' : 'text-ui-red'"
-              :aria-label="row.current >= row.level ? 'met' : 'missing'"
-              >{{ row.current >= row.level ? '✓' : '✗' }}</span
-            >
+              class="size-2 shrink-0 rounded-[2px]"
+              :class="row.current >= row.level ? 'bg-ui-cyan' : 'bg-ui-line-strong'"
+              aria-hidden="true"
+            />
+            <span class="sr-only">{{ row.current >= row.level ? 'Met:' : 'Missing:' }}</span>
             <button
               v-if="row.research"
               type="button"
@@ -288,14 +340,54 @@ const shipStats = computed(() => {
         </ul>
       </section>
 
+      <section v-if="leadsTo.length > 0" class="flex flex-col gap-1.5">
+        <h4 class="ui-label">Leads to</h4>
+        <ul class="flex flex-col gap-1 text-[13px]">
+          <li v-for="item in leadsTo" :key="item.key" class="flex items-center gap-2.5">
+            <span
+              class="size-2 shrink-0 rounded-[2px]"
+              :style="{ background: item.color }"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              class="text-left text-ui-text hover:text-ui-cyan hover:underline"
+              @click="research.openView(item.key)"
+            >
+              {{ item.name }}
+            </button>
+            <span v-if="item.level > 1" class="ui-num ml-auto text-xs text-ui-dim"
+              >needs {{ item.level }}</span
+            >
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="opens.length > 0" class="flex flex-col gap-1.5">
+        <h4 class="ui-label">Unlocks</h4>
+        <div class="flex flex-wrap gap-1.5">
+          <span
+            v-for="entry in opens"
+            :key="entry.leaf.id"
+            class="rounded-md bg-ui-card px-2.5 py-0.5 text-xs text-ui-text"
+            >{{ entry.leaf.name
+            }}<span v-if="entry.level > 1" class="text-ui-muted">
+              at Lv {{ entry.level }}</span
+            ></span
+          >
+        </div>
+      </section>
+
       <template v-if="tech">
-        <section v-if="tech.next" class="flex flex-col gap-2.5">
-          <h4 class="ui-label">Cost and duration</h4>
-          <CostList
-            :costs="tech.next.costs"
-            :stock="payingStock?.resources"
-            :duration="formatBuildTime(tech.next.durationSeconds)"
-          />
+        <section v-if="tech.next" class="ui-card gap-3">
+          <h4 class="flex items-center justify-between gap-3">
+            <span class="ui-label">{{ costTitle }}</span>
+            <span class="ui-num flex items-center gap-1.5 text-[13px] text-ui-muted">
+              <span aria-hidden="true">⏱</span><span class="sr-only">Research time</span>
+              {{ formatBuildTime(tech.next.durationSeconds) }}
+            </span>
+          </h4>
+          <CostList :costs="tech.next.costs" :stock="payingStock?.resources" />
           <label v-if="stations.length > 1" class="flex flex-col gap-1">
             <span class="text-xs text-ui-muted">Paid by</span>
             <select v-model="payingStationId" class="ui-input">
@@ -313,7 +405,10 @@ const shipStats = computed(() => {
           >
             {{ busy ? 'Starting…' : startLabel }}
           </button>
-          <p v-if="lockReason" class="text-xs text-ui-amber">{{ lockReason }}</p>
+          <!-- Missing requirements are listed above; only a full queue or short stock shows here. -->
+          <p v-if="lockReason && tech.blockers.length === 0" class="text-xs text-ui-amber">
+            {{ lockReason }}
+          </p>
         </section>
 
         <p v-else-if="tech.level >= tech.definition.maxLevel" class="text-[13px] text-ui-green">

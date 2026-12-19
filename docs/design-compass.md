@@ -207,7 +207,6 @@ hier.
   passiert ist (Station, Karte, Panel), statt als Einblendung am Rand.
 - Ranking: eigener Rang mit Nachbarn ±3 und Aufstieg der letzten drei Tage.
 
-- Logistik zwischen eigenen Stationen (DSP-Gefühl), sobald mehrere Stationen Alltag sind.
 - Weitere Ressourcen, Gebäude oder Schiffsklassen, bevor der Grundtakt sitzt.
 - Stationsbild: Landepads, Solar- und Radiatorflügel, Verkehr je Schiffsklasse.
 - Handel, Betriebskosten.

@@ -102,6 +102,18 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
       return [entry(event, event.type, `${event.amount}× ${name} came home: storage full`)];
     }
+    case 'transport_delivered': {
+      const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
+      const returned = resourceList(event.returned);
+      return [
+        entry(
+          event,
+          event.type,
+          `${event.amount}× ${name} delivered ${resourceList(event.delivered)}` +
+            (returned === 'nothing' ? '' : `; ${returned} flies back: storage full`)
+        ),
+      ];
+    }
     case 'research_completed': {
       const name = getResearchDefinition(event.technologyKey)?.name ?? event.technologyKey;
       return [entry(event, event.type, `Research completed: ${name} ${event.newLevel}`)];

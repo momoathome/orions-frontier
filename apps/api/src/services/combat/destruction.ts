@@ -4,6 +4,7 @@ import type { Tx } from '../../lib/db/index.js';
 import { deleteStationAssignments, releaseSpawnSlots } from '../map/index.js';
 import {
   cancelTrip,
+  deleteTransportRoutesOfStation,
   insertTrip,
   listTravelingTripsBySpacecraftForUpdate,
   updateTripCargo,
@@ -238,6 +239,7 @@ export async function destroyStation(
   await deleteStationResources(tx, station.id);
   await deleteBuildOrders(tx, station.id);
   await deleteStationAssignments(tx, station.id);
+  await deleteTransportRoutesOfStation(tx, station.id);
   await releaseSpawnSlots(tx, station.id);
   await updateStation(tx, station.id, { integrity: 0, integrityUpdatedAt: now, destroyedAt: now });
 

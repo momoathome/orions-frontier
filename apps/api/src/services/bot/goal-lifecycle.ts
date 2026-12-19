@@ -1,4 +1,4 @@
-import { isOneOf } from '@orions-frontier/shared';
+import { entriesOf, isOneOf } from '@orions-frontier/shared';
 import type { BotProfile } from '../../lib/db/schema/bot-controllers.js';
 import type { GoalBotState, GoalResult, StationSnapshot } from './goal-state.js';
 import { selectGoal } from './goal-driven-v1.js';
@@ -35,15 +35,22 @@ import { stepResearchTechnology } from './goals/research.js';
 import { generateSalvageCandidates, stepSalvage, salvageSource } from './goals/salvage.js';
 import { generateOnboardingCandidate, stepOnboardingMission } from './goals/onboarding.js';
 import {
+  discardedYieldShare,
+  hasMinerSupply,
+  isStarved,
   prioritizeStationsForStabilization,
   pickAvailableMinerKey,
   selectBestAsteroid,
   starvedResource,
 } from './goals/shared.js';
+import { balanceStations } from './goals/logistics.js';
 
 // ---------------------------------------------------------------------------
 // Maintenance
 // ---------------------------------------------------------------------------
+
+/** Above this share of discarded yield a busy miner is moved to an asteroid with room. */
+const MISPLACED_MINER_SHARE = 0.5;
 
 /**
  * Check for urgent maintenance: reassign an idle miner to a visible asteroid.
@@ -75,18 +82,34 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
       continue;
     }
     const starved = starvedResource(state, station);
-    if (!starved) continue;
+    const target = (assignment: StationSnapshot['miningAssignments'][number]) => {
+      const best = selectBestAsteroid(state, station, assignment.spacecraftKey);
+      return state.visibleAsteroids.find((asteroid) => asteroid.id === best?.id);
+    };
+    // A miner already bringing home another starved resource stays, or one Mole ping-pongs.
+    const suppliesStarved = (assignment: StationSnapshot['miningAssignments'][number]) =>
+      starved !== null &&
+      (target(assignment)?.remainingByResource[starved] ?? 0) > 0 &&
+      !entriesOf(
+        state.visibleAsteroids.find((a) => a.id === assignment.asteroidId)?.remainingByResource ??
+          {}
+      ).some(([resourceKey, amount]) => amount > 0 && isStarved(station, resourceKey));
+    // Most of what it brings home would be discarded while another asteroid has room.
+    const misplaced = (assignment: StationSnapshot['miningAssignments'][number]) => {
+      const current = state.visibleAsteroids.find((a) => a.id === assignment.asteroidId);
+      const next = target(assignment);
+      return (
+        current !== undefined &&
+        next !== undefined &&
+        next.id !== current.id &&
+        discardedYieldShare(station, current) > MISPLACED_MINER_SHARE &&
+        discardedYieldShare(station, next) <= MISPLACED_MINER_SHARE
+      );
+    };
     const assignment = station.miningAssignments
       .filter((candidate) => candidate.assignedAmount > 0)
       .sort((left, right) => left.id.localeCompare(right.id))
-      .find((candidate) => {
-        const target = selectBestAsteroid(state, station, candidate.spacecraftKey);
-        return (
-          target &&
-          (state.visibleAsteroids.find((a) => a.id === target.id)?.remainingByResource[starved] ??
-            0) > 0
-        );
-      });
+      .find((candidate) => suppliesStarved(candidate) || misplaced(candidate));
     if (!assignment) continue;
     return {
       type: 'success',
@@ -96,10 +119,12 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
         assignmentId: assignment.id,
         asteroidId: assignment.asteroidId,
       },
-      reason: `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`,
+      reason: suppliesStarved(assignment)
+        ? `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`
+        : `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} from resources the storage cannot take`,
     };
   }
-  return null;
+  return balanceStations(state);
 }
 
 /** The station a goal acts from; each goal family picks its own. */
@@ -145,6 +170,7 @@ export async function generateGoalCandidates(
   // Each station is independent; avoid serial database round trips for expansion previews.
   const perStationCandidates = await Promise.all(
     state.ownStations.map(async (station) => {
+      if (!hasMinerSupply(station)) return {};
       const [explore, colony] = await Promise.all([
         generateExploreSectorCandidate(state, station, usedProfile),
         generateEstablishColonyCandidate(state, station, usedProfile),
@@ -228,18 +254,41 @@ export async function determineNextStep(
 // Goal selection wrapper
 // ---------------------------------------------------------------------------
 
+/** Candidates of one loaded state, generated once and shared by every station's selection. */
+const stationCandidateCache = new WeakMap<GoalBotState, Promise<GoalCandidate[]>>();
+
+/**
+ * Selects a goal; with `stationId`, only among goals that station acts from, so each station of a
+ * bot pursues a goal of its own.
+ */
 export async function selectGoalForState(
   state: GoalBotState,
   profile: BotProfile,
   activeGoal: { goalType: string; targetRef: string } | null,
   weights?: CategoryWeights,
-  activeCommitment = 25
+  activeCommitment = 25,
+  stationId?: string
 ): Promise<{
   selected: GoalCandidate | null;
   reason: string;
   activeCandidateFound: boolean;
 }> {
-  const candidates = await generateGoalCandidates(state, profile);
+  let generated =
+    stationId === undefined
+      ? generateGoalCandidates(state, profile)
+      : stationCandidateCache.get(state);
+  if (!generated) {
+    generated = generateGoalCandidates(state, profile);
+    stationCandidateCache.set(state, generated);
+  }
+  const candidates = (await generated)
+    .filter(
+      (candidate) =>
+        stationId === undefined ||
+        findStationForGoal(state, candidate.targetRef, candidate.goalType, profile)?.id ===
+          stationId
+    )
+    .map((candidate) => ({ ...candidate }));
   const typedActive =
     activeGoal && isOneOf(goalTypes, activeGoal.goalType)
       ? { goalType: activeGoal.goalType, targetRef: activeGoal.targetRef }

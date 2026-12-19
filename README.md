@@ -38,6 +38,8 @@ Platz im Herzen des Orion. Alle nutzen dieselben persistenten Reise-, Kosten- un
 - **Exploration und Kolonisation:** Scanner begrenzen die Sicht. Voyager-Drohnen erkunden
   unbekannte Sektoren, Settler tragen eine gewählte Ladung zu einem freien Stationsplatz und werden
   dort zur neuen Station. Bis zu zehn Kolonien sind über Forschung möglich.
+- **Transporte:** Frachter bringen Ressourcen einmalig oder auf festen Routen von einer eigenen
+  Station zur anderen. Was am Ziel nicht ins Lager passt, fliegt zurück.
 - **PvP und Vernichtung:** Stationen angreifen, Verteidigung brechen und mit Bombern die Integrität
   senken, bis die Station vernichtet ist. Forschung verstärkt Belagerung und Gegenwehr. Neue
   Spieler sind 24 Stunden geschützt.
@@ -56,7 +58,6 @@ Platz im Herzen des Orion. Alle nutzen dieselben persistenten Reise-, Kosten- un
 
 - [ ] **Balancing:** Forschungskosten, Kolonisation, Bot-Ziele und Angriffsverhalten nach der
       Playtest-Baseline nachschärfen.
-- [ ] **Logistik:** Ressourcen zwischen eigenen Stationen bewegen.
 - [ ] **Radar:** Tarnung und Radarlog.
 
 ## Tech Stack

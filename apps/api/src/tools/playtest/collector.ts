@@ -10,6 +10,8 @@ export interface NormalizedBotDecision {
   decidedAt: string;
   strategy: string;
   profile: string;
+  /** The station whose goal this decision steps toward. */
+  goalStation: string | null;
   activeGoalBefore: string | null;
   activeGoalTargetBefore: string | null;
   activeGoalAfter: string | null;
@@ -90,6 +92,7 @@ function normalizeDecision(
     decidedAt: decision.decidedAt.toISOString(),
     strategy: decision.strategy,
     profile: decision.profile,
+    goalStation: decision.goalStationId ? aliases.station(decision.goalStationId) : null,
     activeGoalBefore: decision.activeGoalBefore,
     activeGoalTargetBefore: normalizeGoalTarget(decision.activeGoalTargetBefore, aliases),
     activeGoalAfter: decision.activeGoalAfter,
@@ -165,6 +168,15 @@ function normalizeCompletion(
       break;
     case 'warp_skipped':
       Object.assign(details, { spacecraftKey: event.spacecraftKey, amount: event.amount });
+      break;
+    case 'transport_delivered':
+      Object.assign(details, {
+        fromStationAlias: aliases.station(event.fromStationId),
+        spacecraftKey: event.spacecraftKey,
+        amount: event.amount,
+        delivered: Object.values(event.delivered).reduce((sum, value) => sum + value, 0),
+        returned: Object.values(event.returned).reduce((sum, value) => sum + value, 0),
+      });
       break;
     case 'world_mission_completed':
       Object.assign(details, {

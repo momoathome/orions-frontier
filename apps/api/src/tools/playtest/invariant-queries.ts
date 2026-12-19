@@ -102,7 +102,12 @@ export async function queryDatabaseInvariantState(
     db
       .select(holder(spacecraftTrips.stationSpacecraftId, spacecraftTrips.groupSize))
       .from(spacecraftTrips)
-      .where(and(eq(spacecraftTrips.purpose, 'relocate'), eq(spacecraftTrips.status, 'traveling')))
+      .where(
+        and(
+          inArray(spacecraftTrips.purpose, ['relocate', 'transport', 'transport_return']),
+          eq(spacecraftTrips.status, 'traveling')
+        )
+      )
   ).as('lock_holders');
 
   const [

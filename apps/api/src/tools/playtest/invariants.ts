@@ -125,22 +125,33 @@ export class PlaytestInvariantAuditor {
     return findings;
   }
 
+  /** Each station of a bot takes at most one successful action per tick. */
   private botActionFindings(tick: WorldTickResult): PlaytestInvariantFinding[] {
-    const successfulActions = new Map<string, number>();
+    const successfulActions = new Map<
+      string,
+      { userId: string; stationId: string | null; count: number }
+    >();
     for (const decision of tick.botDecisions) {
       if (decision.resultKind !== 'success') continue;
-      successfulActions.set(
-        decision.botUserId,
-        (successfulActions.get(decision.botUserId) ?? 0) + 1
-      );
+      const key = `${decision.botUserId}:${decision.goalStationId ?? ''}`;
+      const entry = successfulActions.get(key) ?? {
+        userId: decision.botUserId,
+        stationId: decision.goalStationId,
+        count: 0,
+      };
+      entry.count += 1;
+      successfulActions.set(key, entry);
     }
-    return [...successfulActions]
-      .filter(([, count]) => count > 1)
-      .map(([userId, count]) =>
+    return [...successfulActions.values()]
+      .filter(({ count }) => count > 1)
+      .map(({ userId, stationId, count }) =>
         stableFinding({
           code: 'multiple_successful_bot_actions',
           virtualTime: tick.now.toISOString(),
-          affectedAliases: [this.aliases.user(userId)],
+          affectedAliases: [
+            this.aliases.user(userId),
+            ...(stationId ? [this.aliases.station(stationId)] : []),
+          ],
           values: { successfulActions: count },
         })
       );

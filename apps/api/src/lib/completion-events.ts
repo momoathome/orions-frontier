@@ -34,6 +34,17 @@ export interface StorageFullEvent extends CompletionEventBase {
   amount: number;
 }
 
+/** Freighters reached one of the owner's stations; what did not fit flies back home. */
+export interface TransportDeliveredEvent extends CompletionEventBase {
+  type: 'transport_delivered';
+  tripId: string;
+  fromStationId: string;
+  spacecraftKey: string;
+  amount: number;
+  delivered: ResourceMap;
+  returned: ResourceMap;
+}
+
 /** Idle miners sent to a new asteroid by Autonomous Rerouting or the Autonomous Mining Fleet. */
 export interface MinersAssignedEvent extends CompletionEventBase {
   type: 'miners_assigned';
@@ -162,6 +173,7 @@ export type PlaytestCompletionEvent =
   | DebrisCreatedEvent
   | WarpSkippedEvent
   | StorageFullEvent
+  | TransportDeliveredEvent
   | OnboardingChapterCompletedEvent;
 
 /** The logbook event for a queued job a queue dropped at `at`. */

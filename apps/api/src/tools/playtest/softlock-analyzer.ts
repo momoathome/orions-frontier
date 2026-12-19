@@ -387,12 +387,41 @@ function analyzeStorageBottleneck(
   return warnings;
 }
 
+/** Longer pauses between matching decisions mean the need went away in between. */
+const STUCK_EPISODE_GAP_MS = 3_600_000;
+
+/**
+ * The longest stretch of one station's decisions that keep saving for or blocking on `pattern`;
+ * a gap above an hour or a successful matching step, such as the upgrade itself, ends it.
+ */
+function longestStuckEpisode(
+  decisions: ReturnType<typeof decisionDiagnostics>,
+  pattern: RegExp
+): { start: number; end: number; count: number } | null {
+  let longest: { start: number; end: number; count: number } | null = null;
+  let current: { start: number; end: number; count: number } | null = null;
+  for (const decision of decisions) {
+    if (!pattern.test(decision.normalizedReason)) continue;
+    const time = timeOf(decision);
+    if (decision.resultKind !== 'saving' && decision.resultKind !== 'blocked') {
+      if (decision.hasProgress) current = null;
+      continue;
+    }
+    current =
+      current && time - current.end <= STUCK_EPISODE_GAP_MS
+        ? { start: current.start, end: time, count: current.count + 1 }
+        : { start: time, end: time, count: 1 };
+    if (!longest || current.end - current.start > longest.end - longest.start) longest = current;
+  }
+  return longest;
+}
+
 function analyzeHangarBottleneck(
   bot: BotMetrics,
   decisions: ReturnType<typeof decisionDiagnostics>,
   thresholds: SoftlockThresholds
 ): PlaytestWarning | null {
-  const hangarSpan = spanForReason(decisions, /hangar|crew capacity/i);
+  const hangarSpan = longestStuckEpisode(decisions, /hangar|crew capacity/i);
   if (!hangarSpan || hangarSpan.end - hangarSpan.start < thresholds.capacityBottleneckMs) {
     return null;
   }
@@ -402,7 +431,7 @@ function analyzeHangarBottleneck(
     hangarSpan.start,
     hangarSpan.end,
     { matchingDecisions: hangarSpan.count, durationMs: hangarSpan.end - hangarSpan.start },
-    'Hangar or crew-capacity reasons persisted beyond the configured window.'
+    'A station kept saving for or blocking on Hangar or crew capacity beyond the configured window.'
   );
 }
 
@@ -503,15 +532,24 @@ function analyzeBot(
   const decisions = decisionDiagnostics(diagnostics);
   const start = Math.max(virtualStart, new Date(bot.joinedAt).getTime());
   const participation = { start, end: virtualEnd, durationMs: Math.max(0, virtualEnd - start) };
+  // Each station pursues a goal of its own, so goal sequences are read per station.
+  const stations = [...new Set(decisions.map((decision) => decision.goalStation))].sort();
+  const stream = (station: string | null) =>
+    diagnostics.filter(
+      (diagnostic) => diagnostic.kind !== 'bot_decision' || diagnostic.goalStation === station
+    );
+  const perStation = (
+    analyze: (stationDiagnostics: readonly PlaytestDiagnostic[]) => PlaytestWarning | null
+  ) => stations.map((station) => analyze(stream(station))).find((found) => found !== null) ?? null;
   return [
-    analyzeBlockedGoal(bot, decisions, thresholds),
+    perStation((own) => analyzeBlockedGoal(bot, decisionDiagnostics(own), thresholds)),
     analyzeNoProgress(bot, diagnostics, thresholds),
-    analyzeRepeatedAction(bot, diagnostics, thresholds),
-    analyzeGoalChurn(bot, decisions, thresholds),
+    perStation((own) => analyzeRepeatedAction(bot, own, thresholds)),
+    perStation((own) => analyzeGoalChurn(bot, decisionDiagnostics(own), thresholds)),
     ...analyzeUnstableColonies(bot, participation, thresholds),
     analyzeUnreachableResource(bot, decisions, participation, thresholds),
     ...analyzeStorageBottleneck(bot, participation, thresholds),
-    analyzeHangarBottleneck(bot, decisions, thresholds),
+    perStation((own) => analyzeHangarBottleneck(bot, decisionDiagnostics(own), thresholds)),
     analyzeShipyardBottleneck(bot, participation, thresholds),
     analyzeWarlordAttacks(bot, participation, thresholds),
     analyzePeacefulProgress(bot, participation, thresholds),
