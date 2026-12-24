@@ -126,6 +126,9 @@ alle Schiffe beider Seiten.
   also immer vorbei, bevor die Überlebenden zu Hause sind.
 - Unter **Watch battle** gibt es doppelte Geschwindigkeit und Überspringen.
 
+- **Tödlicher Treffer:** Jeder Verlust wird sichtbar von einem noch lebenden Gegner oder der Station
+  abgeschossen. Die Verluste stehen im Bericht, die Szene sucht nur den Schützen dazu aus.
+- **Explosion:** Blitz, Funken und Druckwelle. Großkampfschiffe brennen vorher knapp eine Sekunde.
 - **Stationsverteidigung** schießt sichtbar mit und wird nie zerstört, genau wie in der Regel.
 - **Niemand da:** Trifft der Angriff auf keine Schiffe, dauert die Szene nur 12 Sekunden.
 - **Vernichtung:** Fällt die Integrität auf 0, zerbricht die Station am Ende.

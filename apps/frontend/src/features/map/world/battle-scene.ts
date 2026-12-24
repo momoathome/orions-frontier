@@ -52,6 +52,15 @@ const ARRIVAL_DISTANCE = 260;
 export const DEBRIS_OFFSET = { x: 90, y: 70 };
 const LIGHT_LENGTH = 18;
 const BLAST_SECONDS = 1.1;
+/** The white flash at the start of a blast. */
+const FLASH_SECONDS = 0.18;
+/** Ships this long burn after the deadly hit, with small blasts along the hull, before they go. */
+const CAPITAL_LENGTH = 28;
+const BURN_SECONDS = 0.9;
+const BURN_BLASTS = 3;
+/** The deadly shot shows this long before and after it hits. */
+const LETHAL_LEAD = 0.15;
+const LETHAL_TRAIL = 0.2;
 /** Share of its cycle in which a gun's shot shows. */
 const SHOT_SHARE = 0.28;
 const STATION_GUNS = 4;
@@ -72,6 +81,9 @@ export interface SceneShip {
   phase: number;
   /** Second at which the ship blows up; null for survivors. */
   diesAt: number | null;
+  /** Second of the deadly hit, and who lands it: a ship's index, or past the ships a station gun. */
+  hitAt: number | null;
+  killer: number | null;
 }
 
 export interface BattlePlan {
@@ -217,8 +229,22 @@ export function planBattle(battle: Battle): BattlePlan {
         v: slot.lateral,
         phase: hash(index, 7, salt),
         diesAt,
+        hitAt: diesAt === null ? null : diesAt - (ship.length >= CAPITAL_LENGTH ? BURN_SECONDS : 0),
+        killer: null,
       });
     });
+  }
+  // The losses are fixed; an enemy still in the fight gets the credit for each.
+  for (const ship of ships) {
+    const { hitAt } = ship;
+    if (hitAt === null) continue;
+    const shooters = ships
+      .filter((other) => other.side !== ship.side && alive(other, hitAt + LETHAL_TRAIL))
+      .map((other) => other.index);
+    if (ship.side === 'attacker' && battle.stationFires) {
+      for (let gun = 0; gun < STATION_GUNS; gun += 1) shooters.push(ships.length + gun);
+    }
+    ship.killer = shooters[Math.floor(hash(ship.index, 11, salt) * shooters.length)] ?? null;
   }
 
   const bearing = battle.bearing ?? hash(1, 1, salt) * Math.PI * 2;
@@ -246,18 +272,32 @@ export interface FrameShip {
   alpha: number;
 }
 
+export interface Blast {
+  x: number;
+  y: number;
+  radius: number;
+  fade: number;
+  /** 1..0 within the first moment. */
+  flash: number;
+  /** Radius of the shock wave, 0 without one. */
+  ring: number;
+  sparks: { fromX: number; fromY: number; toX: number; toY: number }[];
+}
+
 export interface BattleFrame {
   ships: FrameShip[];
   shots: {
     side: BattleSide;
     heavy: boolean;
+    /** The hit that destroys its target. */
+    lethal: boolean;
     fromX: number;
     fromY: number;
     toX: number;
     toY: number;
     fade: number;
   }[];
-  blasts: { x: number; y: number; radius: number; fade: number }[];
+  blasts: Blast[];
   /** The two halves of a destroyed ship: `apart` from each other and `turn`ed. */
   wrecks: (FrameShip & { apart: number; turn: number })[];
   bombs: { x: number; y: number }[];
@@ -303,6 +343,60 @@ function shipAt(plan: BattlePlan, ship: SceneShip, second: number): FrameShip {
 }
 
 const alive = (ship: SceneShip, second: number) => ship.diesAt === null || second < ship.diesAt;
+
+const stationGun = (plan: BattlePlan, gun: number) => {
+  const angle = plan.bearing + (gun - (STATION_GUNS - 1) / 2) * 0.6;
+  return { x: Math.cos(angle) * STATION_GUN_RADIUS, y: Math.sin(angle) * STATION_GUN_RADIUS };
+};
+
+/** A destroyed ship's blast, `since` seconds old. */
+function shipBlast({ ship, x, y }: FrameShip, since: number, salt: number): Blast {
+  const burnt = since / BLAST_SECONDS;
+  const spread = Math.sqrt(burnt);
+  const sparks = Array.from(
+    { length: Math.min(12, 4 + Math.floor(ship.length / 5)) },
+    (_, spark) => {
+      const angle = hash(ship.index, 20 + spark, salt) * Math.PI * 2;
+      const reach = (6 + ship.length) * (0.6 + 0.8 * hash(ship.index, 40 + spark, salt)) * spread;
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const tail = reach * (0.55 + 0.4 * burnt);
+      return {
+        fromX: x + cos * tail,
+        fromY: y + sin * tail,
+        toX: x + cos * reach,
+        toY: y + sin * reach,
+      };
+    }
+  );
+  return {
+    x,
+    y,
+    radius: (4 + ship.length * 0.6) * spread + 1,
+    fade: 1 - burnt,
+    flash: clamp(1 - since / FLASH_SECONDS),
+    ring: (8 + ship.length * 1.4) * spread,
+    sparks,
+  };
+}
+
+/** Small blasts along the hull of a capital ship between the deadly hit and its end. */
+function burnBlasts(at: FrameShip, sinceHit: number, salt: number): Blast[] {
+  const { ship } = at;
+  return Array.from({ length: BURN_BLASTS }, (_, index) => index).flatMap((index) => {
+    const burnt = (sinceHit - (index * BURN_SECONDS) / BURN_BLASTS) / (BURN_SECONDS / 2);
+    if (burnt < 0 || burnt >= 1) return [];
+    const along = (hash(ship.index, 60 + index, salt) - 0.5) * ship.length * 0.7;
+    return {
+      x: at.x + Math.cos(at.angle) * along,
+      y: at.y + Math.sin(at.angle) * along,
+      radius: 1 + ship.length * 0.16 * Math.sqrt(burnt),
+      fade: 1 - burnt,
+      flash: 0,
+      ring: 0,
+      sparks: [],
+    };
+  });
+}
 
 /** The scene at `second` (0 to `plan.seconds`). */
 export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
@@ -353,6 +447,7 @@ export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
       frame.shots.push({
         side,
         heavy,
+        lethal: false,
         fromX: from.x,
         fromY: from.y,
         toX: to.x,
@@ -367,28 +462,38 @@ export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
     }
     if (battle.stationFires) {
       for (let gun = 0; gun < STATION_GUNS; gun += 1) {
-        const angle = plan.bearing + (gun - (STATION_GUNS - 1) / 2) * 0.6;
-        fire('defender', ships.length + gun, gun / STATION_GUNS, gun === 0, {
-          x: Math.cos(angle) * STATION_GUN_RADIUS,
-          y: Math.sin(angle) * STATION_GUN_RADIUS,
-        });
+        const from = stationGun(plan, gun);
+        fire('defender', ships.length + gun, gun / STATION_GUNS, gun === 0, from);
       }
     }
   }
 
   for (const ship of ships) {
-    if (ship.diesAt === null || second < ship.diesAt) continue;
-    const since = second - ship.diesAt;
-    const at = shipAt(plan, ship, ship.diesAt);
-    if (since < BLAST_SECONDS) {
-      const burnt = since / BLAST_SECONDS;
-      frame.blasts.push({
-        x: at.x,
-        y: at.y,
-        radius: (4 + ship.length * 0.6) * Math.sqrt(burnt) + 1,
-        fade: 1 - burnt,
+    const { diesAt, hitAt, killer } = ship;
+    if (diesAt === null || hitAt === null) continue;
+    const sinceHit = second - hitAt;
+    if (killer !== null && sinceHit >= -LETHAL_LEAD && sinceHit < LETHAL_TRAIL) {
+      const from = positions[killer] ?? stationGun(plan, killer - ships.length);
+      const to = shipAt(plan, ship, Math.min(second, diesAt));
+      frame.shots.push({
+        side: ship.side === 'attacker' ? 'defender' : 'attacker',
+        heavy: (ships[killer]?.length ?? LIGHT_LENGTH) >= LIGHT_LENGTH,
+        lethal: true,
+        fromX: from.x,
+        fromY: from.y,
+        toX: to.x,
+        toY: to.y,
+        fade: sinceHit < 0 ? 1 : 1 - sinceHit / LETHAL_TRAIL,
       });
     }
+    if (second < diesAt) {
+      if (sinceHit >= 0)
+        frame.blasts.push(...burnBlasts(shipAt(plan, ship, second), sinceHit, salt));
+      continue;
+    }
+    const since = second - diesAt;
+    const at = shipAt(plan, ship, diesAt);
+    if (since < BLAST_SECONDS) frame.blasts.push(shipBlast(at, since, salt));
     // Wrecks drift off slowly and gather where the debris field will lie.
     const gather = 0.85 * ease(aftermath);
     const spin = ship.phase - 0.5;

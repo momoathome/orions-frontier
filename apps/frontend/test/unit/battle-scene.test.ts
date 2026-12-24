@@ -153,6 +153,47 @@ describe('battle scene', () => {
     expect(survivors(scene, 'attacker')).toBeLessThan(side(scene, 'attacker').length);
   });
 
+  test('every loss is shot down by an enemy still in the fight', () => {
+    const lost = { merlin: 40, hammer: 4 };
+    for (const scene of [
+      plan(),
+      plan({ winner: 'defender', attackerShipLosses: lost, defenderShipLosses: { comet: 1 } }),
+      // Only the station is left to shoot back.
+      plan({
+        winner: 'defender',
+        attackerShipLosses: lost,
+        defenderShipLosses: {},
+        scouting: { stationDefense: 900, dockedShips: {} },
+      }),
+    ]) {
+      for (const victim of scene.ships) {
+        if (victim.diesAt === null || victim.hitAt === null) continue;
+        const { killer, hitAt } = victim;
+        const shooter = scene.ships[killer ?? -1];
+        expect(killer).not.toBeNull();
+        if (shooter) {
+          expect(shooter.side).not.toBe(victim.side);
+          expect(shooter.diesAt ?? Infinity).toBeGreaterThan(hitAt);
+        } else expect(victim.side).toBe('attacker');
+        const { ships, shots } = battleFrame(scene, hitAt - 0.01);
+        const target = ships.find(({ ship }) => ship.index === victim.index);
+        expect(
+          shots.some((shot) => shot.lethal && shot.toX === target?.x && shot.toY === target.y)
+        ).toBe(true);
+      }
+    }
+  });
+
+  test('a capital ship burns between the deadly hit and its end', () => {
+    const scene = plan();
+    const reaper = scene.ships.find((ship) => ship.key === 'reaper');
+    if (!reaper?.diesAt || !reaper.hitAt) throw new Error('the reaper falls');
+    expect(reaper.hitAt).toBeLessThan(reaper.diesAt);
+    const burning = battleFrame(scene, reaper.hitAt + 0.05);
+    expect(burning.ships.some(({ ship }) => ship === reaper)).toBe(true);
+    expect(burning.blasts.some((blast) => blast.ring === 0)).toBe(true);
+  });
+
   test('the same battle always plays the same', () => {
     expect(battleFrame(plan(), 17.3)).toEqual(battleFrame(plan(), 17.3));
   });

@@ -13,6 +13,8 @@ import { ShipSprites } from './ship-sprites.js';
 const SWARM_ZOOM = [0.13, 0.2] as const;
 /** Zoom range in which engines, shields and guns fade in. */
 const DETAIL_ZOOM = [1.7, 2.3] as const;
+/** Zoom range in which the sparks of a blast become large enough to see. */
+const SPARK_ZOOM = [0.3, 0.6] as const;
 
 const WRECK_COLOR = 0x8a93a3;
 const BLAST_COLOR = 0xffd27a;
@@ -194,6 +196,8 @@ export class CombatLayer {
           this.above.fill({ color: BLAST_CORE, alpha: strength * 0.8 });
           if (details <= 0) continue;
           for (const shot of shots) {
+            // No shield holds the deadly shot.
+            if (shot.lethal) continue;
             const facing = Math.atan2(shot.fromY - shot.toY, shot.fromX - shot.toX);
             const radius = heavy ? 14 : 8;
             const [x, y] = [battle.x + shot.toX, battle.y + shot.toY];
@@ -211,15 +215,47 @@ export class CombatLayer {
         }
       }
     }
+    const lethal = frame.shots.filter((shot) => shot.lethal);
+    if (lethal.length === 0) return;
+    for (const shot of lethal) {
+      this.above.moveTo(battle.x + shot.fromX, battle.y + shot.fromY);
+      this.above.lineTo(battle.x + shot.toX, battle.y + shot.toY);
+    }
+    this.above.stroke({ color: BLAST_CORE, alpha: alpha * 0.9, width: Math.max(0.8, 1.2 * line) });
   }
 
   private drawBlasts({ battle }: BattlePlan, frame: BattleFrame, alpha: number) {
+    const line = 1 / this.zoom;
+    const sparkle = alpha * fade(this.zoom, SPARK_ZOOM);
     for (const blast of frame.blasts) {
       const [x, y] = [battle.x + blast.x, battle.y + blast.y];
       this.above.circle(x, y, blast.radius);
       this.above.fill({ color: BLAST_COLOR, alpha: alpha * blast.fade * 0.6 });
       this.above.circle(x, y, blast.radius * 0.45);
       this.above.fill({ color: BLAST_CORE, alpha: alpha * blast.fade });
+      if (blast.ring > 0) {
+        this.above.circle(x, y, blast.ring);
+        this.above.stroke({
+          color: BLAST_COLOR,
+          alpha: alpha * blast.fade ** 2 * 0.7,
+          width: Math.max(0.8, line),
+        });
+      }
+      if (sparkle > 0 && blast.sparks.length > 0) {
+        for (const spark of blast.sparks) {
+          this.above.moveTo(battle.x + spark.fromX, battle.y + spark.fromY);
+          this.above.lineTo(battle.x + spark.toX, battle.y + spark.toY);
+        }
+        this.above.stroke({
+          color: BLAST_COLOR,
+          alpha: sparkle * blast.fade,
+          width: Math.max(0.5, 0.9 * line),
+        });
+      }
+      if (blast.flash > 0) {
+        this.above.circle(x, y, blast.ring * 0.5 + 6);
+        this.above.fill({ color: 0xffffff, alpha: alpha * blast.flash * 0.85 });
+      }
     }
   }
 
