@@ -102,7 +102,7 @@ test('a replay plays at the chosen speed, skips to the result and starts over', 
   expect(player.heldTrips()).toContain('flight-home');
   player.skipReplay();
   expect(player.replayState()).toMatchObject({ second: 26, decided: true, ended: false });
-  player.advance(2_000);
+  player.skipReplay();
   expect(player.replayState()).toMatchObject({ second: 30, ended: true });
   expect(player.heldTrips()).not.toContain('flight-home');
   // Over: the live battle at the station is back in the picture.

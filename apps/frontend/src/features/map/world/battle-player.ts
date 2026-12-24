@@ -99,11 +99,12 @@ export class BattlePlayer {
     if (this.replay) this.replay.second = 0;
   }
 
-  /** Jumps to the result; the aftermath still plays. */
+  /** Jumps to the result, whose aftermath still plays; a second time to the end. */
   skipReplay(): void {
-    if (this.replay) {
-      this.replay.second = Math.max(this.replay.second, this.replay.plan.seconds * DECISION_END);
-    }
+    if (!this.replay) return;
+    const { plan, second } = this.replay;
+    const decision = plan.seconds * DECISION_END;
+    this.replay.second = second < decision ? decision : plan.seconds;
   }
 
   setReplaySpeed(speed: 1 | 2): void {
