@@ -176,13 +176,13 @@ hier.
    Superstrukturen (Ancient Gate, Derelict Ark, Dyson Fragment) mit je drei Varianten, Animation,
    Bergung und Admin-Menü zum Finden.
    - **Bilder für alle Wrackstrukturen:** Alle neun Varianten zeichnen noch Platzhalter (Vektor
-     oder Canvas-Textur in `wreck-shape.ts`) und brauchen gemalte Bilder (Scheibe 6).
-   - **Sterne hübsch machen:** Die Karte zeichnet bis jetzt eine getönte Platzhalterscheibe.
-     Entweder ein Bild `star.webp` (Prompt im Umsetzungsplan, Scheibe 6) oder guter generativer
-     Code, der Oberfläche, Randverdunklung und Korona je Sternklasse zeichnet.
+     oder Canvas-Textur in `wreck-shape.ts`) und brauchen gemalte Bilder.
+     Dateinamen, Größen und Prompts: [Plan für die Karte](./map-first-impression-plan.md),
+     Scheibe 4.
 4. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
-   Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
+   Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung. Hall of Fame und
+   Titel zuerst: [Umsetzungsplan](./hall-of-fame-plan.md).
 5. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Entwurf mit offenen
    Entscheidungen: [Spec](./daily-contracts.md).
 6. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
