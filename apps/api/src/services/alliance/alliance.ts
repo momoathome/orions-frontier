@@ -25,8 +25,8 @@ import {
   findCoverageVersion,
   countAllyRelations,
   deleteRelation,
+  findRelation,
   findRelationBetween,
-  findRelationForUpdate,
   insertRelation,
   listRelations,
   orderedPair,
@@ -586,9 +586,9 @@ export async function createAlliancePost(
         fail(ErrorCode.VALIDATION_ERROR, 'Only one circular per hour');
       }
       await updateAlliance(tx, allianceId, { lastCircularAt: now });
-      const author = await findUserById(userId);
       const preview = body.length > 120 ? `${body.slice(0, 119)}…` : body;
       const members = await listMembers(tx, allianceId);
+      const author = members.find((m) => m.userId === userId);
       await recordAllianceEntries(
         tx,
         members.map((m) =>
@@ -672,6 +672,23 @@ async function lockPair(tx: Tx, allianceX: string, allianceY: string) {
   return a.id === allianceX ? ([a, b] as const) : ([b, a] as const);
 }
 
+/**
+ * A relation of this alliance with both sides locked. The alliances come first, as everywhere:
+ * disbanding locks its alliance and then deletes the relation, so the reverse order deadlocks.
+ */
+async function lockRelation(tx: Tx, allianceId: string, relationId: string) {
+  const pair = await findRelation(tx, relationId);
+  if (!pair || (pair.allianceA !== allianceId && pair.allianceB !== allianceId)) {
+    return fail(ErrorCode.NOT_FOUND, 'Relation not found');
+  }
+  const otherId = pair.allianceA === allianceId ? pair.allianceB : pair.allianceA;
+  const [own, other] = await lockPair(tx, allianceId, otherId);
+  // Read again: it may have changed or ended while waiting for the locks.
+  const relation = await findRelation(tx, relationId);
+  if (!relation) return fail(ErrorCode.NOT_FOUND, 'Relation not found');
+  return { relation, own, other };
+}
+
 async function requireAllyRoom(tx: Tx, alliance: AllianceRow, extra: number) {
   if ((await countAllyRelations(tx, alliance.id)) + extra > ALLIANCE.MAX_ALLY_RELATIONS) {
     fail(
@@ -724,12 +741,7 @@ export async function acceptRelation(
   now = gameNow()
 ): Promise<void> {
   await getDb().transaction(async (tx) => {
-    const found = await findRelationForUpdate(tx, relationId);
-    if (!found || (found.allianceA !== allianceId && found.allianceB !== allianceId)) {
-      return fail(ErrorCode.NOT_FOUND, 'Relation not found');
-    }
-    const otherId = found.allianceA === allianceId ? found.allianceB : found.allianceA;
-    const [own, other] = await lockPair(tx, allianceId, otherId);
+    const { relation: found, own, other } = await lockRelation(tx, allianceId, relationId);
     await requireRight(tx, actorId, allianceId, 'diplomacy');
     if (found.status !== 'proposed' || found.proposedBy === allianceId) {
       fail(ErrorCode.VALIDATION_ERROR, 'Only the other alliance can accept this proposal');
@@ -758,12 +770,7 @@ export async function endRelation(
   now = gameNow()
 ): Promise<void> {
   await getDb().transaction(async (tx) => {
-    const found = await findRelationForUpdate(tx, relationId);
-    if (!found || (found.allianceA !== allianceId && found.allianceB !== allianceId)) {
-      return fail(ErrorCode.NOT_FOUND, 'Relation not found');
-    }
-    const otherId = found.allianceA === allianceId ? found.allianceB : found.allianceA;
-    const [own, other] = await lockPair(tx, allianceId, otherId);
+    const { relation: found, own, other } = await lockRelation(tx, allianceId, relationId);
     await requireRight(tx, actorId, allianceId, 'diplomacy');
     if (found.kind === 'war' && now.getTime() < found.createdAt.getTime() + ALLIANCE.WAR_MIN_MS) {
       fail(ErrorCode.VALIDATION_ERROR, 'A war can be ended 48 hours after the declaration');

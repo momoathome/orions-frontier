@@ -297,12 +297,8 @@ export async function findRelationBetween(db: QueryDb, allianceX: string, allian
   return row;
 }
 
-export async function findRelationForUpdate(tx: Tx, id: string) {
-  const [row] = await tx
-    .select()
-    .from(allianceRelations)
-    .where(eq(allianceRelations.id, id))
-    .for('update');
+export async function findRelation(db: QueryDb, id: string) {
+  const [row] = await db.select().from(allianceRelations).where(eq(allianceRelations.id, id));
   return row;
 }
 

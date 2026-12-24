@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
 import { AppError } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { alliances } from '../../src/lib/db/schema/alliances.js';
 import { combatMissions } from '../../src/lib/db/schema/combat-missions.js';
 import { logbookEntries } from '../../src/lib/db/schema/logbook-entries.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
@@ -136,4 +138,28 @@ test('war starts at once, ends only after 48 hours and scores battles between th
   await rejects(endRelation(b.founderId, b.id, war!.id), /48 hours/);
   await endRelation(b.founderId, b.id, war!.id, new Date(declaredAt.getTime() + 48 * HOUR));
   assert.deepEqual(await listDiplomacy(a.founderId, a.id), []);
+});
+
+test('accepting or ending a relation while the other alliance disbands does not deadlock', async () => {
+  for (const answer of [acceptRelation, endRelation]) {
+    const [a, b] = [await alliance(), await alliance()];
+    await proposeRelation(a.founderId, a.id, { targetAllianceId: b.id, kind: 'nap' });
+    const [proposal] = await listDiplomacy(b.founderId, b.id);
+
+    let release!: () => void;
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    // Disbanding A: lock the alliance, then delete it, which cascades to the relation.
+    const disband = getDb().transaction(async (tx) => {
+      await tx.select().from(alliances).where(eq(alliances.id, a.id)).for('update');
+      locked();
+      await new Promise<void>((resolve) => (release = resolve));
+      await tx.delete(alliances).where(eq(alliances.id, a.id));
+    });
+    await lockTaken;
+    const answered = rejects(answer(b.founderId, b.id, proposal!.id), /not found/i);
+    await sleep(200);
+    release();
+    await Promise.all([disband, answered]);
+  }
 });

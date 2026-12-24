@@ -323,3 +323,18 @@ test("the alliance ranking sums the members' Influence and ranks by the sum", as
   assert.ok(own.members[0]!.influence >= own.members[1]!.influence);
   assert.ok(own.members.every((m) => !('breakdown' in m)));
 });
+
+test('many circulars at once do not exhaust the connection pool: exactly one is posted', async () => {
+  const founder = await player();
+  const alliance = await allianceOf(founder.id);
+  // More than the pool has connections; each waits for the alliance lock while holding one.
+  const results = await Promise.allSettled(
+    Array.from({ length: 15 }, () =>
+      createAlliancePost(founder.id, alliance.id, { body: 'All hands', circular: true })
+    )
+  );
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  for (const result of results) {
+    if (result.status === 'rejected') assert.match(String(result.reason), /one circular/i);
+  }
+});
