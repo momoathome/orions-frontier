@@ -25,6 +25,8 @@ export class StationLayer {
   /** Stations a reloaded chunk no longer lists, in case their last battle still plays. */
   private gone: { key: ChunkKey; station: VisibleStation }[] = [];
   private activeStationId: string | null = null;
+  /** The active station's entry in its chunk; the renderer draws it, so it is held back here. */
+  private active: { key: ChunkKey; station: VisibleStation } | null = null;
   private hoveredStationId: string | null = null;
 
   setHoveredStationId(stationId: string | null): void {
@@ -32,7 +34,17 @@ export class StationLayer {
   }
 
   setActiveStationId(stationId: string | null): void {
+    if (stationId === this.activeStationId) return;
     this.activeStationId = stationId;
+    const previous = this.active;
+    this.active = null;
+    if (previous) this.addStation(previous.key, previous.station);
+    for (const [key, stations] of this.stationsByChunk) {
+      const station = stations.find((candidate) => candidate.id === stationId);
+      if (!station) continue;
+      this.active = { key, station };
+      this.takeOut(station.id);
+    }
   }
 
   addChunk(key: ChunkKey, stations: VisibleStation[]): void {
@@ -49,7 +61,8 @@ export class StationLayer {
     this.labelsByChunk.set(key, []);
     this.chunks.set(key, chunk);
     for (const station of stations) {
-      if (station.id !== this.activeStationId) this.addStation(key, station);
+      if (station.id === this.activeStationId) this.active = { key, station };
+      else this.addStation(key, station);
     }
     this.container.addChild(chunk);
   }
@@ -103,6 +116,7 @@ export class StationLayer {
   removeChunk(key: ChunkKey): void {
     const chunk = this.chunks.get(key);
     if (!chunk) return;
+    if (this.active?.key === key) this.active = null;
     this.container.removeChild(chunk);
     chunk.destroy({ children: true });
     this.chunks.delete(key);
@@ -129,6 +143,10 @@ export class StationLayer {
   /** Takes a destroyed station off the map before its chunk loads again. */
   removeStation(id: string): void {
     this.gone = this.gone.filter(({ station }) => station.id !== id);
+    this.takeOut(id);
+  }
+
+  private takeOut(id: string): void {
     for (const [key, stations] of this.stationsByChunk) {
       const index = stations.findIndex((station) => station.id === id);
       if (index < 0) continue;

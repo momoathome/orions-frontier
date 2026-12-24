@@ -23,12 +23,7 @@ import {
   useAllianceStore,
 } from '../alliance/index.js';
 import { ResearchDetail, ResearchTree, useResearchStore } from '../research/index.js';
-import {
-  FoundStationForm,
-  stationSections,
-  useStationStore,
-  type StationSection,
-} from '../station/index.js';
+import { FoundStationForm, useStationStore, type StationSection } from '../station/index.js';
 import UiModal from '../../shared/ui/UiModal.vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
@@ -90,7 +85,6 @@ const research = useResearchStore();
 const onboarding = useOnboardingStore();
 const stopResearch = research.start();
 const researchSelected = ref<string | null>(null);
-const OPEN_SECTION_KEY = 'open_station_section';
 const isDragging = ref(false);
 const hoveringEntity = ref(false);
 const needsStation = ref(false);
@@ -290,14 +284,29 @@ function onMissionLaunched() {
   void loadTrips();
 }
 
-/** Opens a station's panel; another own station becomes active first (reload, as on the map). */
+/** Makes another own station the active one; its details are already in the station store. */
+function activateStation(id: string) {
+  const station = stationStore.state.stations.find((candidate) => candidate.id === id);
+  if (!station || id === stationId.value) return;
+  localStorage.setItem('active_station_id', id);
+  stationId.value = id;
+  missionLaunch.value = null;
+  renderer?.setActiveStation(toStationInfo(station));
+  // Launch options and distances belong to the station.
+  void loadSectorMap();
+  if (searchResult.value) void runResourceSearch();
+}
+
+/** Opens a station's panel; another own station becomes active first and the map moves to it. */
 function openStation(id: string, section: StationSection | null) {
   if (id !== stationId.value) {
-    localStorage.setItem('active_station_id', id);
-    if (section) localStorage.setItem(OPEN_SECTION_KEY, section);
-    window.location.reload();
-    return;
+    activateStation(id);
+    if (stationInfo.value) focusMap(stationInfo.value.x, stationInfo.value.y);
   }
+  showStationPanel(section);
+}
+
+function showStationPanel(section: StationSection | null) {
   deselect();
   if (section) stationSection.value = section;
   stationPanelOpen.value = true;
@@ -414,11 +423,13 @@ watch(
 );
 
 async function loadSectorMap() {
-  if (!stationId.value) return;
+  const requested = stationId.value;
+  if (!requested) return;
   const map = await apiClient
-    .get<SectorMapResponse>('/world/sectors', { params: { stationId: stationId.value } })
+    .get<SectorMapResponse>('/world/sectors', { params: { stationId: requested } })
     .catch(() => null);
-  if (!map || isDisposed()) return;
+  // The player may have switched stations meanwhile.
+  if (!map || isDisposed() || requested !== stationId.value) return;
   sectorMap.value = map;
   renderer?.setSectorMap(map);
 }
@@ -436,13 +447,6 @@ onMounted(async () => {
     return;
   }
   stationId.value = active.id;
-  const pendingSection = localStorage.getItem(OPEN_SECTION_KEY);
-  localStorage.removeItem(OPEN_SECTION_KEY);
-  const restoredSection = stationSections.find((entry) => entry === pendingSection);
-  if (restoredSection) {
-    stationSection.value = restoredSection;
-    stationPanelOpen.value = true;
-  }
   await nextTick();
   if (isDisposed() || !worldEl.value) return;
 
@@ -470,7 +474,8 @@ onMounted(async () => {
 
   world.onForeignStationClick = (station) => {
     if (station.isOwn) {
-      openStation(station.id, null);
+      activateStation(station.id);
+      showStationPanel(null);
       return;
     }
     stationPanelOpen.value = false;
@@ -727,6 +732,7 @@ watch(canBypassScanner, (allowed) => {
         <div class="absolute inset-y-0 right-0 z-20 flex cursor-default shadow-2xl shadow-black/60">
           <StationPanel
             v-if="stationPanelOpen && stationId"
+            :key="stationId"
             v-model:section="stationSection"
             :station-id="stationId"
             @close="stationPanelOpen = false"

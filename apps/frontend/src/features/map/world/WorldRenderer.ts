@@ -486,6 +486,17 @@ export class WorldRenderer {
     this._syncTripScanner();
   }
 
+  /** Makes another own station the active one; the camera stays where it is. */
+  setActiveStation(station: StationInfo): void {
+    this.activeStationVisual?.container.destroy({ children: true });
+    this.stationOverlay?.destroy({ children: true });
+    this.stationLayer.setActiveStationId(station.id);
+    this._hoveredStation = false;
+    this._buildStationMarker(station);
+    this._syncStationOverlay();
+    this.stationRingsDirty = true;
+  }
+
   setScannerBypass(enabled: boolean): void {
     this.scannerBypass = enabled;
     this.stationRingsDirty = true;
@@ -777,7 +788,9 @@ export class WorldRenderer {
     });
     this.activeStationVisual = visual;
     this.activeStationRadius = visual.radius;
-    this.worldContainer.addChild(visual.container);
+    // Right above the other stations, also when it replaces an earlier marker.
+    const above = this.worldContainer.getChildIndex(this.stationLayer.container) + 1;
+    this.worldContainer.addChildAt(visual.container, above);
 
     const overlay = new Container();
     overlay.visible = false;
@@ -802,7 +815,7 @@ export class WorldRenderer {
     label.position.set(x, y - half - 8);
     overlay.addChild(label);
 
-    this.worldContainer.addChild(overlay);
+    this.worldContainer.addChildAt(overlay, above + 1);
   }
 
   private _drawBracket(
