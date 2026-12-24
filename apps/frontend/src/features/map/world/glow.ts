@@ -46,19 +46,3 @@ export function hash(x: number, y: number, salt: number): number {
   h = Math.imul(h ^ (h >>> 13), 1_274_126_177);
   return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
 }
-
-const smooth = (t: number) => t * t * (3 - 2 * t);
-
-/** Smooth value noise in 0..1 with lattice spacing `scale` world units. */
-export function valueNoise(x: number, y: number, scale: number, salt: number): number {
-  const gx = x / scale;
-  const gy = y / scale;
-  const x0 = Math.floor(gx);
-  const y0 = Math.floor(gy);
-  const tx = smooth(gx - x0);
-  const ty = smooth(gy - y0);
-  const top = hash(x0, y0, salt) + (hash(x0 + 1, y0, salt) - hash(x0, y0, salt)) * tx;
-  const bottom =
-    hash(x0, y0 + 1, salt) + (hash(x0 + 1, y0 + 1, salt) - hash(x0, y0 + 1, salt)) * tx;
-  return top + (bottom - top) * ty;
-}
