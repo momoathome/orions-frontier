@@ -142,6 +142,7 @@ test('both sides and their alliance get the report, a scanner only sizes, others
     y: 0,
     arrivesAt: contact.arrivesAt,
     returnTripId: mission.returnTripId,
+    bearing: Math.PI,
     winner: 'attacker',
     stationDestroyed: false,
     attackers: { before: 'medium', after: 'medium' },

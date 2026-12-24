@@ -5,6 +5,7 @@ import {
   DECISION_END,
   planBattle,
   reportBattle,
+  STATION_FALL,
   type BattlePlan,
 } from './battle-scene.js';
 
@@ -51,6 +52,7 @@ export class BattlePlayer {
   /** Oldest first, as the server lists them; finished ones stay out through `seen`. */
   private live: ScheduledBattle[] = [];
   private seen = new Set<string>();
+  private doomed: { x: number; y: number; fallen: boolean }[] = [];
   private replay: (ScheduledBattle & { speed: 1 | 2 }) | null = null;
 
   constructor(private reducedMotion: () => boolean = () => false) {}
@@ -148,6 +150,13 @@ export class BattlePlayer {
       entry.second += elapsed * (waiting ? HURRY : 1);
       if (entry.second < entry.plan.seconds) playing.push(entry);
     }
+    this.doomed = this.live
+      .filter(({ plan }) => plan.battle.stationDestroyed)
+      .map(({ plan: { battle, seconds }, second }) => ({
+        x: battle.x,
+        y: battle.y,
+        fallen: second >= seconds * STATION_FALL,
+      }));
     this.live = this.live.filter((entry) => entry.second < entry.plan.seconds);
 
     const still = this.reducedMotion();
@@ -165,6 +174,11 @@ export class BattlePlayer {
     return new Set(
       [...this.live, ...(shown ? [shown] : [])].flatMap(({ returnTripId }) => returnTripId ?? [])
     );
+  }
+
+  /** Stations the live scenes destroy; `fallen` as soon as they come apart. */
+  doomedStations(): { x: number; y: number; fallen: boolean }[] {
+    return this.doomed;
   }
 
   /** Where debris of a battle still playing lies already, and since when. */

@@ -97,6 +97,11 @@ export const BattleContactSchema = z
       .describe(
         'As in the report. A scanner on the station sees that fleet leave under the same id anyway.'
       ),
+    bearing: z
+      .number()
+      .describe(
+        'Radians from the station to where the attackers came from, in steps of 45°: the scanner showed them fly in, but this must not point at their home.'
+      ),
     winner: z.enum(['attacker', 'defender']),
     stationDestroyed: z.boolean(),
     attackers: BattleForceSchema,

@@ -141,14 +141,14 @@ alle Schiffe beider Seiten.
 
 Die Szene zeigt nie mehr als der Bericht. Gefiltert wird auf dem Server.
 
-| Zuschauer                         | Sicht                                                              |
-| --------------------------------- | ------------------------------------------------------------------ |
-| Angreifer mit Überlebenden        | beide Seiten vollständig                                           |
-| Angreifer, alles verloren         | eigene Schiffe; Gegner nur als Mündungsfeuer aus dem Dunkeln       |
-| Verteidiger                       | beide Seiten vollständig                                           |
-| Allianz eines Beteiligten         | wie dieses Mitglied                                                |
-| Fremde mit der Station im Scanner | Symbol und namenlose Schwärme nach Größenklasse, keine Silhouetten |
-| Fremde ohne Scanner               | nichts                                                             |
+| Zuschauer                         | Sicht                                                        |
+| --------------------------------- | ------------------------------------------------------------ |
+| Angreifer mit Überlebenden        | beide Seiten vollständig                                     |
+| Angreifer, alles verloren         | eigene Schiffe; Gegner nur als Mündungsfeuer aus dem Dunkeln |
+| Verteidiger                       | beide Seiten vollständig                                     |
+| Allianz eines Beteiligten         | wie dieses Mitglied                                          |
+| Fremde mit der Station im Scanner | Symbol, namenlose Schwärme nach Größenklasse, grobe Richtung |
+| Fremde ohne Scanner               | nichts                                                       |
 
 ## Technik
 
@@ -165,7 +165,7 @@ Die Szene zeigt nie mehr als der Bericht. Gefiltert wird auf dem Server.
   zum Bericht.
 - **Server:** `GET /world/battles` listet die Kämpfe der letzten 105 Sekunden im Kartenausschnitt.
   Wer den Kampfbericht lesen darf, bekommt genau diesen Bericht; alle anderen mit der Station im
-  Scanner nur Ort, Sieger und Größenklassen. Die Karte fragt im Takt der Reisen (alle fünf
+  Scanner nur Ort, Sieger, Größenklassen und die Anflugrichtung in 45°-Schritten. Die Karte fragt im Takt der Reisen (alle fünf
   Sekunden und nach jeder Ankunft).
 - **Dauer** steht als `battleSeconds` in `@orions-frontier/game-config`.
 

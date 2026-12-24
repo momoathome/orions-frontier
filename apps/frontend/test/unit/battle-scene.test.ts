@@ -134,6 +134,7 @@ describe('battle scene', () => {
   test('a foreign battle shows no ship types', () => {
     const contact: BattleContact = {
       kind: 'contact',
+      bearing: 0,
       id: 'contact-1',
       x: 0,
       y: 0,
@@ -146,6 +147,7 @@ describe('battle scene', () => {
     };
     const scene = planBattle(contactBattle(contact));
     expect(scene.ships.every((ship) => ship.key === null)).toBe(true);
+    expect(scene.bearing).toBe(contact.bearing);
     expect(survivors(scene, 'defender')).toBe(0);
     expect(survivors(scene, 'attacker')).toBeLessThan(side(scene, 'attacker').length);
   });

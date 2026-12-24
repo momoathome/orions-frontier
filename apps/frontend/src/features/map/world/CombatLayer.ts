@@ -45,7 +45,8 @@ export class CombatLayer {
   private above = new Graphics();
   private zoom = 1;
 
-  constructor() {
+  /** `standing` tells whether the map still draws a station at this position. */
+  constructor(private standing: (x: number, y: number) => boolean = () => false) {
     this.container.addChild(this.below, this.sprites.container, this.above);
   }
 
@@ -236,9 +237,10 @@ export class CombatLayer {
       this.above.fill({ color, alpha });
     }
     if (!battle.stationDestroyed) return;
-    // The server has already removed the station; the scene keeps a stand-in until it falls.
+    // Whoever never saw the station, or watches a replay, gets a stand-in until it falls.
     const broken = frame.stationBreak;
     if (broken === 0) {
+      if (this.standing(battle.x, battle.y)) return;
       this.below.circle(battle.x, battle.y, 34);
       this.below.fill({ color: STATION_HULL, alpha });
       this.below.stroke({ color: STATION_COLOR, alpha, width: 2 });

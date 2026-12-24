@@ -16,8 +16,11 @@ const total = (ships: Record<string, number> | null | undefined) =>
   Object.values(ships ?? {}).reduce((sum, amount) => sum + amount, 0);
 const sizeOf = (ships: number): FleetSizeClass | null => (ships > 0 ? fleetSizeClass(ships) : null);
 
-/** All an outsider's scanner shows: where, who won and rough sizes, never types, names or counts. */
-function toContact({ mission, defender, arrivesAt }: BattleRow): VisibleBattle {
+const BEARING_STEP = Math.PI / 4;
+
+/** All an outsider's scanner shows: where, who won, rough sizes and direction, never types, names or counts. */
+function toContact({ mission, attacker, defender, arrivesAt }: BattleRow): VisibleBattle {
+  const bearing = Math.atan2(attacker.y - defender.y, attacker.x - defender.x);
   const docked = total(mission.scouting?.dockedShips);
   return {
     kind: 'contact',
@@ -26,6 +29,7 @@ function toContact({ mission, defender, arrivesAt }: BattleRow): VisibleBattle {
     y: defender.y,
     arrivesAt: arrivesAt.toISOString(),
     returnTripId: mission.returnTripId,
+    bearing: Math.round(bearing / BEARING_STEP) * BEARING_STEP,
     winner: required(mission.winner, 'battle winner'),
     stationDestroyed: mission.stationDestroyed,
     attackers: {

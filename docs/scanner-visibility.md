@@ -88,7 +88,7 @@ selbst aus.
   Ende der Kampfszene zurückhält.
 - Ein Kampf (`GET /world/battles`) zeigt Beteiligten und ihrer Allianz genau den Kampfbericht, den sie
   auch im Logbuch lesen dürfen. Alle anderen brauchen die Station in der Abdeckung und sehen weder
-  Namen noch Schiffstypen, Zahlen oder Herkunft. Details in `docs/visible-combat.md`.
+  Namen noch Schiffstypen, Zahlen oder Herkunft, nur die Anflugrichtung in 45°-Schritten. Details in `docs/visible-combat.md`.
 - Verliert ein Spieler eine Station, laufen eigene Aufträge weiter; die Abdeckung schrumpft sofort.
 - Kyber- und Astatine-Adern sind zusätzlich an Forschung gebunden (Spectral bzw. Deep Spectral
   Analysis). Gefiltert wird pro Ader in SQL; ein Asteroid ohne sichtbare Ader fehlt ganz. Wracks

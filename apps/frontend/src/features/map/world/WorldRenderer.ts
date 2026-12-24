@@ -143,7 +143,7 @@ export class WorldRenderer {
   private _routePhase = 0;
 
   private tripLayer!: TripLayer;
-  private combatLayer = new CombatLayer();
+  private combatLayer = new CombatLayer((x, y) => this.stationLayer.has(x, y));
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private battles = new BattlePlayer(() => this.reducedMotion.matches);
   private replayState: ReplayState | null = null;
@@ -421,6 +421,11 @@ export class WorldRenderer {
   private _playBattles(now: number) {
     const playing = this.battles.advance(this.app.ticker.elapsedMS);
     this.tripLayer.setHeldTrips(this.battles.heldTrips());
+    // The server drops a destroyed station at once; the map keeps it until it falls in the scene.
+    for (const { x, y, fallen } of this.battles.doomedStations()) {
+      if (fallen) this.stationLayer.removeStation(x, y);
+      else this.stationLayer.restoreStation(x, y);
+    }
     this.asteroidLayer.setHeldDebris(this.battles.heldDebris());
     this.combatLayer.setZoom(this.camera.zoom);
     this.combatLayer.redraw(playing, this.reducedMotion.matches ? null : now);

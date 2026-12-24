@@ -40,6 +40,8 @@ export interface Battle {
 const APPROACH_END = 0.1;
 const EXCHANGE_END = 0.75;
 export const DECISION_END = 0.88;
+/** Share at which a destroyed station starts to come apart. */
+export const STATION_FALL = (1 + DECISION_END) / 2;
 
 const STATION_CLEARANCE = 110;
 /** Distance between the two front lines. */
@@ -127,7 +129,7 @@ const classGroup = (before: FleetSizeClass | null, after: FleetSizeClass | null)
   return [{ key: null, amount, lost: amount - (after === null ? 0 : FLEET_CLASS_SHIPS[after]) }];
 };
 
-/** A foreign battle: nameless swarms by size class, from no particular direction. */
+/** A foreign battle: nameless swarms by size class, from the rough direction the scanner saw. */
 export const contactBattle = (contact: BattleContact): Battle => ({
   id: contact.id,
   x: contact.x,
@@ -139,7 +141,7 @@ export const contactBattle = (contact: BattleContact): Battle => ({
   bombed: contact.stationDestroyed,
   looted: false,
   stationDestroyed: contact.stationDestroyed,
-  bearing: null,
+  bearing: contact.bearing,
   ownAttack: false,
 });
 
@@ -313,7 +315,7 @@ export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
     wrecks: [],
     bombs: [],
     cargo: [],
-    stationBreak: battle.stationDestroyed ? clamp((aftermath - 0.5) / 0.5) : 0,
+    stationBreak: battle.stationDestroyed ? clamp((share - STATION_FALL) / (1 - STATION_FALL)) : 0,
   };
 
   if (share > APPROACH_END * 0.7 && share < DECISION_END) {

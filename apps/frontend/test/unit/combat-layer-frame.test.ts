@@ -55,6 +55,7 @@ const contacts = Array.from({ length: BATTLES }, (_, index) =>
   planBattle(
     contactBattle({
       kind: 'contact',
+      bearing: 0,
       id: `contact-${index}`,
       x: index * 1_000,
       y: 0,
