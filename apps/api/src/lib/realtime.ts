@@ -7,6 +7,7 @@ import type {
   RealtimeEventType,
   UserRole,
 } from '@orions-frontier/shared';
+import { logger } from './logger.js';
 
 type RealtimeApp = Pick<FastifyInstance, 'server' | 'jwt'>;
 /** Current role of an active account, null for banned or deleted ones; a valid token is not enough. */
@@ -82,6 +83,12 @@ export function attachRealtimeServer(
       // Not 4401: a slow database must not cost the client its stored token.
       socket.close(4408, 'Authentication timeout');
     }, 10_000);
+
+    // Without a listener an oversized message or broken frame would end the process; ws closes the
+    // socket itself. Debug level, since anyone can trigger it without logging in.
+    socket.on('error', (error) => {
+      logger.debug({ err: error }, 'WebSocket protocol error');
+    });
 
     const handleMessage = async (raw: RawData) => {
       if (authenticating) return;

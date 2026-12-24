@@ -125,3 +125,17 @@ test('a failed account lookup closes with 1013 so the client keeps its token', a
   const [pingCode] = await pingClosed;
   assert.equal(pingCode, 1013);
 });
+
+test('an oversized message closes only its own socket, not the process', async () => {
+  const client = new WebSocket(url);
+  await once(client, 'open');
+  const closed = once(client, 'close');
+  client.send('x'.repeat(5_000));
+  const [code] = await closed;
+  assert.equal(code, 1009);
+
+  const next = new WebSocket(url);
+  await once(next, 'open');
+  next.close();
+  await once(next, 'close');
+});
