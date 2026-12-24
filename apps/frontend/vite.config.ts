@@ -48,7 +48,12 @@ const NO_FRAMING = {
 };
 
 export default defineConfig(({ mode }) => ({
-  plugins: [vue(), tailwindcss(), contentSecurityPolicy(mode)],
+  plugins: [
+    // Absolute image paths are files in public/, not modules: importing them breaks Vitest on Windows.
+    vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
+    tailwindcss(),
+    contentSecurityPolicy(mode),
+  ],
   server: {
     host: '0.0.0.0',
     port: 5173,
