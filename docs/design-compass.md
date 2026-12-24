@@ -100,7 +100,9 @@ gewachsen ist. Neue Kolonien stabilisieren sich in 19–74 Minuten. Angriffe beg
 
 ### Aktive Spieler
 
-- Kein mechanischer Ertragsbonus fürs Aktivsein.
+- Kein mechanischer Ertragsbonus fürs Aktivsein. Einzige Ausnahme:
+  [tägliche Aufträge](./daily-contracts.md), höchstens drei pro Tag und zusammen etwa ein Sechstel
+  eines Tageseinkommens.
 - Der Vorteil aktiver Spieler kommt allein daher, dass sie reagieren können: eingehende Angriffe
   sehen und verteidigen, Aufträge umplanen, Gegner mit vollem Lager angreifen.
 - Dafür müssen eingehende Angriffe rechtzeitig sichtbar sein.
@@ -181,11 +183,11 @@ hier.
 4. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung.
-5. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Name offen,
-   Vorschläge: Orion-Kontrakte, Gürtel-Bulletin, Frontier-Aufträge.
+5. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Entwurf mit offenen
+   Entscheidungen: [Spec](./daily-contracts.md).
 6. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
 7. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
-   als Nachschub für die Welt.
+   als Nachschub für die Welt. [Konzept](./meteor-shower.md).
 8. **[Kampf sichtbar machen](./visible-combat.md):** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
    der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
    Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
