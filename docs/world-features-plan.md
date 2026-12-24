@@ -238,16 +238,9 @@ aus Scheibe 2.
 
 Läuft parallel zu den Scheiben 1–4, blockiert nichts, weil jede Scheibe einen Platzhalter hat.
 
-- Prompts für das Bild-Tool wie besprochen (Basis-Prompt plus Objekt), transparent, 128 px; die
-  Megastruktur 512 px. Der Basis-Prompt liegt nicht im Repo; er gehört bei der ersten Bildrunde
-  hierher.
-- Dateien in `apps/frontend/public/assets/map/`: `star.webp`,
-  `debris.webp`, `wreck1–4.webp`, `ruin.webp`, `megastructure.webp`.
-- Vorschlag für den Stern: „Semi-realistic 3D rendered star sphere, same style as a 128 px
-  asteroid sprite set: soft painterly shading, crisp silhouette, transparent background, no outer
-  glow, no lens flare. Self-luminous: brightest in the center, gentle limb darkening toward the
-  edge, visible surface granulation, two or three small dark sunspots, tiny prominences on the
-  rim. Pale warm white-yellow so it can be tinted in code. Centered, 128x128.“
+Dateinamen, Größen und Prompts stehen im [Plan für den ersten Eindruck der
+Karte](./map-first-impression-plan.md), Scheibe 4. Sterne zeichnet inzwischen Code
+(`star-texture.ts`), sie brauchen kein Bild.
 
 ## Scheibe 7: Planeten als Dauerquelle (zurückgestellt)
 

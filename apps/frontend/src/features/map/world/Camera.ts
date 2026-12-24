@@ -18,14 +18,10 @@ export class Camera {
   x = 0;
   y = 0;
   /** Pixels per world unit */
-  zoom: number;
+  zoom = 1;
 
   private vpW = 1;
   private vpH = 1;
-
-  constructor(initialZoom: number) {
-    this.zoom = initialZoom;
-  }
 
   resize(w: number, h: number) {
     this.vpW = w;

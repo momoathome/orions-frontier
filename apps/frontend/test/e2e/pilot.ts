@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Registers a fresh pilot in the dev database and founds a station; returns the pilot name. */
 export async function registerAndFound(page: Page): Promise<string> {
@@ -15,4 +15,15 @@ export async function registerAndFound(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Start here' }).click();
   await expect(page.locator('canvas')).toBeVisible({ timeout: 15_000 });
   return pilot;
+}
+
+// Matches START_REACH in src/features/map/world/constants.ts.
+const START_REACH = 700;
+
+/** Page position of a point right of the station, on a map that just opened centred on it. */
+export async function besideStation(canvas: Locator, offset: number) {
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('The map canvas has no size');
+  const zoom = Math.min(box.width, box.height) / (2 * START_REACH);
+  return { x: box.x + box.width / 2 + offset * zoom, y: box.y + box.height / 2 };
 }

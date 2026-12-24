@@ -7,8 +7,8 @@ export const CHUNK_SIZE = 1000;
 
 export const ZOOM_MIN = 0.06;
 export const ZOOM_MAX = 4.0;
-/** Starting zoom: gives a good overview of the immediate world */
-export const ZOOM_INITIAL = 0.5;
+/** The map opens with everything this far around the station in view, whatever the window size. */
+export const START_REACH = 700;
 /** Zoom multiplier per mouse wheel tick */
 export const ZOOM_STEP = 0.12;
 

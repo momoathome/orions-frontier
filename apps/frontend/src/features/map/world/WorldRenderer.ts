@@ -23,9 +23,10 @@ import type {
   VisibleBattle,
   VisibleStation,
 } from '@orions-frontier/shared';
+import { loadMapImage } from './map-images.js';
 import { createStationVisual, type StationVisual } from './StationVisual.js';
 import {
-  ZOOM_INITIAL,
+  START_REACH,
   ZOOM_STEP,
   CLICK_MOVE_THRESHOLD,
   GRID_WORLD_SIZE,
@@ -202,7 +203,7 @@ export class WorldRenderer {
   private abortController = new AbortController();
 
   constructor() {
-    this.camera = new Camera(ZOOM_INITIAL);
+    this.camera = new Camera();
     this.streamer = new ChunkStreamer();
     this.asteroidLayer = new AsteroidLayer();
     this.stationLayer = new StationLayer();
@@ -228,9 +229,8 @@ export class WorldRenderer {
 
     this.camera.resize(w, h);
     this.elementLeft = el.getBoundingClientRect().left;
+    this.camera.show(station?.x ?? 0, station?.y ?? 0, START_REACH, 0);
     if (station) {
-      this.camera.x = station.x;
-      this.camera.y = station.y;
       this.stationLayer.setActiveStationId(station.id);
     }
     this.scannerStations = scannerStations;
@@ -257,13 +257,13 @@ export class WorldRenderer {
 
     el.appendChild(this.app.canvas);
 
-    const asteroidTextures: Texture[] = await Promise.all(
-      [1, 2, 3, 4, 5, 6].map((i) => Assets.load(`/assets/map/asteroid${i}.webp`))
-    );
+    const [debris, ...asteroidTextures] = await Promise.all([
+      loadMapImage('debris'),
+      ...[1, 2, 3, 4, 5, 6].map((i) => Assets.load<Texture>(`/assets/map/asteroid${i}.webp`)),
+    ]);
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() can run while the textures load.
     if (this.destroyed) return;
-    this.asteroidLayer.setTextures(asteroidTextures);
-    void this._loadStarTexture();
+    this.asteroidLayer.setTextures(asteroidTextures, debris);
 
     // Below the grid, which would vanish under the opaque radar.
     this.app.stage.addChild(this.alliedRadarG);
@@ -678,7 +678,7 @@ export class WorldRenderer {
           g.fill({ color: 0x35d8ff, alpha: active ? 0.014 : 0.008 });
         }
         g.circle(station.x, station.y, station.scannerRange);
-        g.stroke({ color: 0x35d8ff, alpha: active ? 0.16 : 0.08, width: 1 });
+        g.stroke({ color: 0x35d8ff, alpha: active ? 0.35 : 0.18, width: 1.5 });
       }
       this.stationRingsDirty = false;
     }
@@ -733,12 +733,6 @@ export class WorldRenderer {
 
   refreshVisibleChunks() {
     this.streamer.refresh(this.camera);
-  }
-
-  /** The star image is optional; a missing file keeps the drawn placeholder. */
-  private async _loadStarTexture() {
-    const texture = await Assets.load<Texture>('/assets/map/star.webp').catch(() => null);
-    if (texture && !this.destroyed) this.sectorLayer.setStarTexture(texture);
   }
 
   /** Moves the world to the camera and redraws the screen-space grid. */

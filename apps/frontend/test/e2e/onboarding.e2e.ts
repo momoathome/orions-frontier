@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { devDb } from './db.js';
-import { registerAndFound } from './pilot.js';
+import { besideStation, registerAndFound } from './pilot.js';
 
-// Matches ZOOM_INITIAL and CHUNK_SIZE in src/features/map/world/constants.ts.
-const ZOOM_INITIAL = 0.5;
+// Matches CHUNK_SIZE in src/features/map/world/constants.ts.
 const CHUNK_SIZE = 1_000;
 // Close and nearly empty, so the first Mole delivery lands within about a minute.
 const ASTEROID_OFFSET = 50;
@@ -41,14 +40,10 @@ test('a new pilot completes and claims the first two beginner missions', async (
 
     // The map centres on the station, so the asteroid sits right of the canvas centre.
     const canvas = page.locator('canvas');
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('The map canvas has no size');
+    const click = await besideStation(canvas, ASTEROID_OFFSET);
     const panel = page.getByRole('complementary', { name: 'Asteroid details' });
     await expect(async () => {
-      await page.mouse.click(
-        box.x + box.width / 2 + ASTEROID_OFFSET * ZOOM_INITIAL,
-        box.y + box.height / 2
-      );
+      await page.mouse.click(click.x, click.y);
       await expect(panel).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 20_000 });
     await panel.getByRole('button', { name: 'Assign miners' }).click();

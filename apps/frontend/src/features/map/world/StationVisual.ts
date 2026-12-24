@@ -1,5 +1,6 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import type { StationVisualProfile, StationVisualTier } from '@orions-frontier/shared';
+import { glowTexture } from './glow.js';
 
 type OwnerType = 'player' | 'bot';
 
@@ -137,6 +138,7 @@ export function createStationVisual(model: StationVisualModel): StationVisual {
   const container = new Container();
   container.position.set(model.x, model.y);
 
+  if (model.isOwn) addOwnGlow(container, radius);
   addOuterShadow(container, coreRadius);
   addStructureRing(container, coreRadius, owner);
   addArmorPlating(container, profile.defense.armor_plating, coreRadius, owner, variation);
@@ -222,6 +224,16 @@ export function createStationVisual(model: StationVisualModel): StationVisual {
 }
 
 /** Erzeugt eine versetzte schwarze Kreisscheibe als weichen Gesamtschatten der Station. */
+/** Own stations are the brightest calm spot on the map, so the eye finds home first. */
+function addOwnGlow(container: Container, radius: number): void {
+  const glow = new Sprite(glowTexture());
+  glow.anchor.set(0.5);
+  glow.width = glow.height = radius * 6;
+  glow.tint = 0x35d8ff;
+  glow.alpha = 0.22;
+  container.addChild(glow);
+}
+
 function addOuterShadow(container: Container, coreRadius: number): void {
   const g = new Graphics();
   g.circle(3, 5, coreRadius + 13);

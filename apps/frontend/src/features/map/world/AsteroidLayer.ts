@@ -33,6 +33,9 @@ const MAX_ASTEROID_RADIUS = Math.max(MAX_WRECK_RADIUS, ...Object.values(ASTEROID
 /** The gate shows from afar: its overview glow is wider and brighter than a rock's. */
 const GATE_GLOW_SCALE = 3;
 const GATE_GLOW_ALPHA = 0.4;
+/** Lifts scanned rock off the dark background, in its resource's colour. */
+const SCANNED_HALO_SCALE = 4.5;
+const SCANNED_HALO_ALPHA = 0.28;
 /** A massive asteroid stands alone: a halo up close and a brighter glow in the overview. */
 const MASSIVE_HALO_SCALE = 6;
 const MASSIVE_HALO_ALPHA = 0.22;
@@ -79,6 +82,8 @@ export class AsteroidLayer {
 
   /** Asteroid textures (index 0–5 → asteroid1.webp–asteroid6.webp) */
   private textures: Texture[] = [];
+  /** The painted debris cloud; until its file exists debris is violet rock. */
+  private debrisTexture: Texture | null = null;
 
   constructor() {
     this.unscannedRoot.filters = [this.unscannedBlur];
@@ -87,8 +92,9 @@ export class AsteroidLayer {
     this.container.addChild(this.clusterRoot, this.unscannedRoot, this.scannedRoot);
   }
 
-  setTextures(textures: Texture[]) {
+  setTextures(textures: Texture[], debris: Texture | null) {
     this.textures = textures;
+    this.debrisTexture = debris;
   }
 
   /** Hides debris left at these points since then; older fields there stay in sight. */
@@ -185,7 +191,8 @@ export class AsteroidLayer {
         continue;
       }
 
-      const sprite = new Sprite(this._textureFor(a.id));
+      const debrisTexture = a.kind === 'debris' ? this.debrisTexture : null;
+      const sprite = new Sprite(debrisTexture ?? this._textureFor(a.id));
       sprite.anchor.set(0.5, 0.5);
       sprite.position.set(a.x, a.y);
 
@@ -200,13 +207,14 @@ export class AsteroidLayer {
       }
 
       const r = asteroidRadius(a.size);
-      if (a.size === 'massive') {
+      if (a.size === 'massive' || known) {
+        const massive = a.size === 'massive';
         const halo = new Sprite(glowTexture());
         halo.anchor.set(0.5);
         halo.position.set(a.x, a.y);
-        halo.width = halo.height = r * MASSIVE_HALO_SCALE;
-        halo.blendMode = 'add';
-        halo.alpha = MASSIVE_HALO_ALPHA;
+        halo.width = halo.height = r * (massive ? MASSIVE_HALO_SCALE : SCANNED_HALO_SCALE);
+        // Normal blending keeps rocks and halos in one draw call.
+        halo.alpha = massive ? MASSIVE_HALO_ALPHA : SCANNED_HALO_ALPHA;
         halo.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
         (a.scanned ? chunkContainer : unscannedContainer).addChild(halo);
         parts.push(halo);
@@ -228,8 +236,7 @@ export class AsteroidLayer {
       sprite.alpha = 0.55 + 0.45 * remaining;
 
       // Same resource palette as the HUD, so map and panels read alike.
-      // known-limit: debris shares the rock textures with a violet tint until debris.webp lands (plan slice 6).
-      if (a.kind === 'debris') sprite.tint = DEBRIS_TINT;
+      if (a.kind === 'debris') sprite.tint = debrisTexture ? 0xffffff : DEBRIS_TINT;
       else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
 
       chunkContainer.addChild(sprite);

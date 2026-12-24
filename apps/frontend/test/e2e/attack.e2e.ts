@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { devDb } from './db.js';
-import { registerAndFound } from './pilot.js';
+import { besideStation, registerAndFound } from './pilot.js';
 
-// Matches ZOOM_INITIAL and CHUNK_SIZE in src/features/map/world/constants.ts.
-const ZOOM_INITIAL = 0.5;
+// Matches CHUNK_SIZE in src/features/map/world/constants.ts.
 const CHUNK_SIZE = 1_000;
 // Inside the asteroid-free ring around the new station.
 const TARGET_OFFSET = 150;
@@ -39,12 +38,7 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     await page.reload();
     const canvas = page.locator('canvas');
     await expect(canvas).toBeVisible({ timeout: 15_000 });
-    const box = await canvas.boundingBox();
-    if (!box) throw new Error('The map canvas has no size');
-    const click = {
-      x: box.x + box.width / 2 + TARGET_OFFSET * ZOOM_INITIAL,
-      y: box.y + box.height / 2,
-    };
+    const click = await besideStation(canvas, TARGET_OFFSET);
     // Chunks stream in after the first frame; retry the click until the panel opens.
     const panel = page.getByRole('complementary', { name: 'Target station' });
     await expect(async () => {

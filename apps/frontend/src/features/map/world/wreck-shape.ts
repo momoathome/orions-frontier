@@ -1,9 +1,10 @@
 import { Container, Graphics, Sprite, Texture, type ColorSource } from 'pixi.js';
 import { glowTexture } from './glow.js';
+import { mapImageSprite } from './map-images.js';
 import type { WreckVariant } from '@orions-frontier/shared';
 
-// known-limit: freighters and ruins are vector placeholders, superstructures canvas-drawn textures
-// until painted artwork lands (world-features-plan, slice 6); swap drawWreck for sprites then.
+// known-limit: every look without a painted file (`map-images.ts`) keeps a drawn stand-in; delete each
+// drawing once its image lands (map-first-impression-plan, slice 4).
 
 export type WreckKind = 'freighter' | 'ruin' | 'megastructure';
 
@@ -288,6 +289,13 @@ function shellTexture(): Texture {
   return shellPanels;
 }
 
+function drawnSprite(texture: Texture, size: number): Sprite {
+  const sprite = new Sprite(texture);
+  sprite.anchor.set(0.5);
+  sprite.width = sprite.height = size;
+  return sprite;
+}
+
 /** Soft additive glow around (0, 0). */
 function glowSprite(tint: ColorSource, size: number): Sprite {
   const glow = new Sprite(glowTexture());
@@ -312,12 +320,32 @@ function warningLight(view: Container, x: number, y: number, r: number) {
   };
 }
 
+const FREIGHTER_IMAGES = ['freighter-container', 'freighter-tanker', 'freighter-bulk'] as const;
+const RUIN_IMAGES = ['ruin-ring', 'ruin-outpost', 'ruin-habitat'] as const;
+/** Where each ruin's warning light flashes, in radii. */
+const RUIN_LIGHTS = [
+  [0.44, -0.44],
+  [-0.2, 0.2],
+  [0.8, -0.24],
+] as const;
+
 function drawFreighter(
   view: Container,
   r: number,
   cargo: ColorSource | null,
   variant: WreckVariant
 ) {
+  const image = mapImageSprite(FREIGHTER_IMAGES[variant], r * 2.3);
+  if (image) {
+    // The drawn holds carry the cargo colour; a painted hull glows in it instead.
+    if (cargo !== null) {
+      const glow = glowSprite(cargo, r * 4);
+      glow.alpha = 0.4;
+      view.addChild(glow);
+    }
+    view.addChild(image);
+    return;
+  }
   const g = new Graphics();
   const hold = cargo ?? HULL_DARK;
   if (variant === 1) {
@@ -368,6 +396,12 @@ function drawFreighter(
 }
 
 function drawRuin(view: Container, r: number, variant: WreckVariant): (now: number) => void {
+  view.addChild(mapImageSprite(RUIN_IMAGES[variant], r * 2.2) ?? drawnRuin(r, variant));
+  const [x, y] = RUIN_LIGHTS[variant];
+  return warningLight(view, r * x, r * y, r);
+}
+
+function drawnRuin(r: number, variant: WreckVariant): Graphics {
   const g = new Graphics();
   if (variant === 1) {
     // Cross-shaped outpost: four module arms round a hub, one torn off and drifting away.
@@ -391,8 +425,8 @@ function drawRuin(view: Container, r: number, variant: WreckVariant): (now: numb
     lost.circle(0, r * 0.25, r * 0.16).fill(HULL_DARK);
     lost.position.set(r * 0.25, -r * 0.75);
     lost.rotation = 0.8;
-    view.addChild(g, lost);
-    return warningLight(view, -r * 0.2, r * 0.2, r);
+    g.addChild(lost);
+    return g;
   }
   if (variant === 2) {
     // Spindle habitat: a long cylinder with two habitat rings, one ring snapped in half.
@@ -403,8 +437,7 @@ function drawRuin(view: Container, r: number, variant: WreckVariant): (now: numb
     g.rect(r * 0.3, -r * 0.55, r * 0.09, r * 0.45).fill(HULL_DARK);
     g.rect(r * 0.3, r * 0.24, r * 0.09, r * 0.2).fill(HULL_DARK);
     g.rect(-r * 1.15, -r * 0.4, r * 0.2, r * 0.8).fill(SOLAR);
-    view.addChild(g);
-    return warningLight(view, r * 0.8, -r * 0.24, r);
+    return g;
   }
   // Ring station: two broken rings, a module and solar wings.
   brokenRing(g, r * 0.62, r * 0.12, 6, [2]);
@@ -413,8 +446,7 @@ function drawRuin(view: Container, r: number, variant: WreckVariant): (now: numb
   g.rect(r * 0.7, -r * 0.16, r * 0.3, r * 0.32).fill(SOLAR);
   g.rect(-r * 0.2, -r * 0.9, r * 0.4, r * 0.25).fill(HULL_DARK);
   g.circle(0, 0, r * 0.2).fill(HULL_DARK);
-  view.addChild(g);
-  return warningLight(view, r * 0.44, -r * 0.44, r);
+  return g;
 }
 
 function drawSuperstructure(
@@ -427,9 +459,7 @@ function drawSuperstructure(
   if (variant === 1) {
     // Derelict ark: the hull, a glow in its breach and a light running bow to stern.
     const scale = (r * 2) / 476;
-    const hull = new Sprite(arkTexture());
-    hull.anchor.set(0.5);
-    hull.width = hull.height = GATE_SIZE * scale;
+    const hull = mapImageSprite('ark', r * 2) ?? drawnSprite(arkTexture(), GATE_SIZE * scale);
     const breach = glowSprite(tint, r * 0.5);
     breach.position.set(4 * scale, 0);
     const runner = glowSprite(0xffffff, r * 0.12);
@@ -444,9 +474,7 @@ function drawSuperstructure(
   if (variant === 2) {
     // Dyson fragment: the panel shard tumbles slowly, its concave side lit by a fading glow.
     const shard = new Container();
-    const panels = new Sprite(shellTexture());
-    panels.anchor.set(0.5);
-    panels.width = panels.height = r * 2;
+    const panels = mapImageSprite('dyson-fragment', r * 2) ?? drawnSprite(shellTexture(), r * 2);
     const glow = glowSprite(tint, r * 1.4);
     glow.position.set(-r * 0.3, 0);
     shard.addChild(glow, panels);
@@ -458,16 +486,12 @@ function drawSuperstructure(
     };
   }
   // Ancient gate: a vast broken ring, a slowly turning inner ring and a pulsing glow in its eye.
-  const { outer, inner } = gateTextures();
   const glow = glowSprite(tint, r * 2.1);
-  const ring = (texture: Texture) => {
-    const sprite = new Sprite(texture);
-    sprite.anchor.set(0.5);
-    sprite.width = sprite.height = (r * GATE_SIZE) / 252;
-    return sprite;
-  };
-  const innerRing = ring(inner);
-  view.addChild(glow, innerRing, ring(outer));
+  const ring = (part: 'outer' | 'inner') =>
+    mapImageSprite(`gate-${part}`, r * 2) ??
+    drawnSprite(gateTextures()[part], (r * GATE_SIZE) / 252);
+  const innerRing = ring('inner');
+  view.addChild(glow, innerRing, ring('outer'));
   return (now) => {
     innerRing.rotation = -now * GATE_SPIN_PER_MS;
     const pulse = 0.5 + 0.5 * Math.sin(now / 1_400);

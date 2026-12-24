@@ -7,11 +7,12 @@ import type {
 } from '@orions-frontier/shared';
 import { sectorAt, sectorBounds } from '../../../shared/lib/slot-map.js';
 import { FOG_ALPHA, FOG_RGB, fogImage, smoothstep } from './fog.js';
-import { discTexture, glowTexture, hash } from './glow.js';
+import { glowTexture, hash } from './glow.js';
+import { CORONA_PX, CORONA_REACH, coronaTexture, starTexture } from './star-texture.js';
 
 const FRAME_REACH = 10_000_000;
 
-const STARS_PER_SECTOR = 140;
+const STARS_PER_SECTOR = 400;
 /** Stars move this much slower than the world, a hint of depth. */
 const STAR_PARALLAX = 0.05;
 /** Glow texture size in pixels; stars scale it to a few screen pixels. */
@@ -35,6 +36,9 @@ interface StarVisual {
   phase: number;
 }
 
+/** The starfield steps back while zoomed out, between these zooms. */
+const SKY_QUIET_ZOOM = 0.2;
+const SKY_FULL_ZOOM = 0.6;
 /** Slot rings fade from quiet (zoomed out) to full strength (zoomed in) between these zooms. */
 const SLOT_QUIET_ZOOM = 0.08;
 const SLOT_FULL_ZOOM = 0.25;
@@ -46,8 +50,6 @@ export class SectorLayer {
   /** Sector stars: scenery between the starfield and the fog. */
   private bodies = new Container();
   private starVisuals: StarVisual[] = [];
-  /** `star.webp` once loaded; until then a drawn disc stands in. */
-  private starTexture: Texture | null = null;
   /** Screen diameter in pixels per star, in child order. */
   private starPixels: number[] = [];
   private fogFrame = new Graphics();
@@ -111,7 +113,8 @@ export class SectorLayer {
     for (const star of this.starVisuals) {
       // A slow breath of a few percent and a barely visible turn of the surface.
       const breath = 1 + Math.sin(now / 1_400 + star.phase) * 0.04;
-      star.corona.scale.set((star.radius * 3.2 * breath) / GLOW_PX);
+      star.corona.scale.set((star.radius * 2 * CORONA_REACH * breath) / CORONA_PX);
+      star.corona.rotation = star.phase - now / 240_000;
       star.body.rotation = now / 600_000 + star.phase;
     }
     if (zoom === this.zoom) return;
@@ -122,6 +125,8 @@ export class SectorLayer {
     this.stars.children.forEach((star, index) => {
       star.scale.set((this.starPixels[index] ?? 2) / (GLOW_PX * zoom));
     });
+    // Zoomed out the sky crowds together and would compete with the asteroids.
+    this.stars.alpha = 0.35 + 0.65 * smoothstep(SKY_QUIET_ZOOM, SKY_FULL_ZOOM, zoom);
     this.slots.alpha = 0.3 + 0.7 * smoothstep(SLOT_QUIET_ZOOM, SLOT_FULL_ZOOM, zoom);
   }
 
@@ -148,11 +153,6 @@ export class SectorLayer {
     }
   }
 
-  setStarTexture(texture: Texture): void {
-    this.starTexture = texture;
-    if (this.map) this.drawBodies(this.map);
-  }
-
   private drawBodies(map: SectorMapResponse): void {
     for (const body of this.bodies.removeChildren()) body.destroy();
     this.starVisuals = [];
@@ -173,17 +173,16 @@ export class SectorLayer {
         const halo = sprite(glow, star.x, star.y, star.radius * 9, tint);
         halo.alpha = 0.22;
         halo.blendMode = 'add';
-        const corona = sprite(glow, star.x, star.y, star.radius * 3.2, tint);
-        corona.alpha = 0.75;
-        corona.blendMode = 'add';
-        // The image is self-lit and pale, so the tint gives it the class color.
-        const body = sprite(
-          this.starTexture ?? discTexture(),
+        const corona = sprite(
+          coronaTexture(),
           star.x,
           star.y,
-          star.radius * 2,
+          star.radius * 2 * CORONA_REACH,
           tint
         );
+        corona.alpha = 0.8;
+        corona.blendMode = 'add';
+        const body = sprite(starTexture(star.starClass), star.x, star.y, star.radius * 2, 0xffffff);
         this.starVisuals.push({
           body,
           corona,
@@ -206,9 +205,10 @@ export class SectorLayer {
         const star = new Sprite(texture);
         star.anchor.set(0.5);
         star.position.set(box.x + roll(1) * box.width, box.y + roll(2) * box.height);
-        star.alpha = 0.12 + roll(4) ** 2 * 0.45;
+        // Most stay quiet; the few bright ones give the sky its depth.
+        star.alpha = 0.25 + roll(4) ** 4 * 0.75;
         star.tint = roll(5) < 0.2 ? 0xbcd6ff : 0xffffff;
-        this.starPixels.push(2 + roll(3) * 3);
+        this.starPixels.push(3 + roll(3) * 2 + roll(4) ** 4 * 3);
         this.stars.addChild(star);
       }
     }
