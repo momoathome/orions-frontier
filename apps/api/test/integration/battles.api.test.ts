@@ -138,6 +138,7 @@ test('both sides and their alliance get the report, a scanner only sizes, others
   assert.deepEqual(contact, {
     kind: 'contact',
     id: mission.id,
+    stationId: defenderStationId,
     x: X,
     y: 0,
     arrivesAt: contact.arrivesAt,

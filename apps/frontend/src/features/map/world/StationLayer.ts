@@ -111,34 +111,31 @@ export class StationLayer {
     this.labelsByChunk.delete(key);
   }
 
-  private find(x: number, y: number) {
-    for (const [key, stations] of this.stationsByChunk) {
-      const index = stations.findIndex((station) => station.x === x && station.y === y);
-      if (index >= 0) return { key, index };
-    }
-    return null;
-  }
-
   has(x: number, y: number): boolean {
-    return this.find(x, y) !== null;
+    return [...this.stationsByChunk.values()].some((stations) =>
+      stations.some((station) => station.x === x && station.y === y)
+    );
   }
 
   /** Puts a destroyed station back that its reloaded chunk dropped, until `removeStation`. */
-  restoreStation(x: number, y: number): void {
-    if (this.has(x, y)) return;
-    const entry = this.gone.find(({ station }) => station.x === x && station.y === y);
-    if (entry) this.addStation(entry.key, entry.station);
+  restoreStation(id: string): void {
+    const entry = this.gone.find(({ station }) => station.id === id);
+    // Someone else may have settled there meanwhile.
+    if (entry && !this.has(entry.station.x, entry.station.y)) {
+      this.addStation(entry.key, entry.station);
+    }
   }
 
   /** Takes a destroyed station off the map before its chunk loads again. */
-  removeStation(x: number, y: number): void {
-    this.gone = this.gone.filter(({ station }) => station.x !== x || station.y !== y);
-    const found = this.find(x, y);
-    if (!found) return;
-    const { key, index } = found;
-    this.stationsByChunk.get(key)?.splice(index, 1);
-    this.visualsByChunk.get(key)?.splice(index, 1)[0]?.container.destroy({ children: true });
-    this.labelsByChunk.get(key)?.splice(index, 1)[0]?.destroy();
+  removeStation(id: string): void {
+    this.gone = this.gone.filter(({ station }) => station.id !== id);
+    for (const [key, stations] of this.stationsByChunk) {
+      const index = stations.findIndex((station) => station.id === id);
+      if (index < 0) continue;
+      stations.splice(index, 1);
+      this.visualsByChunk.get(key)?.splice(index, 1)[0]?.container.destroy({ children: true });
+      this.labelsByChunk.get(key)?.splice(index, 1)[0]?.destroy();
+    }
   }
 
   clear(): void {

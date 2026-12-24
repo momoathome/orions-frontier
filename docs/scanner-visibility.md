@@ -52,7 +52,7 @@ selbst aus.
 | Trümmer (`kind` debris)      | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
 | Wrack (Frachter, Ruine, Tor) | wie ein Asteroid: Position, Größe, Art      | wie ein Asteroid: Adern und Restmengen         |
 | Kampfflotte, Mission         | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
-| Fremder Kampf                | unsichtbar                                  | Ort, Sieger, Größenklassen beider Seiten       |
+| Fremder Kampf                | unsichtbar                                  | Ort, Sieger, Größenklassen, grobe Richtung     |
 | Fremder ziviler Verkehr      | schwacher Punkt ohne Signatur               | Radarkontakt                                   |
 | Eigene Station, Reise        | vollständig                                 | vollständig                                    |
 

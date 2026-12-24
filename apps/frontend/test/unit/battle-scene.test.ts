@@ -134,6 +134,7 @@ describe('battle scene', () => {
   test('a foreign battle shows no ship types', () => {
     const contact: BattleContact = {
       kind: 'contact',
+      stationId: 'station',
       bearing: 0,
       id: 'contact-1',
       x: 0,

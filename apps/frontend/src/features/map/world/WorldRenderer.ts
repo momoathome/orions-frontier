@@ -422,9 +422,9 @@ export class WorldRenderer {
     const playing = this.battles.advance(this.app.ticker.elapsedMS);
     this.tripLayer.setHeldTrips(this.battles.heldTrips());
     // The server drops a destroyed station at once; the map keeps it until it falls in the scene.
-    for (const { x, y, fallen } of this.battles.doomedStations()) {
-      if (fallen) this.stationLayer.removeStation(x, y);
-      else this.stationLayer.restoreStation(x, y);
+    for (const { stationId, fallen } of this.battles.doomedStations()) {
+      if (fallen) this.stationLayer.removeStation(stationId);
+      else this.stationLayer.restoreStation(stationId);
     }
     this.asteroidLayer.setHeldDebris(this.battles.heldDebris());
     this.combatLayer.setZoom(this.camera.zoom);

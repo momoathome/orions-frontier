@@ -20,6 +20,7 @@ export type BattleSide = 'attacker' | 'defender';
 export interface Battle {
   id: string;
   /** The attacked station. */
+  stationId: string;
   x: number;
   y: number;
   winner: BattleSide;
@@ -103,6 +104,7 @@ export function reportBattle(report: CombatReport): Battle | null {
   const { attacker, defender, scouting } = report;
   return {
     id: report.id,
+    stationId: report.defenderStationId,
     x: defender.x,
     y: defender.y,
     winner: report.winner,
@@ -132,6 +134,7 @@ const classGroup = (before: FleetSizeClass | null, after: FleetSizeClass | null)
 /** A foreign battle: nameless swarms by size class, from the rough direction the scanner saw. */
 export const contactBattle = (contact: BattleContact): Battle => ({
   id: contact.id,
+  stationId: contact.stationId,
   x: contact.x,
   y: contact.y,
   winner: contact.winner,

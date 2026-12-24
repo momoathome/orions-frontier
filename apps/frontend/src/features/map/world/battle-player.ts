@@ -52,7 +52,7 @@ export class BattlePlayer {
   /** Oldest first, as the server lists them; finished ones stay out through `seen`. */
   private live: ScheduledBattle[] = [];
   private seen = new Set<string>();
-  private doomed: { x: number; y: number; fallen: boolean }[] = [];
+  private doomed: { stationId: string; fallen: boolean }[] = [];
   private replay: (ScheduledBattle & { speed: 1 | 2 }) | null = null;
 
   constructor(private reducedMotion: () => boolean = () => false) {}
@@ -153,9 +153,9 @@ export class BattlePlayer {
     this.doomed = this.live
       .filter(({ plan }) => plan.battle.stationDestroyed)
       .map(({ plan: { battle, seconds }, second }) => ({
-        x: battle.x,
-        y: battle.y,
-        fallen: second >= seconds * STATION_FALL,
+        stationId: battle.stationId,
+        // The still of reduced motion shows it falling from the start.
+        fallen: this.reducedMotion() || second >= seconds * STATION_FALL,
       }));
     this.live = this.live.filter((entry) => entry.second < entry.plan.seconds);
 
@@ -177,7 +177,7 @@ export class BattlePlayer {
   }
 
   /** Stations the live scenes destroy; `fallen` as soon as they come apart. */
-  doomedStations(): { x: number; y: number; fallen: boolean }[] {
+  doomedStations(): { stationId: string; fallen: boolean }[] {
     return this.doomed;
   }
 

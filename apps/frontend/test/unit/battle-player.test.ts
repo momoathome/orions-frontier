@@ -8,6 +8,7 @@ const NOW = Date.parse('2026-12-24T12:00:00.000Z');
 /** Two single ships, so the scene lasts 30 seconds; it began `ago` seconds before NOW. */
 const battle = (id: string, ago = 1, x = 0): BattleContact => ({
   kind: 'contact',
+  stationId: 'station',
   bearing: 0,
   id,
   x,
@@ -136,13 +137,20 @@ test('reduced motion shows a still of the result', () => {
   expect(player.replayState()).toMatchObject({ still: true, ended: true });
 });
 
+test('reduced motion takes a destroyed station off the map at once', () => {
+  const player = new BattlePlayer(() => true);
+  player.addLive([{ ...battle('a'), stationDestroyed: true }], NOW);
+  player.advance(16);
+  expect(player.doomedStations()).toEqual([{ stationId: 'station', fallen: true }]);
+});
+
 test('a destroyed station leaves the map when it falls, live only', () => {
   const player = new BattlePlayer();
   player.addLive([{ ...battle('a', 1, 500), stationDestroyed: true }], NOW);
   player.advance(27_000);
-  expect(player.doomedStations()).toEqual([{ x: 500, y: 0, fallen: false }]);
+  expect(player.doomedStations()).toEqual([{ stationId: 'station', fallen: false }]);
   player.advance(2_000);
-  expect(player.doomedStations()).toEqual([{ x: 500, y: 0, fallen: true }]);
+  expect(player.doomedStations()).toEqual([{ stationId: 'station', fallen: true }]);
   // Someone may have settled there since: a replay takes nothing off the map.
   player.startReplay({ ...report, stationDestroyed: true });
   player.advance(60_000);

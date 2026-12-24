@@ -88,6 +88,7 @@ export const BattleContactSchema = z
   .object({
     kind: z.literal('contact'),
     id: z.string(),
+    stationId: z.string().describe('The attacked station, which the map lists there anyway.'),
     x: z.number(),
     y: z.number(),
     arrivesAt: z.iso.datetime(),

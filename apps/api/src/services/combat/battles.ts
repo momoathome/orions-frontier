@@ -25,6 +25,7 @@ function toContact({ mission, attacker, defender, arrivesAt }: BattleRow): Visib
   return {
     kind: 'contact',
     id: mission.id,
+    stationId: mission.defenderStationId,
     x: defender.x,
     y: defender.y,
     arrivesAt: arrivesAt.toISOString(),
