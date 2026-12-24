@@ -28,13 +28,29 @@ Copy them again when they change. `.env` and `backups/` exist only on the server
 
 ## Rollback
 
-Deploy the previous SHA. If a migration ran in between, stop the API, restore the dump, then deploy:
+Deploy the previous SHA. If a migration ran in between, first restore the dump taken before it.
+Everything played since that dump is lost. Restore into a new, empty database: `pg_restore --clean`
+keeps tables the dump does not know, which then block the restore and the next migration.
 
 ```bash
 docker compose -f compose.prod.yaml stop api web
 docker compose -f compose.prod.yaml exec -T postgres sh -c \
-  'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backups/<file>.dump
+  'createdb -U "$POSTGRES_USER" "${POSTGRES_DB}_restore"'
+docker compose -f compose.prod.yaml exec -T postgres sh -c \
+  'pg_restore -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restore" --exit-on-error' < backups/<file>.dump
 ```
+
+Only if that finished without an error, swap the databases and deploy the previous SHA:
+
+```bash
+docker compose -f compose.prod.yaml exec -T postgres sh -c \
+  'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
+    -c "ALTER DATABASE \"$POSTGRES_DB\" RENAME TO \"${POSTGRES_DB}_old\"" \
+    -c "ALTER DATABASE \"${POSTGRES_DB}_restore\" RENAME TO \"$POSTGRES_DB\""'
+```
+
+The replaced database stays as `<name>_old`. Once the rollback runs, drop it with `dropdb`; the next
+rollback needs the name.
 
 ## Backups
 

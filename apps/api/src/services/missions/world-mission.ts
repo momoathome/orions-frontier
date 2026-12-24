@@ -302,6 +302,16 @@ export async function startColonization(
     }
     const existing = await findOwnedStationInSector(tx, params.userId, target.slot.sectorId);
     if (existing) throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a station there');
+    // The user lock above serializes own starts, so a settler still flying there is seen too.
+    const underway = await hasTravelingWorldMission(tx, {
+      userId: params.userId,
+      missionType: 'colonization',
+      sectorX: target.sectorX,
+      sectorY: target.sectorY,
+    });
+    if (underway) {
+      throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a settler on its way there');
+    }
 
     const settler = await findStationSpacecraftByKey(tx, station.id, SETTLER_KEY);
     if (!settler || !(await reserveSpacecraft(tx, settler.id, 1))) {

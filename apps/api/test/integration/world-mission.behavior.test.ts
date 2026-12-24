@@ -320,7 +320,9 @@ test('bots colonize under the same limit and travel rules, and a destroyed origi
   // Colony Logistics without Frontier Charter: the home station and two settlers fill the limit.
   await grantResearch(botUserId, { colony_logistics: 1, frontier_charter: 0 });
   const sectorId = await newSector(113, 100);
-  const [first, second, third] = await freeSlots(sectorId);
+  const [first, sameSector] = await freeSlots(sectorId);
+  const [second] = await freeSlots(await newSector(115, 100));
+  const [third] = await freeSlots(await newSector(116, 100));
   await setSettlers(botStationId, 3);
   await setTestResources(botStationId, 3000);
   const start = (slotId: string) =>
@@ -332,6 +334,8 @@ test('bots colonize under the same limit and travel rules, and a destroyed origi
       name: 'Bot Frontier',
     });
   const mission = await start(first!.id);
+  await assert.rejects(start(sameSector!.id), { message: /already have a settler on its way/ });
+  assert.deepEqual(await settlerRow(botStationId), { amount: 2, lockedAmount: 0 });
   const others = [await start(second!.id)];
   await assert.rejects(start(third!.id), { message: /Colony limit reached \(3\/3\)/ });
   // Only the first settler matters below; the others would arrive into later tests.
