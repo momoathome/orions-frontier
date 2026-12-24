@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FleetSizeClassSchema } from './world.js';
 
 const ShipCountsSchema = z.record(z.string(), z.number());
 
@@ -66,9 +67,54 @@ export const CombatReportSchema = z
     arrivesAt: z.iso.datetime().describe('Arrival of the attack at the defender.'),
     createdAt: z.iso.datetime(),
     resolvedAt: z.iso.datetime().nullable(),
+    returnTripId: z
+      .string()
+      .nullable()
+      .describe("The survivors' flight home; the map holds it back while the battle plays."),
   })
   .meta({ id: 'CombatReport' });
 export type CombatReport = z.infer<typeof CombatReportSchema>;
+
+const BattleForceSchema = z.object({
+  before: FleetSizeClassSchema.nullable().describe('Null: no ship took part.'),
+  after: FleetSizeClassSchema.nullable().describe('Null: no ship is left.'),
+});
+
+export const BattleReportSchema = z
+  .object({ kind: z.literal('report'), report: CombatReportSchema })
+  .meta({ id: 'BattleReport' });
+
+export const BattleContactSchema = z
+  .object({
+    kind: z.literal('contact'),
+    id: z.string(),
+    stationId: z.string().describe('The attacked station, which the map lists there anyway.'),
+    x: z.number(),
+    y: z.number(),
+    arrivesAt: z.iso.datetime(),
+    returnTripId: z
+      .string()
+      .nullable()
+      .describe(
+        'As in the report. A scanner on the station sees that fleet leave under the same id anyway.'
+      ),
+    bearing: z
+      .number()
+      .describe(
+        'Radians from the station to where the attackers came from, in steps of 45°: the scanner showed them fly in, but this must not point at their home.'
+      ),
+    winner: z.enum(['attacker', 'defender']),
+    stationDestroyed: z.boolean(),
+    attackers: BattleForceSchema,
+    defenders: BattleForceSchema,
+  })
+  .meta({ id: 'BattleContact', description: 'A foreign battle inside scanner range, anonymous.' });
+export type BattleContact = z.infer<typeof BattleContactSchema>;
+
+export const VisibleBattleSchema = z
+  .discriminatedUnion('kind', [BattleReportSchema, BattleContactSchema])
+  .meta({ id: 'VisibleBattle' });
+export type VisibleBattle = z.infer<typeof VisibleBattleSchema>;
 
 export const AttackForecastSchema = z
   .object({

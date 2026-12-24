@@ -76,6 +76,7 @@ export const getVisibleChunkAsteroids = async (
             kind: row.kind,
             primaryResourceKey: row.primaryResourceKey,
             remainingFraction: row.remainingFraction,
+            ...(row.kind === 'debris' && { createdAt: row.createdAt.toISOString() }),
           }
         : {
             id: row.id,

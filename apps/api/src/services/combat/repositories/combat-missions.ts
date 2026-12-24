@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, sum } from 'drizzle-orm';
+import { and, between, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
@@ -17,6 +17,51 @@ export async function insertCombatMission(tx: Tx, values: typeof combatMissions.
 const attackerStations = alias(stations, 'attacker_station');
 const attackerUsers = alias(users, 'attacker_user');
 const defenderUsers = alias(users, 'defender_user');
+
+/** Missions with both sides' station and player names and the arrival time. */
+const selectMissionsWithParties = (db: QueryDb) =>
+  db
+    .select({
+      mission: combatMissions,
+      defenderUserId: stations.userId,
+      arrivesAt: spacecraftTrips.arrivesAt,
+      attacker: {
+        userName: attackerUsers.username,
+        stationName: attackerStations.name,
+        x: attackerStations.x,
+        y: attackerStations.y,
+      },
+      defender: {
+        userName: defenderUsers.username,
+        stationName: stations.name,
+        x: stations.x,
+        y: stations.y,
+      },
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(attackerStations, eq(combatMissions.attackerStationId, attackerStations.id))
+    .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id));
+
+/** Battles fought at stations of these chunks since `since`, oldest first. */
+export function listBattlesInChunks(
+  db: QueryDb,
+  range: { minChunkX: number; maxChunkX: number; minChunkY: number; maxChunkY: number },
+  since: Date
+) {
+  return selectMissionsWithParties(db)
+    .where(
+      and(
+        gte(spacecraftTrips.arrivesAt, since),
+        isNotNull(combatMissions.winner),
+        between(stations.chunkX, range.minChunkX, range.maxChunkX),
+        between(stations.chunkY, range.minChunkY, range.maxChunkY)
+      )
+    )
+    .orderBy(spacecraftTrips.arrivesAt, combatMissions.id);
+}
 
 /**
  * Missions the user flew or defended against, newest first, with both sides' station and player
@@ -41,30 +86,7 @@ export function listCombatMissionsByUser(
   }
 ) {
   return (
-    db
-      .select({
-        mission: combatMissions,
-        defenderUserId: stations.userId,
-        arrivesAt: spacecraftTrips.arrivesAt,
-        attacker: {
-          userName: attackerUsers.username,
-          stationName: attackerStations.name,
-          x: attackerStations.x,
-          y: attackerStations.y,
-        },
-        defender: {
-          userName: defenderUsers.username,
-          stationName: stations.name,
-          x: stations.x,
-          y: stations.y,
-        },
-      })
-      .from(combatMissions)
-      .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
-      .innerJoin(attackerStations, eq(combatMissions.attackerStationId, attackerStations.id))
-      .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
-      .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
-      .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    selectMissionsWithParties(db)
       .where(
         and(
           or(

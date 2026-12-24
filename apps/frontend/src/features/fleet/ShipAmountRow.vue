@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { SpacecraftRole } from '@orions-frontier/shared';
+import ShipSilhouette from '../../shared/ui/ShipSilhouette.vue';
 import { hideBrokenImage, roleThemes } from './spacecraft-utils.js';
 
 /** One ship type in a send or recall modal: picture, role, a few values and an amount stepper. */
-const { name, role, image, available, note, stats, verb } = defineProps<{
+const { shipKey, name, role, image, available, note, stats, verb } = defineProps<{
+  /** Shows the ship's shape as on the map. */
+  shipKey?: string;
   name: string;
   role: SpacecraftRole;
   image: string | null;
@@ -41,6 +44,11 @@ const set = (value: number) =>
     <div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3">
       <div class="flex flex-col gap-1">
         <span class="text-xs text-ui-muted">
+          <ShipSilhouette
+            v-if="shipKey"
+            :ship-key="shipKey"
+            class="mr-1.5 inline-block align-[-3px] text-ui-soft"
+          />
           <span class="mr-1.5 text-sm font-semibold text-ui-bright">{{ name }}</span>
           <span class="sm:hidden">{{ role }} · </span>{{ note }}
         </span>

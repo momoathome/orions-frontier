@@ -1,3 +1,5 @@
+import type { FleetSizeClass } from '@orions-frontier/shared';
+
 // Renderer constants
 
 /** Must match WORLD_CONFIG.CHUNK_SIZE in apps/api/src/lib/world-config.ts */
@@ -43,3 +45,21 @@ export const GRID_MIN_ZOOM = 0.15;
 export const UNSCANNED_ASTEROID_TINT = 0x9aa3b2;
 /** Battle debris, the colour of the old debris-field marker. */
 export const DEBRIS_TINT = 0xc5a7ff;
+
+/** Ships drawn for a fleet of which only the size class is known. */
+export const FLEET_CLASS_SHIPS: Record<FleetSizeClass, number> = {
+  small: 5,
+  medium: 25,
+  large: 90,
+  huge: 200,
+};
+
+/** Fleet colours: own attacks orange, defenders blue, fleets coming at you red. */
+export const FLEET_COLOR = { ownAttack: 0xff9f1c, defender: 0x5aa9ff, hostile: 0xff5555 } as const;
+
+/** Zoom range in which fleets turn from arrowheads into ship silhouettes. */
+export const SILHOUETTE_ZOOM = [0.65, 0.95] as const;
+
+/** 0 below the range, 1 above it, blending in between. */
+export const fade = (zoom: number, [from, to]: readonly [number, number]): number =>
+  Math.min(1, Math.max(0, (zoom - from) / (to - from)));

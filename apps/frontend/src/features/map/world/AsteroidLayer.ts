@@ -71,6 +71,9 @@ export class AsteroidLayer {
   private chunkAsteroidData = new Map<ChunkKey, AsteroidHit[]>();
   private asteroidById = new Map<string, AsteroidHit>();
 
+  /** Every part drawn for a debris field: rock, halo and the field glow. */
+  private debris = new Map<string, { x: number; y: number; createdAt: number; parts: Sprite[] }>();
+
   /** Shared by every chunk: unscanned asteroids render as grey, slightly soft rock. */
   private unscannedBlur = new BlurFilter({ strength: 1 });
 
@@ -86,6 +89,16 @@ export class AsteroidLayer {
 
   setTextures(textures: Texture[]) {
     this.textures = textures;
+  }
+
+  /** Hides debris left at these points since then; older fields there stay in sight. */
+  setHeldDebris(points: { x: number; y: number; since: number }[]) {
+    for (const { x, y, createdAt, parts } of this.debris.values()) {
+      const held = points.some(
+        (point) => point.x === x && point.y === y && createdAt >= point.since
+      );
+      for (const part of parts) part.visible = !held;
+    }
   }
 
   /** Drops the blur pass and fades single asteroids into field glows while zoomed out; call each frame. */
@@ -176,6 +189,16 @@ export class AsteroidLayer {
       sprite.anchor.set(0.5, 0.5);
       sprite.position.set(a.x, a.y);
 
+      const parts = [sprite, glow];
+      if (a.kind === 'debris' && a.createdAt) {
+        this.debris.set(a.id, {
+          x: a.x,
+          y: a.y,
+          createdAt: new Date(a.createdAt).getTime(),
+          parts,
+        });
+      }
+
       const r = asteroidRadius(a.size);
       if (a.size === 'massive') {
         const halo = new Sprite(glowTexture());
@@ -186,6 +209,7 @@ export class AsteroidLayer {
         halo.alpha = MASSIVE_HALO_ALPHA;
         halo.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
         (a.scanned ? chunkContainer : unscannedContainer).addChild(halo);
+        parts.push(halo);
       }
       if (!a.scanned) {
         sprite.width = r * 2.4;
@@ -242,6 +266,7 @@ export class AsteroidLayer {
     const hitData = this.chunkAsteroidData.get(key) ?? [];
     for (const h of hitData) {
       this.asteroidById.delete(h.id);
+      this.debris.delete(h.id);
     }
     this.chunkAsteroidData.delete(key);
   }
@@ -251,6 +276,7 @@ export class AsteroidLayer {
       this.removeChunk(key);
     }
     this.asteroidById.clear();
+    this.debris.clear();
     this.chunkAsteroidData.clear();
   }
 
@@ -276,6 +302,7 @@ export class AsteroidLayer {
         cy++
       ) {
         for (const a of this.chunkAsteroidData.get(chunkKey(cx, cy)) ?? []) {
+          if (this.debris.get(a.id)?.parts[0]?.visible === false) continue;
           const dist = Math.hypot(wx - a.x, wy - a.y);
           const threshold = Math.max(a.r, tolerance);
           if (dist <= threshold && dist < bestDist) {

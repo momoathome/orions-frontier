@@ -52,6 +52,7 @@ selbst aus.
 | Trümmer (`kind` debris)      | unsichtbar                                  | wie ein Asteroid: Größe, Adern, Restmengen     |
 | Wrack (Frachter, Ruine, Tor) | wie ein Asteroid: Position, Größe, Art      | wie ein Asteroid: Adern und Restmengen         |
 | Kampfflotte, Mission         | unsichtbar                                  | Radarkontakt: Position, Vektor, grobe Signatur |
+| Fremder Kampf                | unsichtbar                                  | Ort, Sieger, Größenklassen, grobe Richtung     |
 | Fremder ziviler Verkehr      | schwacher Punkt ohne Signatur               | Radarkontakt                                   |
 | Eigene Station, Reise        | vollständig                                 | vollständig                                    |
 
@@ -81,8 +82,13 @@ selbst aus.
   keinen Missionsbesitzer und keine exakte Gruppengröße. Eine Flotte (Angriff, Rückflug,
   Garnisonsflug) trägt in der Abdeckung nur ihre Größenklasse (`sizeClass`: unter 10, 10–49,
   50–149, 150+); die Karte zeigt sie als roten Keil leichter Schiffe. Nur ein Angriff auf eine
-  eigene Station mit Signature Analysis bekommt die `formation` (leichte und Capital-Schiffe). Der Client interpoliert kurz zwischen den
+  eigene Station mit Signature Analysis bekommt die `formation` (leichte und Capital-Schiffe) und die `fleet` (Anzahl je Schiffstyp). Der Client interpoliert kurz zwischen den
   Fünf-Sekunden-Aktualisierungen.
+- Trümmer tragen in der Abdeckung ihren Entstehungszeitpunkt (`createdAt`), damit die Karte sie bis zum
+  Ende der Kampfszene zurückhält.
+- Ein Kampf (`GET /world/battles`) zeigt Beteiligten und ihrer Allianz genau den Kampfbericht, den sie
+  auch im Logbuch lesen dürfen. Alle anderen brauchen die Station in der Abdeckung und sehen weder
+  Namen noch Schiffstypen, Zahlen oder Herkunft, nur die Anflugrichtung in 45°-Schritten. Details in `docs/visible-combat.md`.
 - Verliert ein Spieler eine Station, laufen eigene Aufträge weiter; die Abdeckung schrumpft sofort.
 - Kyber- und Astatine-Adern sind zusätzlich an Forschung gebunden (Spectral bzw. Deep Spectral
   Analysis). Gefiltert wird pro Ader in SQL; ein Asteroid ohne sichtbare Ader fehlt ganz. Wracks

@@ -186,6 +186,8 @@ export const FleetFormationSchema = z
   .meta({ id: 'FleetFormation', description: 'Ships of a fleet by hull class.' });
 export type FleetFormation = z.infer<typeof FleetFormationSchema>;
 
+const FleetShipsSchema = z.record(z.string(), z.number());
+
 export const FleetSizeClassSchema = z
   .enum(['small', 'medium', 'large', 'huge'])
   .describe('Fewer than 10, 10–49, 50–149 or 150 and more ships.');
@@ -216,6 +218,7 @@ export const OwnWorldTripSchema = z
     formation: FleetFormationSchema.optional().describe(
       'Only on fleet legs: attacks, returns and garrison flights.'
     ),
+    fleet: FleetShipsSchema.optional().describe('Ships per spacecraft key, with `formation`.'),
   })
   .meta({ id: 'OwnWorldTrip' });
 export type OwnWorldTrip = z.infer<typeof OwnWorldTripSchema>;
@@ -238,6 +241,7 @@ export const RadarContactSchema = z
     formation: FleetFormationSchema.optional().describe(
       "An attack on the viewer's station, with the viewer's Signature Analysis."
     ),
+    fleet: FleetShipsSchema.optional().describe('Ships per spacecraft key, with `formation`.'),
   })
   .meta({ id: 'RadarContact' });
 export type RadarContact = z.infer<typeof RadarContactSchema>;

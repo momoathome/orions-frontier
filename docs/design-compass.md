@@ -186,7 +186,7 @@ hier.
 6. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.
 7. **Meteoritenschauer:** In regelmäßigen Abständen entstehen neue Trümmer- und Asteroidenfelder
    als Nachschub für die Welt.
-8. **Kampf sichtbar machen:** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
+8. **[Kampf sichtbar machen](./visible-combat.md):** Wenn eine Flotte an einer Station ankommt, schießen die Schiffe auf
    der Karte tatsächlich aufeinander (Mündungsfeuer, Treffer, Explosionen, Trümmer bleiben).
    Nur Darstellung des fertigen Kampfberichts, keine zweite Kampfrechnung im Client.
 9. **Bots nutzen den Warp-Antrieb:** Bis jetzt fliegen Bots immer ohne Warp. Nach Flugzeit und

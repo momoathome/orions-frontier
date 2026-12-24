@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ship silhouettes</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #070b14;
+        color: #c8d2e0;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      h1,
+      h2 {
+        font-weight: 500;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 32px 0 12px;
+      }
+      #ships {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 12px;
+      }
+      article {
+        padding: 12px;
+        border: 1px solid #22304a;
+        border-radius: 8px;
+      }
+      article > div {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 32px;
+      }
+      article span {
+        margin-left: auto;
+        color: #8090a8;
+      }
+      #scale {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 18px;
+      }
+      figure {
+        margin: 0;
+        text-align: center;
+      }
+      svg {
+        display: block;
+        margin: 0 auto;
+        overflow: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ship silhouettes</h1>
+    <div id="ships"></div>
+    <h2>True proportions at zoom 3, next to the smallest and largest station core</h2>
+    <div id="scale"></div>
+    <script type="module" src="./silhouettes.ts"></script>
+  </body>
+</html>

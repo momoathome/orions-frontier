@@ -130,6 +130,7 @@ const toReport = (
     integrityDamage: row.integrityDamage,
     defenderIntegrity,
     stationDestroyed: row.stationDestroyed,
+    returnTripId: row.returnTripId,
     scouting: sawTarget ? row.scouting : null,
     status: row.status,
     arrivesAt: arrivesAt.toISOString(),
@@ -294,7 +295,7 @@ export async function getAttackForecast(params: {
  * The rows as reports, each seen from the viewer's side or, for an alliance report, from the side
  * of the member who fought (attacker first; allies never fight each other).
  */
-async function toReports(
+export async function toReports(
   db: QueryDb,
   rows: CombatMissionListRow[],
   userId: string,

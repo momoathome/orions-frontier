@@ -59,6 +59,7 @@ test('read routes answer 200 within their contract', async () => {
     '/api/me/world-missions',
     `/api/world/frontier?stationId=${station}`,
     '/api/world/trips?minChunkX=-1&maxChunkX=1&minChunkY=-1&maxChunkY=1',
+    '/api/world/battles?minChunkX=-1&maxChunkX=1&minChunkY=-1&maxChunkY=1',
   ]) {
     assert.equal((await call('GET', url)).statusCode, 200, url);
   }

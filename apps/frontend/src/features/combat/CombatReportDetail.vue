@@ -5,11 +5,14 @@ import type { CombatParty, CombatReport } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { useAuthStore } from '../auth/index.js';
+import ShipSilhouette from '../../shared/ui/ShipSilhouette.vue';
 import { hideBrokenImage, roleThemes } from '../fleet/index.js';
+import { useCombatStore } from './store.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
 const report = ref<CombatReport | null>(null);
 const auth = useAuthStore();
+const combatStore = useCombatStore();
 const error = ref<string | null>(null);
 
 watch(
@@ -159,7 +162,17 @@ const time = computed(() =>
         <span class="text-2xl font-semibold" :class="tone.text">{{ outcome.text }}</span>
         <span class="text-ui-soft">{{ subtitle }}</span>
       </div>
-      <time class="ui-num text-xs text-ui-muted" :datetime="report.arrivesAt">{{ time }}</time>
+      <div class="flex flex-col items-end gap-2">
+        <time class="ui-num text-xs text-ui-muted" :datetime="report.arrivesAt">{{ time }}</time>
+        <button
+          v-if="report.winner !== null"
+          type="button"
+          class="ui-btn h-8 px-3 text-xs"
+          @click="combatStore.watch(report)"
+        >
+          Watch battle
+        </button>
+      </div>
     </header>
 
     <div class="grid gap-3 sm:grid-cols-2">
@@ -229,8 +242,9 @@ const time = computed(() =>
             </div>
             <div class="flex min-w-0 flex-1 flex-col gap-1 py-1.5 pr-2.5">
               <div class="flex items-baseline justify-between gap-2">
-                <span class="truncate text-[13px] text-ui-text">
-                  {{ ship.name }}
+                <span class="flex min-w-0 items-baseline text-[13px] text-ui-text">
+                  <ShipSilhouette :ship-key="ship.key" class="mr-1.5 self-center text-ui-soft" />
+                  <span class="truncate">{{ ship.name }}</span>
                   <span
                     v-if="ship.theme"
                     class="ml-1 text-[11px] capitalize"

@@ -7,9 +7,18 @@ import {
   type MovementRole,
   type WorldTripPurpose,
 } from '@orions-frontier/shared';
-import { ASTEROID_DEFAULT_RADIUS } from './constants.js';
+import {
+  ASTEROID_DEFAULT_RADIUS,
+  fade,
+  FLEET_CLASS_SHIPS,
+  FLEET_COLOR,
+  SILHOUETTE_ZOOM,
+} from './constants.js';
+import { fleetGroups, formationSlots, sampleGroups, shipLength } from './fleet-layout.js';
 import { drawDashedLine } from './RouteLayer.js';
+import { ShipSprites } from './ship-sprites.js';
 import { gameNow } from '../../../shared/lib/live.js';
+import type { SilhouetteKey } from '../../../shared/lib/ship-silhouettes.js';
 
 // TripLayer
 // Renders in-flight spacecraft moving along their trip path: dots, fleets as wedges of arrowheads.
@@ -33,6 +42,8 @@ export interface ActiveTrip {
   miningStartedAt?: number; // ms timestamp, mining_return only
   /** Fleet legs only: drawn as a wedge of light and capital ships. */
   formation?: FleetFormation;
+  /** The same fleet by ship type: drawn as silhouettes when zoomed in. */
+  fleet?: Record<string, number>;
 }
 
 export interface ActiveRadarContact {
@@ -48,6 +59,7 @@ export interface ActiveRadarContact {
   sizeClass?: FleetSizeClass;
   /** An attack on the viewer, broken down by Signature Analysis. */
   formation?: FleetFormation;
+  fleet?: Record<string, number>;
 }
 
 export type ActiveMovement = ActiveTrip | ActiveRadarContact;
@@ -66,7 +78,7 @@ const PHASE_COLOR = {
 
 const PURPOSE_COLOR: Record<Exclude<ActiveTrip['purpose'], 'mine' | 'mining_return'>, number> = {
   // Own attacks are orange: cyan belongs to miners, red to hostile fleets heading at you.
-  combat: 0xff9f1c,
+  combat: FLEET_COLOR.ownAttack,
   combat_return: 0xc9935a,
   expedition: 0xaa88ff,
   colonization: 0xffcc66,
@@ -111,20 +123,29 @@ const CAPITAL_GAP = 10.5;
 const LIGHT_SIZE = 3.2;
 const LIGHT_ROW = 5.2;
 const LIGHT_GAP = 4.6;
-const HOSTILE_FLEET_COLOR = 0xff5555;
-/** Without Signature Analysis a scanned fleet shows a typical light wedge for its size. */
-const SIZE_CLASS_SHIPS: Record<FleetSizeClass, number> = {
-  small: 5,
-  medium: 25,
-  large: 90,
-  huge: 200,
-};
 
 /** One-for-one up to 10 light and 3 capital ships; beyond that the wedge grows ever slower. */
 const visibleLight = (ships: number) =>
   ships <= 10 ? ships : Math.round(10 + 7 * Math.log2(ships / 10));
 const visibleCapital = (ships: number) =>
   ships <= 3 ? ships : Math.round(3 + 2.2 * Math.log2(ships / 3));
+
+/** Ships of a known fleet in true proportions, relative to the lead ship. */
+type FleetLayout = { key: SilhouetteKey; length: number; forward: number; lateral: number }[];
+
+function fleetLayout(fleet: Record<string, number>): FleetLayout {
+  const ships = sampleGroups(fleetGroups(fleet))
+    .flatMap(({ key, amount }) =>
+      key === null ? [] : Array.from({ length: amount }, () => ({ key, length: shipLength(key) }))
+    )
+    .sort((a, b) => a.length - b.length);
+  const { slots } = formationSlots(ships.map((ship) => ship.length));
+  return ships.map((ship, index) => ({
+    ...ship,
+    forward: -(slots[index]?.depth ?? 0),
+    lateral: slots[index]?.lateral ?? 0,
+  }));
+}
 
 interface WedgeLayout {
   /** Flat (forward, lateral) pairs, the lead ship at 0,0 and the rows behind it. */
@@ -184,13 +205,21 @@ export class TripLayer {
   private scale = 1;
   /** Wedge layouts per formation; a few distinct fleets fly at once. */
   private wedges = new Map<string, WedgeLayout>();
+  private fleets = new Map<string, FleetLayout>();
+  private sprites = new ShipSprites();
+  /** Flights home from a battle the map still plays. */
+  private held: ReadonlySet<string> = new Set();
 
   constructor(private asteroidRadiusAt: AsteroidRadiusLookup) {
-    this.container.addChild(this.graphics);
+    this.container.addChild(this.graphics, this.sprites.container);
   }
 
   setTrips(trips: ActiveMovement[]) {
     this.trips = trips;
+  }
+
+  setHeldTrips(ids: ReadonlySet<string>) {
+    this.held = ids;
   }
 
   setScannerCircles(circles: ScannerCircle[] | null) {
@@ -217,8 +246,47 @@ export class TripLayer {
     ]);
   }
 
+  /** A fleet: silhouettes close up where its ships are known, otherwise a wedge of arrowheads. */
+  private drawFleet(
+    x: number,
+    y: number,
+    angle: number,
+    { formation, fleet }: { formation: FleetFormation; fleet?: Record<string, number> },
+    color: number
+  ) {
+    const shapes = fleet ? fade(this.zoom, SILHOUETTE_ZOOM) : 0;
+    if (shapes < 1) this.drawWedge(x, y, angle, formation, color, 1 - shapes);
+    if (!fleet || shapes <= 0) return;
+    const id = JSON.stringify(fleet);
+    let layout = this.fleets.get(id);
+    if (!layout) {
+      layout = fleetLayout(fleet);
+      this.fleets.set(id, layout);
+    }
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (const { key, length, forward, lateral } of layout) {
+      const pose = {
+        x: x + forward * cos - lateral * sin,
+        y: y + forward * sin + lateral * cos,
+        angle,
+        length,
+        tint: color,
+        alpha: shapes,
+      };
+      this.sprites.ship(key, pose, this.zoom);
+    }
+  }
+
   /** A fleet as a wedge flying along `angle`; zoomed far out, one arrow that grows with its size. */
-  private drawWedge(x: number, y: number, angle: number, formation: FleetFormation, color: number) {
+  private drawWedge(
+    x: number,
+    y: number,
+    angle: number,
+    formation: FleetFormation,
+    color: number,
+    strength: number
+  ) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     if (this.scale > 1) {
@@ -249,7 +317,7 @@ export class TripLayer {
           size
         );
       }
-      this.graphics.fill({ color, alpha });
+      this.graphics.fill({ color, alpha: alpha * strength });
     }
   }
 
@@ -335,7 +403,13 @@ export class TripLayer {
    */
   private drawContacts(contacts: ActiveRadarContact[], now: number) {
     const buckets = new Map<number, { blips: number[]; wakes: number[]; identified: boolean }>();
-    const fleets: { x: number; y: number; angle: number; formation: FleetFormation }[] = [];
+    const fleets: {
+      x: number;
+      y: number;
+      angle: number;
+      formation: FleetFormation;
+      fleet?: Record<string, number>;
+    }[] = [];
     for (const contact of contacts) {
       const elapsedSeconds = Math.max(0, Math.min(7.5, (now - contact.observedAt) / 1_000));
       let x = contact.x + contact.velocityX * elapsedSeconds;
@@ -360,9 +434,15 @@ export class TripLayer {
       const formation =
         signature === null || !contact.sizeClass
           ? undefined
-          : (contact.formation ?? { light: SIZE_CLASS_SHIPS[contact.sizeClass], capital: 0 });
+          : (contact.formation ?? { light: FLEET_CLASS_SHIPS[contact.sizeClass], capital: 0 });
       if (formation && speed > 0) {
-        fleets.push({ x, y, angle: Math.atan2(contact.velocityY, contact.velocityX), formation });
+        fleets.push({
+          x,
+          y,
+          angle: Math.atan2(contact.velocityY, contact.velocityX),
+          formation,
+          fleet: contact.fleet,
+        });
       }
       if (speed > 0) {
         const wake =
@@ -419,7 +499,7 @@ export class TripLayer {
       g.fill({ color, alpha: identified ? 0.9 : 0.75 });
     }
     for (const fleet of fleets) {
-      this.drawWedge(fleet.x, fleet.y, fleet.angle, fleet.formation, HOSTILE_FLEET_COLOR);
+      this.drawFleet(fleet.x, fleet.y, fleet.angle, fleet, FLEET_COLOR.hostile);
     }
   }
 
@@ -429,13 +509,20 @@ export class TripLayer {
    */
   redraw(phase = 0) {
     this.graphics.clear();
+    this.sprites.begin();
     const now = gameNow();
+    const trips =
+      this.held.size > 0 ? this.trips.filter((trip) => !this.held.has(trip.id)) : this.trips;
     this.drawContacts(
-      this.trips.filter((trip) => trip.kind === 'radar_contact'),
+      trips.filter((trip) => trip.kind === 'radar_contact'),
       now
     );
+    this.drawOwnTrips(trips, now, phase);
+    this.sprites.end();
+  }
 
-    for (const trip of this.trips) {
+  private drawOwnTrips(trips: ActiveMovement[], now: number, phase: number) {
+    for (const trip of trips) {
       if (trip.kind === 'radar_contact') continue;
       const miningPhase = getMiningTripPhase(trip, now);
 
@@ -499,7 +586,8 @@ export class TripLayer {
       }
 
       if (trip.formation) {
-        this.drawWedge(x, y, Math.atan2(toY - fromY, toX - fromX), trip.formation, color);
+        const { formation, fleet } = trip;
+        this.drawFleet(x, y, Math.atan2(toY - fromY, toX - fromX), { formation, fleet }, color);
         continue;
       }
       const radius = Math.max(4 + Math.min(trip.groupSize - 1, 4), SHIP_RADIUS * this.scale);

@@ -35,6 +35,7 @@ import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
 import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
+import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
@@ -49,9 +50,11 @@ import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { WorldRenderer } from './world/WorldRenderer.js';
 import type { StationInfo, AssignedAsteroid, IncomingAttack } from './world/WorldRenderer.js';
 import type { ActiveMovement } from './world/TripLayer.js';
+import type { ReplayState } from './world/battle-player.js';
 import type {
   SectorMapResponse,
   Station,
+  VisibleBattle,
   VisibleStation,
   VisibleWorldMovement,
 } from '@orions-frontier/shared';
@@ -140,21 +143,47 @@ const stationInfo = computed(
   () => stationStore.state.stations.find((station) => station.id === stationId.value) ?? null
 );
 
+// "Watch battle" in a report: the windows close and the map plays it.
+const replay = ref<ReplayState | null>(null);
+watch(
+  () => combatStore.state.watched,
+  (report) => {
+    if (!report) {
+      renderer?.stopReplay();
+      return;
+    }
+    accountModal.value = null;
+    stationPanelOpen.value = false;
+    deselect();
+    renderer?.playReplay(report);
+  },
+  // After the DOM: on phones the side column makes room first.
+  { flush: 'post' }
+);
+
+const setReplaySpeed = (speed: 1 | 2) => renderer?.setReplaySpeed(speed);
+const skipReplay = () => renderer?.skipReplay();
+const restartReplay = () => renderer?.restartReplay();
+
 let tripsRequest = 0;
 async function loadTrips(): Promise<void> {
   if (!renderer) return;
   const request = ++tripsRequest;
+  const range = renderer.getVisibleChunkRange();
+  const params = {
+    minChunkX: range.minChunkX,
+    maxChunkX: range.maxChunkX,
+    minChunkY: range.minChunkY,
+    maxChunkY: range.maxChunkY,
+    scannerBypass: scannerBypass.value,
+  };
+  // The renderer plays each battle once, so a late or missing answer does no harm.
+  void apiClient
+    .get<VisibleBattle[]>('/world/battles', { params })
+    .then((battles) => renderer?.setBattles(battles))
+    .catch(() => undefined);
   try {
-    const range = renderer.getVisibleChunkRange();
-    const response = await apiClient.get<VisibleWorldMovement[]>('/world/trips', {
-      params: {
-        minChunkX: range.minChunkX,
-        maxChunkX: range.maxChunkX,
-        minChunkY: range.minChunkY,
-        maxChunkY: range.maxChunkY,
-        scannerBypass: scannerBypass.value,
-      },
-    });
+    const response = await apiClient.get<VisibleWorldMovement[]>('/world/trips', { params });
     // A newer load (pan, interval, event) may have answered first; never draw older trips over it.
     if (request !== tripsRequest) return;
     renderer.setActiveTrips(
@@ -172,6 +201,7 @@ async function loadTrips(): Promise<void> {
               purpose: movement.purpose,
               groupSize: movement.groupSize,
               formation: movement.formation,
+              fleet: movement.fleet,
               miningStartedAt: movement.miningStartedAt
                 ? new Date(movement.miningStartedAt).getTime()
                 : undefined,
@@ -460,6 +490,8 @@ onMounted(async () => {
     stationPanelOpen.value = false;
   };
 
+  world.onReplayChange = (state) => (replay.value = state);
+
   await world.mount(worldEl.value, toStationInfo(active), ownStations.value);
   if (isDisposed()) return;
   renderer = world;
@@ -500,6 +532,7 @@ onUnmounted(() => {
   stopOverview();
   stopResearch();
   research.closeView();
+  combatStore.watch(null);
   scheduleMiningRefresh.cancel();
   scheduleChunkRefresh.cancel();
   for (const unsubscribe of unsubscribers) unsubscribe();
@@ -588,19 +621,22 @@ watch(canBypassScanner, (allowed) => {
     />
 
     <div class="flex min-h-0 flex-1">
-      <SituationPanel
-        v-if="stationId"
-        :active-station-id="stationId"
-        @open="openStation"
-        @logbook="openAccountModal('logbook')"
-        @alliance="openAccountModal('alliance')"
-      >
-        <ResourcePicker
-          v-model="searchResource"
-          class="min-w-0 flex-1"
-          @update:model-value="runResourceSearch"
-        />
-      </SituationPanel>
+      <!-- On phones the column covers the map, so it steps aside for a battle. -->
+      <div class="contents" :class="{ 'max-sm:hidden': combatStore.state.watched }">
+        <SituationPanel
+          v-if="stationId"
+          :active-station-id="stationId"
+          @open="openStation"
+          @logbook="openAccountModal('logbook')"
+          @alliance="openAccountModal('alliance')"
+        >
+          <ResourcePicker
+            v-model="searchResource"
+            class="min-w-0 flex-1"
+            @update:model-value="runResourceSearch"
+          />
+        </SituationPanel>
+      </div>
 
       <div class="relative min-w-0 flex-1" :class="cursorClass()">
         <!-- PixiJS canvas mount point -->
@@ -662,8 +698,18 @@ watch(canBypassScanner, (allowed) => {
           </div>
         </div>
 
+        <BattleReplayBar
+          v-if="combatStore.state.watched && replay"
+          :key="combatStore.state.watched.id"
+          :report="combatStore.state.watched"
+          :replay="replay"
+          @speed="setReplaySpeed"
+          @skip="skipReplay"
+          @restart="restartReplay"
+          @close="combatStore.watch(null)"
+        />
         <div
-          v-if="stationId"
+          v-else-if="stationId"
           class="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-4 rounded-md border border-ui-line bg-ui-panel/80 px-3 py-1.5 text-xs text-ui-muted backdrop-blur-sm"
         >
           <span class="flex items-center gap-1.5"

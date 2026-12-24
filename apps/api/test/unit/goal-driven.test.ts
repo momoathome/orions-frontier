@@ -1496,6 +1496,7 @@ const combatReport = (
   integrityDamage: 0,
   defenderIntegrity: null,
   stationDestroyed: false,
+  returnTripId: null,
   scouting: null,
   status: 'resolved',
   arrivesAt: createdAt.toISOString(),

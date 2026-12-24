@@ -269,6 +269,7 @@ async function submit() {
           v-for="ship in miners"
           :key="ship.definition.key"
           :model-value="amountOf(ship)"
+          :ship-key="ship.definition.key"
           :name="ship.definition.name"
           :role="ship.definition.role"
           :image="ship.definition.image"
