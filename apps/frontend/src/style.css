@@ -194,6 +194,70 @@
   .ui-input {
     @apply h-10 rounded-md border border-ui-line-strong bg-ui-card px-3 text-sm text-ui-text focus:border-ui-cyan focus:outline-none;
   }
+  /* Dropdowns keep the native select; only its arrow and, where the browser allows, its list are ours. */
+  select.ui-input {
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2393a6bc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    @apply cursor-pointer appearance-none pr-9 disabled:cursor-not-allowed disabled:opacity-50;
+    background-image: var(--chevron);
+    background-position: right 12px center;
+    background-size: 14px;
+    background-repeat: no-repeat;
+  }
+  /* Firefox cannot style the list yet and shows the system one. */
+  @supports (appearance: base-select) {
+    select.ui-input,
+    select.ui-input::picker(select) {
+      appearance: base-select;
+    }
+    select.ui-input {
+      @apply items-center gap-2 overflow-hidden pr-3 whitespace-nowrap;
+      background-image: none;
+    }
+    select.ui-input::picker-icon {
+      content: '';
+      flex: none;
+      width: 14px;
+      height: 14px;
+      background: var(--chevron) center / contain no-repeat;
+      transition: rotate var(--ui-in) var(--ui-ease);
+    }
+    select.ui-input:open {
+      @apply border-ui-cyan;
+    }
+    select.ui-input:open::picker-icon {
+      rotate: 180deg;
+    }
+    select.ui-input::picker(select) {
+      @apply mt-1.5 rounded-lg border border-ui-line-strong bg-ui-panel p-1 text-left text-ui-text shadow-xl shadow-black/50;
+      min-width: anchor-size(width);
+      opacity: 0;
+      transform: translateY(calc(-8px * var(--ui-shift)));
+      transition-property: opacity, transform, display, overlay;
+      transition-duration: var(--ui-out);
+      transition-timing-function: ease-in;
+      transition-behavior: allow-discrete;
+    }
+    select.ui-input:open::picker(select) {
+      opacity: 1;
+      transform: none;
+      transition-duration: var(--ui-in);
+      transition-timing-function: var(--ui-ease);
+      @starting-style {
+        opacity: 0;
+        transform: translateY(calc(-8px * var(--ui-shift)));
+      }
+    }
+    select.ui-input option {
+      @apply flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-normal text-ui-soft outline-none hover:bg-ui-card hover:text-ui-bright focus-visible:bg-ui-card focus-visible:text-ui-bright disabled:text-ui-dim;
+    }
+    select.ui-input option:checked {
+      @apply bg-[#10333c] font-semibold text-[#9ae8f2];
+    }
+    select.ui-input option::checkmark {
+      order: 1;
+      margin-left: auto;
+    }
+  }
   .ui-tab {
     @apply h-[34px] rounded-md border border-ui-line px-3 text-[13px] text-ui-soft transition hover:border-ui-line-strong hover:text-ui-bright;
   }

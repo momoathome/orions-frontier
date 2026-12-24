@@ -129,7 +129,7 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
           [{{ a.tag }}] {{ a.name }}
         </option>
       </select>
-      <select v-model="kind" class="ui-input w-auto" aria-label="Relation">
+      <select v-model="kind" class="ui-input w-52" aria-label="Relation">
         <option value="ally">Alliance pact</option>
         <option value="nap">Non-aggression pact</option>
         <option value="war">Declare war</option>
