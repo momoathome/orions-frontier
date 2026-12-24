@@ -1,0 +1,433 @@
+import { BATTLE_SCENE, battleSeconds, requireSpacecraft } from '@orions-frontier/game-config';
+import type { BattleContact, CombatReport, FleetSizeClass } from '@orions-frontier/shared';
+import type { SilhouetteKey } from '../../../shared/lib/ship-silhouettes.js';
+import { FLEET_CLASS_SHIPS } from './constants.js';
+import {
+  fleetGroups,
+  formationSlots,
+  sampleGroups,
+  shipLength,
+  type ShipGroup,
+} from './fleet-layout.js';
+import { hash } from './glow.js';
+
+// Plays a finished battle back: `planBattle` lays the scene out once, `battleFrame` says where
+// everything is at a given second. No drawing and no combat rules: winner and losses come from the
+// report, and the same battle always looks the same. See docs/visible-combat.md.
+
+export type BattleSide = 'attacker' | 'defender';
+
+export interface Battle {
+  id: string;
+  /** The attacked station. */
+  x: number;
+  y: number;
+  winner: BattleSide;
+  attackers: ShipGroup[];
+  /** Null when no ship flew home to tell the viewer what they met. */
+  defenders: ShipGroup[] | null;
+  stationFires: boolean;
+  bombed: boolean;
+  looted: boolean;
+  stationDestroyed: boolean;
+  /** Direction from the station the attackers come from; null when the viewer may not know it. */
+  bearing: number | null;
+  /** The viewer's own or allied attack. */
+  ownAttack: boolean;
+}
+
+/** Shares of the scene at which the phases end; the aftermath fills the rest. */
+const APPROACH_END = 0.1;
+const EXCHANGE_END = 0.75;
+export const DECISION_END = 0.88;
+
+const STATION_CLEARANCE = 110;
+/** Distance between the two front lines. */
+const FRONT_GAP = 48;
+const ARRIVAL_DISTANCE = 260;
+/** Where the server leaves the debris, relative to the station. */
+export const DEBRIS_OFFSET = { x: 90, y: 70 };
+const LIGHT_LENGTH = 18;
+const BLAST_SECONDS = 1.1;
+/** Share of its cycle in which a gun's shot shows. */
+const SHOT_SHARE = 0.28;
+const STATION_GUNS = 4;
+const STATION_GUN_RADIUS = 40;
+
+export interface SceneShip {
+  index: number;
+  side: BattleSide;
+  key: SilhouetteKey | null;
+  length: number;
+  bomber: boolean;
+  /** Fires from the dark: the viewer only learns that something shot. */
+  unseen: boolean;
+  /** Battle position: distance from the station along the bearing, and across it. */
+  u: number;
+  v: number;
+  /** 0..1, spreads movement and fire. */
+  phase: number;
+  /** Second at which the ship blows up; null for survivors. */
+  diesAt: number | null;
+}
+
+export interface BattlePlan {
+  battle: Battle;
+  seconds: number;
+  bearing: number;
+  ships: SceneShip[];
+  /** How far the bombers advance together until the first is in range of the station. */
+  bombRun: number;
+  /** Middle of the fight and its reach, relative to the station: what the camera has to show. */
+  center: { x: number; y: number };
+  reach: number;
+}
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+const ease = (value: number) => {
+  const t = clamp(value);
+  return t * t * (3 - 2 * t);
+};
+
+const idSalt = (id: string) => {
+  let salt = 0;
+  for (let index = 0; index < id.length; index += 1) salt = (salt * 31 + id.charCodeAt(index)) | 0;
+  return salt;
+};
+
+/** The battle as the report tells it; null before the battle and when the fleet turned back. */
+export function reportBattle(report: CombatReport): Battle | null {
+  if (report.winner === null || !report.attackerFleet) return null;
+  const { attacker, defender, scouting } = report;
+  return {
+    id: report.id,
+    x: defender.x,
+    y: defender.y,
+    winner: report.winner,
+    attackers: fleetGroups(report.attackerFleet, report.attackerShipLosses ?? {}),
+    // Reports from before losses per type were stored: the loser lost everything.
+    defenders:
+      scouting &&
+      fleetGroups(
+        scouting.dockedShips,
+        report.defenderShipLosses ?? (report.winner === 'attacker' ? scouting.dockedShips : {})
+      ),
+    stationFires: scouting === null || scouting.stationDefense > 0,
+    bombed: report.integrityDamage > 0,
+    looted: Object.values(report.loot).some((amount) => amount > 0),
+    stationDestroyed: report.stationDestroyed,
+    bearing: attacker && Math.atan2(attacker.y - defender.y, attacker.x - defender.x),
+    ownAttack: report.side === 'attacker',
+  };
+}
+
+const classGroup = (before: FleetSizeClass | null, after: FleetSizeClass | null): ShipGroup[] => {
+  if (before === null) return [];
+  const amount = FLEET_CLASS_SHIPS[before];
+  return [{ key: null, amount, lost: amount - (after === null ? 0 : FLEET_CLASS_SHIPS[after]) }];
+};
+
+/** A foreign battle: nameless swarms by size class, from no particular direction. */
+export const contactBattle = (contact: BattleContact): Battle => ({
+  id: contact.id,
+  x: contact.x,
+  y: contact.y,
+  winner: contact.winner,
+  attackers: classGroup(contact.attackers.before, contact.attackers.after),
+  defenders: classGroup(contact.defenders.before, contact.defenders.after),
+  stationFires: true,
+  bombed: contact.stationDestroyed,
+  looted: false,
+  stationDestroyed: contact.stationDestroyed,
+  bearing: null,
+  ownAttack: false,
+});
+
+const count = (groups: ShipGroup[]) => groups.reduce((sum, group) => sum + group.amount, 0);
+
+export function planBattle(battle: Battle): BattlePlan {
+  const salt = idSalt(battle.id);
+  const defenderShips = battle.defenders && count(battle.defenders);
+  const seconds =
+    defenderShips === 0
+      ? BATTLE_SCENE.UNOPPOSED_SECONDS
+      : battleSeconds(count(battle.attackers) + (defenderShips ?? 0));
+
+  const attackers = sampleGroups(battle.attackers);
+  const unseen = battle.defenders === null;
+  const defenders = battle.defenders
+    ? sampleGroups(battle.defenders)
+    : [{ key: null, amount: Math.min(24, Math.max(6, count(attackers))), lost: 0 }];
+
+  // Light ships form the front rows and fall first, both with a little disorder.
+  const lineUp = (groups: ShipGroup[], side: number) =>
+    groups
+      .flatMap(({ key, amount, lost }) =>
+        Array.from({ length: amount }, (_, index) => ({ key, dies: index < lost }))
+      )
+      .map((ship, index) => ({
+        ...ship,
+        length: shipLength(ship.key),
+        order: shipLength(ship.key) + 6 * hash(index, side, salt),
+      }))
+      .sort((a, b) => a.order - b.order);
+  const lines = { attacker: lineUp(attackers, 1), defender: lineUp(defenders, 2) };
+  const formations = {
+    attacker: formationSlots(lines.attacker.map((ship) => ship.length)),
+    defender: formationSlots(lines.defender.map((ship) => ship.length)),
+  };
+  const front = STATION_CLEARANCE + formations.defender.depth + FRONT_GAP / 2;
+
+  const ships: SceneShip[] = [];
+  for (const side of ['attacker', 'defender'] as const) {
+    const line = lines[side];
+    const falling = line.filter((ship) => ship.dies).length;
+    const wipedOut = falling === line.length;
+    let fallen = 0;
+    line.forEach((ship, position) => {
+      const slot = formations[side].slots[position] ?? { depth: 0, lateral: 0 };
+      const index = ships.length;
+      let diesAt: number | null = null;
+      if (ship.dies) {
+        // The last quarter of a beaten side holds out until the decision.
+        const rank = (fallen + 0.5) / falling;
+        fallen += 1;
+        const share =
+          wipedOut && rank > 0.75
+            ? EXCHANGE_END + ((rank - 0.75) / 0.25) * (DECISION_END - EXCHANGE_END - 0.01)
+            : 0.15 + (rank / (wipedOut ? 0.75 : 1)) * (EXCHANGE_END - 0.16);
+        diesAt = share * seconds;
+      }
+      ships.push({
+        index,
+        side,
+        key: ship.key,
+        length: ship.length,
+        bomber: ship.key !== null && requireSpacecraft(ship.key).role === 'bomber',
+        unseen: unseen && side === 'defender',
+        u:
+          side === 'attacker'
+            ? front + FRONT_GAP / 2 + slot.depth
+            : front - FRONT_GAP / 2 - slot.depth,
+        v: slot.lateral,
+        phase: hash(index, 7, salt),
+        diesAt,
+      });
+    });
+  }
+
+  const bearing = battle.bearing ?? hash(1, 1, salt) * Math.PI * 2;
+  const far = front + FRONT_GAP / 2 + formations.attacker.depth;
+  const bombers = ships.filter((ship) => ship.bomber && ship.side === 'attacker' && !ship.diesAt);
+  const bombRun = Math.min(...bombers.map((ship) => ship.u)) - STATION_CLEARANCE;
+  const wide = Math.max(...ships.map((ship) => Math.abs(ship.v) + ship.length), 0);
+  return {
+    battle,
+    seconds,
+    bearing,
+    ships,
+    bombRun: bombers.length > 0 ? bombRun : 0,
+    center: { x: (Math.cos(bearing) * far) / 2, y: (Math.sin(bearing) * far) / 2 },
+    reach: Math.max(far / 2, wide) + 60,
+  };
+}
+
+export interface FrameShip {
+  ship: SceneShip;
+  /** Relative to the station, like every position in a frame. */
+  x: number;
+  y: number;
+  angle: number;
+  alpha: number;
+}
+
+export interface BattleFrame {
+  ships: FrameShip[];
+  shots: {
+    side: BattleSide;
+    heavy: boolean;
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+    fade: number;
+  }[];
+  blasts: { x: number; y: number; radius: number; fade: number }[];
+  /** The two halves of a destroyed ship: `apart` from each other and `turn`ed. */
+  wrecks: (FrameShip & { apart: number; turn: number })[];
+  bombs: { x: number; y: number }[];
+  cargo: { x: number; y: number }[];
+  /** 0..1: how far the destroyed station has come apart. */
+  stationBreak: number;
+}
+
+/** Where a ship is at this second, alive. */
+function shipAt(plan: BattlePlan, ship: SceneShip, second: number): FrameShip {
+  const { battle, seconds, bearing } = plan;
+  const share = second / seconds;
+  const attacking = ship.side === 'attacker';
+  const arrived = ease(share / APPROACH_END - 0.25 * ship.phase);
+  const aftermath = clamp((share - DECISION_END) / (1 - DECISION_END));
+
+  // Fighters weave, capital ships hardly move.
+  const swing = (ship.length < LIGHT_LENGTH ? 9 : 2) * arrived;
+  const turn = second * (0.9 + 0.5 * ship.phase) + ship.phase * Math.PI * 2;
+  let u = ship.u + Math.sin(turn) * swing;
+  let v = ship.v + Math.cos(turn * 0.8) * swing * 0.6;
+  let heading = (attacking ? Math.PI : 0) + 0.12 * Math.cos(turn) * arrived;
+  let alpha = 1;
+  if (attacking) {
+    u += (1 - arrived) * ARRIVAL_DISTANCE;
+    if (battle.bombed && ship.bomber) {
+      u -= plan.bombRun * ease(aftermath * 2.5) * (1 - ease(aftermath * 2 - 1));
+    }
+    // The survivors turn for home.
+    const leaving = ease(aftermath * 2.5 - 1.5);
+    heading -= Math.PI * leaving;
+    u += leaving * ARRIVAL_DISTANCE * 0.5;
+  } else {
+    // Defenders undock for the fight and dock again after it.
+    const out = arrived * (1 - ease(aftermath * 1.4 - 0.2));
+    u *= out;
+    v *= out;
+    alpha = clamp(out * 4);
+  }
+  const cos = Math.cos(bearing);
+  const sin = Math.sin(bearing);
+  return { ship, x: u * cos - v * sin, y: u * sin + v * cos, angle: bearing + heading, alpha };
+}
+
+const alive = (ship: SceneShip, second: number) => ship.diesAt === null || second < ship.diesAt;
+
+/** The scene at `second` (0 to `plan.seconds`). */
+export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
+  const { battle, seconds, ships } = plan;
+  const salt = idSalt(battle.id);
+  const share = second / seconds;
+  const aftermath = clamp((share - DECISION_END) / (1 - DECISION_END));
+  const positions = ships.map((ship) => (alive(ship, second) ? shipAt(plan, ship, second) : null));
+  const frame: BattleFrame = {
+    ships: positions.filter((entry) => entry !== null).filter((entry) => !entry.ship.unseen),
+    shots: [],
+    blasts: [],
+    wrecks: [],
+    bombs: [],
+    cargo: [],
+    stationBreak: battle.stationDestroyed ? clamp((aftermath - 0.5) / 0.5) : 0,
+  };
+
+  if (share > APPROACH_END * 0.7 && share < DECISION_END) {
+    const enemies = {
+      attacker: ships.filter((ship) => ship.side === 'defender'),
+      defender: ships.filter((ship) => ship.side === 'attacker'),
+    };
+    /** The next living enemy after a random pick, else the station for attackers. */
+    const fire = (
+      side: BattleSide,
+      gun: number,
+      phase: number,
+      heavy: boolean,
+      from: { x: number; y: number }
+    ) => {
+      const cycle = second / (heavy ? 2.6 : 1.3) + phase;
+      const spent = (cycle % 1) / SHOT_SHARE;
+      if (spent >= 1) return;
+      const round = Math.floor(cycle);
+      const targets = enemies[side];
+      const pick = Math.floor(hash(gun, round, salt) * targets.length);
+      let to: { x: number; y: number } | null = null;
+      for (let step = 0; step < targets.length && !to; step += 1) {
+        const target = targets[(pick + step) % targets.length];
+        to = target ? (positions[target.index] ?? null) : null;
+      }
+      if (!to) {
+        if (side === 'defender') return;
+        const angle = hash(gun, round, salt + 1) * Math.PI * 2;
+        to = { x: Math.cos(angle) * 24, y: Math.sin(angle) * 24 };
+      }
+      frame.shots.push({
+        side,
+        heavy,
+        fromX: from.x,
+        fromY: from.y,
+        toX: to.x,
+        toY: to.y,
+        fade: 1 - spent,
+      });
+    };
+    for (const position of positions) {
+      if (!position) continue;
+      const { side, index, phase, length } = position.ship;
+      fire(side, index, phase, length >= LIGHT_LENGTH, position);
+    }
+    if (battle.stationFires) {
+      for (let gun = 0; gun < STATION_GUNS; gun += 1) {
+        const angle = plan.bearing + (gun - (STATION_GUNS - 1) / 2) * 0.6;
+        fire('defender', ships.length + gun, gun / STATION_GUNS, gun === 0, {
+          x: Math.cos(angle) * STATION_GUN_RADIUS,
+          y: Math.sin(angle) * STATION_GUN_RADIUS,
+        });
+      }
+    }
+  }
+
+  for (const ship of ships) {
+    if (ship.diesAt === null || second < ship.diesAt) continue;
+    const since = second - ship.diesAt;
+    const at = shipAt(plan, ship, ship.diesAt);
+    if (since < BLAST_SECONDS) {
+      const burnt = since / BLAST_SECONDS;
+      frame.blasts.push({
+        x: at.x,
+        y: at.y,
+        radius: (4 + ship.length * 0.6) * Math.sqrt(burnt) + 1,
+        fade: 1 - burnt,
+      });
+    }
+    // Wrecks drift off slowly and gather where the debris field will lie.
+    const gather = 0.85 * ease(aftermath);
+    const spin = ship.phase - 0.5;
+    const drift = Math.min(since, 20);
+    const x = at.x + Math.cos(ship.phase * 40) * drift * 0.7;
+    const y = at.y + Math.sin(ship.phase * 40) * drift * 0.7;
+    frame.wrecks.push({
+      ship,
+      x: x + (DEBRIS_OFFSET.x - x) * gather,
+      y: y + (DEBRIS_OFFSET.y - y) * gather,
+      angle: at.angle + spin * drift * 0.1,
+      apart: Math.min(since * 1.5, ship.length * 0.35),
+      turn: spin * Math.min(since * 0.25, 1.6),
+      alpha: 1 - ease(aftermath * 4 - 3),
+    });
+  }
+
+  if (battle.winner === 'attacker') {
+    const flights = (from: number, to: number, slots: number) =>
+      Array.from({ length: slots }, (_, slot) => (aftermath - from) / (to - from) - slot * 0.12)
+        .map((progress) => progress / (1 - (slots - 1) * 0.12))
+        .map((progress) => (progress > 0 && progress < 1 ? progress : null));
+    const survivors = positions.filter((entry) => entry?.ship.side === 'attacker');
+    const bombers = battle.bombed ? survivors.filter((entry) => entry?.ship.bomber) : [];
+    // Outsiders see no types, so any survivor may drop their bombs.
+    const droppers = bombers.length > 0 || !battle.bombed ? bombers : survivors;
+    droppers.slice(0, 6).forEach((entry, index) => {
+      for (const progress of flights(0.2, 0.6, 3)) {
+        if (!entry || progress === null) continue;
+        const angle = hash(index, 3, salt) * Math.PI * 2;
+        frame.bombs.push({
+          x: entry.x + (Math.cos(angle) * 16 - entry.x) * progress,
+          y: entry.y + (Math.sin(angle) * 16 - entry.y) * progress,
+        });
+      }
+    });
+    if (battle.looted) {
+      survivors.slice(-8).forEach((entry) => {
+        for (const progress of flights(0.1, 0.65, 3)) {
+          if (!entry || progress === null) continue;
+          frame.cargo.push({ x: entry.x * progress, y: entry.y * progress });
+        }
+      });
+    }
+  }
+  return frame;
+}

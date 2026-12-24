@@ -94,6 +94,7 @@ async function submit() {
           v-for="row in rows"
           :key="row.group.key"
           :model-value="amountOf(row.group)"
+          :ship-key="row.definition?.key"
           :name="row.group.spacecraftName"
           :role="row.definition?.role ?? 'miner'"
           :image="row.definition?.image ?? null"

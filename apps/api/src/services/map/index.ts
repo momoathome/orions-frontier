@@ -5,6 +5,7 @@ export {
   isAsteroidScanned,
   isPointVisible,
   scannerChunkBounds,
+  type ChunkRange,
   type ScannerCoverage,
   type VisibilityProjectionStats,
   visibleChunkBounds,

@@ -71,6 +71,8 @@ export class AsteroidLayer {
   private chunkAsteroidData = new Map<ChunkKey, AsteroidHit[]>();
   private asteroidById = new Map<string, AsteroidHit>();
 
+  private debris = new Map<string, { x: number; y: number; sprite: Sprite }>();
+
   /** Shared by every chunk: unscanned asteroids render as grey, slightly soft rock. */
   private unscannedBlur = new BlurFilter({ strength: 1 });
 
@@ -86,6 +88,13 @@ export class AsteroidLayer {
 
   setTextures(textures: Texture[]) {
     this.textures = textures;
+  }
+
+  /** Hides debris at these points until the battle that leaves it has played. */
+  setHeldDebris(points: { x: number; y: number }[]) {
+    for (const { x, y, sprite } of this.debris.values()) {
+      sprite.visible = !points.some((point) => point.x === x && point.y === y);
+    }
   }
 
   /** Drops the blur pass and fades single asteroids into field glows while zoomed out; call each frame. */
@@ -205,8 +214,10 @@ export class AsteroidLayer {
 
       // Same resource palette as the HUD, so map and panels read alike.
       // known-limit: debris shares the rock textures with a violet tint until debris.webp lands (plan slice 6).
-      if (a.kind === 'debris') sprite.tint = DEBRIS_TINT;
-      else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
+      if (a.kind === 'debris') {
+        sprite.tint = DEBRIS_TINT;
+        this.debris.set(a.id, { x: a.x, y: a.y, sprite });
+      } else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
 
       chunkContainer.addChild(sprite);
     }
@@ -242,6 +253,7 @@ export class AsteroidLayer {
     const hitData = this.chunkAsteroidData.get(key) ?? [];
     for (const h of hitData) {
       this.asteroidById.delete(h.id);
+      this.debris.delete(h.id);
     }
     this.chunkAsteroidData.delete(key);
   }
@@ -251,6 +263,7 @@ export class AsteroidLayer {
       this.removeChunk(key);
     }
     this.asteroidById.clear();
+    this.debris.clear();
     this.chunkAsteroidData.clear();
   }
 
@@ -276,6 +289,7 @@ export class AsteroidLayer {
         cy++
       ) {
         for (const a of this.chunkAsteroidData.get(chunkKey(cx, cy)) ?? []) {
+          if (this.debris.get(a.id)?.sprite.visible === false) continue;
           const dist = Math.hypot(wx - a.x, wy - a.y);
           const threshold = Math.max(a.r, tolerance);
           if (dist <= threshold && dist < bestDist) {

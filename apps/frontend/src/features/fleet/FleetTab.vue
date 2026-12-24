@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import type { SpacecraftRole } from '@orions-frontier/shared';
 import { roleThemes, hideBrokenImage } from './spacecraft-utils';
+import ShipSilhouette from '../../shared/ui/ShipSilhouette.vue';
 import BuildForm from './BuildForm.vue';
 import ProductionDock from './ProductionDock.vue';
 import { useStationStore } from '../station/index.js';
@@ -162,7 +163,10 @@ function statPct(value: number, max: number): number {
               @error="hideBrokenImage"
             />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate font-semibold text-ui-bright">{{ entry.definition.name }}</span>
+              <span class="flex min-w-0 items-center gap-1.5 font-semibold text-ui-bright">
+                <ShipSilhouette :ship-key="entry.definition.key" class="text-ui-soft" />
+                <span class="truncate">{{ entry.definition.name }}</span>
+              </span>
               <span class="text-xs capitalize text-ui-muted"
                 >{{ entry.definition.role
                 }}<template v-if="entry.blockers.length > 0">, locked</template></span
@@ -198,6 +202,10 @@ function statPct(value: number, max: number): number {
             />
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <div class="flex items-center gap-2">
+                <ShipSilhouette
+                  :ship-key="activeShip.definition.key"
+                  class="h-5 w-5 text-ui-soft"
+                />
                 <h3 class="truncate text-base font-semibold text-ui-bright">
                   {{ activeShip.definition.name }}
                 </h3>

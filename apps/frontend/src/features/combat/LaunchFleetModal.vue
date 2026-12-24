@@ -212,6 +212,7 @@ async function send() {
           v-for="entry in fighters"
           :key="entry.definition.key"
           :model-value="amountOf(entry)"
+          :ship-key="entry.definition.key"
           :name="entry.definition.name"
           :role="entry.definition.role"
           :image="entry.definition.image"

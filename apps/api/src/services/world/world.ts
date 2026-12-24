@@ -215,6 +215,11 @@ const tripFleet = (trip: TripRow) =>
   (trip.purpose === 'combat_return' ? trip.attackSurvivors : trip.attackFleet) ??
   trip.garrisonFleet ?? { [trip.spacecraftKey]: trip.groupSize };
 
+const tripShips = (trip: TripRow) => {
+  const fleet = tripFleet(trip);
+  return { formation: fleetFormation(fleet), fleet };
+};
+
 function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovement | null {
   const position = interpolateWorldPosition(trip, viewer.now);
   if (!isInsideWorldBounds(position, viewer.bounds)) return null;
@@ -236,7 +241,7 @@ function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovemen
       observedAt: viewer.now.toISOString(),
       signature: scanned ? spacecraft.role : null,
       ...(scanned && fleetLeg && { sizeClass: fleetSizeClass(trip.groupSize) }),
-      ...(scanned && fleetLeg && analysed && { formation: fleetFormation(tripFleet(trip)) }),
+      ...(scanned && fleetLeg && analysed && tripShips(trip)),
     };
   }
   return {
@@ -253,7 +258,7 @@ function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovemen
     ...(trip.purpose === 'mining_return' && { miningStartedAt: trip.createdAt.toISOString() }),
     ownerType: trip.botUserId ? 'bot' : 'player',
     spacecraft: { name: spacecraft.name, image: spacecraft.image, role: spacecraft.role },
-    ...(fleetLeg && { formation: fleetFormation(tripFleet(trip)) }),
+    ...(fleetLeg && tripShips(trip)),
   };
 }
 

@@ -7,9 +7,15 @@ import { loadOlder, mergeById } from '../../shared/lib/paging.js';
 const PAGE = 100;
 
 /** Combat reports of the account, attacks sent and received; the overview keeps them current. */
-const state = reactive<{ combats: CombatReport[]; allLoaded: boolean }>({
+const state = reactive<{
+  combats: CombatReport[];
+  allLoaded: boolean;
+  /** The report whose battle the map plays back. */
+  watched: CombatReport | null;
+}>({
   combats: [],
   allLoaded: false,
+  watched: null,
 });
 
 // A fresh first page goes in front of the older reports the player loaded.
@@ -27,6 +33,9 @@ async function loadOlderCombats(): Promise<void> {
 
 const hasOlderCombats = () => !state.allLoaded && state.combats.length >= PAGE;
 
-const combatStore = reactive({ state, refreshCombats, loadOlderCombats, hasOlderCombats });
+/** Plays the battle on the map; null ends the replay. */
+const watch = (report: CombatReport | null) => (state.watched = report);
+
+const combatStore = reactive({ state, refreshCombats, loadOlderCombats, hasOlderCombats, watch });
 
 export const useCombatStore = () => combatStore;

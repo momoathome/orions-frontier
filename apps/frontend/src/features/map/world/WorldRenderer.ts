@@ -7,16 +7,20 @@ import { ChunkStreamer } from './ChunkStreamer.js';
 import { AsteroidLayer, asteroidRadius, type AsteroidHit } from './AsteroidLayer.js';
 import { RouteLayer } from './RouteLayer.js';
 import { TripLayer, type ActiveMovement } from './TripLayer.js';
+import { CombatLayer } from './CombatLayer.js';
+import { BattlePlayer, type ReplayState } from './battle-player.js';
 import { gameNow } from '../../../shared/lib/live.js';
 import { formatCountdown } from '../../../shared/lib/format.js';
 import { StationLayer } from './StationLayer.js';
 import { SectorLayer } from './SectorLayer.js';
 import type {
+  CombatReport,
   FrontierTarget,
   ResourceSearchHit,
   SectorMapResponse,
   SectorSlot,
   StationVisualProfile,
+  VisibleBattle,
   VisibleStation,
 } from '@orions-frontier/shared';
 import { createStationVisual, type StationVisual } from './StationVisual.js';
@@ -137,6 +141,10 @@ export class WorldRenderer {
   private _routePhase = 0;
 
   private tripLayer!: TripLayer;
+  private combatLayer = new CombatLayer();
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private battles = new BattlePlayer(() => this.reducedMotion.matches);
+  private replayState: ReplayState | null = null;
 
   private hoverRingG!: Graphics;
   private selectionRingG!: Graphics;
@@ -176,6 +184,8 @@ export class WorldRenderer {
   onSlotClick: ((slot: SectorSlot) => void) | null = null;
   /** Called when the user clicks an unknown sector next to a known one. */
   onFrontierClick: ((target: FrontierTarget) => void) | null = null;
+  /** Called when the replay moves on by a second, changes speed, ends or is closed. */
+  onReplayChange: ((state: ReplayState | null) => void) | null = null;
   /** Called whenever drag state changes (for cursor updates in Vue) */
   onDragStateChange: ((dragging: boolean) => void) | null = null;
   /** Called when hover enters/leaves an asteroid (for cursor updates) */
@@ -301,6 +311,7 @@ export class WorldRenderer {
     this.tripLayer = new TripLayer((x, y) => this.asteroidLayer.hitTest(x, y, 1)?.r ?? null);
     this._syncTripScanner();
     this.worldContainer.addChild(this.tripLayer.container);
+    this.worldContainer.addChild(this.combatLayer.container);
 
     // Hover and selection rings — drawn on top of asteroids in world space
     this.hoverRingG = new Graphics();
@@ -371,6 +382,55 @@ export class WorldRenderer {
    */
   setActiveTrips(trips: ActiveMovement[]): void {
     this.tripLayer.setTrips(trips);
+  }
+
+  /** Battles fought in view within the last seconds; each plays once. */
+  setBattles(battles: VisibleBattle[]): void {
+    this.battles.addLive(battles, gameNow());
+  }
+
+  /** Shows a battle again and moves the camera there. */
+  playReplay(report: CombatReport): void {
+    const plan = this.battles.startReplay(report);
+    if (!plan) return;
+    const { battle, center, reach } = plan;
+    this.camera.show(battle.x + center.x, battle.y + center.y, reach);
+    this.streamer.scheduleUpdate(this.camera);
+  }
+
+  stopReplay(): void {
+    this.battles.stopReplay();
+  }
+
+  restartReplay(): void {
+    this.battles.restartReplay();
+  }
+
+  skipReplay(): void {
+    this.battles.skipReplay();
+  }
+
+  setReplaySpeed(speed: 1 | 2): void {
+    this.battles.setReplaySpeed(speed);
+  }
+
+  private _playBattles(now: number) {
+    const playing = this.battles.advance(this.app.ticker.elapsedMS);
+    this.tripLayer.setHeldTrips(this.battles.heldTrips());
+    this.asteroidLayer.setHeldDebris(this.battles.heldDebris());
+    this.combatLayer.setZoom(this.camera.zoom);
+    this.combatLayer.redraw(playing, this.reducedMotion.matches ? null : now);
+
+    const state = this.battles.replayState();
+    const before = this.replayState;
+    this.replayState = state;
+    if (
+      state?.second !== before?.second ||
+      state?.speed !== before?.speed ||
+      state?.seconds !== before?.seconds
+    ) {
+      this.onReplayChange?.(state);
+    }
   }
 
   /** Own stations under attack; the path only when Signature Analysis revealed the origin. */
@@ -645,11 +705,13 @@ export class WorldRenderer {
     this.attackRouteLayer.redraw(this._routePhase, this.camera.zoom);
     this._drawIncomingAttacks();
 
+    const now = Date.now();
+    this._playBattles(now);
+
     // Animate in-flight spacecraft dots
     this.tripLayer.setZoom(this.camera.zoom);
     this.tripLayer.redraw(this._routePhase);
 
-    const now = Date.now();
     this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom, now);
     this.asteroidLayer.setZoom(this.camera.zoom);
     this.asteroidLayer.animate(now);
