@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useCombatStore } from '../combat/index.js';
 import { forecastStorage } from '../mining/index.js';
 import { BriefingCard } from '../onboarding/index.js';
@@ -22,6 +22,15 @@ const emit = defineEmits<{
   alliance: [];
 }>();
 defineSlots<{ default?: () => unknown }>();
+
+/** False while the column still slides in: until then the map keeps its width. */
+const expanded = ref(!attentionPrefs.collapsed);
+watch(
+  () => attentionPrefs.collapsed,
+  (collapsed) => {
+    if (collapsed) expanded.value = false;
+  }
+);
 const stationStore = useStationStore();
 const overview = useOverviewStore();
 const combat = useCombatStore();
@@ -206,225 +215,243 @@ const collapsedIcons = computed(() =>
 </script>
 
 <template>
-  <aside
-    v-if="attentionPrefs.collapsed"
-    class="flex w-14 shrink-0 flex-col items-center gap-2.5 border-r border-ui-line bg-ui-panel pt-3"
-    aria-label="Overview"
+  <!-- The map gets its new width in one step, hidden under the moving column; resizing it on every
+       frame would stutter. -->
+  <div
+    class="relative z-30 shrink-0"
+    :class="attentionPrefs.collapsed || !expanded ? 'w-14' : 'w-80'"
   >
-    <button
-      type="button"
-      class="ui-btn ui-btn-icon"
-      aria-label="Expand overview"
-      title="Expand overview"
-      @click="attentionPrefs.collapsed = false"
+    <aside
+      v-if="attentionPrefs.collapsed || !expanded"
+      :inert="!attentionPrefs.collapsed"
+      class="absolute inset-y-0 left-0 flex w-14 flex-col items-center gap-2.5 border-r border-ui-line bg-ui-panel pt-3"
+      aria-label="Overview"
     >
-      »
-    </button>
-    <button
-      v-for="icon in collapsedIcons"
-      :key="icon.tone"
-      type="button"
-      class="relative flex h-9 w-9 items-center justify-center rounded-lg"
-      :class="TONE[icon.tone].icon"
-      :title="icon.title"
-      @click="attentionPrefs.collapsed = false"
-    >
-      <svg
-        class="h-3.5 w-3.5"
-        viewBox="0 0 12 12"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path :d="icon.path" />
-      </svg>
-      <span
-        class="ui-num absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-current px-1 text-[10px] font-bold"
-        ><span class="text-ui-bg">{{ icon.count }}</span></span
-      >
-    </button>
-  </aside>
-
-  <aside
-    v-else
-    class="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto border-r border-ui-line bg-ui-panel p-3.5 text-left text-sm text-ui-text"
-    aria-label="Overview"
-  >
-    <div class="flex items-center gap-2">
-      <!-- The map's search, from the map view. -->
-      <slot />
       <button
         type="button"
-        class="ui-btn ui-btn-icon h-8 w-8 shrink-0 text-base"
-        aria-label="Collapse overview"
-        title="Collapse overview"
-        @click="attentionPrefs.collapsed = true"
+        class="ui-btn ui-btn-icon"
+        aria-label="Expand overview"
+        title="Expand overview"
+        @click="attentionPrefs.collapsed = false"
       >
-        «
+        »
       </button>
-    </div>
-
-    <BriefingCard
-      @show="(section) => emit('open', activeStationId, section)"
-      @alliance="emit('alliance')"
-    />
-
-    <section class="flex flex-col gap-1.5" aria-label="Needs you now">
-      <div class="flex items-center justify-between">
-        <h2 class="ui-label">Needs you now</h2>
-        <span v-if="items.length > 0" class="ui-num text-xs text-ui-muted">{{ items.length }}</span>
-      </div>
-      <p
-        v-if="items.length === 0"
-        class="rounded-lg border border-dashed border-ui-line-strong px-3 py-2.5 text-[13px] text-ui-muted"
-      >
-        All quiet. Nothing needs you right now.
-      </p>
       <button
-        v-for="item in items"
-        :key="item.key"
+        v-for="icon in collapsedIcons"
+        :key="icon.tone"
         type="button"
-        class="flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition hover:brightness-125 active:scale-[0.985]"
-        :class="TONE[item.tone].row"
-        @click="act(item)"
+        class="relative flex h-9 w-9 items-center justify-center rounded-lg"
+        :class="TONE[icon.tone].icon"
+        :title="icon.title"
+        @click="attentionPrefs.collapsed = false"
       >
-        <span
-          class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md"
-          :class="TONE[item.tone].icon"
+        <svg
+          class="h-3.5 w-3.5"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <svg
-            class="h-3 w-3"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path :d="ICON[item.key]" />
-          </svg>
-        </span>
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-[13px] font-semibold text-ui-bright">{{ item.title }}</span>
-          <span class="truncate text-xs text-ui-muted">{{ item.detail }}</span>
-        </span>
-        <span class="ui-num text-xs" :class="TONE[item.tone].text">{{ item.badge }}</span>
+          <path :d="icon.path" />
+        </svg>
+        <span
+          class="ui-num absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-current px-1 text-[10px] font-bold"
+          ><span class="text-ui-bg">{{ icon.count }}</span></span
+        >
       </button>
-    </section>
+    </aside>
 
-    <section class="flex flex-col gap-1.5" aria-label="Coming up">
-      <div class="flex items-center justify-between">
-        <h2 class="ui-label">Coming up</h2>
-        <div class="flex gap-1" role="group" aria-label="Look ahead">
+    <Transition name="ui-side" @after-enter="expanded = true">
+      <aside
+        v-if="!attentionPrefs.collapsed"
+        class="absolute inset-y-0 left-0 flex w-80 flex-col gap-5 overflow-y-auto border-r border-ui-line bg-ui-panel p-3.5 text-left text-sm text-ui-text"
+        aria-label="Overview"
+      >
+        <div class="flex items-center gap-2">
+          <!-- The map's search, from the map view. -->
+          <slot />
           <button
-            v-for="hours in HORIZONS"
-            :key="hours"
             type="button"
-            class="ui-num h-[22px] rounded-[5px] border px-1.5 text-[11px] transition"
-            :class="
-              attentionPrefs.horizon === hours
-                ? 'border-[#1f5b66] bg-[#0c2026] text-ui-cyan'
-                : 'border-ui-line-strong text-ui-muted hover:text-ui-text'
-            "
-            :aria-pressed="attentionPrefs.horizon === hours"
-            @click="attentionPrefs.horizon = hours"
+            class="ui-btn ui-btn-icon h-8 w-8 shrink-0 text-base"
+            aria-label="Collapse overview"
+            title="Collapse overview"
+            @click="attentionPrefs.collapsed = true"
           >
-            {{ hours }}h
+            «
           </button>
         </div>
-      </div>
-      <p v-if="soon.shown.length === 0" class="px-2 text-[13px] text-ui-dim">
-        Nothing in the next {{ attentionPrefs.horizon }} h.
-      </p>
-      <ol class="flex flex-col">
-        <li v-for="event in soon.shown" :key="event.key">
+
+        <BriefingCard
+          @show="(section) => emit('open', activeStationId, section)"
+          @alliance="emit('alliance')"
+        />
+
+        <section class="flex flex-col gap-1.5" aria-label="Needs you now">
+          <div class="flex items-center justify-between">
+            <h2 class="ui-label">Needs you now</h2>
+            <span v-if="items.length > 0" class="ui-num text-xs text-ui-muted">{{
+              items.length
+            }}</span>
+          </div>
+          <p
+            v-if="items.length === 0"
+            class="rounded-lg border border-dashed border-ui-line-strong px-3 py-2.5 text-[13px] text-ui-muted"
+          >
+            All quiet. Nothing needs you right now.
+          </p>
           <button
+            v-for="item in items"
+            :key="item.key"
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
-            :title="formatCountdown(event.at, now)"
-            @click="act({ stationId: event.stationId, section: null })"
+            class="flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition hover:brightness-125 active:scale-[0.985]"
+            :class="TONE[item.tone].row"
+            @click="act(item)"
           >
             <span
-              class="ui-num w-14 shrink-0 text-xs"
-              :class="event.at - now <= 15 * 60_000 ? 'text-ui-bright' : 'text-ui-muted'"
-              >{{ until(event.at) }}</span
+              class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md"
+              :class="TONE[item.tone].icon"
             >
-            <span class="h-1.5 w-1.5 shrink-0 rounded-[2px]" :class="EVENT_DOT[event.tone]" />
+              <svg
+                class="h-3 w-3"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path :d="ICON[item.key]" />
+              </svg>
+            </span>
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[13px] text-ui-text">{{ event.title }}</span>
-              <span class="truncate text-[11px] text-ui-dim">{{ where(event.stationId) }}</span>
+              <span class="truncate text-[13px] font-semibold text-ui-bright">{{
+                item.title
+              }}</span>
+              <span class="truncate text-xs text-ui-muted">{{ item.detail }}</span>
+            </span>
+            <span class="ui-num text-xs" :class="TONE[item.tone].text">{{ item.badge }}</span>
+          </button>
+        </section>
+
+        <section class="flex flex-col gap-1.5" aria-label="Coming up">
+          <div class="flex items-center justify-between">
+            <h2 class="ui-label">Coming up</h2>
+            <div class="flex gap-1" role="group" aria-label="Look ahead">
+              <button
+                v-for="hours in HORIZONS"
+                :key="hours"
+                type="button"
+                class="ui-num h-[22px] rounded-[5px] border px-1.5 text-[11px] transition"
+                :class="
+                  attentionPrefs.horizon === hours
+                    ? 'border-[#1f5b66] bg-[#0c2026] text-ui-cyan'
+                    : 'border-ui-line-strong text-ui-muted hover:text-ui-text'
+                "
+                :aria-pressed="attentionPrefs.horizon === hours"
+                @click="attentionPrefs.horizon = hours"
+              >
+                {{ hours }}h
+              </button>
+            </div>
+          </div>
+          <p v-if="soon.shown.length === 0" class="px-2 text-[13px] text-ui-dim">
+            Nothing in the next {{ attentionPrefs.horizon }} h.
+          </p>
+          <ol class="flex flex-col">
+            <li v-for="event in soon.shown" :key="event.key">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
+                :title="formatCountdown(event.at, now)"
+                @click="act({ stationId: event.stationId, section: null })"
+              >
+                <span
+                  class="ui-num w-14 shrink-0 text-xs"
+                  :class="event.at - now <= 15 * 60_000 ? 'text-ui-bright' : 'text-ui-muted'"
+                  >{{ until(event.at) }}</span
+                >
+                <span class="h-1.5 w-1.5 shrink-0 rounded-[2px]" :class="EVENT_DOT[event.tone]" />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate text-[13px] text-ui-text">{{ event.title }}</span>
+                  <span class="truncate text-[11px] text-ui-dim">{{ where(event.stationId) }}</span>
+                </span>
+              </button>
+            </li>
+          </ol>
+          <span v-if="soon.more > 0" class="px-2 text-xs text-ui-dim"
+            >+{{ soon.more }} more in the next {{ attentionPrefs.horizon }} h</span
+          >
+        </section>
+
+        <section class="flex flex-col gap-1" aria-label="Empire">
+          <div class="flex items-center justify-between">
+            <h2 class="ui-label">Empire</h2>
+            <span class="text-xs text-ui-dim"
+              >{{ empire.length }} {{ empire.length === 1 ? 'station' : 'stations' }}</span
+            >
+          </div>
+          <div
+            class="flex gap-2.5 px-2 text-[10px] tracking-[0.08em] text-ui-dim"
+            aria-hidden="true"
+          >
+            <span class="flex-1">STATION</span><span class="w-9 text-center">BUILD</span
+            ><span class="w-11 text-center">MINERS</span
+            ><span class="w-11 text-right">STORAGE</span>
+          </div>
+          <button
+            v-for="row in empire"
+            :key="row.id"
+            type="button"
+            class="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
+            :class="{ 'bg-[#122036]': row.id === activeStationId }"
+            @click="emit('open', row.id, 'overview')"
+          >
+            <span
+              class="h-[7px] w-[7px] shrink-0 rounded-full"
+              :class="row.attackAt !== null ? 'bg-ui-red' : 'bg-ui-green'"
+              :aria-label="row.attackAt !== null ? 'Under attack' : 'Quiet'"
+            />
+            <span class="min-w-0 flex-1 truncate text-[13px] text-ui-text">{{ row.name }}</span>
+            <span class="flex w-9 justify-center gap-[3px]" :title="row.slotTitle">
+              <span
+                v-for="(busy, index) in row.slots"
+                :key="index"
+                class="h-1.5 w-1.5 rounded-[2px]"
+                :class="busy ? 'bg-ui-cyan' : 'bg-ui-line-strong'"
+              />
+            </span>
+            <span
+              class="ui-num w-11 text-center text-xs"
+              :class="row.idleMiners > 0 ? 'text-ui-amber' : 'text-ui-muted'"
+              :title="`${row.miners} miners working`"
+              >{{ row.miners }}</span
+            >
+            <span
+              class="flex w-11 flex-col items-end gap-[3px]"
+              :title="`Fullest storage ${row.fill}%`"
+            >
+              <span
+                class="ui-num text-[11px]"
+                :class="row.fill >= 90 ? 'text-ui-amber' : 'text-ui-muted'"
+                >{{ row.fill }}%</span
+              >
+              <span class="h-[3px] w-11 overflow-hidden rounded-full bg-ui-line">
+                <span
+                  class="block h-full"
+                  :class="row.fill >= 90 ? 'bg-ui-amber' : 'bg-ui-blue'"
+                  :style="{ width: `${row.fill}%` }"
+                />
+              </span>
             </span>
           </button>
-        </li>
-      </ol>
-      <span v-if="soon.more > 0" class="px-2 text-xs text-ui-dim"
-        >+{{ soon.more }} more in the next {{ attentionPrefs.horizon }} h</span
-      >
-    </section>
-
-    <section class="flex flex-col gap-1" aria-label="Empire">
-      <div class="flex items-center justify-between">
-        <h2 class="ui-label">Empire</h2>
-        <span class="text-xs text-ui-dim"
-          >{{ empire.length }} {{ empire.length === 1 ? 'station' : 'stations' }}</span
-        >
-      </div>
-      <div class="flex gap-2.5 px-2 text-[10px] tracking-[0.08em] text-ui-dim" aria-hidden="true">
-        <span class="flex-1">STATION</span><span class="w-9 text-center">BUILD</span
-        ><span class="w-11 text-center">MINERS</span><span class="w-11 text-right">STORAGE</span>
-      </div>
-      <button
-        v-for="row in empire"
-        :key="row.id"
-        type="button"
-        class="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
-        :class="{ 'bg-[#122036]': row.id === activeStationId }"
-        @click="emit('open', row.id, 'overview')"
-      >
-        <span
-          class="h-[7px] w-[7px] shrink-0 rounded-full"
-          :class="row.attackAt !== null ? 'bg-ui-red' : 'bg-ui-green'"
-          :aria-label="row.attackAt !== null ? 'Under attack' : 'Quiet'"
-        />
-        <span class="min-w-0 flex-1 truncate text-[13px] text-ui-text">{{ row.name }}</span>
-        <span class="flex w-9 justify-center gap-[3px]" :title="row.slotTitle">
-          <span
-            v-for="(busy, index) in row.slots"
-            :key="index"
-            class="h-1.5 w-1.5 rounded-[2px]"
-            :class="busy ? 'bg-ui-cyan' : 'bg-ui-line-strong'"
-          />
-        </span>
-        <span
-          class="ui-num w-11 text-center text-xs"
-          :class="row.idleMiners > 0 ? 'text-ui-amber' : 'text-ui-muted'"
-          :title="`${row.miners} miners working`"
-          >{{ row.miners }}</span
-        >
-        <span
-          class="flex w-11 flex-col items-end gap-[3px]"
-          :title="`Fullest storage ${row.fill}%`"
-        >
-          <span
-            class="ui-num text-[11px]"
-            :class="row.fill >= 90 ? 'text-ui-amber' : 'text-ui-muted'"
-            >{{ row.fill }}%</span
-          >
-          <span class="h-[3px] w-11 overflow-hidden rounded-full bg-ui-line">
-            <span
-              class="block h-full"
-              :class="row.fill >= 90 ? 'bg-ui-amber' : 'bg-ui-blue'"
-              :style="{ width: `${row.fill}%` }"
-            />
-          </span>
-        </span>
-      </button>
-    </section>
-  </aside>
+        </section>
+      </aside>
+    </Transition>
+  </div>
 
   <AwaySummary @logbook="emit('logbook')" />
 </template>

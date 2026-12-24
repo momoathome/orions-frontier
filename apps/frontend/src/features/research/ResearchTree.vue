@@ -254,21 +254,22 @@ function zoomCenter(factor: number) {
   if (rect) zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
 }
 
+// clientWidth/Height: the window is still scaled by its opening animation when these first run.
 function fit() {
-  const rect = viewport.value?.getBoundingClientRect();
-  if (!rect) return;
-  view.scale = clampScale(Math.min(rect.width / CONTENT_WIDTH, rect.height / CONTENT_HEIGHT, 1));
-  view.x = (rect.width - CONTENT_WIDTH * view.scale) / 2;
-  view.y = Math.max(0, (rect.height - CONTENT_HEIGHT * view.scale) / 2);
+  if (!viewport.value) return;
+  const { clientWidth: width, clientHeight: height } = viewport.value;
+  view.scale = clampScale(Math.min(width / CONTENT_WIDTH, height / CONTENT_HEIGHT, 1));
+  view.x = (width - CONTENT_WIDTH * view.scale) / 2;
+  view.y = Math.max(0, (height - CONTENT_HEIGHT * view.scale) / 2);
 }
 
 function centerOn(id: string) {
-  const rect = viewport.value?.getBoundingClientRect();
   const target = boxes.get(id);
-  if (!rect || !target) return;
+  if (!viewport.value || !target) return;
+  const { clientWidth: width, clientHeight: height } = viewport.value;
   view.scale = Math.max(view.scale, 0.8);
-  view.x = rect.width / 2 - (target.x + target.width / 2) * view.scale;
-  view.y = rect.height / 3 - (target.y + target.height / 2) * view.scale;
+  view.x = width / 2 - (target.x + target.width / 2) * view.scale;
+  view.y = height / 3 - (target.y + target.height / 2) * view.scale;
 }
 
 function onPointerDown(event: PointerEvent) {

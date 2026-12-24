@@ -114,6 +114,8 @@ export class WorldRenderer {
   private screenContainer!: Container;
   private gridGraphics!: Graphics;
 
+  /** Where the map starts on screen, right of the side column. */
+  private elementLeft = 0;
   private isDragging = false;
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -221,6 +223,7 @@ export class WorldRenderer {
     const h = el.clientHeight || window.innerHeight;
 
     this.camera.resize(w, h);
+    this.elementLeft = el.getBoundingClientRect().left;
     if (station) {
       this.camera.x = station.x;
       this.camera.y = station.y;
@@ -712,13 +715,15 @@ export class WorldRenderer {
     if (texture && !this.destroyed) this.sectorLayer.setStarTexture(texture);
   }
 
-  private _tick() {
-    // Apply camera transform to the world container
+  /** Moves the world to the camera and redraws the screen-space grid. */
+  private _applyCamera() {
     this.camera.applyToContainer(this.worldContainer);
     this.camera.applyToContainer(this.alliedRadarG);
-
-    // Redraw dynamic screen-space layers
     this._drawGrid();
+  }
+
+  private _tick() {
+    this._applyCamera();
 
     // Animate route lines (dashes move toward destination)
     this._routePhase += this.app.ticker.deltaTime * 0.45;
@@ -897,6 +902,9 @@ export class WorldRenderer {
     // The element, not the window: folding the side column changes the map's width too.
     const resize = new ResizeObserver(() => {
       this._fitElement();
+      // Resizing empties the canvas; draw it again before the browser paints, or the map flickers.
+      this._applyCamera();
+      this.app.render();
     });
     resize.observe(el);
     signal.addEventListener('abort', () => {
@@ -907,7 +915,12 @@ export class WorldRenderer {
   private _fitElement() {
     const el = this.app.canvas.parentElement;
     if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
+    const oldWidth = this.camera.viewportWidth;
     this.camera.resize(el.clientWidth, el.clientHeight);
+    // Folding the side column must not shift the map; a resized window keeps its center.
+    const { left } = el.getBoundingClientRect();
+    if (left !== this.elementLeft) this.camera.keepInPlace(left - this.elementLeft, oldWidth);
+    this.elementLeft = left;
     this.app.renderer.resize(el.clientWidth, el.clientHeight);
     this.streamer.scheduleUpdate(this.camera);
   }

@@ -34,7 +34,7 @@ watch(
 );
 const onKey = (event: KeyboardEvent) => {
   // An open window above the map takes Escape for itself.
-  if (event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) emit('close');
+  if (event.key === 'Escape' && !document.querySelector('dialog:modal')) emit('close');
 };
 onMounted(() => {
   window.addEventListener('keydown', onKey);

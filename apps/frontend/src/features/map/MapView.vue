@@ -67,6 +67,9 @@ const scannerBypass = ref(localStorage.getItem('dev_scanner_bypass') === 'true')
 const stationId = ref<string | null>(null);
 const stationPanelOpen = ref(false);
 const stationSection = ref<StationSection>('overview');
+const detailOpen = computed(
+  () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
+);
 const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | null>(null);
 const overview = useOverviewStore();
 const stopOverview = overview.start();
@@ -729,43 +732,49 @@ watch(canBypassScanner, (allowed) => {
         </div>
 
         <!-- Detail panels float over the map so opening one never moves it. -->
-        <div class="absolute inset-y-0 right-0 z-20 flex cursor-default shadow-2xl shadow-black/60">
-          <StationPanel
-            v-if="stationPanelOpen && stationId"
-            :key="stationId"
-            v-model:section="stationSection"
-            :station-id="stationId"
-            @close="stationPanelOpen = false"
-          />
-          <TargetStationPanel
-            v-else-if="selectedEntity?.type === 'station'"
-            :station="selectedEntity.station"
-            :origin="stationInfo"
-            :allied="
-              !selectedEntity.station.isOwn &&
-              myAllianceTag !== null &&
-              selectedEntity.station.allianceTag === myAllianceTag
-            "
-            :relation="targetRelation"
-            @close="deselect()"
-            @launched="onMiningChanged"
+        <!-- One frame for all of them: it slides on open and close, switching swaps in place. -->
+        <Transition name="ui-panel">
+          <div
+            v-if="detailOpen"
+            class="absolute inset-y-0 right-0 z-20 flex cursor-default shadow-2xl shadow-black/60"
           >
-            <template #diplomacy>
-              <StationDiplomacy
-                :key="selectedEntity.station.id"
-                :station="selectedEntity.station"
-              />
-            </template>
-          </TargetStationPanel>
-          <AsteroidPanel
-            v-else-if="selectedEntity?.type === 'asteroid'"
-            :asteroid-id="selectedEntity.id"
-            :station-id="stationId"
-            :scanner-bypass="scannerBypass"
-            @close="closeAsteroidPanel"
-            @refresh="onMiningChanged"
-          />
-        </div>
+            <StationPanel
+              v-if="stationPanelOpen && stationId"
+              :key="stationId"
+              v-model:section="stationSection"
+              :station-id="stationId"
+              @close="stationPanelOpen = false"
+            />
+            <TargetStationPanel
+              v-else-if="selectedEntity?.type === 'station'"
+              :station="selectedEntity.station"
+              :origin="stationInfo"
+              :allied="
+                !selectedEntity.station.isOwn &&
+                myAllianceTag !== null &&
+                selectedEntity.station.allianceTag === myAllianceTag
+              "
+              :relation="targetRelation"
+              @close="deselect()"
+              @launched="onMiningChanged"
+            >
+              <template #diplomacy>
+                <StationDiplomacy
+                  :key="selectedEntity.station.id"
+                  :station="selectedEntity.station"
+                />
+              </template>
+            </TargetStationPanel>
+            <AsteroidPanel
+              v-else-if="selectedEntity?.type === 'asteroid'"
+              :asteroid-id="selectedEntity.id"
+              :station-id="stationId"
+              :scanner-bypass="scannerBypass"
+              @close="closeAsteroidPanel"
+              @refresh="onMiningChanged"
+            />
+          </div>
+        </Transition>
       </div>
     </div>
 

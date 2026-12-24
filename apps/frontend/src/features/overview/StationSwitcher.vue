@@ -248,197 +248,201 @@ onUnmounted(() => {
       </span>
     </button>
 
-    <div
-      v-if="open"
-      id="station-switcher-list"
-      class="absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-xl border border-ui-line-strong bg-ui-card shadow-2xl shadow-black/60"
-    >
-      <div class="flex flex-wrap items-center gap-2 border-b border-ui-line px-3 py-2.5">
-        <label
-          class="flex h-[34px] w-60 items-center gap-2 rounded-lg border border-ui-line-strong bg-ui-panel px-2.5 text-ui-muted"
-        >
-          <svg
-            class="size-3.5 shrink-0"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5 14 14" />
-          </svg>
-          <span class="sr-only">Find station</span>
-          <input
-            ref="search"
-            v-model="query"
-            type="search"
-            placeholder="Find station…"
-            class="min-w-0 flex-1 bg-transparent text-[13px] text-ui-text outline-none placeholder:text-ui-dim"
-          />
-        </label>
-        <button
-          v-for="option in filters"
-          :key="option.key"
-          type="button"
-          class="h-[34px] rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap transition"
-          :class="
-            filter === option.key
-              ? 'border-[#1f5b66] bg-[#0c2026] text-ui-cyan'
-              : 'border-ui-line-strong text-ui-soft hover:text-ui-bright'
-          "
-          :aria-pressed="filter === option.key"
-          @click="filter = option.key"
-        >
-          {{ option.label }} <span class="ui-num font-medium opacity-80">{{ option.count }}</span>
-        </button>
-        <span class="ml-auto text-xs text-ui-dim">Most urgent first</span>
-      </div>
-
-      <ul
-        class="max-h-[378px] overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]"
-        aria-label="Stations"
-      >
-        <li v-for="row in shown" :key="row.id">
-          <button
-            type="button"
-            class="flex h-[54px] w-full items-stretch border-b border-ui-line text-left transition hover:bg-[#13203a]"
-            :class="{
-              'bg-[#122036] shadow-[inset_3px_0_0_var(--color-ui-cyan)]': row.id === stationId,
-              'shadow-[inset_3px_0_0_var(--color-ui-red)]!': row.attacked,
-            }"
-            :aria-current="row.id === stationId ? 'true' : undefined"
-            @click="pick(row.id)"
-          >
-            <span class="flex w-[180px] shrink-0 flex-col justify-center gap-1 pr-3 pl-3.5">
-              <span class="flex min-w-0 items-center gap-1.5">
-                <span
-                  class="h-[7px] w-[7px] shrink-0 rounded-full"
-                  :class="row.attacked ? 'bg-ui-red' : 'bg-ui-green'"
-                />
-                <span class="truncate text-sm font-semibold text-ui-bright">{{ row.name }}</span>
-              </span>
-              <span class="flex items-center gap-1">
-                <span
-                  class="ui-num flex flex-1 items-center gap-1 text-[11px] whitespace-nowrap"
-                  :class="row.freeSlot ? 'text-ui-cyan' : 'text-ui-muted'"
-                  title="Build slots in use · next completion"
-                >
-                  <svg
-                    class="size-[11px] shrink-0"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 10l5-5M6 2l4 4-2 2-4-4z" />
-                  </svg>
-                  {{ row.slots }} · {{ row.next }}
-                </span>
-                <span
-                  v-for="badge in row.badges"
-                  :key="badge.path"
-                  class="flex h-4 shrink-0 items-center gap-0.5 rounded-[5px] border px-1 text-[11px] font-bold"
-                  :class="badge.style"
-                  :title="badge.title"
-                >
-                  <svg
-                    class="size-2.5"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path :d="badge.path" />
-                  </svg>
-                  <span v-if="badge.count !== null" class="ui-num">{{ badge.count }}</span>
-                  <span class="sr-only">{{ badge.title }}</span>
-                </span>
-              </span>
-            </span>
-            <span
-              v-for="cell in row.cells"
-              :key="cell.key"
-              class="flex min-w-0 flex-1 basis-0 flex-col justify-center gap-1.5 px-2.5"
-              :title="
-                cell.full ? `${cell.name} storage ${Math.round(cell.fill * 100)}%` : cell.name
-              "
-            >
-              <span class="flex items-baseline justify-between gap-1 whitespace-nowrap">
-                <span
-                  class="ui-num text-[13px]"
-                  :class="cell.full ? 'text-ui-amber' : 'text-ui-text'"
-                  >{{ formatAmount(cell.amount) }}</span
-                >
-                <span v-if="cell.rate > 0" class="ui-num truncate text-[11px] text-ui-green"
-                  >+{{ formatAmount(Math.round(cell.rate)) }}/h</span
-                >
-              </span>
-              <span class="h-[3px] w-full overflow-hidden rounded-full bg-ui-line">
-                <span
-                  class="block h-full rounded-full"
-                  :style="{ width: `${cell.fill * 100}%`, background: cell.barColor }"
-                />
-              </span>
-            </span>
-          </button>
-        </li>
-        <li v-if="shown.length === 0" class="px-4 py-5 text-sm text-ui-dim">No station matches.</li>
-      </ul>
-
+    <Transition name="ui-drop">
       <div
-        class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-ui-line bg-ui-panel px-3.5 py-2.5 text-xs text-ui-muted"
+        v-if="open"
+        id="station-switcher-list"
+        class="absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-xl border border-ui-line-strong bg-ui-card shadow-2xl shadow-black/60"
       >
-        <span class="flex items-center gap-1"
-          ><span class="h-[3px] w-3 rounded-full bg-ui-amber" />Storage ≥ 90%</span
-        >
-        <span class="flex items-center gap-1 text-ui-amber"
-          ><svg
-            class="size-2.5"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
+        <div class="flex flex-wrap items-center gap-2 border-b border-ui-line px-3 py-2.5">
+          <label
+            class="flex h-[34px] w-60 items-center gap-2 rounded-lg border border-ui-line-strong bg-ui-panel px-2.5 text-ui-muted"
           >
-            <path :d="BADGES.idle.path" /></svg
-          ><span class="text-ui-muted">Miners idle</span></span
-        >
-        <span class="flex items-center gap-1 text-ui-cyan"
-          ><svg
-            class="size-2.5"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
+            <svg
+              class="size-3.5 shrink-0"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5 14 14" />
+            </svg>
+            <span class="sr-only">Find station</span>
+            <input
+              ref="search"
+              v-model="query"
+              type="search"
+              placeholder="Find station…"
+              class="min-w-0 flex-1 bg-transparent text-[13px] text-ui-text outline-none placeholder:text-ui-dim"
+            />
+          </label>
+          <button
+            v-for="option in filters"
+            :key="option.key"
+            type="button"
+            class="h-[34px] rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap transition"
+            :class="
+              filter === option.key
+                ? 'border-[#1f5b66] bg-[#0c2026] text-ui-cyan'
+                : 'border-ui-line-strong text-ui-soft hover:text-ui-bright'
+            "
+            :aria-pressed="filter === option.key"
+            @click="filter = option.key"
           >
-            <path :d="BADGES.upgrade.path" /></svg
-          ><span class="text-ui-muted">Upgrade affordable</span></span
+            {{ option.label }} <span class="ui-num font-medium opacity-80">{{ option.count }}</span>
+          </button>
+          <span class="ml-auto text-xs text-ui-dim">Most urgent first</span>
+        </div>
+
+        <ul
+          class="max-h-[378px] overflow-y-auto [scrollbar-gutter:stable] [scrollbar-width:thin]"
+          aria-label="Stations"
         >
-        <span class="flex items-center gap-1 text-ui-red"
-          ><svg
-            class="size-2.5"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
+          <li v-for="row in shown" :key="row.id">
+            <button
+              type="button"
+              class="flex h-[54px] w-full items-stretch border-b border-ui-line text-left transition hover:bg-[#13203a]"
+              :class="{
+                'bg-[#122036] shadow-[inset_3px_0_0_var(--color-ui-cyan)]': row.id === stationId,
+                'shadow-[inset_3px_0_0_var(--color-ui-red)]!': row.attacked,
+              }"
+              :aria-current="row.id === stationId ? 'true' : undefined"
+              @click="pick(row.id)"
+            >
+              <span class="flex w-[180px] shrink-0 flex-col justify-center gap-1 pr-3 pl-3.5">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span
+                    class="h-[7px] w-[7px] shrink-0 rounded-full"
+                    :class="row.attacked ? 'bg-ui-red' : 'bg-ui-green'"
+                  />
+                  <span class="truncate text-sm font-semibold text-ui-bright">{{ row.name }}</span>
+                </span>
+                <span class="flex items-center gap-1">
+                  <span
+                    class="ui-num flex flex-1 items-center gap-1 text-[11px] whitespace-nowrap"
+                    :class="row.freeSlot ? 'text-ui-cyan' : 'text-ui-muted'"
+                    title="Build slots in use · next completion"
+                  >
+                    <svg
+                      class="size-[11px] shrink-0"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 10l5-5M6 2l4 4-2 2-4-4z" />
+                    </svg>
+                    {{ row.slots }} · {{ row.next }}
+                  </span>
+                  <span
+                    v-for="badge in row.badges"
+                    :key="badge.path"
+                    class="flex h-4 shrink-0 items-center gap-0.5 rounded-[5px] border px-1 text-[11px] font-bold"
+                    :class="badge.style"
+                    :title="badge.title"
+                  >
+                    <svg
+                      class="size-2.5"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path :d="badge.path" />
+                    </svg>
+                    <span v-if="badge.count !== null" class="ui-num">{{ badge.count }}</span>
+                    <span class="sr-only">{{ badge.title }}</span>
+                  </span>
+                </span>
+              </span>
+              <span
+                v-for="cell in row.cells"
+                :key="cell.key"
+                class="flex min-w-0 flex-1 basis-0 flex-col justify-center gap-1.5 px-2.5"
+                :title="
+                  cell.full ? `${cell.name} storage ${Math.round(cell.fill * 100)}%` : cell.name
+                "
+              >
+                <span class="flex items-baseline justify-between gap-1 whitespace-nowrap">
+                  <span
+                    class="ui-num text-[13px]"
+                    :class="cell.full ? 'text-ui-amber' : 'text-ui-text'"
+                    >{{ formatAmount(cell.amount) }}</span
+                  >
+                  <span v-if="cell.rate > 0" class="ui-num truncate text-[11px] text-ui-green"
+                    >+{{ formatAmount(Math.round(cell.rate)) }}/h</span
+                  >
+                </span>
+                <span class="h-[3px] w-full overflow-hidden rounded-full bg-ui-line">
+                  <span
+                    class="block h-full rounded-full"
+                    :style="{ width: `${cell.fill * 100}%`, background: cell.barColor }"
+                  />
+                </span>
+              </span>
+            </button>
+          </li>
+          <li v-if="shown.length === 0" class="px-4 py-5 text-sm text-ui-dim">
+            No station matches.
+          </li>
+        </ul>
+
+        <div
+          class="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-ui-line bg-ui-panel px-3.5 py-2.5 text-xs text-ui-muted"
+        >
+          <span class="flex items-center gap-1"
+            ><span class="h-[3px] w-3 rounded-full bg-ui-amber" />Storage ≥ 90%</span
           >
-            <path :d="BADGES.attack.path" /></svg
-          ><span class="text-ui-muted">Attack</span></span
-        >
+          <span class="flex items-center gap-1 text-ui-amber"
+            ><svg
+              class="size-2.5"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path :d="BADGES.idle.path" /></svg
+            ><span class="text-ui-muted">Miners idle</span></span
+          >
+          <span class="flex items-center gap-1 text-ui-cyan"
+            ><svg
+              class="size-2.5"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path :d="BADGES.upgrade.path" /></svg
+            ><span class="text-ui-muted">Upgrade affordable</span></span
+          >
+          <span class="flex items-center gap-1 text-ui-red"
+            ><svg
+              class="size-2.5"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path :d="BADGES.attack.path" /></svg
+            ><span class="text-ui-muted">Attack</span></span
+          >
+        </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>

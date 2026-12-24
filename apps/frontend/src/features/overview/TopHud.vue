@@ -163,7 +163,7 @@ const runningResearch = computed(() => {
         </button>
       </div>
       <!-- Settings and logout share one menu; a click outside or Escape closes it. -->
-      <details ref="accountMenu" class="relative">
+      <details ref="accountMenu" class="ui-menu relative">
         <summary
           class="ui-btn w-10 cursor-pointer list-none justify-center px-0 [&::-webkit-details-marker]:hidden"
           aria-label="Account"

@@ -32,6 +32,11 @@ export class Camera {
     this.vpH = h;
   }
 
+  /** The viewport's left edge moved on screen: keeps every world point where the player sees it. */
+  keepInPlace(movedLeft: number, oldWidth: number) {
+    this.x += (movedLeft + (this.vpW - oldWidth) / 2) / this.zoom;
+  }
+
   get viewportWidth() {
     return this.vpW;
   }
