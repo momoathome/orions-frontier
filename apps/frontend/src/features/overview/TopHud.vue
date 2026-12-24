@@ -74,7 +74,7 @@ const runningResearch = computed(() => {
     <!-- Name and stock belong to one station; the switcher opens the list of all of them. -->
     <StationSwitcher :station-id="stationId" @open="(id) => emit('open', id)" />
 
-    <nav class="flex shrink-0 items-center gap-3">
+    <nav class="ml-auto flex shrink-0 items-center gap-3">
       <!-- Below 1680px (every MacBook) the labels collapse to icons so five resources keep their room. -->
       <div class="ui-btn-group">
         <button
