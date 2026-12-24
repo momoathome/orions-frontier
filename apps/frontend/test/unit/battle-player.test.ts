@@ -1,5 +1,6 @@
 import type { BattleContact, CombatReport } from '@orions-frontier/shared';
 import { expect, test } from 'vitest';
+import { battleFrame } from '../../src/features/map/world/battle-scene';
 import { BattlePlayer } from '../../src/features/map/world/battle-player';
 
 const NOW = Date.parse('2026-12-24T12:00:00.000Z');
@@ -72,6 +73,12 @@ test('a late viewer joins midway, a much later one sees nothing', () => {
   ]);
 });
 
+test('an older field at the same station is not held back', () => {
+  const player = new BattlePlayer();
+  player.addLive([battle('a')], NOW);
+  expect(player.heldDebris()).toEqual([{ x: 90, y: 70, since: NOW - 1_000 }]);
+});
+
 test('waves at one station take turns and hurry, other stations play alongside', () => {
   const player = new BattlePlayer();
   player.addLive([battle('first'), battle('second'), battle('elsewhere', 1, 5_000)], NOW);
@@ -94,14 +101,26 @@ test('a replay plays at the chosen speed, skips to the result and starts over', 
   expect(player.replayState()).toMatchObject({ second: 10, seconds: 30, speed: 2, ended: false });
   expect(player.heldTrips()).toContain('flight-home');
   player.skipReplay();
-  expect(player.replayState()).toMatchObject({ second: 26, ended: false });
+  expect(player.replayState()).toMatchObject({ second: 26, decided: true, ended: false });
   player.advance(2_000);
   expect(player.replayState()).toMatchObject({ second: 30, ended: true });
   expect(player.heldTrips()).not.toContain('flight-home');
+  // Over: the live battle at the station is back in the picture.
+  expect(ids(player, 0)).toEqual(['live']);
   player.restartReplay();
   expect(player.replayState()).toMatchObject({ second: 0, ended: false });
   player.stopReplay();
   expect(player.replayState()).toBeNull();
+});
+
+test('the still of a destroyed station shows it falling apart', () => {
+  const player = new BattlePlayer(() => true);
+  player.startReplay({ ...report, stationDestroyed: true });
+  const [scene] = player.advance(0);
+  if (!scene) throw new Error('no scene');
+  const { stationBreak } = battleFrame(scene.plan, scene.second);
+  expect(stationBreak).toBeGreaterThan(0.2);
+  expect(stationBreak).toBeLessThan(0.8);
 });
 
 test('reduced motion shows a still of the result', () => {
@@ -111,6 +130,7 @@ test('reduced motion shows a still of the result', () => {
   const first = player.advance(0);
   const later = player.advance(3_000);
   expect(first).toHaveLength(2);
+  expect(player.heldTrips()).toContain('flight-home');
   expect(later).toEqual(first);
   expect(player.replayState()).toMatchObject({ still: true, ended: true });
 });

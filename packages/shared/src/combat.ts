@@ -91,7 +91,12 @@ export const BattleContactSchema = z
     x: z.number(),
     y: z.number(),
     arrivesAt: z.iso.datetime(),
-    returnTripId: z.string().nullable().describe('As in the report.'),
+    returnTripId: z
+      .string()
+      .nullable()
+      .describe(
+        'As in the report. A scanner on the station sees that fleet leave under the same id anyway.'
+      ),
     winner: z.enum(['attacker', 'defender']),
     stationDestroyed: z.boolean(),
     attackers: BattleForceSchema,

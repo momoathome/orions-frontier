@@ -84,6 +84,8 @@ selbst aus.
   50–149, 150+); die Karte zeigt sie als roten Keil leichter Schiffe. Nur ein Angriff auf eine
   eigene Station mit Signature Analysis bekommt die `formation` (leichte und Capital-Schiffe) und die `fleet` (Anzahl je Schiffstyp). Der Client interpoliert kurz zwischen den
   Fünf-Sekunden-Aktualisierungen.
+- Trümmer tragen in der Abdeckung ihren Entstehungszeitpunkt (`createdAt`), damit die Karte sie bis zum
+  Ende der Kampfszene zurückhält.
 - Ein Kampf (`GET /world/battles`) zeigt Beteiligten und ihrer Allianz genau den Kampfbericht, den sie
   auch im Logbuch lesen dürfen. Alle anderen brauchen die Station in der Abdeckung und sehen weder
   Namen noch Schiffstypen, Zahlen oder Herkunft. Details in `docs/visible-combat.md`.

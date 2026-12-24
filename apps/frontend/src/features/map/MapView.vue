@@ -156,7 +156,9 @@ watch(
     stationPanelOpen.value = false;
     deselect();
     renderer?.playReplay(report);
-  }
+  },
+  // After the DOM: on phones the side column makes room first.
+  { flush: 'post' }
 );
 
 const setReplaySpeed = (speed: 1 | 2) => renderer?.setReplaySpeed(speed);
@@ -619,19 +621,22 @@ watch(canBypassScanner, (allowed) => {
     />
 
     <div class="flex min-h-0 flex-1">
-      <SituationPanel
-        v-if="stationId"
-        :active-station-id="stationId"
-        @open="openStation"
-        @logbook="openAccountModal('logbook')"
-        @alliance="openAccountModal('alliance')"
-      >
-        <ResourcePicker
-          v-model="searchResource"
-          class="min-w-0 flex-1"
-          @update:model-value="runResourceSearch"
-        />
-      </SituationPanel>
+      <!-- On phones the column covers the map, so it steps aside for a battle. -->
+      <div class="contents" :class="{ 'max-sm:hidden': combatStore.state.watched }">
+        <SituationPanel
+          v-if="stationId"
+          :active-station-id="stationId"
+          @open="openStation"
+          @logbook="openAccountModal('logbook')"
+          @alliance="openAccountModal('alliance')"
+        >
+          <ResourcePicker
+            v-model="searchResource"
+            class="min-w-0 flex-1"
+            @update:model-value="runResourceSearch"
+          />
+        </SituationPanel>
+      </div>
 
       <div class="relative min-w-0 flex-1" :class="cursorClass()">
         <!-- PixiJS canvas mount point -->

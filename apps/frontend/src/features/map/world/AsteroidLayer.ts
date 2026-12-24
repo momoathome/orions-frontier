@@ -71,7 +71,8 @@ export class AsteroidLayer {
   private chunkAsteroidData = new Map<ChunkKey, AsteroidHit[]>();
   private asteroidById = new Map<string, AsteroidHit>();
 
-  private debris = new Map<string, { x: number; y: number; sprite: Sprite }>();
+  /** Every part drawn for a debris field: rock, halo and the field glow. */
+  private debris = new Map<string, { x: number; y: number; createdAt: number; parts: Sprite[] }>();
 
   /** Shared by every chunk: unscanned asteroids render as grey, slightly soft rock. */
   private unscannedBlur = new BlurFilter({ strength: 1 });
@@ -90,10 +91,13 @@ export class AsteroidLayer {
     this.textures = textures;
   }
 
-  /** Hides debris at these points until the battle that leaves it has played. */
-  setHeldDebris(points: { x: number; y: number }[]) {
-    for (const { x, y, sprite } of this.debris.values()) {
-      sprite.visible = !points.some((point) => point.x === x && point.y === y);
+  /** Hides debris left at these points since then; older fields there stay in sight. */
+  setHeldDebris(points: { x: number; y: number; since: number }[]) {
+    for (const { x, y, createdAt, parts } of this.debris.values()) {
+      const held = points.some(
+        (point) => point.x === x && point.y === y && createdAt >= point.since
+      );
+      for (const part of parts) part.visible = !held;
     }
   }
 
@@ -185,6 +189,16 @@ export class AsteroidLayer {
       sprite.anchor.set(0.5, 0.5);
       sprite.position.set(a.x, a.y);
 
+      const parts = [sprite, glow];
+      if (a.kind === 'debris' && a.createdAt) {
+        this.debris.set(a.id, {
+          x: a.x,
+          y: a.y,
+          createdAt: new Date(a.createdAt).getTime(),
+          parts,
+        });
+      }
+
       const r = asteroidRadius(a.size);
       if (a.size === 'massive') {
         const halo = new Sprite(glowTexture());
@@ -195,6 +209,7 @@ export class AsteroidLayer {
         halo.alpha = MASSIVE_HALO_ALPHA;
         halo.tint = known ? resourceColor(a.primaryResourceKey) : UNSCANNED_ASTEROID_TINT;
         (a.scanned ? chunkContainer : unscannedContainer).addChild(halo);
+        parts.push(halo);
       }
       if (!a.scanned) {
         sprite.width = r * 2.4;
@@ -214,10 +229,8 @@ export class AsteroidLayer {
 
       // Same resource palette as the HUD, so map and panels read alike.
       // known-limit: debris shares the rock textures with a violet tint until debris.webp lands (plan slice 6).
-      if (a.kind === 'debris') {
-        sprite.tint = DEBRIS_TINT;
-        this.debris.set(a.id, { x: a.x, y: a.y, sprite });
-      } else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
+      if (a.kind === 'debris') sprite.tint = DEBRIS_TINT;
+      else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
 
       chunkContainer.addChild(sprite);
     }
@@ -289,7 +302,7 @@ export class AsteroidLayer {
         cy++
       ) {
         for (const a of this.chunkAsteroidData.get(chunkKey(cx, cy)) ?? []) {
-          if (this.debris.get(a.id)?.sprite.visible === false) continue;
+          if (this.debris.get(a.id)?.parts[0]?.visible === false) continue;
           const dist = Math.hypot(wx - a.x, wy - a.y);
           const threshold = Math.max(a.r, tolerance);
           if (dist <= threshold && dist < bestDist) {

@@ -100,6 +100,7 @@ export function listAsteroidSummariesInChunks(
       chunkY: asteroids.chunkY,
       size: asteroids.size,
       kind: asteroids.kind,
+      createdAt: asteroids.createdAt,
       primaryResourceKey: visiblePrimaryResourceSql(resourceKeys),
       remainingFraction: sql<number>`(
         SELECT LEAST(1, COALESCE(SUM(v.remaining_amount)::float / NULLIF(SUM(v.initial_amount), 0), 1))

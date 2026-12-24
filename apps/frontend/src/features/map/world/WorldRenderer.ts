@@ -33,6 +33,8 @@ import {
   GRID_MIN_ZOOM,
 } from './constants.js';
 
+/** Height the replay controls take at the bottom of the map. */
+const REPLAY_BAR_PX = 110;
 const ATTACK_COLOR = 0xff5a5a;
 const ATTACK_RING_RADIUS = 48;
 
@@ -394,7 +396,9 @@ export class WorldRenderer {
     const plan = this.battles.startReplay(report);
     if (!plan) return;
     const { battle, center, reach } = plan;
-    this.camera.show(battle.x + center.x, battle.y + center.y, reach);
+    // The windows and columns that just closed may have made room for the map.
+    this._fitElement();
+    this.camera.show(battle.x + center.x, battle.y + center.y, reach, REPLAY_BAR_PX);
     this.streamer.scheduleUpdate(this.camera);
   }
 
@@ -427,6 +431,7 @@ export class WorldRenderer {
     if (
       state?.second !== before?.second ||
       state?.speed !== before?.speed ||
+      state?.decided !== before?.decided ||
       state?.seconds !== before?.seconds
     ) {
       this.onReplayChange?.(state);
@@ -873,17 +878,20 @@ export class WorldRenderer {
 
     // The element, not the window: folding the side column changes the map's width too.
     const resize = new ResizeObserver(() => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (w === 0 || h === 0) return;
-      this.camera.resize(w, h);
-      this.app.renderer.resize(w, h);
-      this.streamer.scheduleUpdate(this.camera);
+      this._fitElement();
     });
     resize.observe(el);
     signal.addEventListener('abort', () => {
       resize.disconnect();
     });
+  }
+
+  private _fitElement() {
+    const el = this.app.canvas.parentElement;
+    if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
+    this.camera.resize(el.clientWidth, el.clientHeight);
+    this.app.renderer.resize(el.clientWidth, el.clientHeight);
+    this.streamer.scheduleUpdate(this.camera);
   }
 
   private _pickAt(clientX: number, clientY: number): Pick {

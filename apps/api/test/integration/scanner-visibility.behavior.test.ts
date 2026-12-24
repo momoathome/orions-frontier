@@ -538,7 +538,7 @@ test('a scanner sizes up a fleet; Signature Analysis breaks down only an attack 
     const blind = await seen(viewerId, attackTripId, realNow);
     assert.equal(blind?.kind, 'radar_contact');
     assert.equal(blind.sizeClass, 'medium');
-    assert.equal('formation' in blind, false);
+    assert.equal('formation' in blind || 'fleet' in blind, false);
 
     const own = await seen(targetId, attackTripId, realNow);
     assert.equal(own?.kind, 'own_trip');
@@ -549,10 +549,14 @@ test('a scanner sizes up a fleet; Signature Analysis breaks down only an attack 
       .values({ userId: viewerId, technologyKey: 'signature_analysis', level: 1 });
     const analysed = await seen(viewerId, attackTripId, realNow);
     assert.equal(analysed?.kind === 'radar_contact' && analysed.formation?.capital, 2);
+    assert.deepEqual(analysed?.kind === 'radar_contact' && analysed.fleet, {
+      javelin: 30,
+      ares: 2,
+    });
     // An attack on someone else stays a size class.
     const passing = await seen(viewerId, tripId, now);
     assert.equal(passing?.kind === 'radar_contact' && passing.sizeClass, 'small');
-    assert.equal(passing && 'formation' in passing, false);
+    assert.equal(passing && ('formation' in passing || 'fleet' in passing), false);
   } finally {
     await db.delete(userResearch).where(eq(userResearch.userId, viewerId));
     await db.delete(combatMissions).where(eq(combatMissions.id, missionId));

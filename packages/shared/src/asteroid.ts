@@ -67,6 +67,10 @@ export const VisibleAsteroidSchema = z
       .describe(
         'Remaining share of the generated reserve (0–1); the map shrinks mined-out asteroids.'
       ),
+    createdAt: z.iso
+      .datetime()
+      .optional()
+      .describe('Only for debris: the map holds it back while the battle that left it plays.'),
   })
   .meta({ id: 'VisibleAsteroid' });
 export type VisibleAsteroid = z.infer<typeof VisibleAsteroidSchema>;

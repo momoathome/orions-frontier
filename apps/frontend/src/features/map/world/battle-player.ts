@@ -17,8 +17,9 @@ import {
 const FRESH_SECONDS = 15;
 /** Pace of a wave while the next one already waits at the same station. */
 const HURRY = 4;
-/** Reduced motion shows one still of the result. */
-const STILL_SHARE = DECISION_END + 0.02;
+/** Reduced motion shows one still of the result, a destroyed station halfway through its fall. */
+const stillSecond = ({ battle, seconds }: BattlePlan) =>
+  seconds * (battle.stationDestroyed ? 1 - (1 - DECISION_END) / 4 : DECISION_END + 0.02);
 
 export interface PlayingBattle {
   plan: BattlePlan;
@@ -30,6 +31,8 @@ export interface ReplayState {
   second: number;
   seconds: number;
   speed: 1 | 2;
+  /** The winner stands; only the aftermath is left. */
+  decided: boolean;
   ended: boolean;
   /** Reduced motion: a still of the result instead of a playback. */
   still: boolean;
@@ -38,6 +41,7 @@ export interface ReplayState {
 /** With the survivors' flight home, which starts for real as soon as the battle is decided. */
 interface ScheduledBattle extends PlayingBattle {
   returnTripId: string | null;
+  arrivesAt: number;
 }
 
 const samePlace = (a: BattlePlan, b: BattlePlan) =>
@@ -60,12 +64,14 @@ export class BattlePlayer {
       const battle = entry.kind === 'report' ? reportBattle(entry.report) : contactBattle(entry);
       if (!battle) continue;
       const plan = planBattle(battle);
-      const late = Math.max(0, (now - new Date(arrivesAt).getTime()) / 1_000);
+      const arrived = new Date(arrivesAt).getTime();
+      const late = Math.max(0, (now - arrived) / 1_000);
       if (late >= plan.seconds) continue;
       this.live.push({
         plan,
         second: late <= FRESH_SECONDS ? 0 : late,
         returnTripId,
+        arrivesAt: arrived,
       });
     }
   }
@@ -80,6 +86,7 @@ export class BattlePlayer {
       second: this.reducedMotion() ? plan.seconds : 0,
       speed: 1,
       returnTripId: report.returnTripId,
+      arrivesAt: new Date(report.arrivesAt).getTime(),
     };
     return plan;
   }
@@ -111,9 +118,16 @@ export class BattlePlayer {
       second: ended ? Math.ceil(plan.seconds) : Math.floor(second),
       seconds: Math.ceil(plan.seconds),
       speed,
+      decided: second >= plan.seconds * DECISION_END,
       ended,
       still: this.reducedMotion(),
     };
+  }
+
+  /** The replay as long as it is on the map: until its end, a still until it is closed. */
+  private shownReplay() {
+    const { replay } = this;
+    return replay && (this.reducedMotion() || replay.second < replay.plan.seconds) ? replay : null;
   }
 
   /** Moves everything on by `elapsedMs` and returns the scenes to draw. */
@@ -135,31 +149,29 @@ export class BattlePlayer {
     }
     this.live = this.live.filter((entry) => entry.second < entry.plan.seconds);
 
-    // A replay has its station to itself.
     const still = this.reducedMotion();
-    const scenes = replay
-      ? [
-          ...playing.filter((entry) => !samePlace(entry.plan, replay.plan)),
-          ...(still || replay.second < replay.plan.seconds ? [replay] : []),
-        ]
+    const shown = this.shownReplay();
+    // A replay has its station to itself while it plays.
+    const scenes = shown
+      ? [...playing.filter((entry) => !samePlace(entry.plan, shown.plan)), shown]
       : playing;
-    return still
-      ? scenes.map(({ plan }) => ({ plan, second: plan.seconds * STILL_SHARE }))
-      : scenes;
+    return still ? scenes.map(({ plan }) => ({ plan, second: stillSecond(plan) })) : scenes;
   }
 
   /** Flights home the map holds back until their battle has played. */
   heldTrips(): Set<string> {
-    const { replay } = this;
-    const replaying = replay && replay.second < replay.plan.seconds ? [replay] : [];
-    return new Set([...this.live, ...replaying].flatMap(({ returnTripId }) => returnTripId ?? []));
+    const shown = this.shownReplay();
+    return new Set(
+      [...this.live, ...(shown ? [shown] : [])].flatMap(({ returnTripId }) => returnTripId ?? [])
+    );
   }
 
-  /** Where debris of a battle still playing lies already. */
-  heldDebris(): { x: number; y: number }[] {
-    return this.live.map(({ plan: { battle } }) => ({
+  /** Where debris of a battle still playing lies already, and since when. */
+  heldDebris(): { x: number; y: number; since: number }[] {
+    return this.live.map(({ plan: { battle }, arrivesAt }) => ({
       x: battle.x + DEBRIS_OFFSET.x,
       y: battle.y + DEBRIS_OFFSET.y,
+      since: arrivesAt,
     }));
   }
 }

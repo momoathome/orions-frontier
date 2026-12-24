@@ -1,23 +1,37 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import type { CombatReport } from '@orions-frontier/shared';
+import { useAuthStore } from '../auth/index.js';
 import type { ReplayState } from './world/battle-player.js';
 
 /** Controls of a battle played back on the map; the result shows once it is over. */
 const { report, replay } = defineProps<{ report: CombatReport; replay: ReplayState }>();
 const emit = defineEmits<{ speed: [speed: 1 | 2]; skip: []; restart: []; close: [] }>();
 
+const auth = useAuthStore();
 const progress = computed(() => (replay.second / replay.seconds) * 100);
 const won = computed(() => report.winner === report.side);
 const losses = computed(() => {
-  const [own, enemy] =
-    report.side === 'attacker'
-      ? [report.attackerLosses, report.defenderLosses]
-      : [report.defenderLosses, report.attackerLosses];
-  return `Ships lost: ${own.toLocaleString('en-US')} own, ${enemy.toLocaleString('en-US')} enemy`;
+  const [attacker, defender] = [report.attackerLosses, report.defenderLosses].map((lost) =>
+    lost.toLocaleString('en-US')
+  );
+  // An ally's battle: neither side is the viewer's own.
+  if (![report.attackerUserId, report.defenderUserId].includes(auth.user?.id ?? '')) {
+    return `Ships lost: ${attacker} attacker, ${defender} defender`;
+  }
+  const [own, enemy] = report.side === 'attacker' ? [attacker, defender] : [defender, attacker];
+  return `Ships lost: ${own} own, ${enemy} enemy`;
 });
 
 const bar = useTemplateRef<HTMLElement>('barRef');
+// The focused button goes when the controls change; keep the focus in the bar.
+watch(
+  () => replay.ended,
+  () => {
+    if (document.activeElement === document.body) bar.value?.focus();
+  },
+  { flush: 'post' }
+);
 const onKey = (event: KeyboardEvent) => {
   // An open window above the map takes Escape for itself.
   if (event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) emit('close');
@@ -40,12 +54,12 @@ onUnmounted(() => {
     class="absolute inset-x-3 bottom-3 z-10 mx-auto flex max-w-md cursor-default flex-col gap-2 rounded-md border border-ui-line-strong bg-ui-panel/90 p-3 text-xs text-ui-soft outline-none backdrop-blur-sm"
   >
     <div class="flex items-center justify-between gap-3">
-      <p class="min-w-0 truncate" aria-live="polite">
-        <template v-if="replay.ended">
+      <p class="min-w-0" aria-live="polite">
+        <template v-if="replay.decided">
           <span class="font-semibold" :class="won ? 'text-ui-green' : 'text-ui-red'">{{
             won ? 'Victory' : 'Defeat'
           }}</span>
-          · {{ losses }}
+          · {{ losses }}{{ report.stationDestroyed ? ' · Station destroyed' : '' }}
         </template>
         <template v-else>Battle at {{ report.defender.stationName }}</template>
       </p>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
-import type { VisibleBattle } from '@orions-frontier/shared';
+import type { VisibleBattle, WorldChunkResponse } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { allianceMembers, alliances } from '../../src/lib/db/schema/alliances.js';
@@ -147,8 +147,29 @@ test('both sides and their alliance get the report, a scanner only sizes, others
     attackers: { before: 'medium', after: 'medium' },
     defenders: { before: 'medium', after: null },
   });
+  // The client holds the debris of this battle back, not older fields: it needs their age.
+  const chunks = await app.inject({
+    method: 'GET',
+    url: `/api/world/chunks?${RANGE}`,
+    headers: authHeaders(app, ids.neighbour),
+  });
+  const debris = chunks
+    .json<WorldChunkResponse>()
+    .asteroids.find((rock) => rock.kind === 'debris' && rock.x === X + 90 && rock.y === 70);
+  assert.ok(debris?.createdAt && debris.createdAt >= contact.arrivesAt);
+
   // The query asks for the bypass; only admins get it.
   assert.deepEqual(await battlesOf('stranger', mission.id), []);
+});
+
+test('a member who joined after the battle does not get its report', async () => {
+  const mission = await fight(20);
+  const joined = (joinedAt: Date) =>
+    getDb().update(allianceMembers).set({ joinedAt }).where(eq(allianceMembers.userId, ids.ally));
+  await joined(new Date());
+  assert.deepEqual(await battlesOf('ally', mission.id), []);
+  await joined(new Date(0));
+  assert.equal((await battlesOf('ally', mission.id)).length, 1);
 });
 
 test('a wiped-out attacker never learns the defending ships', async () => {

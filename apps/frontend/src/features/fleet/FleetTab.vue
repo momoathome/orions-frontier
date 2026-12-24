@@ -202,10 +202,7 @@ function statPct(value: number, max: number): number {
             />
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <div class="flex items-center gap-2">
-                <ShipSilhouette
-                  :ship-key="activeShip.definition.key"
-                  class="h-5 w-5 text-ui-soft"
-                />
+                <ShipSilhouette :ship-key="activeShip.definition.key" class="text-ui-soft" />
                 <h3 class="truncate text-base font-semibold text-ui-bright">
                   {{ activeShip.definition.name }}
                 </h3>

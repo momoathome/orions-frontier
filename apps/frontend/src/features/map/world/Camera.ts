@@ -70,11 +70,11 @@ export class Camera {
     this.y = world.y - (sy - this.vpH / 2) / this.zoom;
   }
 
-  /** Centers on a point and zooms so that everything within `reach` of it fits the viewport. */
-  show(x: number, y: number, reach: number) {
+  /** Centers on a point and zooms so that everything within `reach` of it fits, clear of `inset` px. */
+  show(x: number, y: number, reach: number, inset: number) {
     this.x = x;
     this.y = y;
-    const zoom = Math.min(this.vpW, this.vpH) / (2 * reach);
+    const zoom = Math.min(this.vpW, Math.max(this.vpH / 2, this.vpH - 2 * inset)) / (2 * reach);
     this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
   }
 
