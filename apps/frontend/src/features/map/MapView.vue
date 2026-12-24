@@ -365,6 +365,9 @@ function openSearchHit(hit: { id: string; x: number; y: number }) {
   selectAsteroid(hit.id);
 }
 
+const isSelectedAsteroid = (id: string) =>
+  selectedEntity.value?.type === 'asteroid' && selectedEntity.value.id === id;
+
 function selectAsteroid(id: string) {
   stationPanelOpen.value = false;
   selectedEntity.value = { type: 'asteroid', id };
@@ -525,7 +528,7 @@ onMounted(async () => {
 // The station brackets follow the panel, however it was opened or closed.
 watch(stationPanelOpen, (open) => renderer?.setStationSelected(open));
 
-// Sync selected asteroid → renderer selection ring
+// Sync selected asteroid → corners on the map
 watch(selectedEntity, (entity) => {
   if (!renderer) return;
   if (entity?.type === 'asteroid') {
@@ -694,6 +697,8 @@ watch(canBypassScanner, (allowed) => {
                 <button
                   type="button"
                   class="ui-btn h-7 w-full justify-between gap-2 px-2 text-left"
+                  :class="{ 'ui-tab-active': isSelectedAsteroid(hit.id) }"
+                  :aria-pressed="isSelectedAsteroid(hit.id)"
                   @click.stop="openSearchHit(hit)"
                 >
                   <span class="truncate">{{ asteroidName(hit) }}</span>

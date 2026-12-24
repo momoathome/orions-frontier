@@ -80,6 +80,8 @@ const ALLIED_RADAR_FILL = overBackground(0.035);
 const ALLIED_RADAR_LINE = overBackground(0.35);
 /** ProMotion displays tick at 120 Hz; the map gains nothing visible from more than 60. */
 const MAX_FPS = 60;
+/** How long the corners take to close in on a newly selected asteroid. */
+const SELECTION_CLOSE_MS = 450;
 
 /** What lies under a pointer position, shared by hover and click. */
 interface Pick {
@@ -151,12 +153,14 @@ export class WorldRenderer {
   private replayState: ReplayState | null = null;
 
   private hoverRingG!: Graphics;
-  private selectionRingG!: Graphics;
+  private selectionG!: Graphics;
   /** Resource search hits, ringed in the resource's color. */
   private searchHitsG = new Graphics();
-  private _searchHits: { x: number; y: number; r: number }[] = [];
+  private _searchHits: { id: string; x: number; y: number; r: number }[] = [];
   private _searchColor = 0xffffff;
   private _selectedAsteroidId: string | null = null;
+  /** When the current selection was first drawn; its corners close in from then on. */
+  private _selectionShownAt: number | null = null;
   private _hoveredAsteroidId: string | null = null;
 
   private stationInfo: StationInfo | null = null;
@@ -321,9 +325,9 @@ export class WorldRenderer {
     // Hover and selection rings — drawn on top of asteroids in world space
     this.hoverRingG = new Graphics();
     this.worldContainer.addChild(this.hoverRingG);
-    this.selectionRingG = new Graphics();
-    this.worldContainer.addChild(this.selectionRingG);
     this.worldContainer.addChild(this.searchHitsG);
+    this.selectionG = new Graphics();
+    this.worldContainer.addChild(this.selectionG);
 
     this._bindInput(el);
 
@@ -368,6 +372,7 @@ export class WorldRenderer {
   /** Rings the hits of a resource search; an empty list clears them. */
   setSearchHits(hits: ResourceSearchHit[], color: number): void {
     this._searchHits = hits.map((hit) => ({
+      id: hit.id,
       x: hit.x,
       y: hit.y,
       r: asteroidRadius(hit.size, hit.kind, hit),
@@ -375,10 +380,10 @@ export class WorldRenderer {
     this._searchColor = color;
   }
 
-  /** Set the currently selected asteroid (redraws selection ring). Pass null to clear. */
+  /** Set the currently selected asteroid (marked by corners). Pass null to clear. */
   setSelectedAsteroid(id: string | null) {
     this._selectedAsteroidId = id;
-    this._redrawSelectionRing();
+    this._selectionShownAt = null;
   }
 
   /**
@@ -552,18 +557,33 @@ export class WorldRenderer {
     this.hoverRingG.stroke({ color: 0x00c8ff, alpha: 0.45, width: 1 });
   }
 
-  private _redrawSelectionRing() {
-    this.selectionRingG.clear();
-    if (!this._selectedAsteroidId) return;
-    const pos = this.asteroidLayer.getAsteroidPosition(this._selectedAsteroidId);
+  /**
+   * White corners that close in on the selected asteroid. Resources and the scanner own every colour
+   * on the map, so the selection differs in shape and brightness instead. Sized in screen pixels.
+   */
+  private _redrawSelection() {
+    const g = this.selectionG;
+    g.clear();
+    const pos =
+      this._selectedAsteroidId && this.asteroidLayer.getAsteroidPosition(this._selectedAsteroidId);
+    // After a jump the asteroid's chunk may still be loading; the corners close in once it is there.
     if (!pos) return;
+    const now = performance.now();
+    this._selectionShownAt ??= now;
+    const open = this.reducedMotion.matches
+      ? 0
+      : Math.max(0, 1 - (now - this._selectionShownAt) / SELECTION_CLOSE_MS) ** 3;
+    const px = 1 / this.camera.zoom;
     const { x, y, r } = pos;
-    // Inner bright ring
-    this.selectionRingG.circle(x, y, r + 4);
-    this.selectionRingG.stroke({ color: 0x00ffcc, alpha: 0.9, width: 1.5 });
-    // Outer faint glow ring
-    this.selectionRingG.circle(x, y, r + 9);
-    this.selectionRingG.stroke({ color: 0x00ffcc, alpha: 0.25, width: 1 });
+    // Clear of the search ring.
+    const half = Math.max(r + 6, 9 * px) + (6 + 40 * open) * px;
+    const arm = Math.max(half * 0.4, 7 * px);
+    const style = { color: 0xffffff, alpha: 1 - 0.6 * open, width: 2.5 * px };
+    for (const dirX of [1, -1] as const) {
+      for (const dirY of [1, -1] as const) {
+        this._drawBracket(g, x - dirX * half, y - dirY * half, arm, dirX, dirY, style);
+      }
+    }
   }
 
   private _redrawAssignmentRings() {
@@ -596,9 +616,15 @@ export class WorldRenderer {
     const g = this.searchHitsG;
     g.clear();
     const zoom = this.camera.zoom;
+    // With one of them selected, the others step back.
+    const selected = this._searchHits.some((hit) => hit.id === this._selectedAsteroidId);
     for (const hit of this._searchHits) {
       g.circle(hit.x, hit.y, Math.max(hit.r + 6, 9 / zoom));
-      g.stroke({ color: this._searchColor, alpha: 0.95, width: 2 / zoom });
+      g.stroke({
+        color: this._searchColor,
+        alpha: selected && hit.id !== this._selectedAsteroidId ? 0.4 : 0.95,
+        width: 2 / zoom,
+      });
     }
   }
 
@@ -747,6 +773,7 @@ export class WorldRenderer {
     // Redraw assignment rings with pulse
     this._redrawAssignmentRings();
     this._redrawSearchHits();
+    this._redrawSelection();
 
     // Draw station rings (world-space) + update label (screen-space)
     this._drawStationRings();
@@ -829,12 +856,13 @@ export class WorldRenderer {
     cornerY: number,
     size: number,
     dirX: 1 | -1,
-    dirY: 1 | -1
+    dirY: 1 | -1,
+    style = { color: 0x00e6c8, alpha: 0.85, width: 1.5 }
   ) {
     g.moveTo(cornerX + dirX * size, cornerY);
     g.lineTo(cornerX, cornerY);
     g.lineTo(cornerX, cornerY + dirY * size);
-    g.stroke({ color: 0x00e6c8, alpha: 0.85, width: 1.5 });
+    g.stroke(style);
   }
 
   private _bindInput(el: HTMLElement) {
