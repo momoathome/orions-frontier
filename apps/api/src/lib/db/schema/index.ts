@@ -18,3 +18,4 @@ export * from './queued-jobs.js';
 export * from './alliances.js';
 export * from './user-onboarding.js';
 export * from './direct-messages.js';
+export * from './push-subscriptions.js';

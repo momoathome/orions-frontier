@@ -52,6 +52,16 @@ import { operator } from './operator.js';
       gibt es nicht, und Schriften und Bilder liegen auf unserem Server.
     </p>
 
+    <h2>Benachrichtigungen</h2>
+    <p>
+      Nur wenn du sie einschaltest, speichern wir eine Adresse, unter der dein Browser
+      Benachrichtigungen empfängt, und welche du möchtest. Zugestellt werden sie vom Dienst deines
+      Browser-Herstellers: Google, Mozilla, Microsoft oder Apple. Er erfährt, wann dein Browser eine
+      Nachricht bekommt, den Inhalt kann er nicht lesen. Grundlage ist deine Einwilligung (Art. 6
+      Abs. 1 lit. a DSGVO). Du widerrufst sie, indem du die Benachrichtigungen in den Einstellungen
+      ausschaltest. Beim Abmelden und beim Löschen des Kontos enden sie ebenfalls.
+    </p>
+
     <h2>Wer Daten erhält</h2>
     <ul>
       <li>Hosting: {{ operator.hosting }}</li>

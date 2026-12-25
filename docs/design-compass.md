@@ -207,10 +207,12 @@ hier.
       zum Ziel, oder hält es, wer daneben eine Station verteidigt?
     - Was das Halten bringt: Ruhm, ein Titel oder ein Vorteil. Und was verhindert, dass die stärkste
       Allianz es für immer behält.
-12. **Ton:** Leises Ambiente auf der Karte und wenige kurze Effekte, z. B. Angriffswarnung, Bau
-    fertig, Lieferung, Abflug und Treffer in der Kampfwiederholung. Lautstärke und Stummschalten in
-    den Einstellungen; Browser erlauben Ton erst nach der ersten Eingabe. Offen: Stil und Herkunft
-    der Sounds samt Lizenz.
+12. **Ton:** Leises Ambiente auf der Karte und wenige kurze Effekte, z. B. Lieferung, Abflug
+    und Treffer in der Kampfwiederholung. Lautstärke und Stummschalten in den Einstellungen; Browser
+    erlauben Ton erst nach der ersten Eingabe. Offen: Stil und Herkunft der Sounds samt Lizenz.
+13. **Benachrichtigungen außerhalb des Tabs:** Angriff, Kampf, Forschung, freier Bauplatz, volles
+    Lager und Nachrichten, mit eigenem Ton je Art. Für Browser am PC umgesetzt, offen ist das Handy:
+    [Umsetzungsplan](./notifications-plan.md).
 
 ### Später, nur bei nachgewiesenem Bedarf
 

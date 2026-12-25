@@ -19,23 +19,24 @@ die Regeln hier.
 
 ## Features
 
-| Ordner       | Inhalt                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------- |
-| `legal`      | Impressum, Datenschutzerklärung und die Links dorthin                                  |
-| `auth`       | Konto, Sitzung, Seiten für Login, Registrierung und Passwort, Kontoeinstellungen       |
-| `research`   | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                     |
-| `logbook`    | Logbuch, ungelesene Einträge                                                           |
-| `messages`   | Private Nachrichten, Brief-Knopf, Blockieren                                           |
-| `ranking`    | Rangliste                                                                              |
-| `station`    | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung  |
-| `fleet`      | Raumschiffe, Werft                                                                     |
-| `mining`     | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                  |
-| `combat`     | Kampfberichte, Angriffsziel, Verteidigung der Station                                  |
-| `missions`   | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                        |
-| `transport`  | Transporte zwischen eigenen Stationen: einmalig oder als Route                         |
-| `onboarding` | Anfängermissionen: Briefing-Karte, Abholen, Kapitelübersicht                           |
-| `overview`   | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel |
-| `map`        | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen     |
+| Ordner          | Inhalt                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `legal`         | Impressum, Datenschutzerklärung und die Links dorthin                                            |
+| `auth`          | Konto, Sitzung, Seiten für Login, Registrierung und Passwort, Kontoeinstellungen                 |
+| `research`      | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                               |
+| `logbook`       | Logbuch, ungelesene Einträge                                                                     |
+| `notifications` | Benachrichtigungen außerhalb des Tabs: Anmeldung, Töne, Einstellungen; Anzeige in `public/sw.js` |
+| `messages`      | Private Nachrichten, Brief-Knopf, Blockieren                                                     |
+| `ranking`       | Rangliste                                                                                        |
+| `station`       | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung            |
+| `fleet`         | Raumschiffe, Werft                                                                               |
+| `mining`        | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                            |
+| `combat`        | Kampfberichte, Angriffsziel, Verteidigung der Station                                            |
+| `missions`      | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                                  |
+| `transport`     | Transporte zwischen eigenen Stationen: einmalig oder als Route                                   |
+| `onboarding`    | Anfängermissionen: Briefing-Karte, Abholen, Kapitelübersicht                                     |
+| `overview`      | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel           |
+| `map`           | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen               |
 
 `overview` hält den Sync des Spielbildschirms: `start()` lädt Stationen, Reisen, Kämpfe, Logbuch und
 Rangliste und lädt nach Ticks, Abschlüssen und Reconnects nach. `station` hört selbst nur auf

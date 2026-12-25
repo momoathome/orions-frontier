@@ -17,8 +17,9 @@ The `Images` workflow tests the production images on every PR and on `main`. On 
 2. Point an A record for the domain at the server.
 3. Set `PUBLIC_DOMAIN` as a repository variable and let the workflow run on `main`.
 4. On the server, in `/opt/orions-frontier`: set `DOMAIN` in `.env` to the same value, and `SMTP_URL`
-   (`smtps://user:password@host:465`) and `MAIL_FROM` for password reset mails. The API does not start
-   without them.
+   (`smtps://user:password@host:465`) and `MAIL_FROM` for password reset mails. Run `npx web-push generate-vapid-keys` once
+   and set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for notifications outside the tab; keep them, new
+   keys end notifications until players open the game again. The API does not start without all four.
 5. Allow 80 and 443 in any cloud firewall in front of the server.
 6. Deploy the commit:
 

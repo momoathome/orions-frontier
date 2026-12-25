@@ -309,6 +309,13 @@
       "when": 1786305600000,
       "tag": "0043_token_version",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1786392000000,
+      "tag": "0044_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseEnv } from '../../src/lib/env.js';
 import { DEV_WORLD_SEED, worldSeed } from '../../src/lib/world-config.js';
@@ -12,6 +13,8 @@ const production = {
   APP_URL: 'https://game.example',
   SMTP_URL: 'smtps://user:pass@mail.example:465',
   MAIL_FROM: 'game@game.example',
+  VAPID_PUBLIC_KEY: 'B'.repeat(87),
+  VAPID_PRIVATE_KEY: 'c'.repeat(43),
 };
 
 test('admin account is optional, but needs both values and no placeholder in production', () => {
@@ -40,6 +43,16 @@ test('production needs everything a password reset mail takes', () => {
     assert.throws(() => parseEnv({ ...production, [key]: '' }), /SMTP_URL/);
   }
   assert.doesNotThrow(() => parseEnv({ ...production, NODE_ENV: 'development', SMTP_URL: '' }));
+});
+
+test('production needs its own push keys', () => {
+  const compose = readFileSync(new URL('../../../../compose.yaml', import.meta.url), 'utf8');
+  const devKey = /VAPID_PUBLIC_KEY:-([\w-]+)/.exec(compose)?.[1];
+  assert.ok(devKey);
+  for (const VAPID_PUBLIC_KEY of ['', devKey]) {
+    assert.throws(() => parseEnv({ ...production, VAPID_PUBLIC_KEY }), /VAPID_PUBLIC_KEY/);
+  }
+  assert.doesNotThrow(() => parseEnv({ ...production, NODE_ENV: 'development' }));
 });
 
 test('production needs its own world seed', () => {

@@ -38,6 +38,7 @@ import { createDebrisFromLosses } from './debris.js';
 import { destroyStation } from './destruction.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { isPointVisible } from '../map/index.js';
+import { notify } from '../notifications/index.js';
 import {
   creditStationResources,
   getStationDefenseScore,
@@ -227,11 +228,27 @@ export async function startAttack(params: {
       attackerAmount: totalAmount,
       createdAt: context.now,
     });
-    return { mission: created, defenderUserId: defender.userId, arrivesAt };
+    return { mission: created, defender, arrivesAt };
   });
   // The defender's alliance shares the warning (same payload, its lists filter by membership).
-  const allies = (await getSharingScope(getDb(), mission.defenderUserId))?.memberIds ?? [];
-  for (const recipient of new Set([mission.defenderUserId, ...allies])) {
+  const { defender } = mission;
+  void notify([
+    {
+      userId: defender.userId,
+      kind: 'attack',
+      title: `Incoming attack on ${defender.name}`,
+      body: 'Lands at',
+      at: mission.arrivesAt.toISOString(),
+      tag: `attack:${mission.mission.id}`,
+      target: { view: 'station', id: defender.id },
+      ttlSeconds: Math.max(
+        1,
+        Math.ceil((mission.arrivesAt.getTime() - context.now.getTime()) / 1_000)
+      ),
+    },
+  ]);
+  const allies = (await getSharingScope(getDb(), defender.userId))?.memberIds ?? [];
+  for (const recipient of new Set([defender.userId, ...allies])) {
     publishUserEvent(recipient, 'incoming_attack', {
       missionId: mission.mission.id,
       defenderStationId: mission.mission.defenderStationId,

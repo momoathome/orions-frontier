@@ -10,6 +10,7 @@ import {
 import { getDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
 import { publishUserEvent } from '../../lib/realtime.js';
+import { notify } from '../notifications/index.js';
 import { findUserById } from '../auth/index.js';
 import {
   countUnreadBySender,
@@ -123,6 +124,16 @@ export async function sendMessage(
     fromUserId: userId,
     fromUsername: sender?.username ?? '',
   });
+  void notify([
+    {
+      userId: otherId,
+      kind: 'message',
+      title: `Message from ${sender?.username ?? 'a player'}`,
+      body: 'Click to read it.',
+      tag: `message:${userId}`,
+      target: { view: 'messages', id: userId },
+    },
+  ]);
   return toMessage(userId, row);
 }
 

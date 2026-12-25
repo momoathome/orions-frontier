@@ -64,7 +64,6 @@ async function remove() {
 
 <template>
   <section>
-    <h3 class="ui-label">Account</h3>
     <div class="divide-y divide-ui-line">
       <SettingRow :title="auth.user?.username ?? ''" :hint="auth.user?.email" />
       <SettingRow

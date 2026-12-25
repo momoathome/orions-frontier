@@ -34,6 +34,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-orionsfrontier}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orionsfrontier}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       JWT_SECRET: ${JWT_SECRET:-local-development-secret}
+      # For local notifications only; production refuses these keys.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-BIzA34BdAAulTHJw7HVvV1ogAsM6i4B-8j9DXAIOf6WuP7O13DeMwgxuI0olVgWyAIyaGpWRDfNaKcUiEHAaWjY}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-zdwnUJmXD1q-7oDWDk-eyN2CXIiluXQavFcwPgWnCD8}
+      APP_URL: http://localhost:${FRONTEND_PORT:-5173}
       # Chosen from 50 seeds for the fairest supply per slot (`npm run world:report -- --supply`).
       WORLD_SEED: ${WORLD_SEED:-orions-frontier-v12-43}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

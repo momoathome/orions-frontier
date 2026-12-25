@@ -7,6 +7,10 @@ const DEV_JWT_SECRETS = new Set([
   'change-this-in-production-to-a-secure-random-string',
 ]);
 
+/** From compose.yaml; anyone could send notifications in our name with it. */
+const DEV_VAPID_PUBLIC_KEY =
+  'BIzA34BdAAulTHJw7HVvV1ogAsM6i4B-8j9DXAIOf6WuP7O13DeMwgxuI0olVgWyAIyaGpWRDfNaKcUiEHAaWjY';
+
 const DEV_ADMIN_PASSWORD = 'change-this-admin-password';
 
 /**
@@ -43,6 +47,9 @@ const envSchema = z
     APP_URL: z.union([blankAsUnset, z.url()]).optional(),
     SMTP_URL: z.union([blankAsUnset, z.url({ protocol: /^smtps?$/ })]).optional(),
     MAIL_FROM: z.union([blankAsUnset, z.string().min(3)]).optional(),
+    // Notifications outside the tab, read by lib/push.ts.
+    VAPID_PUBLIC_KEY: z.union([blankAsUnset, z.string().regex(/^[\w-]{87}$/)]).optional(),
+    VAPID_PRIVATE_KEY: z.union([blankAsUnset, z.string().regex(/^[\w-]{43}$/)]).optional(),
     TRUST_PROXY: trustProxySchema,
     // Read by WORLD_CONFIG; validated here so production cannot start on the public default.
     WORLD_SEED: z.string().min(16).optional(),
@@ -72,6 +79,17 @@ const envSchema = z
     {
       path: ['SMTP_URL'],
       error: 'APP_URL, SMTP_URL and MAIL_FROM are required in production for password reset mails',
+    }
+  )
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.VAPID_PUBLIC_KEY !== undefined &&
+        env.VAPID_PRIVATE_KEY !== undefined &&
+        env.VAPID_PUBLIC_KEY !== DEV_VAPID_PUBLIC_KEY),
+    {
+      path: ['VAPID_PUBLIC_KEY'],
+      error: 'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY need their own values in production',
     }
   )
   .refine((env) => env.NODE_ENV !== 'production' || env.WORLD_SEED !== undefined, {

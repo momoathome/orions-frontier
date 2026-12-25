@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
-import { AccountSetting, useAuthStore } from '../auth/index.js';
-import { TargetStationPanel, useCombatStore } from '../combat/index.js';
+import { useAuthStore } from '../auth/index.js';
+import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
-import { BlockedPlayers, MessagesTab, useMessagesStore } from '../messages/index.js';
+import { MessagesTab, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
-import { OnboardingSetting, useOnboardingStore } from '../onboarding/index.js';
+import { targetFromQuery, useNotificationStore } from '../notifications/index.js';
+import { useOnboardingStore } from '../onboarding/index.js';
 import {
   attentionPrefs,
   SituationPanel,
@@ -31,10 +32,12 @@ import { live, timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
+import SettingsWindow from './SettingsWindow.vue';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
   asteroidName,
   type AdminWreck,
+  type NotificationTarget,
   type ResourceKey,
   type ResourceSearchResponse,
   type ScannerCircle,
@@ -69,7 +72,9 @@ const stationSection = ref<StationSection>('overview');
 const detailOpen = computed(
   () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
 );
-const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | null>(null);
+const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | 'battle' | null>(null);
+/** The report a notification opened. */
+const battleId = ref('');
 const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stationStore = useStationStore();
@@ -314,6 +319,23 @@ function showStationPanel(section: StationSection | null) {
   stationPanelOpen.value = true;
 }
 
+/** A click on a notification outside the tab. */
+function openTarget({ view, id = '' }: NotificationTarget) {
+  accountModal.value = null;
+  messages.closeView();
+  research.closeView();
+  if (view === 'station') {
+    if (stationStore.state.stations.some((station) => station.id === id))
+      openStation(id, 'overview');
+  } else if (view === 'battle') {
+    battleId.value = id;
+    void combatStore.refreshCombats();
+    accountModal.value = 'battle';
+  } else if (view === 'research') research.openView();
+  else if (id) messages.openView({ userId: id, username: '' });
+}
+const stopNotifications = useNotificationStore().start(openTarget);
+
 const focusMap = (x: number, y: number) => renderer?.focusOn(x, y);
 
 function openFromResearch(section: StationSection) {
@@ -511,6 +533,11 @@ onMounted(async () => {
   renderer.setStationSelected(stationPanelOpen.value);
   renderer.setIncomingAttacks(incomingAttacks.value);
   drawAssignments();
+  const target = targetFromQuery(window.location.search);
+  if (target) {
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    openTarget(target);
+  }
   await loadSectorMap();
   if (isDisposed()) return;
   await loadTrips();
@@ -540,6 +567,7 @@ watch(selectedEntity, (entity) => {
 onUnmounted(() => {
   disposed = true;
   stopOverview();
+  stopNotifications();
   stopResearch();
   research.closeView();
   combatStore.watch(null);
@@ -801,17 +829,14 @@ watch(canBypassScanner, (allowed) => {
     <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
       <RankingTab @focus="focusFromRanking" />
     </UiModal>
-    <UiModal v-if="accountModal === 'settings'" title="Settings" @close="accountModal = null">
-      <div class="flex flex-col gap-5">
-        <section>
-          <h3 class="ui-label">Game</h3>
-          <div class="divide-y divide-ui-line">
-            <OnboardingSetting />
-            <BlockedPlayers />
-          </div>
-        </section>
-        <AccountSetting />
-      </div>
+    <SettingsWindow v-if="accountModal === 'settings'" @close="accountModal = null" />
+    <UiModal
+      v-if="accountModal === 'battle'"
+      title="Combat report"
+      wide
+      @close="accountModal = null"
+    >
+      <CombatReportDetail :combat-id="battleId" />
     </UiModal>
     <UiModal v-if="messages.state.viewOpen" title="Messages" xwide @close="messages.closeView()">
       <MessagesTab />

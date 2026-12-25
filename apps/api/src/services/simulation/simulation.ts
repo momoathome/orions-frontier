@@ -32,6 +32,7 @@ import { settleTripArrival } from '../transport/index.js';
 import { completeDueWorldMissions, findNextWorldMissionDueAt } from '../missions/index.js';
 import { findNextResearchDueAt } from '../research/index.js';
 import { recordLogbookEvents } from '../logbook/index.js';
+import { notifyEvents } from './notifications.js';
 import { assignIdleMiners } from '../mining/index.js';
 import { returnOrphanedGarrisons } from '../combat/index.js';
 
@@ -257,7 +258,9 @@ async function drainAt(
 
   for (let pass = 1; pass <= MAX_DRAIN_PASSES; pass += 1) {
     const results = await runCompletionPass(context, tickNow);
-    await recordLogbookEvents(results.flatMap((result) => result.events));
+    const events = results.flatMap((result) => result.events);
+    await recordLogbookEvents(events);
+    void notifyEvents(events);
     let passCompleted = 0;
     for (const result of results) {
       const total = required(

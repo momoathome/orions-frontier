@@ -8,6 +8,8 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 16)" JWT_SECRET="$(openssl rand -h
 export WORLD_SEED="$(openssl rand -hex 16)" ADMIN_EMAIL=admin@smoke.test
 export ADMIN_PASSWORD="$(openssl rand -hex 16)"
 export SMTP_URL=smtp://localhost:25 MAIL_FROM=smoke@smoke.test
+# Only the shape matters here, no notification is sent.
+export VAPID_PUBLIC_KEY="$(printf 'B%.0s' $(seq 87))" VAPID_PRIVATE_KEY="$(printf 'A%.0s' $(seq 43))"
 compose="docker compose -f compose.prod.yaml -p orions-frontier-smoke --env-file /dev/null"
 base=https://localhost
 dump="$(mktemp)"

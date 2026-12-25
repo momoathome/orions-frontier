@@ -78,6 +78,9 @@ async function deleteAccount(password: string) {
   clearSession();
 }
 
+/** Also true while the server cannot be reached and nobody counts as logged in. */
+const hasStoredSession = () => localStorage.getItem(TOKEN_KEY) !== null;
+
 const authStore = reactive({
   user,
   token,
@@ -88,6 +91,7 @@ const authStore = reactive({
   register: (payload: RegisterRequest) => submit('/auth/register', payload),
   changePassword,
   deleteAccount,
+  hasStoredSession,
   logout: clearSession,
   restoreSession,
 });

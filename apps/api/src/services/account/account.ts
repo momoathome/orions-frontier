@@ -15,6 +15,7 @@ import { destroyStation } from '../combat/index.js';
 import { deleteLogbookOfUser } from '../logbook/index.js';
 import { deleteMessagesOfUser } from '../messages/index.js';
 import { deleteWorldMissionsOfUser, lockUserWorldMissions } from '../missions/index.js';
+import { deleteSubscriptionsOfUser } from '../notifications/index.js';
 import { deleteClaimsOfUser } from '../onboarding/index.js';
 import { deleteResearchOfUser, lockUserResearch } from '../research/index.js';
 import {
@@ -62,6 +63,7 @@ export async function deleteAccount(
     await deleteClaimsOfUser(tx, userId);
     await deleteMessagesOfUser(tx, userId);
     await deleteLogbookOfUser(tx, userId);
+    await deleteSubscriptionsOfUser(tx, userId);
     await updateUser(tx, userId, {
       username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,
       email: `${userId}${DELETED_EMAIL_DOMAIN}`,

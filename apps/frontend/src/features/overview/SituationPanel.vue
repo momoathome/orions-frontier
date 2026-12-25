@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useCombatStore } from '../combat/index.js';
 import { forecastStorage } from '../mining/index.js';
+import { NotificationHint } from '../notifications/index.js';
 import { BriefingCard } from '../onboarding/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore, type StationSection } from '../station/index.js';
@@ -71,6 +72,14 @@ const researchSlots = computed(() => {
   const orderable = value?.technologies.some((t) => t.next && t.blockers.length === 0) ?? false;
   return { slots, running, free: orderable ? Math.max(0, slots - running) : 0 };
 });
+
+const LONG_WAIT_MS = 30 * 60 * 1_000;
+/** Attacked before, or waiting for something longer than anyone watches a tab. */
+const wouldMissNews = computed(
+  () =>
+    combat.state.combats.some((report) => ids.value.includes(report.defenderStationId)) ||
+    research.running.some((t) => Date.parse(t.completesAt ?? '') - now.value > LONG_WAIT_MS)
+);
 
 const items = computed(() => attentionItems(status.value, researchSlots.value, now.value));
 
@@ -288,6 +297,7 @@ const collapsedIcons = computed(() =>
           @show="(section) => emit('open', activeStationId, section)"
           @alliance="emit('alliance')"
         />
+        <NotificationHint :relevant="wouldMissNews" />
 
         <section class="flex flex-col gap-1.5" aria-label="Needs you now">
           <div class="flex items-center justify-between">
