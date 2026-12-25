@@ -31,6 +31,7 @@ import {
 import { settleTripArrival } from '../transport/index.js';
 import { completeDueWorldMissions, findNextWorldMissionDueAt } from '../missions/index.js';
 import { findNextResearchDueAt } from '../research/index.js';
+import { announceUnlocks, recordProgress } from '../achievements/index.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import { notifyEvents } from './notifications.js';
 import { assignIdleMiners } from '../mining/index.js';
@@ -108,8 +109,8 @@ async function completeDueStationWork(
     totals.spacecraft,
     // The Autonomous Mining Fleet sends new miners out right away.
     await completeDueSpacecraft(context.now, (built) =>
-      getDb().transaction((tx) =>
-        assignIdleMiners(
+      getDb().transaction(async (tx) => {
+        const assigned = await assignIdleMiners(
           tx,
           {
             stationId: built.stationId,
@@ -119,8 +120,10 @@ async function completeDueStationWork(
             departedAt: built.builtAt,
           },
           context
-        )
-      )
+        );
+        if (!assigned) return [];
+        return [assigned, ...(await recordProgress(tx, built.builtAt, [assigned]))];
+      })
     )
   );
   addResult(totals.research, await completeDueResearch(context.now, researchQueueHooks));
@@ -261,6 +264,7 @@ async function drainAt(
     const events = results.flatMap((result) => result.events);
     await recordLogbookEvents(events);
     void notifyEvents(events);
+    announceUnlocks(events);
     let passCompleted = 0;
     for (const result of results) {
       const total = required(

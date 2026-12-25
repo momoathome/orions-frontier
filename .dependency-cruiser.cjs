@@ -5,7 +5,7 @@
  * Parameter oder Rückgabewerte, nicht über Importe.
  */
 const LAYERS = [
-  ['auth', 'research', 'map', 'logbook', 'fleet', 'notifications'],
+  ['auth', 'research', 'map', 'logbook', 'fleet', 'notifications', 'achievements'],
   ['alliance', 'messages'],
   ['station'],
   ['missions'],

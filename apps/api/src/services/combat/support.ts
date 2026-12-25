@@ -6,6 +6,7 @@ import {
   resolveGameExecutionContext,
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
+import type { CounterChange } from '../achievements/index.js';
 import { insertTrip, type TripRow } from '../fleet/index.js';
 import { areAllied } from '../alliance/index.js';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
@@ -212,24 +213,28 @@ export async function returnOrphanedGarrisons(context: GameExecutionContext): Pr
 
 /**
  * Outbound: stations the fleet, or turns it home without a fight when the host is gone or no longer
- * an ally. Return: releases the ships at home and ends the garrison.
+ * an ally. Return: releases the ships at home and ends the garrison. Returns what it adds to the
+ * owner's achievements.
  */
 export async function handleSupportArrival(
   tx: Tx,
   trip: TripRow,
   context: GameExecutionContext
-): Promise<void> {
+): Promise<CounterChange[]> {
   const garrison = await findGarrisonByTripForUpdate(tx, trip.id);
-  if (!garrison) return;
+  if (!garrison) return [];
   if (trip.purpose === 'support') {
     const host = await findStation(tx, garrison.hostStationId);
     const welcome =
       host !== undefined &&
       !host.destroyedAt &&
       (await areAllied(tx, garrison.ownerUserId, host.userId));
-    if (welcome) await updateGarrison(tx, garrison.id, { status: 'stationed', tripId: null });
-    else await sendHome(tx, garrison, trip.arrivesAt, context);
-    return;
+    if (!welcome) {
+      await sendHome(tx, garrison, trip.arrivesAt, context);
+      return [];
+    }
+    await updateGarrison(tx, garrison.id, { status: 'stationed', tripId: null });
+    return [{ userId: garrison.ownerUserId, key: 'allies_defended', amount: 1 }];
   }
   const keys = Object.keys(garrison.fleet);
   for (const row of await listStationSpacecraftIdsByKeys(tx, garrison.homeStationId, keys)) {
@@ -237,6 +242,7 @@ export async function handleSupportArrival(
     if (amount > 0) await releaseSpacecraft(tx, row.id, amount);
   }
   await deleteGarrison(tx, garrison.id);
+  return [];
 }
 
 /**

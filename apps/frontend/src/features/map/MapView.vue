@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../achievements/index.js';
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
@@ -72,7 +73,9 @@ const stationSection = ref<StationSection>('overview');
 const detailOpen = computed(
   () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
 );
-const accountModal = ref<'logbook' | 'ranking' | 'alliance' | 'settings' | 'battle' | null>(null);
+const accountModal = ref<
+  'logbook' | 'ranking' | 'alliance' | 'achievements' | 'settings' | 'battle' | null
+>(null);
 /** The report a notification opened. */
 const battleId = ref('');
 const overview = useOverviewStore();
@@ -116,6 +119,10 @@ const toStationInfo = (station: Station): StationInfo => ({
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
 const combatStore = useCombatStore();
 const allianceStore = useAllianceStore();
+// Not during a battle, and the logbook first: it may open the summary of the time away.
+const stopAchievements = useAchievementStore().start(
+  () => stationId.value !== null && logbook.state.loaded && combatStore.state.watched === null
+);
 const myAllianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 /** Active diplomacy with the alliance that owns the selected station. */
 const targetRelation = computed(() => {
@@ -394,7 +401,7 @@ function selectAsteroid(id: string) {
   selectedEntity.value = { type: 'asteroid', id };
 }
 
-function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance' | 'settings') {
+function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'settings') {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
 }
@@ -568,6 +575,7 @@ onUnmounted(() => {
   disposed = true;
   stopOverview();
   stopNotifications();
+  stopAchievements();
   stopResearch();
   research.closeView();
   combatStore.watch(null);
@@ -654,6 +662,7 @@ watch(canBypassScanner, (allowed) => {
       @logbook="openAccountModal('logbook')"
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
+      @achievements="openAccountModal('achievements')"
       @settings="openAccountModal('settings')"
       @open="(id) => openStation(id, 'overview')"
     />
@@ -829,6 +838,8 @@ watch(canBypassScanner, (allowed) => {
     <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
       <RankingTab @focus="focusFromRanking" />
     </UiModal>
+    <AchievementsWindow v-if="accountModal === 'achievements'" @close="accountModal = null" />
+    <CelebrationHost @overview="openAccountModal('achievements')" />
     <SettingsWindow v-if="accountModal === 'settings'" @close="accountModal = null" />
     <UiModal
       v-if="accountModal === 'battle'"

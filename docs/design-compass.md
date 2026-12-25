@@ -184,7 +184,8 @@ hier.
 4. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung. Hall of Fame und
-   Titel zuerst: [Umsetzungsplan](./hall-of-fame-plan.md).
+   Titel zuerst: [Umsetzungsplan](./hall-of-fame-plan.md). Achievements in fünf Stufen sind
+   gebaut: [Plan und Katalog](./achievements-plan.md).
 5. **Tägliche Aufträge** einer galaktischen Instanz, abholbar und verfallend. Entwurf mit offenen
    Entscheidungen: [Spec](./daily-contracts.md).
 6. **Kopfgeld:** nur auf Spieler, die einen selbst angegriffen haben, keine freie Wahl des Ziels.

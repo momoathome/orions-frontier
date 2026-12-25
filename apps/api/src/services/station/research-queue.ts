@@ -24,6 +24,7 @@ import {
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { logger } from '../../lib/logger.js';
+import { recordProgress } from '../achievements/index.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import {
@@ -49,6 +50,7 @@ import {
 import {
   completionEventId,
   queueJobDropped,
+  type AchievementUnlockedEvent,
   type QueueJobDroppedEvent,
   type ResearchCompletedEvent,
 } from '../../lib/completion-events.js';
@@ -474,7 +476,7 @@ export async function startWaitingResearch(userId: string, at: Date): Promise<vo
 export interface ResearchPassResult {
   completed: number;
   failed: number;
-  events: (ResearchCompletedEvent | QueueJobDroppedEvent)[];
+  events: (ResearchCompletedEvent | QueueJobDroppedEvent | AchievementUnlockedEvent)[];
 }
 
 /** What the simulation hands in so completed research can move the queues on. */
@@ -520,23 +522,22 @@ export async function completeDueResearch(
         const after =
           (await hooks.afterComplete?.(tx, research.userId, research.technologyKey, completesAt)) ??
           [];
-        return { level: completed.level, dropped: [...dropped, ...after] };
-      });
-      if (!done) continue;
-      result.completed += 1;
-      result.events.push(
-        {
+        const event: ResearchCompletedEvent = {
           type: 'research_completed',
-          eventId: completionEventId('research_completed', research.id, String(done.level)),
+          eventId: completionEventId('research_completed', research.id, String(completed.level)),
           occurredAt: completesAt,
           userId: research.userId,
           stationId: null,
           researchId: research.id,
           technologyKey: research.technologyKey,
-          newLevel: done.level,
-        },
-        ...done.dropped
-      );
+          newLevel: completed.level,
+        };
+        const unlocked = await recordProgress(tx, completesAt, [event]);
+        return { level: completed.level, events: [event, ...unlocked, ...dropped, ...after] };
+      });
+      if (!done) continue;
+      result.completed += 1;
+      result.events.push(...done.events);
       publishUserEvent(research.userId, 'research_completed', {
         technologyKey: research.technologyKey,
         newLevel: done.level,

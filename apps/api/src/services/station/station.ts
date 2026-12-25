@@ -8,8 +8,10 @@ import {
   lockStationCreation,
   type StationRow,
 } from './repositories/stations.js';
+import { announceUnlocks, recordProgress } from '../achievements/index.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { updateUser } from '../auth/index.js';
+import { recordLogbookEvents } from '../logbook/index.js';
 import { seedStationResources } from './resources.js';
 import { seedStationBuildings } from './buildings.js';
 import { seedStationDefenseUpgrades } from './defense.js';
@@ -112,7 +114,7 @@ export const createStation = async (
   const db = getDb();
   const kind = data.kind ?? 'player';
 
-  return db.transaction(async (tx) => {
+  const { station, unlocked } = await db.transaction(async (tx) => {
     // A new station starts with a level 1 scanner; Sensor Arrays is account-wide.
     const created = async (row: StationRow) => {
       const modifiers = await getResearchModifiers(userId, tx);
@@ -132,7 +134,7 @@ export const createStation = async (
       restart = owned.length > 0;
     } else if (data.sectorId) {
       const existing = await findOwnedStationInSector(tx, userId, data.sectorId);
-      if (existing) return created(existing);
+      if (existing) return { station: await created(existing), unlocked: [] };
     }
 
     const filter = { slotId: data.slotId, sectorId: data.sectorId };
@@ -148,7 +150,7 @@ export const createStation = async (
     }
     if (!slot) throw new AppError(ErrorCode.VALIDATION_ERROR, 'No free station slot is available.');
 
-    const station = await insertSeededStation(
+    const row = await insertSeededStation(
       tx,
       { userId, name: data.name, sectorId: slot.slot.sectorId, x: slot.slot.x, y: slot.slot.y },
       context
@@ -161,10 +163,17 @@ export const createStation = async (
         attackProtectionBrokenAt: null,
       });
     }
-    await assignSpawnSlot(tx, slot.slot.id, station.id);
-    await seedStationSpacecrafts(station.id, tx, context);
+    await assignSpawnSlot(tx, slot.slot.id, row.id);
+    await seedStationSpacecrafts(row.id, tx, context);
     await insertStarterPocket(tx, slot.slot, slot.sectorSeed, context);
 
-    return created(station);
+    const progress = restart ? [{ userId, key: 'restarts' as const, amount: 1 }] : [];
+    return {
+      station: await created(row),
+      unlocked: await recordProgress(tx, context.now, [], progress),
+    };
   });
+  await recordLogbookEvents(unlocked);
+  announceUnlocks(unlocked);
+  return station;
 };

@@ -20,6 +20,7 @@ import {
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
 import { publishUserEvent } from '../../lib/realtime.js';
+import { announceUnlocks, recordProgress } from '../achievements/index.js';
 import { findUserById, updateUser } from '../auth/index.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import {
@@ -78,7 +79,7 @@ export async function claimOnboardingMission(
   const user = await findUserById(userId);
   if (!user) throw new AppError(ErrorCode.NOT_FOUND, 'User not found');
 
-  const { stationId, chapter, chapterDone } = await getDb().transaction(async (tx) => {
+  const { stationId, events } = await getDb().transaction(async (tx) => {
     const claimed = await listClaimedMissions(tx, userId);
     const index = ONBOARDING_MISSIONS.findIndex((mission) => !claimed.has(mission.key));
     const mission = ONBOARDING_MISSIONS[index];
@@ -107,11 +108,21 @@ export async function claimOnboardingMission(
       if (craft) await addRewardSpacecraft(tx, home.id, craft.key, craft.amount, context);
     }
 
-    const next = ONBOARDING_MISSIONS[index + 1];
+    const { chapter } = mission;
+    if (ONBOARDING_MISSIONS[index + 1]?.chapter === chapter) {
+      return { stationId: home.id, events: [] };
+    }
+    const event: OnboardingChapterCompletedEvent = {
+      type: 'onboarding_chapter_completed',
+      eventId: completionEventId('onboarding_chapter_completed', userId, `chapter-${chapter}`),
+      occurredAt: context.now,
+      userId,
+      stationId: home.id,
+      chapter,
+    };
     return {
       stationId: home.id,
-      chapter: mission.chapter,
-      chapterDone: next?.chapter !== mission.chapter,
+      events: [event, ...(await recordProgress(tx, context.now, [event]))],
     };
   });
 
@@ -120,17 +131,8 @@ export async function claimOnboardingMission(
     stationId,
     resources: Object.fromEntries(rows.map((row) => [row.resourceKey, row.amount])),
   });
-  if (chapterDone) {
-    const event: OnboardingChapterCompletedEvent = {
-      type: 'onboarding_chapter_completed',
-      eventId: completionEventId('onboarding_chapter_completed', userId, `chapter-${chapter}`),
-      occurredAt: context.now,
-      userId,
-      stationId,
-      chapter,
-    };
-    await recordLogbookEvents([event]);
-  }
+  await recordLogbookEvents(events);
+  announceUnlocks(events);
   return getOnboarding(userId, context);
 }
 

@@ -242,6 +242,8 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
     discarded: {},
     targetVisibilityVerified: false,
     asteroidExhausted: false,
+    assignmentEnded: false,
+    wreckName: null,
   };
   const decision = {
     botUserId: userId,

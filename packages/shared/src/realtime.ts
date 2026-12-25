@@ -18,6 +18,8 @@ export interface RealtimeEvents {
   /** An attack on one of the player's stations was launched; composition stays hidden. */
   incoming_attack: { missionId: string; defenderStationId: string; arrivesAt: string };
   message_received: { messageId: string; fromUserId: string; fromUsername: string };
+  /** Load `/me/achievements` for what the player has not been shown. */
+  achievement_unlocked: Record<string, never>;
 }
 
 export type RealtimeEventType = keyof RealtimeEvents;

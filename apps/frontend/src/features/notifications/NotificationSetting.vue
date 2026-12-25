@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { NotificationKind } from '@orions-frontier/shared';
 import SettingRow from '../../shared/ui/SettingRow.vue';
+import VolumeSlider from '../../shared/ui/VolumeSlider.vue';
 import { useNotificationStore } from './store.js';
 
 const notifications = useNotificationStore();
@@ -39,12 +40,6 @@ const TEST_HINT = {
   refused: 'The push service did not take the message. Try again in a few minutes.',
   missing: 'It did not arrive. Turn the switch off and on, then try again.',
 };
-
-function changeVolume(event: Event) {
-  if (event.target instanceof HTMLInputElement) {
-    notifications.setVolume(Number(event.target.value));
-  }
-}
 
 const toggle = () => (notifications.active ? notifications.turnOff() : notifications.turnOn());
 </script>
@@ -127,21 +122,11 @@ const toggle = () => (notifications.active ? notifications.turnOff() : notificat
             title="Volume"
             hint="While the game is open in any tab. Without one, your system plays its own sound."
           >
-            <span class="flex shrink-0 items-center gap-3">
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                class="w-32 accent-ui-cyan"
-                :value="state.volume"
-                @input="changeVolume"
-                @change="notifications.preview('research')"
-              />
-              <span class="ui-num w-9 text-right text-xs text-ui-muted">{{
-                state.volume === 0 ? 'Off' : `${Math.round(state.volume * 100)}%`
-              }}</span>
-            </span>
+            <VolumeSlider
+              :model-value="state.volume"
+              @update:model-value="notifications.setVolume"
+              @changed="notifications.preview('research')"
+            />
           </SettingRow>
           <SettingRow title="Test">
             <template #hint>

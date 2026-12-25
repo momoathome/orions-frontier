@@ -237,6 +237,9 @@ function normalizeCompletion(
     case 'onboarding_chapter_completed':
       Object.assign(details, { chapter: event.chapter });
       break;
+    case 'achievement_unlocked':
+      Object.assign(details, { achievementKey: event.achievementKey, tier: event.tier });
+      break;
   }
   return {
     kind: 'completion',

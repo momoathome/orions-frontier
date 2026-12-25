@@ -26,6 +26,7 @@ die Regeln hier.
 | `research`      | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                               |
 | `logbook`       | Logbuch, ungelesene Einträge                                                                     |
 | `notifications` | Benachrichtigungen außerhalb des Tabs: Anmeldung, Töne, Einstellungen; Anzeige in `public/sw.js` |
+| `achievements`  | Übersicht, Abzeichen und der Effekt beim Freischalten                                            |
 | `messages`      | Private Nachrichten, Brief-Knopf, Blockieren                                                     |
 | `ranking`       | Rangliste                                                                                        |
 | `station`       | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung            |

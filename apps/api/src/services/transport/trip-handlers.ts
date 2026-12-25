@@ -13,6 +13,7 @@ import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
 import { assignIdleMiners, claimMiningCargo, largestResource } from '../mining/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { requireSpacecraft, WARP, warpCost } from '@orions-frontier/game-config';
+import { asteroidName } from '@orions-frontier/shared';
 import {
   creditStationResources,
   findStationForUpdate,
@@ -142,6 +143,8 @@ export async function handleMiningReturnArrival(
         discarded: discardedResources(requested, credited),
         targetVisibilityVerified: true,
         asteroidExhausted: false,
+        assignmentEnded: false,
+        wreckName: null,
       };
       events.push(delivery);
     }
@@ -151,7 +154,10 @@ export async function handleMiningReturnArrival(
 
   // Serialize returns for one asteroid (trip.fromId). Without this lock, two miners
   // could both observe the other assignment and leave an exhausted asteroid behind.
-  await findAsteroidForUpdate(tx, trip.fromId);
+  const asteroid = await findAsteroidForUpdate(tx, trip.fromId);
+  if (delivery && asteroid && asteroid.kind !== 'asteroid') {
+    delivery.wreckName = asteroidName(asteroid);
+  }
 
   const assignment = await findAssignmentRouteForUpdate(tx, trip.assignmentId);
 
@@ -187,6 +193,7 @@ export async function handleMiningReturnArrival(
     const recallRequestedAmount = assignment.recallRequestedAmount - recalledAmount;
     if (assignedAmount <= 0) {
       await deleteAsteroidAssignment(tx, assignment.id);
+      if (delivery) delivery.assignmentEnded = true;
     } else {
       await updateAsteroidAssignment(tx, assignment.id, {
         assignedAmount,

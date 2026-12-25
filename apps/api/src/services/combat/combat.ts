@@ -21,6 +21,7 @@ import {
   findLatestScouting,
   findReturningCombatMissionForUpdate,
   findTravelingCombatMissionForUpdate,
+  hasAttackedSince,
   insertCombatMission,
   listCombatMissionsByUser,
   updateCombatMission,
@@ -385,6 +386,8 @@ async function attackerGroups(tx: Tx, stationId: string, fleet: Record<string, n
 
 type AttackerGroup = Awaited<ReturnType<typeof attackerGroups>>[number];
 
+const PAYBACK_WINDOW_MS = 24 * 60 * 60 * 1_000;
+
 interface CombatOutcome {
   attackerSurvivors: Record<string, number>;
   attackerLosses: number;
@@ -455,7 +458,8 @@ function combatEvents(
   at: Date,
   outcome: CombatOutcome,
   debris: { id: string; resources: ResourceMap } | null,
-  allied: boolean
+  allied: boolean,
+  facts: { maxIntegrity: number; payback: boolean }
 ): PlaytestCompletionEvent[] {
   const base = {
     occurredAt: at,
@@ -472,10 +476,12 @@ function combatEvents(
       defenderStationId: mission.defenderStationId,
       defenderUserId,
       winner: outcome.winner ?? (allied ? 'allied' : 'none'),
+      attackerAmount: mission.attackerAmount,
       attackerLosses,
       defenderLosses,
       integrityDamage: outcome.integrityDamage,
       defenderIntegrity: outcome.defenderIntegrity,
+      ...facts,
       stationDestroyed: outcome.stationDestroyed,
       targetVisibilityVerified: true,
     },
@@ -585,6 +591,7 @@ async function resolveOutboundCombat(
     defenderShipLosses: null,
   };
   let debrisResources: ResourceMap = {};
+  let maxIntegrity = 0;
 
   // A wave that arrives at a destroyed station, or at an ally after a join in flight, turns around.
   const allied = await areAllied(tx, mission.userId, defenderStation.userId);
@@ -593,6 +600,7 @@ async function resolveOutboundCombat(
       getStationResearchModifiers(tx, mission.attackerStationId),
       getStationResearchModifiers(tx, mission.defenderStationId),
     ]);
+    maxIntegrity = defenderResearch.maxIntegrity;
     const defenderRows = await listStationSpacecraftsForUpdate(tx, mission.defenderStationId);
     const garrisons = await loadGarrisonDefense(tx, defenderStation);
     const defenderFleets = [...defenderRows, ...garrisons.fleets];
@@ -689,7 +697,18 @@ async function resolveOutboundCombat(
     trip.arrivesAt,
     outcome,
     debris,
-    allied
+    allied,
+    {
+      maxIntegrity,
+      payback:
+        outcome.winner === 'attacker' &&
+        (await hasAttackedSince(
+          tx,
+          defenderStation.userId,
+          mission.userId,
+          new Date(trip.arrivesAt.getTime() - PAYBACK_WINDOW_MS)
+        )),
+    }
   );
 
   const slowest = groups.find((group) => (survivors.get(group.key) ?? 0) > 0);

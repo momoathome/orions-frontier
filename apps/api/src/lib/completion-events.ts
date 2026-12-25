@@ -1,4 +1,9 @@
-import { entriesOf, type QueuedJobKind, type ResourceMap } from '@orions-frontier/shared';
+import {
+  entriesOf,
+  type AchievementKey,
+  type QueuedJobKind,
+  type ResourceMap,
+} from '@orions-frontier/shared';
 
 interface CompletionEventBase {
   eventId: string;
@@ -17,6 +22,10 @@ export interface MiningDeliveryCompletedEvent extends CompletionEventBase {
   discarded: ResourceMap;
   targetVisibilityVerified: boolean;
   asteroidExhausted: boolean;
+  /** The last miners of this assignment came home for good. */
+  assignmentEnded: boolean;
+  /** Name of the wreck or debris field the cargo is from; null for an asteroid. */
+  wreckName: string | null;
 }
 
 /** A miner cycle flew at normal speed: the station lacked the Hydrogenium to warp. */
@@ -67,6 +76,8 @@ export interface DefenseCompletedEvent extends CompletionEventBase {
   type: 'defense_completed';
   defenseKey: string;
   newLevel: number;
+  /** Every defense of the station is at its highest level now. */
+  allDefensesMaxed: boolean;
 }
 
 export interface SpacecraftCompletedEvent extends CompletionEventBase {
@@ -115,10 +126,14 @@ export interface CombatResolvedEvent extends CompletionEventBase {
   /** Owner of the defending station, so the logbook can tell them without a lookup. */
   defenderUserId?: string;
   winner: string;
+  attackerAmount: number;
   attackerLosses: number;
   defenderLosses: number;
   integrityDamage: number;
   defenderIntegrity: number | null;
+  maxIntegrity: number;
+  /** The defender had attacked this attacker within the last day. */
+  payback: boolean;
   stationDestroyed: boolean;
   targetVisibilityVerified: boolean;
 }
@@ -156,7 +171,15 @@ export interface OnboardingChapterCompletedEvent extends CompletionEventBase {
   chapter: number;
 }
 
+/** An account reached a tier; recorded with the work that reached it. */
+export interface AchievementUnlockedEvent extends CompletionEventBase {
+  type: 'achievement_unlocked';
+  achievementKey: AchievementKey;
+  tier: number;
+}
+
 export type PlaytestCompletionEvent =
+  | AchievementUnlockedEvent
   | MiningDeliveryCompletedEvent
   | MinersAssignedEvent
   | BuildingCompletedEvent

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AchievementSetting } from '../achievements/index.js';
 import { AccountSetting } from '../auth/index.js';
 import { BlockedPlayers } from '../messages/index.js';
 import { NotificationSetting } from '../notifications/index.js';
@@ -31,6 +32,7 @@ const tab = ref<keyof typeof TABS>('game');
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
         <div v-if="tab === 'game'" class="divide-y divide-ui-line">
           <OnboardingSetting />
+          <AchievementSetting />
           <BlockedPlayers />
         </div>
         <NotificationSetting v-else-if="tab === 'notifications'" />

@@ -32,6 +32,7 @@ import { WORLD_CONFIG } from '../../lib/world-config.js';
 import { calcArrivesAt, calcDistance, calcTravelHours } from '../../lib/travel.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { logger as rootLogger } from '../../lib/logger.js';
+import { recordProgress } from '../achievements/index.js';
 import {
   creditStationResources,
   insertSeededStation,
@@ -521,13 +522,15 @@ async function completeWorldMission(
       stage = 'arrived';
       colonyStationId = await foundColony(tx, mission, eventContext);
     }
-    return { mission, stage, colonyStationId };
+    const events = worldMissionEvents(mission, stage, colonyStationId);
+    events.push(...(await recordProgress(tx, mission.arrivesAt, events)));
+    return { mission, events };
   });
   if (!result) return null;
-  const { mission } = result;
+  const { mission, events } = result;
   publishUserEvent(mission.userId, 'world_mission_completed', {
     missionId: mission.id,
     missionType: mission.missionType,
   });
-  return worldMissionEvents(mission, result.stage, result.colonyStationId);
+  return events;
 }

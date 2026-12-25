@@ -17,6 +17,7 @@ export const logbookEntryTypes = [
   'loot_delivered',
   'alliance',
   'onboarding_chapter_completed',
+  'achievement_unlocked',
 ] as const;
 export const LogbookEntryTypeSchema = z.enum(logbookEntryTypes);
 export type LogbookEntryType = z.infer<typeof LogbookEntryTypeSchema>;

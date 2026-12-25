@@ -37,6 +37,8 @@ test('storage counts for the delivery that fills it, not for those that are lost
     discarded,
     targetVisibilityVerified: true,
     asteroidExhausted: false,
+    assignmentEnded: false,
+    wreckName: null,
   });
   assert.deepEqual(kindsOf(delivery({ carbon: 5 }, { carbon: 3 })), [['owner', 'storage']]);
   assert.deepEqual(kindsOf(delivery({ carbon: 5 }, {})), []);
@@ -47,6 +49,9 @@ test('a battle tells both sides, a fleet that turned back only its owner', () =>
   const battle = (winner: string): PlaytestCompletionEvent => ({
     ...base,
     type: 'combat_resolved',
+    attackerAmount: 5,
+    maxIntegrity: 1_000,
+    payback: false,
     missionId: 'm',
     defenderStationId: 'target',
     defenderUserId: 'defender',

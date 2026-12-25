@@ -80,3 +80,11 @@ export type { AllianceAction } from './alliance.js';
 export { ONBOARDING_MISSIONS } from './onboarding.js';
 export type { OnboardingMissionDefinition } from './onboarding.js';
 export { MESSAGES } from './messages.js';
+export {
+  ACHIEVEMENT_CATEGORIES,
+  achievementGoal,
+  ACHIEVEMENTS,
+  achievementTitle,
+  TIER_NAMES,
+} from './achievements.js';
+export type { AchievementCategory, AchievementDefinition } from './achievements.js';

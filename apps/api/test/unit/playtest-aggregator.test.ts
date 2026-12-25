@@ -124,6 +124,8 @@ function events(): PlaytestCompletionEvent[] {
       discarded: { carbon: 2 },
       targetVisibilityVerified: true,
       asteroidExhausted: true,
+      assignmentEnded: false,
+      wreckName: null,
     },
     {
       ...base,
@@ -147,6 +149,7 @@ function events(): PlaytestCompletionEvent[] {
       eventId: 'defense',
       defenseKey: 'shield_array',
       newLevel: 2,
+      allDefensesMaxed: false,
     },
     {
       ...base,
@@ -172,6 +175,9 @@ function events(): PlaytestCompletionEvent[] {
       missionId: 'combat',
       defenderStationId: '20000000-0000-4000-8000-000000000099',
       winner: 'attacker',
+      attackerAmount: 5,
+      maxIntegrity: 1_000,
+      payback: false,
       attackerLosses: 1,
       defenderLosses: 2,
       integrityDamage: 0,
@@ -213,6 +219,8 @@ function events(): PlaytestCompletionEvent[] {
       discarded: {},
       targetVisibilityVerified: true,
       asteroidExhausted: false,
+      assignmentEnded: false,
+      wreckName: null,
     },
   ];
 }

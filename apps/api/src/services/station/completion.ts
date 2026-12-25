@@ -1,6 +1,7 @@
-import { getBuilding } from '@orions-frontier/game-config';
+import { getBuilding, getDefenseUpgrade } from '@orions-frontier/game-config';
 import { isOneOf, buildingKeys, defenseUpgradeKeys } from '@orions-frontier/shared';
-import { getDb } from '../../lib/db/index.js';
+import { getDb, type Tx } from '../../lib/db/index.js';
+import { builtShipsProgress, recordProgress } from '../achievements/index.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { publishUserEvent } from '../../lib/realtime.js';
@@ -9,6 +10,7 @@ import { claimBuiltShips, listDueBuildOrders } from './repositories/spacecraft-b
 import {
   completeBuildingUpgrade,
   findStationBuildingByKeyForUpdate,
+  listBuildingLevels,
   listDueBuildingUpgrades,
   updateStationBuilding,
 } from './repositories/station-buildings.js';
@@ -57,7 +59,9 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
         if (building.buildingKey === 'scanner') await touchAllianceCoverage(tx, building.userId);
         const queue =
           station && !station.destroyedAt ? await advanceStationQueue(tx, station, endsAt) : null;
-        return { level: done.level, dropped: queue?.dropped ?? [] };
+        const event = await completedEvent(tx, building, done.level, endsAt);
+        const unlocked = await recordProgress(tx, endsAt, [event]);
+        return { level: done.level, dropped: queue?.dropped ?? [], events: [event, ...unlocked] };
       });
       if (!completed) continue;
       result.completed += 1;
@@ -67,32 +71,14 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
           logger.error({ userId: building.userId, error }, 'Research start after lab failed');
         });
       }
-      result.events.push(...completed.dropped);
+      result.events.push(...completed.dropped, ...completed.events);
       if (isOneOf(defenseUpgradeKeys, building.buildingKey)) {
-        result.events.push({
-          type: 'defense_completed',
-          eventId: completionEventId('defense_completed', building.id, String(completed.level)),
-          occurredAt: endsAt,
-          userId: building.userId,
-          stationId: building.stationId,
-          defenseKey: building.buildingKey,
-          newLevel: completed.level,
-        });
         publishUserEvent(building.userId, 'defense_upgrade_completed', {
           stationId: building.stationId,
           upgradeKey: building.buildingKey,
           newLevel: completed.level,
         });
       } else {
-        result.events.push({
-          type: 'building_completed',
-          eventId: completionEventId('building_completed', building.id, String(completed.level)),
-          occurredAt: endsAt,
-          userId: building.userId,
-          stationId: building.stationId,
-          buildingKey: building.buildingKey,
-          newLevel: completed.level,
-        });
         publishUserEvent(building.userId, 'building_upgrade_completed', {
           stationId: building.stationId,
           buildingKey: building.buildingKey,
@@ -105,6 +91,36 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
     }
   }
   return result;
+}
+
+async function completedEvent(
+  tx: Tx,
+  building: { id: string; userId: string; stationId: string; buildingKey: string },
+  newLevel: number,
+  occurredAt: Date
+): Promise<PlaytestCompletionEvent> {
+  const { userId, stationId, buildingKey } = building;
+  const base = { occurredAt, userId, stationId, newLevel };
+  if (!isOneOf(defenseUpgradeKeys, buildingKey)) {
+    return {
+      ...base,
+      type: 'building_completed',
+      eventId: completionEventId('building_completed', building.id, String(newLevel)),
+      buildingKey,
+    };
+  }
+  const levels = new Map(
+    (await listBuildingLevels(tx, stationId)).map((row) => [row.buildingKey, row.level])
+  );
+  return {
+    ...base,
+    type: 'defense_completed',
+    eventId: completionEventId('defense_completed', building.id, String(newLevel)),
+    defenseKey: buildingKey,
+    allDefensesMaxed: defenseUpgradeKeys.every(
+      (key) => (levels.get(key) ?? 0) >= getDefenseUpgrade(key).maxLevel
+    ),
+  };
 }
 
 /**
@@ -144,7 +160,7 @@ async function dropUnknownUpgrade(
 /** `afterBuilt` runs after the ships are committed, in its own transaction. */
 export async function completeDueSpacecraft(
   now: Date,
-  afterBuilt: (built: BuiltSpacecraft) => Promise<PlaytestCompletionEvent | null>
+  afterBuilt: (built: BuiltSpacecraft) => Promise<PlaytestCompletionEvent[]>
 ): Promise<CompletionPassResult> {
   const db = getDb();
   const result: CompletionPassResult = { completed: 0, failed: 0, events: [] };
@@ -163,15 +179,21 @@ export async function completeDueSpacecraft(
     const finished = built >= order.amount;
     try {
       // Station lock first, like every other station write, so the order cannot deadlock.
-      const claimed = await db.transaction(async (tx) => {
+      const unlocked = await db.transaction(async (tx) => {
         await findStationForUpdate(tx, order.stationId);
-        if (!(await claimBuiltShips(tx, order.id, order.amount, built, nextAt))) return false;
+        if (!(await claimBuiltShips(tx, order.id, order.amount, built, nextAt))) return null;
         await addBuiltSpacecraft(tx, order.stationId, order.spacecraftKey, built, builtAt);
-        return true;
+        return recordProgress(
+          tx,
+          builtAt,
+          [],
+          builtShipsProgress(order.userId, order.spacecraftKey, built)
+        );
       });
-      if (!claimed) continue;
+      if (!unlocked) continue;
 
       result.completed += 1;
+      result.events.push(...unlocked);
       // The logbook notes the whole order once its last ship is done.
       if (finished) {
         result.events.push({
@@ -197,13 +219,14 @@ export async function completeDueSpacecraft(
       continue;
     }
     try {
-      const followUp = await afterBuilt({
-        stationId: order.stationId,
-        spacecraftKey: order.spacecraftKey,
-        amount: built,
-        builtAt,
-      });
-      if (followUp) result.events.push(followUp);
+      result.events.push(
+        ...(await afterBuilt({
+          stationId: order.stationId,
+          spacecraftKey: order.spacecraftKey,
+          amount: built,
+          builtAt,
+        }))
+      );
     } catch (error) {
       logger.error({ orderId: order.id, error }, 'Failed to dispatch built spacecraft');
     }

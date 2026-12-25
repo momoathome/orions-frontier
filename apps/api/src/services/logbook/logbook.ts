@@ -1,4 +1,6 @@
 import {
+  ACHIEVEMENTS,
+  achievementTitle,
   coarseIntegrity,
   getBuilding,
   getDefenseUpgrade,
@@ -190,6 +192,11 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       return [entry(event, event.type, `Loot delivered: ${resourceList(event.credited)}`)];
     case 'onboarding_chapter_completed':
       return [entry(event, event.type, `Beginner missions: chapter ${event.chapter} complete`)];
+    case 'achievement_unlocked': {
+      const definition = ACHIEVEMENTS.find(({ key }) => key === event.achievementKey);
+      if (!definition) return [];
+      return [entry(event, event.type, `Achievement: ${achievementTitle(definition, event.tier)}`)];
+    }
     default:
       return [];
   }

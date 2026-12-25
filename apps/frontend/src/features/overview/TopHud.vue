@@ -16,6 +16,7 @@ const emit = defineEmits<{
   logbook: [];
   ranking: [];
   alliance: [];
+  achievements: [];
   settings: [];
   open: [stationId: string];
 }>();
@@ -161,6 +162,23 @@ const runningResearch = computed(() => {
           />
           <span class="sr-only min-[1680px]:not-sr-only">Ranking</span>
           <span v-if="rank" class="ui-num text-ui-bright">#{{ rank.rank }}</span>
+        </button>
+        <button type="button" class="ui-btn" title="Achievements" @click="emit('achievements')">
+          <svg
+            class="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2l6.5 3.75v7.5L12 17l-6.5-3.75v-7.5z" />
+            <path d="M12 6.4l1 2.1 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3z" />
+            <path d="M8.5 15.5L7 22l5-2.5L17 22l-1.5-6.5" />
+          </svg>
+          <span class="sr-only min-[1680px]:not-sr-only">Achievements</span>
         </button>
       </div>
       <!-- Settings and logout share one menu; a click outside or Escape closes it. -->

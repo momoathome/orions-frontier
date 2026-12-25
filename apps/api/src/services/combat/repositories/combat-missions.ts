@@ -191,6 +191,30 @@ export async function findLatestScouting(db: QueryDb, userId: string, defenderSt
   return row?.scouting ?? null;
 }
 
+/** Whether this attacker fought a battle at one of the defender's stations since `since`. */
+export async function hasAttackedSince(
+  db: QueryDb,
+  attackerId: string,
+  defenderId: string,
+  since: Date
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: combatMissions.id })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    .where(
+      and(
+        isNotNull(combatMissions.winner),
+        gte(spacecraftTrips.arrivesAt, since),
+        eq(combatMissions.userId, attackerId),
+        eq(stations.userId, defenderId)
+      )
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** Totals of the resolved battles these attackers fought against these defenders since `since`. */
 export async function sumCombatBetween(
   db: QueryDb,

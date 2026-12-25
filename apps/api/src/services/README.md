@@ -42,6 +42,7 @@ Daten wie Spieler.
 | `bot`           | `bot_controllers`                                                                                                     |
 | `onboarding`    | `user_onboarding`                                                                                                     |
 | `notifications` | `push_subscriptions`                                                                                                  |
+| `achievements`  | `user_counters`, `user_achievements`                                                                                  |
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
 
 Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die
@@ -79,16 +80,16 @@ darf sie dabei lesen, schreiben nur die eigenen.
 
 ## Schichten
 
-| Schicht | Ordner                                                         | Inhalt                                                                                                                              |
-| ------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 0       | `lib/`                                                         | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                        |
-| 1       | `auth`, `research`, `map`, `logbook`, `fleet`, `notifications` | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen; Benachrichtigungen außerhalb des Tabs |
-| 2       | `alliance`, `messages`                                         | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung; private Nachrichten und Blockieren               |
-| 3       | `station`                                                      | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar)      |
-| 4       | `missions`                                                     | Weltmissionen (Expedition, Kolonie)                                                                                                 |
-| 5       | `world`, `mining`, `combat`, `ranking`, `onboarding`           | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen          |
-| 6       | `transport`, `account`                                         | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben; Konto löschen                                           |
-| 7       | `bot`                                                          | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                           |
-| 8       | `simulation`                                                   | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                               |
+| Schicht | Ordner                                                                         | Inhalt                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0       | `lib/`                                                                         | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                                                 |
+| 1       | `auth`, `research`, `map`, `logbook`, `fleet`, `notifications`, `achievements` | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen; Benachrichtigungen außerhalb des Tabs; Zähler und Achievements |
+| 2       | `alliance`, `messages`                                                         | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung; private Nachrichten und Blockieren                                        |
+| 3       | `station`                                                                      | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar)                               |
+| 4       | `missions`                                                                     | Weltmissionen (Expedition, Kolonie)                                                                                                                          |
+| 5       | `world`, `mining`, `combat`, `ranking`, `onboarding`                           | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen                                   |
+| 6       | `transport`, `account`                                                         | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben; Konto löschen                                                                    |
+| 7       | `bot`                                                                          | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                                                    |
+| 8       | `simulation`                                                                   | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                                                        |
 
 Neuer Ordner: in `LAYERS` in `.dependency-cruiser.cjs` und in diese Tabelle eintragen.
