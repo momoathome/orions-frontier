@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Directive } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  type Directive,
+} from 'vue';
 import CostList from '../../shared/ui/CostList.vue';
 import { formatCountdown } from '../../shared/lib/format';
 import { LegalLinks } from '../legal/index.js';
 import Wordmark from './Wordmark.vue';
+
+// Far down the page and heavy, so it stays out of the bundle every page starts with.
+const AchievementShowcase = defineAsyncComponent(() =>
+  import('../achievements/index.js').then((m) => m.AchievementShowcase)
+);
 
 // The preview is a static scene; only its countdowns run, looping so it never shows 0:00.
 const elapsed = ref(0);
@@ -447,6 +459,12 @@ const awayHaul = stock.map((res) => ({
             </div>
           </article>
         </div>
+      </div>
+    </section>
+
+    <section class="border-t border-ui-line">
+      <div v-reveal class="mx-auto max-w-6xl px-6 py-24 md:py-32">
+        <AchievementShowcase />
       </div>
     </section>
 

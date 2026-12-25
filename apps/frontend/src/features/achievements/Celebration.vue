@@ -12,6 +12,7 @@ import { playCelebration, type CelebrationPlayer } from './supernova.js';
 /** A new achievement flies out of the middle of the screen; on top of everything, also windows. */
 const { unlock, others } = defineProps<{ unlock: AchievementUnlock; others: number }>();
 const emit = defineEmits<{ close: []; overview: [] }>();
+defineSlots<{ actions?: (props: { close: () => void }) => unknown }>();
 
 const store = useAchievementStore();
 const definition = computed(() => definitionOf(unlock.key));
@@ -56,6 +57,8 @@ onMounted(() => {
   stopSound = playCelebrationSound(intensity, store.state.volume);
 });
 onBeforeUnmount(() => {
+  // Closing, not only removing it, gives the focus back to where it was.
+  dialog.value?.close();
   player?.stop();
   stopSound?.();
 });
@@ -87,7 +90,7 @@ const onClick = () => {
   <Teleport to="body">
     <dialog
       ref="dialog"
-      class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none cursor-pointer overflow-hidden bg-transparent text-center text-ui-text transition-opacity duration-200 select-none backdrop:bg-transparent"
+      class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none cursor-pointer overflow-hidden overscroll-contain bg-transparent text-center text-ui-text transition-opacity duration-200 select-none backdrop:bg-transparent"
       :class="{ 'opacity-0': leaving }"
       :style="{ '--medal': palette.color, '--medal-light': palette.light }"
       aria-label="Achievement unlocked"
@@ -127,22 +130,24 @@ const onClick = () => {
         </h2>
         <p class="text-base text-ui-text">{{ achievementGoal(definition, unlock.tier) }}</p>
         <div class="mt-2 flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            autofocus
-            class="ui-btn h-11 border-(--medal) bg-ui-card/90 px-6 text-ui-bright hover:border-(--medal-light) hover:text-ui-bright"
-            @click.stop="close"
-          >
-            Continue
-          </button>
-          <button
-            v-if="others > 0"
-            type="button"
-            class="ui-btn h-11 bg-ui-card/90 text-ui-soft"
-            @click.stop="openOverview"
-          >
-            and {{ others }} more
-          </button>
+          <slot name="actions" :close="close">
+            <button
+              type="button"
+              autofocus
+              class="ui-btn h-11 border-(--medal) bg-ui-card/90 px-6 text-ui-bright hover:border-(--medal-light) hover:text-ui-bright"
+              @click.stop="close"
+            >
+              Continue
+            </button>
+            <button
+              v-if="others > 0"
+              type="button"
+              class="ui-btn h-11 bg-ui-card/90 text-ui-soft"
+              @click.stop="openOverview"
+            >
+              and {{ others }} more
+            </button>
+          </slot>
         </div>
       </div>
     </dialog>
