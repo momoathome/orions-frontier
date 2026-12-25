@@ -1,6 +1,6 @@
 import { ErrorResponseSchema } from '@orions-frontier/shared';
 
-const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`;
+export const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`;
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 

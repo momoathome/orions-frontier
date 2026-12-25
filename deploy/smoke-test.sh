@@ -7,6 +7,7 @@ export IMAGE_TAG=smoke DOMAIN=localhost POSTGRES_USER=smoke POSTGRES_DB=smoke
 export POSTGRES_PASSWORD="$(openssl rand -hex 16)" JWT_SECRET="$(openssl rand -hex 32)"
 export WORLD_SEED="$(openssl rand -hex 16)" ADMIN_EMAIL=admin@smoke.test
 export ADMIN_PASSWORD="$(openssl rand -hex 16)"
+export SMTP_URL=smtp://localhost:25 MAIL_FROM=smoke@smoke.test
 compose="docker compose -f compose.prod.yaml -p orions-frontier-smoke --env-file /dev/null"
 base=https://localhost
 dump="$(mktemp)"
@@ -17,7 +18,10 @@ fail() {
 }
 
 for target in api web; do
-  docker build --target "$target" --build-arg PUBLIC_DOMAIN=localhost \
+  docker build --target "$target" --build-arg PUBLIC_DOMAIN=localhost --build-arg RELEASE=smoke \
+    --build-arg OPERATOR_NAME=Smoke --build-arg 'OPERATOR_ADDRESS=Street 1|12345 Town' \
+    --build-arg CONTACT_EMAIL=smoke@smoke.test --build-arg HOSTING_PROVIDER=Smoke \
+    --build-arg MAIL_PROVIDER=Smoke \
     -t "ghcr.io/momoathome/orions-frontier-$target:smoke" .
 done
 
@@ -34,6 +38,8 @@ curl -fsSk "$base/api/health" >/dev/null || fail "api through Caddy"
 curl -fsSk "$base/api/auth/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" >/dev/null || fail "admin login"
 curl -fsSk "$base/" | grep -q 'wss://localhost' || fail "CSP without socket origin"
+curl -fsSk "$base/" | grep -q 'https://localhost/og.jpg' || fail "link preview without full address"
+curl -fsSkI "$base/og.jpg" | grep -qi '^content-type: image/jpeg' || fail "link preview image"
 curl -fsSkI "$base/some/app/route" | grep -qi '^x-frame-options: DENY' || fail "app fallback headers"
 
 # curl times out once the socket stays open; the 101 is what counts.

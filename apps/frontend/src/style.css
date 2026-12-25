@@ -191,6 +191,9 @@
   .ui-mask-icon {
     @apply shrink-0 bg-current mask-contain mask-center mask-no-repeat;
   }
+  .ui-switch {
+    @apply h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full border border-ui-line-strong bg-ui-card p-[3px] transition-colors before:block before:size-3 before:rounded-full before:bg-ui-muted before:transition-transform checked:border-ui-cyan checked:bg-[#144450] checked:before:translate-x-4 checked:before:bg-ui-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-cyan disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:before:transition-none;
+  }
   .ui-input {
     @apply h-10 rounded-md border border-ui-line-strong bg-ui-card px-3 text-sm text-ui-text focus:border-ui-cyan focus:outline-none;
   }

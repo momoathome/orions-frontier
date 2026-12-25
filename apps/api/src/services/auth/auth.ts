@@ -7,11 +7,12 @@ import {
   hasUserWithEmail,
   hasUserWithUsername,
   insertUser,
+  replacePassword,
   updateUser,
   type UserRow,
 } from './repositories/users.js';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
-import type { AuthenticatedUser } from '@orions-frontier/shared';
+import type { AuthenticatedUser, JwtPayload } from '@orions-frontier/shared';
 
 const BCRYPT_ROUNDS = 12;
 /** Compared against for unknown emails, so a login takes as long whether the account exists or not. */
@@ -26,6 +27,13 @@ export const toAuthenticatedUser = (user: UserRow): AuthenticatedUser => ({
   createdAt: user.createdAt.toISOString(),
   updatedAt: user.updatedAt.toISOString(),
 });
+
+/** The active account a login token belongs to, or null once the token is outdated. */
+export const findSessionUser = async (session: JwtPayload): Promise<UserRow | null> => {
+  const user = await findUser(getDb(), session.userId);
+  const valid = user?.status === 'active' && user.tokenVersion === (session.tokenVersion ?? 0);
+  return valid ? user : null;
+};
 
 export const findUserById = async (id: string) => {
   const user = await findUser(getDb(), id);
@@ -43,7 +51,10 @@ export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void
 // Login: validate credentials, return authenticated user
 // JWT signing stays in the route (HTTP concern)
 
-export const loginUser = async (email: string, password: string): Promise<AuthenticatedUser> => {
+/** The user and the version their login token must carry. */
+export type Session = AuthenticatedUser & { tokenVersion: number };
+
+export const loginUser = async (email: string, password: string): Promise<Session> => {
   const user = await findUserByEmail(getDb(), email);
   const passwordValid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !passwordValid) {
@@ -54,7 +65,54 @@ export const loginUser = async (email: string, password: string): Promise<Authen
     throw new AppError(ErrorCode.FORBIDDEN, 'Account is not active');
   }
 
-  return toAuthenticatedUser(user);
+  return { ...toAuthenticatedUser(user), tokenVersion: user.tokenVersion };
+};
+
+/** For actions that need the password again although the player is logged in. */
+export const confirmPassword = async (userId: string, password: string): Promise<UserRow> => {
+  const user = await findUser(getDb(), userId);
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new AppError(ErrorCode.INVALID_CREDENTIALS, 'The password is wrong');
+  }
+  return user;
+};
+
+/** Ends every other session; the caller signs a new token for this one. */
+export const changePassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<Session> => {
+  const user = await confirmPassword(userId, currentPassword);
+  if (user.role === 'admin') {
+    throw new AppError(
+      ErrorCode.FORBIDDEN,
+      'The admin password comes from ADMIN_PASSWORD on every start; change it there'
+    );
+  }
+  const tokenVersion = await setPassword(user.id, user.tokenVersion, newPassword);
+  if (tokenVersion === undefined) {
+    throw new AppError(ErrorCode.INVALID_INPUT, 'The password was just changed elsewhere');
+  }
+  return { ...toAuthenticatedUser(user), tokenVersion };
+};
+
+const setPassword = async (userId: string, tokenVersion: number, password: string) =>
+  replacePassword(getDb(), userId, tokenVersion, await bcrypt.hash(password, BCRYPT_ROUNDS));
+
+// known-limit: a mistyped email cannot be reset; add confirming and changing emails once it happens.
+/** The account a reset link goes to; null for unknown, closed, admin and bot accounts. */
+export const findResettableUser = async (email: string): Promise<UserRow | null> => {
+  const user = await findUserByEmail(getDb(), email);
+  return user?.status === 'active' && user.role === 'player' ? user : null;
+};
+
+/** A link carries the version it was made for, so the first use ends it and all older ones. */
+export const resetPassword = async (session: JwtPayload, newPassword: string): Promise<void> => {
+  const version = await setPassword(session.userId, session.tokenVersion ?? 0, newPassword);
+  if (version === undefined) {
+    throw new AppError(ErrorCode.INVALID_INPUT, 'This link was already used or has expired');
+  }
 };
 
 // Register: uniqueness checks, hash password, create user

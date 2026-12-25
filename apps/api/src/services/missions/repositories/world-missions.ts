@@ -216,3 +216,8 @@ export async function countMovingWorldMissionsByUser(
     );
   return row?.count ?? 0;
 }
+
+/** Settlers and drones under way vanish with the account and free their reserved slot. */
+export async function deleteWorldMissionsOfUser(tx: Tx, userId: string) {
+  await tx.delete(worldMissions).where(eq(worldMissions.userId, userId));
+}

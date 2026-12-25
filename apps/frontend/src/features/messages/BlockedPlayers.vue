@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SettingRow from '../../shared/ui/SettingRow.vue';
 import { useMessagesStore } from './store.js';
 
 const messages = useMessagesStore();
@@ -6,24 +7,25 @@ void messages.refreshBlocks();
 </script>
 
 <template>
-  <section class="flex flex-col gap-2">
-    <h4 class="ui-label">Blocked players</h4>
-    <p v-if="messages.state.blocks.length === 0" class="text-sm text-ui-muted">
-      Nobody. Block a player from your conversation with them.
-    </p>
-    <div
-      v-for="b in messages.state.blocks"
-      :key="b.userId"
-      class="flex items-center justify-between gap-2 text-sm"
-    >
-      <span class="text-ui-text">{{ b.username }}</span>
-      <button
-        type="button"
-        class="ui-btn h-7 px-2 text-xs"
-        @click="messages.setBlocked(b.userId, false)"
+  <div>
+    <SettingRow title="Blocked players" hint="Block someone from your conversation with them.">
+      <span class="text-ui-muted">{{ messages.state.blocks.length || 'None' }}</span>
+    </SettingRow>
+    <ul v-if="messages.state.blocks.length > 0" class="flex flex-col gap-2 pb-3">
+      <li
+        v-for="b in messages.state.blocks"
+        :key="b.userId"
+        class="flex items-center justify-between gap-2"
       >
-        Unblock
-      </button>
-    </div>
-  </section>
+        <span>{{ b.username }}</span>
+        <button
+          type="button"
+          class="ui-btn h-8 px-3 text-xs"
+          @click="messages.setBlocked(b.userId, false)"
+        >
+          Unblock
+        </button>
+      </li>
+    </ul>
+  </div>
 </template>

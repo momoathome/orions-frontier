@@ -86,7 +86,7 @@ darf sie dabei lesen, schreiben nur die eigenen.
 | 3       | `station`                                            | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar) |
 | 4       | `missions`                                           | Weltmissionen (Expedition, Kolonie)                                                                                            |
 | 5       | `world`, `mining`, `combat`, `ranking`, `onboarding` | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen     |
-| 6       | `transport`                                          | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben                                                     |
+| 6       | `transport`, `account`                               | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben; Konto löschen                                      |
 | 7       | `bot`                                                | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                      |
 | 8       | `simulation`                                         | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                          |
 

@@ -13,6 +13,7 @@ export {
 export {
   cancelResearchLevel,
   completeResearchLevel,
+  deleteResearchOfUser,
   findNextResearchDueAt,
   listDueResearch,
   listStationOwnerResearch,

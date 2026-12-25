@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LegalLinks } from '../legal/index.js';
 import Wordmark from './Wordmark.vue';
 
 defineProps<{ title: string; lead: string }>();
@@ -31,6 +32,7 @@ defineSlots<{ default(): unknown; switch(): unknown }>();
         class="hidden h-full min-h-0 w-full rounded-2xl border border-ui-line object-cover object-[35%_center] md:block"
       />
     </div>
+    <footer class="px-6 pb-6"><LegalLinks /></footer>
   </div>
 </template>
 

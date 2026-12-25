@@ -15,8 +15,8 @@ export default defineRoute(async (app) => {
     },
     async (request) => {
       const { email, password } = request.body;
-      const user = await loginUser(email, password);
-      const token = app.jwt.sign({ userId: user.id, role: user.role });
+      const { tokenVersion, ...user } = await loginUser(email, password);
+      const token = app.jwt.sign({ userId: user.id, role: user.role, tokenVersion });
 
       return { token, user };
     }

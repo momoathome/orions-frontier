@@ -9,7 +9,7 @@ export { getVisibleBattles } from './battles.js';
 export { getStationDefensePower } from './defense-power.js';
 export { estimateDefenseScore } from './forecast.js';
 export { listDiplomacy } from './war-score.js';
-export { handleRelocateArrival } from './destruction.js';
+export { destroyStation, handleRelocateArrival } from './destruction.js';
 export {
   handleSupportArrival,
   listGarrisons,

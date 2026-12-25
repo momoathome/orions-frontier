@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
-import { useAuthStore } from '../auth/index.js';
+import { AccountSetting, useAuthStore } from '../auth/index.js';
 import { TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { BlockedPlayers, MessagesTab, useMessagesStore } from '../messages/index.js';
@@ -9,7 +9,6 @@ import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { OnboardingSetting, useOnboardingStore } from '../onboarding/index.js';
 import {
   attentionPrefs,
-  AttentionSetting,
   SituationPanel,
   StationPanel,
   TopHud,
@@ -804,9 +803,14 @@ watch(canBypassScanner, (allowed) => {
     </UiModal>
     <UiModal v-if="accountModal === 'settings'" title="Settings" @close="accountModal = null">
       <div class="flex flex-col gap-5">
-        <OnboardingSetting />
-        <AttentionSetting />
-        <BlockedPlayers />
+        <section>
+          <h3 class="ui-label">Game</h3>
+          <div class="divide-y divide-ui-line">
+            <OnboardingSetting />
+            <BlockedPlayers />
+          </div>
+        </section>
+        <AccountSetting />
       </div>
     </UiModal>
     <UiModal v-if="messages.state.viewOpen" title="Messages" xwide @close="messages.closeView()">

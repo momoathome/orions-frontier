@@ -137,3 +137,13 @@ export function listBlocks(db: QueryDb, blockerId: string) {
     .where(eq(userBlocks.blockerId, blockerId))
     .orderBy(desc(userBlocks.createdAt));
 }
+
+/** Every message the user sent or received, and blocks in both directions. */
+export async function deleteMessagesOfUser(tx: Tx, userId: string) {
+  await tx
+    .delete(directMessages)
+    .where(or(eq(directMessages.senderId, userId), eq(directMessages.recipientId, userId)));
+  await tx
+    .delete(userBlocks)
+    .where(or(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedId, userId)));
+}

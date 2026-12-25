@@ -39,6 +39,10 @@ const envSchema = z
     API_PORT: z.coerce.number().int().positive().default(3000),
     API_HOST: z.string().min(1).default('0.0.0.0'),
     CORS_ORIGIN: z.string().min(1).optional(),
+    // Password reset mails, read by lib/mail.ts.
+    APP_URL: z.union([blankAsUnset, z.url()]).optional(),
+    SMTP_URL: z.union([blankAsUnset, z.url({ protocol: /^smtps?$/ })]).optional(),
+    MAIL_FROM: z.union([blankAsUnset, z.string().min(3)]).optional(),
     TRUST_PROXY: trustProxySchema,
     // Read by WORLD_CONFIG; validated here so production cannot start on the public default.
     WORLD_SEED: z.string().min(16).optional(),
@@ -61,6 +65,15 @@ const envSchema = z
     path: ['CORS_ORIGIN'],
     error: 'required in production, otherwise every origin may call the API',
   })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.APP_URL !== undefined && env.SMTP_URL !== undefined && env.MAIL_FROM !== undefined),
+    {
+      path: ['SMTP_URL'],
+      error: 'APP_URL, SMTP_URL and MAIL_FROM are required in production for password reset mails',
+    }
+  )
   .refine((env) => env.NODE_ENV !== 'production' || env.WORLD_SEED !== undefined, {
     path: ['WORLD_SEED'],
     error: 'required in production, otherwise anyone can compute the map from the public seed',

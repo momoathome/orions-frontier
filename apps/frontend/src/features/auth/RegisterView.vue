@@ -65,6 +65,12 @@ async function submit() {
           placeholder="At least 12 characters"
         />
       </label>
+      <p class="text-[13px] text-ui-muted">
+        How we handle your data:
+        <router-link to="/privacy" class="text-ui-soft underline hover:text-ui-bright"
+          >Privacy</router-link
+        >
+      </p>
       <p v-if="authStore.error" class="ui-error">{{ authStore.error }}</p>
       <button
         type="submit"

@@ -12,8 +12,10 @@ export {
 export {
   countArrivedExpeditionsByUser,
   countMovingWorldMissionsByUser,
+  deleteWorldMissionsOfUser,
   findNextWorldMissionDueAt,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,
+  lockUserWorldMissions,
   updateWorldMission,
 } from './repositories/world-missions.js';

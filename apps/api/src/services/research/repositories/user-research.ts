@@ -128,3 +128,7 @@ export async function cancelResearchLevel(
     });
   return row;
 }
+
+export async function deleteResearchOfUser(tx: Tx, userId: string) {
+  await tx.delete(userResearch).where(eq(userResearch.userId, userId));
+}

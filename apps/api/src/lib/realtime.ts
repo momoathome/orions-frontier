@@ -10,8 +10,8 @@ import type {
 import { logger } from './logger.js';
 
 type RealtimeApp = Pick<FastifyInstance, 'server' | 'jwt'>;
-/** Current role of an active account, null for banned or deleted ones; a valid token is not enough. */
-export type ActiveRoleLookup = (userId: string) => Promise<UserRole | null>;
+/** Current role, null for a closed account or a changed password; a valid token is not enough. */
+export type ActiveRoleLookup = (session: JwtPayload) => Promise<UserRole | null>;
 
 const clientMessageSchema = z.object({
   type: z.string(),
@@ -49,15 +49,15 @@ async function checkSession(
   activeRole: ActiveRoleLookup,
   token: string
 ): Promise<SessionCheck> {
-  let userId: string;
+  let payload: JwtPayload;
   try {
-    userId = app.jwt.verify<JwtPayload>(token).userId;
+    payload = app.jwt.verify<JwtPayload>(token);
   } catch {
     return { status: 'invalid' };
   }
   try {
-    const role = await activeRole(userId);
-    return role ? { status: 'valid', userId, role } : { status: 'invalid' };
+    const role = await activeRole(payload);
+    return role ? { status: 'valid', userId: payload.userId, role } : { status: 'invalid' };
   } catch {
     return { status: 'unavailable' };
   }

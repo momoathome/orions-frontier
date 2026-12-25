@@ -11,11 +11,16 @@ The `Images` workflow tests the production images on every PR and on `main`. On 
 
 ## First deploy
 
-1. Point an A record for the domain at the server.
-2. Set `PUBLIC_DOMAIN` as a repository variable and let the workflow run on `main`.
-3. On the server, in `/opt/orions-frontier`: set `DOMAIN` in `.env` to the same value.
-4. Allow 80 and 443 in any cloud firewall in front of the server.
-5. Deploy the commit:
+1. Set these repository variables. The build bakes them into the imprint and privacy pages and stops if
+   one is missing: `OPERATOR_NAME`, `OPERATOR_ADDRESS` (lines separated by `|`), `CONTACT_EMAIL`,
+   `HOSTING_PROVIDER`, `MAIL_PROVIDER`.
+2. Point an A record for the domain at the server.
+3. Set `PUBLIC_DOMAIN` as a repository variable and let the workflow run on `main`.
+4. On the server, in `/opt/orions-frontier`: set `DOMAIN` in `.env` to the same value, and `SMTP_URL`
+   (`smtps://user:password@host:465`) and `MAIL_FROM` for password reset mails. The API does not start
+   without them.
+5. Allow 80 and 443 in any cloud firewall in front of the server.
+6. Deploy the commit:
 
    ```bash
    ssh root@<server> /opt/orions-frontier/deploy.sh <full-commit-sha>
@@ -51,6 +56,15 @@ docker compose -f compose.prod.yaml exec -T postgres sh -c \
 
 The replaced database stays as `<name>_old`. Once the rollback runs, drop it with `dropdb`; the next
 rollback needs the name.
+
+## Errors
+
+Unexpected errors of the API and of players' browsers end up in the API log, browser errors with the
+commit they come from (`release`). The log rotates after 30 MB and nobody is alerted.
+
+```bash
+docker compose -f compose.prod.yaml logs --no-log-prefix api | grep '"level":50'
+```
 
 ## Backups
 

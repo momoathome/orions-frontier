@@ -16,7 +16,7 @@ let url: string;
 
 before(async () => {
   await app.register(fastifyJwt, { secret });
-  attachRealtimeServer(app, (id) =>
+  attachRealtimeServer(app, ({ userId: id }) =>
     dbDown.has(id)
       ? Promise.reject(new Error('connection refused'))
       : Promise.resolve(id === bannedUserId || bannedLater.has(id) ? null : 'player')

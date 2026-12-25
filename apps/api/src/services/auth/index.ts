@@ -1,8 +1,13 @@
 export {
+  changePassword,
+  confirmPassword,
+  findResettableUser,
+  findSessionUser,
   findUserById,
   loginUser,
   markUserSeen,
   registerUser,
+  resetPassword,
   toAuthenticatedUser,
 } from './auth.js';
 

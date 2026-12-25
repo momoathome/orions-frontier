@@ -21,6 +21,7 @@ export {
   listAllianceRelations,
   listAlliances,
   proposeRelation,
+  removeDeletedPlayer,
   removeAllianceMember,
   setAllianceRole,
   touchAllianceCoverage,

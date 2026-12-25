@@ -34,6 +34,7 @@ import {
   deleteAlliance,
   deleteMember,
   deletePost,
+  deletePostsOfUser,
   deleteRequest,
   deleteRequestsOfUser,
   findAlliance,
@@ -485,6 +486,39 @@ export async function removeAllianceMember(
     ]);
   });
   return getMyAlliance(actorId, now);
+}
+
+/**
+ * Takes a player out whose account is being deleted, with their posts and requests. A founder's role
+ * goes to the longest-serving officer, else member; without anyone left the alliance ends.
+ */
+export async function removeDeletedPlayer(tx: Tx, userId: string, now: Date): Promise<void> {
+  const membership = await findMembership(tx, userId);
+  if (membership) {
+    const alliance = await lockAlliance(tx, membership.allianceId);
+    const members = await listMembers(tx, alliance.id);
+    const successor = members.find((m) => m.userId !== userId);
+    await deleteMember(tx, userId);
+    if (!successor) {
+      await deleteAlliance(tx, alliance.id);
+    } else {
+      // The role is read under the lock; it may have passed on since the first read.
+      if (members.some((m) => m.userId === userId && m.role === 'founder')) {
+        await setMemberRole(tx, successor.userId, 'founder');
+        await recordAllianceEntries(tx, [
+          entry(
+            successor.userId,
+            `${alliance.id}:succession`,
+            `You are now founder of ${label(alliance)}`,
+            now
+          ),
+        ]);
+      }
+      await bumpCoverageVersion(tx, alliance.id);
+    }
+  }
+  await deletePostsOfUser(tx, userId);
+  await deleteRequestsOfUser(tx, userId);
 }
 
 /** Founder only. Members may join elsewhere at once: disbanding starts no cooldown. */

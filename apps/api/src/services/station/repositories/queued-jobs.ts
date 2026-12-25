@@ -40,3 +40,7 @@ export async function deleteStationQueue(tx: Tx, stationId: string) {
       and(eq(queuedJobs.stationId, stationId), inArray(queuedJobs.kind, ['building', 'defense']))
     );
 }
+
+export async function deleteQueueOfUser(tx: Tx, userId: string) {
+  await tx.delete(queuedJobs).where(eq(queuedJobs.userId, userId));
+}

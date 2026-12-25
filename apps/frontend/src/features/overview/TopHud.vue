@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LegalLinks } from '../legal/index.js';
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useAuthStore } from '../auth/index.js';
 import { useLogbookStore } from '../logbook/index.js';
@@ -231,6 +232,7 @@ const runningResearch = computed(() => {
             </svg>
             Log out
           </button>
+          <LegalLinks new-tab class="px-2 py-1 text-xs" />
         </div>
       </details>
     </nav>

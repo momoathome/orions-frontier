@@ -25,3 +25,7 @@ export async function insertClaim(
     .returning({ userId: userOnboarding.userId });
   return rows.length > 0;
 }
+
+export async function deleteClaimsOfUser(tx: Tx, userId: string) {
+  await tx.delete(userOnboarding).where(eq(userOnboarding.userId, userId));
+}

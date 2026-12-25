@@ -76,6 +76,12 @@ async function submit() {
       >
         {{ authStore.isLoading ? 'Logging in…' : 'Log in' }}
       </button>
+      <router-link
+        to="/forgot-password"
+        class="self-start text-sm text-ui-soft underline hover:text-ui-bright"
+      >
+        Forgot your password?
+      </router-link>
       <p class="text-sm text-ui-muted">
         New to the Belt?
         <router-link to="/register" class="text-ui-soft underline hover:text-ui-bright">

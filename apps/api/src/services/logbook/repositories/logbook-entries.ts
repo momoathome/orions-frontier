@@ -1,5 +1,5 @@
 import { desc, eq } from 'drizzle-orm';
-import type { QueryDb } from '../../../lib/db/index.js';
+import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { logbookEntries } from '../../../lib/db/schema/logbook-entries.js';
 
 export type NewLogbookEntry = typeof logbookEntries.$inferInsert;
@@ -21,4 +21,8 @@ export function listLogbookEntriesByUser(
     .orderBy(desc(logbookEntries.occurredAt), desc(logbookEntries.eventId))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+export async function deleteLogbookOfUser(tx: Tx, userId: string) {
+  await tx.delete(logbookEntries).where(eq(logbookEntries.userId, userId));
 }

@@ -41,6 +41,24 @@ function contentSecurityPolicy(mode: string): Plugin {
   };
 }
 
+/** Link previews need full addresses. The API shares the site's origin in production (Dockerfile). */
+function shareImage(mode: string): Plugin {
+  const site = loadEnv(mode, process.cwd())['VITE_API_URL'];
+  const tag = (property: string, content: string) => ({
+    tag: 'meta',
+    attrs: { property, content },
+    injectTo: 'head' as const,
+  });
+  return {
+    name: 'share-image',
+    apply: 'build',
+    transformIndexHtml: () =>
+      site
+        ? [tag('og:url', new URL('/', site).href), tag('og:image', new URL('/og.jpg', site).href)]
+        : [],
+  };
+}
+
 /** Clickjacking guard for dev and preview; production hosting has to send the same headers. */
 const NO_FRAMING = {
   'X-Frame-Options': 'DENY',
@@ -53,6 +71,7 @@ export default defineConfig(({ mode }) => ({
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     tailwindcss(),
     contentSecurityPolicy(mode),
+    shareImage(mode),
   ],
   server: {
     host: '0.0.0.0',

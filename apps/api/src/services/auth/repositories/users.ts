@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { users } from '../../../lib/db/schema/users.js';
 
@@ -46,6 +46,21 @@ export async function hasUserWithUsername(db: QueryDb, username: string) {
 export async function insertUser(db: QueryDb, values: typeof users.$inferInsert) {
   const [row] = await db.insert(users).values(values).onConflictDoNothing().returning();
   return row;
+}
+
+/** The new token version, or undefined if the password changed or the account closed meanwhile. */
+export async function replacePassword(
+  db: QueryDb,
+  id: string,
+  tokenVersion: number,
+  passwordHash: string
+) {
+  const [row] = await db
+    .update(users)
+    .set({ passwordHash, tokenVersion: tokenVersion + 1 })
+    .where(and(eq(users.id, id), eq(users.tokenVersion, tokenVersion), eq(users.status, 'active')))
+    .returning({ tokenVersion: users.tokenVersion });
+  return row?.tokenVersion;
 }
 
 export async function updateUser(

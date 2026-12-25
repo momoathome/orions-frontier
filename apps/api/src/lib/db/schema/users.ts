@@ -1,6 +1,6 @@
 import type { UserRole, UserStatus } from '@orions-frontier/shared';
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, varchar, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { integer, pgTable, uuid, varchar, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // Placeholder user table for authentication
 // Will be extended in later phases
@@ -11,6 +11,8 @@ export const users = pgTable(
     username: varchar('username', { length: 50 }).notNull(),
     email: varchar('email', { length: 255 }).notNull().unique(),
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    /** Login tokens carry it; a new password raises it and ends every other session. */
+    tokenVersion: integer('token_version').notNull().default(0),
     role: varchar('role', { length: 20 }).$type<UserRole>().notNull().default('player'),
     status: varchar('status', { length: 20 }).$type<UserStatus>().notNull().default('active'),
     createdAt: timestamp('created_at').notNull().defaultNow(),

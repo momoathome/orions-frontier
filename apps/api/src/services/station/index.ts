@@ -40,7 +40,7 @@ export { getStationVisualProfiles, starterStationVisualProfile } from './visual.
 export { payRequestedWarp } from './warp.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
-export { deleteStationQueue } from './repositories/queued-jobs.js';
+export { deleteQueueOfUser, deleteStationQueue } from './repositories/queued-jobs.js';
 export {
   deleteBuildOrders,
   findNextBuildOrderDueAt,

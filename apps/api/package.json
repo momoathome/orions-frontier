@@ -29,6 +29,7 @@
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.7",
     "fastify-type-provider-zod": "^7.0.0",
+    "nodemailer": "^11.1.0",
     "pino": "^10.4.0",
     "postgres": "^3.4.9",
     "ws": "^8.23.1",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/node": "^25.9.9",
+    "@types/nodemailer": "^8.0.2",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"

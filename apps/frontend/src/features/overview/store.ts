@@ -1,9 +1,10 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import type { UserTrip } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { wsClient } from '../../shared/api/ws-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
 import { gameNow, guarded, live } from '../../shared/lib/live.js';
+import { gameTitle, pageTitle } from '../../shared/lib/page-title.js';
 import { resourceName } from '../../shared/lib/resources.js';
 import { useCombatStore } from '../combat/index.js';
 import { useLogbookStore } from '../logbook/index.js';
@@ -61,12 +62,25 @@ const scheduleProgress = debounced(
   500
 );
 
+/** Soonest attack on any own station. */
+const nextAttackAt = computed(() => {
+  const own = new Set(station.state.stations.map((s) => s.id));
+  const arrivals = combat.state.combats
+    .filter((report) => report.status === 'traveling' && own.has(report.defenderStationId))
+    .map((report) => Date.parse(report.arrivesAt));
+  return arrivals.length > 0 ? Math.min(...arrivals) : null;
+});
+
 /** Loads the account overview (stations, trips, combats, logbook, ranking, messages) and keeps it current. */
 function start(): () => void {
   const stopStations = station.start();
   void station.stationsLoaded().then(refreshRest);
   const clock = window.setInterval(() => (live.now = gameNow()), 1_000);
   const unsubscribers = [
+    watch(
+      () => gameTitle(nextAttackAt.value, live.now),
+      (title) => (document.title = title)
+    ),
     wsClient.on('mining_tick_completed', scheduleAll),
     wsClient.on('transport_tick_completed', scheduleAll),
     wsClient.on('building_upgrade_completed', scheduleProgress),
@@ -86,6 +100,7 @@ function start(): () => void {
     scheduleAll.cancel();
     scheduleProgress.cancel();
     for (const unsubscribe of unsubscribers) unsubscribe();
+    document.title = pageTitle();
   };
 }
 

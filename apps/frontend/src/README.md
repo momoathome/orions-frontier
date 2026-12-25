@@ -21,7 +21,8 @@ die Regeln hier.
 
 | Ordner       | Inhalt                                                                                 |
 | ------------ | -------------------------------------------------------------------------------------- |
-| `auth`       | Konto, Sitzung, Login- und Registrierungsseite                                         |
+| `legal`      | Impressum, Datenschutzerklärung und die Links dorthin                                  |
+| `auth`       | Konto, Sitzung, Seiten für Login, Registrierung und Passwort, Kontoeinstellungen       |
 | `research`   | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                     |
 | `logbook`    | Logbuch, ungelesene Einträge                                                           |
 | `messages`   | Private Nachrichten, Brief-Knopf, Blockieren                                           |

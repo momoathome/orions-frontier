@@ -9,6 +9,9 @@ const production = {
   CORS_ORIGIN: 'https://game.example',
   JWT_SECRET: 'a'.repeat(32),
   WORLD_SEED: 'b'.repeat(16),
+  APP_URL: 'https://game.example',
+  SMTP_URL: 'smtps://user:pass@mail.example:465',
+  MAIL_FROM: 'game@game.example',
 };
 
 test('admin account is optional, but needs both values and no placeholder in production', () => {
@@ -30,6 +33,13 @@ test('admin account is optional, but needs both values and no placeholder in pro
   );
   const env = parseEnv({ ...production, ADMIN_EMAIL: 'A@B.de', ADMIN_PASSWORD: adminPassword });
   assert.equal(env.ADMIN_EMAIL, 'a@b.de');
+});
+
+test('production needs everything a password reset mail takes', () => {
+  for (const key of ['APP_URL', 'SMTP_URL', 'MAIL_FROM']) {
+    assert.throws(() => parseEnv({ ...production, [key]: '' }), /SMTP_URL/);
+  }
+  assert.doesNotThrow(() => parseEnv({ ...production, NODE_ENV: 'development', SMTP_URL: '' }));
 });
 
 test('production needs its own world seed', () => {

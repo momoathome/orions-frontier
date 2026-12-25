@@ -169,7 +169,9 @@ hier.
 
 1. **Admin-Panel:** zuerst die Bots (wo sie stehen, was sie verfolgen, was sie geschafft haben),
    danach Spieler, Welt und Events wie Meteoritenschauer.
-2. **Erster Deploy** nach `deploy/README.md`.
+2. **Erster Deploy** nach `deploy/README.md`. Konto, Rechtliches, Auftritt und
+   Fehlererfassung sind gebaut; es fehlen E-Mail-Anbieter, Betreiberangaben und die Prüfung der
+   Rechtstexte: [Startklar](./launch-readiness-plan.md#offene-punkte).
 3. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
    [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
    (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und
@@ -197,6 +199,18 @@ hier.
     Schiffe gegen Ressourcen beschleunigen. Preis „1 % Zeit = 1 % Preis“ im Ressourcenmix des
     jeweiligen Auftrags, einmal pro Auftrag. Später können Core-Items als alternative Bezahlung
     dienen.
+11. **Ancient Gate halten:** Ein langfristiges Ziel für Allianzen: ein Ancient Gate einnehmen und
+    gegen andere halten. Ein dauerhaftes Feature der Welt, kein Spielende. Vor dem Bau zu klären:
+    - Heute ist das Gate ein Wrack, das jeder leer bergen kann. Ein haltbares Gate darf nicht
+      verschwinden.
+    - Kampfschiffe kämpfen bisher nur an Stationen ([Asteroiden](#asteroiden)). Wird das Gate selbst
+      zum Ziel, oder hält es, wer daneben eine Station verteidigt?
+    - Was das Halten bringt: Ruhm, ein Titel oder ein Vorteil. Und was verhindert, dass die stärkste
+      Allianz es für immer behält.
+12. **Ton:** Leises Ambiente auf der Karte und wenige kurze Effekte, z. B. Angriffswarnung, Bau
+    fertig, Lieferung, Abflug und Treffer in der Kampfwiederholung. Lautstärke und Stummschalten in
+    den Einstellungen; Browser erlauben Ton erst nach der ersten Eingabe. Offen: Stil und Herkunft
+    der Sounds samt Lizenz.
 
 ### Später, nur bei nachgewiesenem Bedarf
 

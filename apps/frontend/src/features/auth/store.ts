@@ -1,6 +1,7 @@
 import { computed, reactive, ref } from 'vue';
 import type {
   AuthenticatedUser,
+  ChangePasswordRequest,
   RegisterRequest,
   LoginRequest,
   AuthResponse,
@@ -67,6 +68,16 @@ async function restoreSession() {
   }
 }
 
+/** Every other device is logged out; this one goes on with the new token. */
+async function changePassword(payload: ChangePasswordRequest) {
+  setSession(await apiClient.post<AuthResponse>('/me/password', payload));
+}
+
+async function deleteAccount(password: string) {
+  await apiClient.post('/me/delete-account', { password });
+  clearSession();
+}
+
 const authStore = reactive({
   user,
   token,
@@ -75,6 +86,8 @@ const authStore = reactive({
   error,
   login: (credentials: LoginRequest) => submit('/auth/login', credentials),
   register: (payload: RegisterRequest) => submit('/auth/register', payload),
+  changePassword,
+  deleteAccount,
   logout: clearSession,
   restoreSession,
 });

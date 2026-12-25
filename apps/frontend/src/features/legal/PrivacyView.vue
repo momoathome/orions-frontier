@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import LegalPage from './LegalPage.vue';
+import { operator } from './operator.js';
+</script>
+
+<!-- Describes what the server really stores. A change to account data, logs or mails changes this too. -->
+<template>
+  <LegalPage
+    title="Datenschutzerklärung"
+    note="Privacy policy, in German. Short version: we store what the game needs, there is no tracking and no advertising, and you can delete your account in the settings."
+  >
+    <h2>Verantwortlich</h2>
+    <address class="not-italic">
+      {{ operator.name }}
+      <template v-for="line in operator.address" :key="line"><br />{{ line }}</template>
+      <br />E-Mail: <a :href="`mailto:${operator.email}`">{{ operator.email }}</a>
+    </address>
+
+    <h2>Konto und Spiel</h2>
+    <p>
+      Für dein Konto speichern wir Spielername, E-Mail-Adresse, Passwort (nur als Hash), den
+      Zeitpunkt der Registrierung und deinen letzten Besuch. Dazu kommt dein Spielstand: Stationen,
+      Flotten, Forschung, Kämpfe, Logbuch, Allianz und Einstellungen. Ohne diese Daten funktioniert
+      das Spiel nicht (Art. 6 Abs. 1 lit. b DSGVO).
+    </p>
+    <p>
+      Andere Spieler sehen deinen Spielernamen, deine Stationen, deinen Rang und deine Allianz.
+      Deine E-Mail-Adresse sehen sie nicht.
+    </p>
+
+    <h2>Nachrichten</h2>
+    <p>
+      Private Nachrichten und Allianz-Beiträge speichern wir auf dem Server, damit die Empfänger sie
+      lesen können. Sie sind nicht Ende-zu-Ende-verschlüsselt.
+    </p>
+
+    <h2>Server-Protokolle und Fehlerberichte</h2>
+    <p>
+      Bei jedem Aufruf protokolliert der Server Zeitpunkt, Adresse der Anfrage, Ergebnis und deine
+      gekürzte IP-Adresse. Tritt im Browser ein unerwarteter Fehler auf, sendet das Spiel die
+      Fehlermeldung, die Stelle im Programm, die Seite und die Browserkennung an unseren eigenen
+      Server, ohne dein Konto zu nennen. Um Angriffe zu bremsen, hält der Server die volle
+      IP-Adresse kurzzeitig im Arbeitsspeicher. Das brauchen wir für einen sicheren und stabilen
+      Betrieb (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle sind in der Größe
+      begrenzt, die ältesten Einträge werden laufend überschrieben.
+    </p>
+
+    <h2>Speicher in deinem Browser</h2>
+    <p>
+      Das Spiel legt deine Anmeldung und deine Anzeige-Einstellungen im lokalen Speicher des
+      Browsers ab. Das ist technisch nötig (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies, Werbung oder Tracking
+      gibt es nicht, und Schriften und Bilder liegen auf unserem Server.
+    </p>
+
+    <h2>Wer Daten erhält</h2>
+    <ul>
+      <li>Hosting: {{ operator.hosting }}</li>
+      <li>
+        E-Mail-Versand: {{ operator.mail }}. Eine E-Mail bekommst du nur, wenn du ein neues Passwort
+        anforderst.
+      </li>
+    </ul>
+    <p>Beide verarbeiten die Daten nur in unserem Auftrag (Art. 28 DSGVO).</p>
+
+    <h2>Löschen</h2>
+    <p>
+      Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
+      Passwort-Hash, Nachrichten, Beiträge, Logbuch und Spielstand sind dann sofort weg.
+      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted pilot“.
+      In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen stehen
+      bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten noch bis
+      zu 14 Tage.
+    </p>
+
+    <h2>Deine Rechte</h2>
+    <p>
+      Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und
+      Datenübertragbarkeit. Einer Verarbeitung aus berechtigtem Interesse kannst du widersprechen.
+      Schreib dafür an die Adresse oben. Du kannst dich außerdem bei einer
+      Datenschutz-Aufsichtsbehörde beschweren.
+    </p>
+  </LegalPage>
+</template>

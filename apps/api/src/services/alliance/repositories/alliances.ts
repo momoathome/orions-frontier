@@ -282,6 +282,10 @@ export async function deletePost(tx: Tx, id: string) {
   await tx.delete(alliancePosts).where(eq(alliancePosts.id, id));
 }
 
+export async function deletePostsOfUser(tx: Tx, userId: string) {
+  await tx.delete(alliancePosts).where(eq(alliancePosts.userId, userId));
+}
+
 export type AllianceRelationRow = typeof allianceRelations.$inferSelect;
 
 /** A pair in stored order, smaller id first. */

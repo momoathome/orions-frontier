@@ -37,6 +37,9 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGIN: https://${DOMAIN:?}
+      APP_URL: https://${DOMAIN:?}
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM: ${MAIL_FROM:?}
       # Caddy is the only hop; it replaces any client-sent X-Forwarded-For.
       TRUST_PROXY: '1'
     depends_on:

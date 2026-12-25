@@ -36,11 +36,18 @@ jobs:
       - name: Build and push
         env:
           PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
+          OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
+          OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          HOSTING_PROVIDER: ${{ vars.HOSTING_PROVIDER }}
+          MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER }}
         run: |
           for target in api web; do
             image="ghcr.io/momoathome/orions-frontier-$target:$GITHUB_SHA"
             docker build --target "$target" \
-              --build-arg "PUBLIC_DOMAIN=$PUBLIC_DOMAIN" \
+              --build-arg PUBLIC_DOMAIN --build-arg "RELEASE=$GITHUB_SHA" \
+              --build-arg OPERATOR_NAME --build-arg OPERATOR_ADDRESS --build-arg CONTACT_EMAIL \
+              --build-arg HOSTING_PROVIDER --build-arg MAIL_PROVIDER \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               -t "$image" .
             docker push "$image"

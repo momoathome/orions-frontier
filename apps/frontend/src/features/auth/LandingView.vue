@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Directive } from 'vue';
 import CostList from '../../shared/ui/CostList.vue';
 import { formatCountdown } from '../../shared/lib/format';
+import { LegalLinks } from '../legal/index.js';
 import Wordmark from './Wordmark.vue';
 
 // The preview is a static scene; only its countdowns run, looping so it never shows 0:00.
@@ -589,9 +590,10 @@ const awayHaul = stock.map((res) => ({
 
     <footer class="border-t border-ui-line">
       <div
-        class="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 text-sm text-ui-muted"
+        class="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3 text-sm text-ui-muted"
       >
         <Wordmark class="text-[12px] text-ui-muted" />
+        <LegalLinks />
         <router-link to="/login" class="transition-colors hover:text-ui-text">Log in</router-link>
       </div>
     </footer>

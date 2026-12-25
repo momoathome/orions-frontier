@@ -16,12 +16,13 @@ import { join } from 'node:path';
 import { constants as zlib } from 'node:zlib';
 import { trustProxySchema } from './lib/env.js';
 import { logger } from './lib/logger.js';
+import { resetTokenKey } from './lib/reset-token.js';
 import { describeRoute, swaggerOptions, swaggerUiOptions } from './lib/openapi.js';
 import { strictSerializerCompiler } from './lib/response-serializer.js';
 import { attachRealtimeServer } from './lib/realtime.js';
 import { errorHandler } from './plugins/error-handler.js';
 import { authenticate } from './middleware/auth.js';
-import { findUserById } from './services/auth/index.js';
+import { findSessionUser } from './services/auth/index.js';
 
 export async function buildApp(
   options: {
@@ -71,6 +72,7 @@ export async function buildApp(
     secret: jwtSecret,
     sign: { expiresIn: process.env['JWT_EXPIRES_IN'] ?? '7d' },
   });
+  app.decorate('resetTokenKey', resetTokenKey(jwtSecret));
   app.addHook('onRoute', (route) => {
     describeRoute(route, authenticate);
   });
@@ -85,10 +87,7 @@ export async function buildApp(
   });
 
   if (options.realtime !== false) {
-    attachRealtimeServer(app, async (userId) => {
-      const user = await findUserById(userId);
-      return user?.status === 'active' ? user.role : null;
-    });
+    attachRealtimeServer(app, async (session) => (await findSessionUser(session))?.role ?? null);
   }
   return app;
 }

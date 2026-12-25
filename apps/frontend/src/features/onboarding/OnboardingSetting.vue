@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import SettingRow from '../../shared/ui/SettingRow.vue';
 import { useOnboardingStore } from './store.js';
 
 const onboarding = useOnboardingStore();
@@ -17,19 +18,18 @@ async function toggle(event: Event) {
 </script>
 
 <template>
-  <label class="flex items-start gap-3 text-left">
+  <SettingRow
+    label
+    title="Beginner missions"
+    hint="Shown in the overview. Hiding keeps your progress."
+  >
     <input
       type="checkbox"
-      class="mt-1"
+      role="switch"
+      class="ui-switch"
       :checked="onboarding.state.onboarding !== null"
       :disabled="saving"
       @change="toggle"
     />
-    <span class="flex flex-col gap-0.5">
-      <span class="text-sm text-ui-bright">Beginner missions</span>
-      <span class="text-[13px] text-ui-soft">
-        The briefing card in the overview. Claimed missions stay claimed when you hide it.
-      </span>
-    </span>
-  </label>
+  </SettingRow>
 </template>
