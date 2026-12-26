@@ -4,7 +4,6 @@ import {
   CHUNK_SIZE,
   ASTEROID_SIZE_RADIUS,
   ASTEROID_DEFAULT_RADIUS,
-  DEBRIS_TINT,
   UNSCANNED_ASTEROID_TINT,
 } from './constants.js';
 import { resourceColor } from '../../../shared/lib/resources.js';
@@ -82,7 +81,7 @@ export class AsteroidLayer {
 
   /** Asteroid textures (index 0–5 → asteroid1.webp–asteroid6.webp) */
   private textures: Texture[] = [];
-  /** The painted debris cloud; until its file exists debris is violet rock. */
+  /** The painted debris cloud; null when it failed to load, then debris shows as plain rock. */
   private debrisTexture: Texture | null = null;
 
   constructor() {
@@ -236,8 +235,8 @@ export class AsteroidLayer {
       sprite.alpha = 0.55 + 0.45 * remaining;
 
       // Same resource palette as the HUD, so map and panels read alike.
-      if (a.kind === 'debris') sprite.tint = debrisTexture ? 0xffffff : DEBRIS_TINT;
-      else if (a.primaryResourceKey) sprite.tint = resourceColor(a.primaryResourceKey);
+      if (a.kind !== 'debris' && a.primaryResourceKey)
+        sprite.tint = resourceColor(a.primaryResourceKey);
 
       chunkContainer.addChild(sprite);
     }

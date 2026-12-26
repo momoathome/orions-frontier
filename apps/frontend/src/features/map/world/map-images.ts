@@ -1,6 +1,6 @@
 import { Assets, Sprite, type Texture } from 'pixi.js';
 
-/** Painted map images. A file dropped into `assets/map` replaces its drawn stand-in, no code needed. */
+/** Painted map images, one file in `assets/map` per name in `MAP_IMAGES`. */
 const files = import.meta.glob<string>('../../../assets/map/*.webp', {
   eager: true,
   import: 'default',
@@ -8,31 +8,34 @@ const files = import.meta.glob<string>('../../../assets/map/*.webp', {
   query: '?no-inline',
 });
 
-export type MapImage =
-  | 'debris'
-  | 'freighter-container'
-  | 'freighter-tanker'
-  | 'freighter-bulk'
-  | 'ruin-ring'
-  | 'ruin-outpost'
-  | 'ruin-habitat'
-  | 'gate-outer'
-  | 'gate-inner'
-  | 'ark'
-  | 'dyson-fragment';
+export const MAP_IMAGES = [
+  'debris',
+  'freighter-container',
+  'freighter-tanker',
+  'freighter-bulk',
+  'ruin-ring',
+  'ruin-outpost',
+  'ruin-habitat',
+  'gate-outer',
+  'gate-inner',
+  'ark',
+  'dyson-fragment',
+] as const;
+export type MapImage = (typeof MAP_IMAGES)[number];
 
-export const mapImageUrl = (name: MapImage, from = files): string | null =>
-  from[`../../../assets/map/${name}.webp`] ?? null;
+export const mapImageUrl = (name: MapImage): string | null =>
+  files[`../../../assets/map/${name}.webp`] ?? null;
 
-/** Null without a painted file, or when it fails to load. */
+/** Null when the image fails to load. */
 export async function loadMapImage(name: MapImage): Promise<Texture | null> {
   const url = mapImageUrl(name);
-  return url === null ? null : Assets.load<Texture>(url).catch(() => null);
+  if (url === null) return null;
+  // Far out an image covers a few pixels; without mipmaps its detail turns to noise there.
+  return Assets.load<Texture>({ src: url, data: { autoGenerateMipmaps: true } }).catch(() => null);
 }
 
-/** The painted image `size` units wide, loaded once something shows it; null without a file. */
-export function mapImageSprite(name: MapImage, size: number): Sprite | null {
-  if (mapImageUrl(name) === null) return null;
+/** The painted image `size` units wide, loaded once something shows it. */
+export function mapImageSprite(name: MapImage, size: number): Sprite {
   const sprite = new Sprite();
   sprite.anchor.set(0.5);
   void loadMapImage(name).then((texture) => {

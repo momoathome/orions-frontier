@@ -43,8 +43,6 @@ export const GRID_MIN_ZOOM = 0.15;
 
 /** Neutral grey for asteroids outside scanner range: composition unknown. */
 export const UNSCANNED_ASTEROID_TINT = 0x9aa3b2;
-/** Battle debris, the colour of the old debris-field marker. */
-export const DEBRIS_TINT = 0xc5a7ff;
 
 /** Ships drawn for a fleet of which only the size class is known. */
 export const FLEET_CLASS_SHIPS: Record<FleetSizeClass, number> = {

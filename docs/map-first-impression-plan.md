@@ -1,7 +1,6 @@
 # Umsetzungsplan: Erster Eindruck der Karte
 
-Status: Scheiben 1 bis 3 und der Einbauweg aus Scheibe 4 sind umgesetzt (2026-12-25). Offen sind nur
-noch die elf Bilder. Gehört zu Backlog-Punkt 3 im
+Status: umgesetzt (2026-12-27). Alle elf Bilder sind eingebaut, die Ersatzzeichnungen entfernt. Gehört zu Backlog-Punkt 3 im
 [Design-Kompass](./design-compass.md#backlog) und ersetzt für Bilder die Scheibe 6 im
 [Weltbild-Plan](./world-features-plan.md).
 
@@ -176,7 +175,7 @@ Variante über das Admin-Menü suchen und bei Zoom 0,3, 1 und 2 ansehen, gescann
 
 ## Reihenfolge und Abschluss
 
-Scheibe 4 geht mit deinem ersten Bild weiter. Nach jeder Änderung `npm run check`; `npm run verify` ist nicht nötig, weil sich keine Spielregel
+Nach jeder Änderung `npm run check`; `npm run verify` ist nicht nötig, weil sich keine Spielregel
 ändert. Kein Schema, keine API-Änderung.
 
 ## Nicht in diesem Plan
