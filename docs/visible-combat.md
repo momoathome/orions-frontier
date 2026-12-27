@@ -62,24 +62,24 @@ Eigene, schlichte und kantige Vektorformen von oben, keine verkleinerten Bilder:
 **Regel: ein Schiff, ein Merkmal.** Jede Form hat genau eine Eigenheit, die auch bei 16 Pixeln
 übrig bleibt. Die Rolle steckt in der Formfamilie:
 
-| Familie             | Schiff    | Merkmal                                | Länge |
-| ------------------- | --------- | -------------------------------------- | ----- |
-| Jäger, spitz        | Merlin    | lange Nadel, kleine Flügel hinten      | 9     |
-|                     | Comet     | breites Dreieck                        | 11    |
-|                     | Javelin   | nach vorn gezogene Flügel              | 13    |
-|                     | Sentinel  | vier Arme, ein X                       | 14    |
-| Schwere Schiffe     | Ares      | breite Schultern mit zwei Kanonen      | 22    |
-|                     | Hammer    | breiter Rumpf, Bombenschächte seitlich | 26    |
-| Großkampfschiffe    | Nova      | massige Speerspitze, kurzer Schaft     | 28    |
-|                     | Horus     | Doppelspitze                           | 40    |
-|                     | Reaper    | Bastion mit seitlichen Gondeln         | 54    |
-| Arbeit, stumpf      | Mole      | Bohrspitze auf kurzem Rumpf            | 10    |
-|                     | Titan     | Stufenbohrer mit breiten Stützen       | 20    |
-|                     | Collector | Krabbe mit zwei dünnen Zangen          | 10    |
-|                     | Reclaimer | offene Greifarme, Flossen hinten       | 20    |
-| Fracht und Siedlung | Courier   | schmaler Kasten                        | 10    |
-|                     | Hauler    | Reihe von Containern                   | 22    |
-|                     | Settler   | runder Kopf, dicker Leib               | 26    |
+| Familie             | Schiff    | Merkmal                               | Länge |
+| ------------------- | --------- | ------------------------------------- | ----- |
+| Jäger, spitz        | Merlin    | Pfeil mit langer Nase, Flossen hinten | 9     |
+|                     | Comet     | breites Dreieck, Klappen am Heck      | 11    |
+|                     | Javelin   | gegabelter Bug mit Schienenkanone     | 13    |
+|                     | Sentinel  | Schildplatten vor kleinem Rumpf       | 14    |
+| Schwere Schiffe     | Ares      | eine Riesenkanone mit Ringen          | 22    |
+|                     | Hammer    | Hammerkopf auf schmalem Stiel         | 26    |
+| Großkampfschiffe    | Nova      | Rammbug, gepanzerte Schultern         | 28    |
+|                     | Horus     | drei spitze Rümpfe nebeneinander      | 40    |
+|                     | Reaper    | Sense: eine Klinge, eine kurze Kralle | 54    |
+| Arbeit, stumpf      | Mole      | Käfer auf vier Beinen                 | 10    |
+|                     | Titan     | Brücke auf breiten Beinen             | 20    |
+|                     | Collector | offener Käfig, Cockpit an einer Seite | 10    |
+|                     | Reclaimer | schwimmendes Dock mit offener Bucht   | 20    |
+| Fracht und Siedlung | Courier   | schmale Nase, Kisten, breites Heck    | 10    |
+|                     | Hauler    | Containerreihen, hohe Brücke am Heck  | 22    |
+|                     | Settler   | Glaskuppel, Wohnring um die Mitte     | 26    |
 
 Länge in Welteinheiten; eine Station misst zum Vergleich 44–128 im Kern. Die Reihenfolge folgt der
 Crew, aber gestaucht: Der Reaper braucht 60-mal so viel Crew wie der Merlin und ist sechsmal so lang.
@@ -99,9 +99,8 @@ Miner und Frachter brauchen eine Form, weil alle angedockten Schiffe mitverteidi
 Heranzoomen ersetzen und als Symbole im Fleet-Reiter, im Startdialog und im Kampfbericht stehen.
 Dadurch sieht jeder sie täglich, nicht nur im Kampf.
 
-**Bildrechte.** Die Formen werden neu entworfen und nicht von den vorhandenen Bildern abgepaust. Auf
-dem Reaper-Bild steht ein „AEGIS“-Logo, die Schiffsbilder sehen nach Fremdmaterial aus. Ihre
-Herkunft muss vor dem ersten Deploy geklärt sein.
+**Vorlage.** Die Formen folgen den eigenen Schiffsbildern: Symbol und Bild zeigen dasselbe Merkmal.
+Reaper und Collector sind wie auf ihren Bildern nicht symmetrisch.
 
 ## Ablauf der Szene
 

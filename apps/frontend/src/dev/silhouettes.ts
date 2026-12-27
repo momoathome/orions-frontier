@@ -33,7 +33,7 @@ function ship(key: SilhouetteKey, px: number, side: typeof ATTACKER): SVGSVGElem
   polygon.setAttribute('fill', px >= HULL_MIN_PX ? side.hull : side.edge);
   polygon.setAttribute('stroke', side.edge);
   polygon.setAttribute('stroke-width', px >= HULL_MIN_PX ? '1.2' : '0');
-  return svg(px, 2 * Math.max(...outline.map(([, y]) => y)), polygon);
+  return svg(px, 2 * Math.max(...outline.map(([, y]) => Math.abs(y))), polygon);
 }
 
 function row(...children: (Node | string)[]): HTMLDivElement {

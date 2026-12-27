@@ -39,15 +39,21 @@ describe('ship silhouettes', () => {
     expect([...silhouetteKeys].sort()).toEqual(spacecrafts.map((craft) => craft.key).sort());
   });
 
-  test.each(silhouetteKeys)('%s spans its length, symmetric around the axis', (key) => {
-    const outline = silhouetteOutline(key, 100);
-    const xs = outline.map(([x]) => x);
-    expect(Math.max(...xs)).toBe(50);
-    expect(Math.min(...xs)).toBe(-50);
-    const upper = outline.slice(0, outline.length / 2 + 1);
-    expect(upper.every(([, y]) => y >= 0)).toBe(true);
-    expect([upper.at(0)?.[1], upper.at(-1)?.[1]]).toEqual([0, 0]);
-  });
+  test.each(silhouetteKeys)(
+    '%s spans its length and fits its sprite cell on both sides of the axis',
+    (key) => {
+      const outline = silhouetteOutline(key, 100);
+      const xs = outline.map(([x]) => x);
+      expect(Math.max(...xs)).toBe(50);
+      expect(Math.min(...xs)).toBe(-50);
+      expect(outline[0]?.[1]).toBe(0);
+      const ys = outline.map(([, y]) => y);
+      expect(Math.max(...ys)).toBeGreaterThan(0);
+      expect(Math.max(...ys)).toBeLessThanOrEqual(50);
+      expect(Math.min(...ys)).toBeLessThan(0);
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(-50);
+    }
+  );
 
   test('no two ships look alike at a small size', () => {
     const shapes = silhouetteKeys.map((key) => ({ key, cells: cells(key) }));

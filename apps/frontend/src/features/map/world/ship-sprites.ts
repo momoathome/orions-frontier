@@ -60,6 +60,8 @@ function drawAtlas(): Map<SilhouetteKey, ShipTextures> {
       ctx.fill(outline);
       ctx.strokeStyle = ctx.fillStyle = '#fff';
       ctx.lineWidth = 5;
+      // Mitred corners of a long nose would reach into the neighbouring cell.
+      ctx.lineJoin = 'round';
       ctx.stroke(outline);
       ctx.clip(outline);
       ctx.globalAlpha = 0.75;
