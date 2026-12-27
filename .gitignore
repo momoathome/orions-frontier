@@ -54,6 +54,7 @@ artifacts/playtests/
 *.sqlite3
 postgres-data/
 redis-data/
+backups/
 
 # Docker
 compose.override.yml

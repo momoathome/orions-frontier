@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes a compressed database dump to backups/ and keeps the last 14 days.
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 mkdir -p backups
 file="backups/orions-$(date -u +%Y%m%dT%H%M%SZ).dump"

@@ -3,39 +3,57 @@
 Runs as its own Docker project on a host it shares with other services. Only Caddy publishes ports
 (80, 443); API and PostgreSQL stay on the project's internal network.
 
-## Images
+## How a merge goes live
 
-The `Images` workflow tests the production images on every PR and on `main`. On `main` it also pushes
-`ghcr.io/momoathome/orions-frontier-{api,web}:<commit-sha>`, once the repository variable
-`PUBLIC_DOMAIN` is set. The domain is baked into the frontend, so changing it needs a new build.
+The `CI` workflow runs on every PR and on `main`: checks, unit and integration tests, and a smoke test
+of the production images. On `main` it goes on by itself:
+
+1. **Publish:** pushes `ghcr.io/momoathome/orions-frontier-{api,web}:<commit-sha>`, once the repository
+   variable `PUBLIC_DOMAIN` is set. The domain is baked into the frontend, so changing it needs a new
+   build.
+2. **Deploy:** only if every test passed and `DEPLOY_HOST` is set. Calls `deploy.sh` on the server, which
+   checks out the commit, dumps the database, starts the images and waits until the API is healthy.
+   Then the workflow checks the public address.
+
+A failed step turns the run red and GitHub sends a mail. The server is not rolled back by itself. The API
+restarts with every deploy, so players lose their connection for a moment.
 
 ## First deploy
 
-1. Set these repository variables. The build bakes them into the imprint and privacy pages and stops if
-   one is missing: `OPERATOR_NAME`, `OPERATOR_ADDRESS` (lines separated by `|`), `CONTACT_EMAIL`,
-   `HOSTING_PROVIDER`, `MAIL_PROVIDER`.
-2. Point an A record for the domain at the server.
-3. Set `PUBLIC_DOMAIN` as a repository variable and let the workflow run on `main`.
-4. On the server, in `/opt/orions-frontier`: set `DOMAIN` in `.env` to the same value, and `SMTP_URL`
-   (`smtps://user:password@host:465`) and `MAIL_FROM` for password reset mails. Run `npx web-push generate-vapid-keys` once
-   and set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for notifications outside the tab; keep them, new
-   keys end notifications until players open the game again. The API does not start without all four.
-5. Allow 80 and 443 in any cloud firewall in front of the server.
-6. Deploy the commit:
+1. Point an A record for the domain at the server and allow 22, 80 and 443 in any cloud firewall.
+2. Create a key only for deploys, without a passphrase: `ssh-keygen -t ed25519 -N '' -f deploy-key`.
+3. As root on the server, run [setup-server.sh](./setup-server.sh) with the domain and the content of
+   `deploy-key.pub`. It installs Docker, creates the user `deploy`, clones the repository to
+   `/opt/orions-frontier`, writes `.env` with fresh secrets and sets up the daily backup.
+4. In `/opt/orions-frontier/.env`, set `SMTP_URL` and `MAIL_FROM`. The API does not start without them.
+   Copy `WORLD_SEED` to a safe place.
+5. On GitHub, create the environment `production`, limit it to `main` and store the content of
+   `deploy-key` there as the secret `DEPLOY_SSH_KEY`. Then delete both key files.
+6. Set these repository variables. The first five end up in the imprint and privacy pages, and the build
+   stops if one is missing.
 
-   ```bash
-   ssh root@<server> /opt/orions-frontier/deploy.sh <full-commit-sha>
-   ```
+   | Variable                            | Value                                           |
+   | ----------------------------------- | ----------------------------------------------- |
+   | `OPERATOR_NAME`, `CONTACT_EMAIL`    | for the imprint                                 |
+   | `OPERATOR_ADDRESS`                  | lines separated by `\|`                         |
+   | `HOSTING_PROVIDER`, `MAIL_PROVIDER` | for the privacy page                            |
+   | `DEPLOY_HOST_KEY`                   | printed by `setup-server.sh`                    |
+   | `PUBLIC_DOMAIN`                     | same as `DOMAIN` in `.env`; turns publishing on |
 
-## Updating the server's files
+7. Run the workflow on `main`. GitHub creates both packages as private: set them to public in their
+   package settings, or log the user `deploy` in to `ghcr.io` with a token that may read packages.
+8. Set `DEPLOY_HOST` to the server's address and run the workflow again. From now on every merge deploys.
 
-`compose.prod.yaml`, `deploy/deploy.sh` and `deploy/backup.sh` live flat in `/opt/orions-frontier`.
-Copy them again when they change. `.env` and `backups/` exist only on the server.
+To pause automatic deploys, delete `DEPLOY_HOST`.
 
 ## Rollback
 
-Deploy the previous SHA. If a migration ran in between, first restore the dump taken before it.
-Everything played since that dump is lost. Restore into a new, empty database: `pg_restore --clean`
+Re-run the `Deploy` job of the older workflow run, or call
+`/opt/orions-frontier/deploy/deploy.sh <full-commit-sha>` as `deploy`. The next merge deploys `main`
+again, so revert the faulty commit there too.
+
+If a migration ran in between, first restore the dump taken before it. Everything played since that dump
+is lost. Restore into a new, empty database: `pg_restore --clean`
 keeps tables the dump does not know, which then block the restore and the next migration.
 
 ```bash
@@ -69,11 +87,8 @@ docker compose -f compose.prod.yaml logs --no-log-prefix api | grep '"level":50'
 
 ## Backups
 
-`deploy.sh` dumps before each deploy. For a daily dump, add this to root's crontab:
-
-```cron
-30 3 * * * /opt/orions-frontier/backup.sh >/dev/null
-```
+`deploy.sh` dumps before each deploy, and a cron job of the user `deploy` does so every night. Both go to
+`backups/` and are kept for 14 days.
 
 Dumps stay on the server, so they need a copy elsewhere to survive losing it.
 

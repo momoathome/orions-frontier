@@ -170,8 +170,10 @@ hier.
 1. **Admin-Panel:** zuerst die Bots (wo sie stehen, was sie verfolgen, was sie geschafft haben),
    danach Spieler, Welt und Events wie Meteoritenschauer.
 2. **Erster Deploy** nach `deploy/README.md`. Konto, Rechtliches, Auftritt und
-   Fehlererfassung sind gebaut; es fehlen E-Mail-Anbieter, Betreiberangaben und die Prüfung der
-   Rechtstexte: [Startklar](./launch-readiness-plan.md#offene-punkte).
+   Fehlererfassung sind gebaut, jeder Merge auf `main` geht nach der Einrichtung von selbst live. Es
+   fehlen Domain, E-Mail-Anbieter, Betreiberangaben und die Prüfung der Rechtstexte:
+   [Startklar](./launch-readiness-plan.md#offene-punkte). Kurz danach: Backups zusätzlich außerhalb
+   des Servers ablegen.
 3. **Weltbild** nach [Wracks und Planeten](#wracks-und-planeten) und dem
    [Umsetzungsplan](./world-features-plan.md). Sterne sind umgesetzt, Planeten vorerst entfernt
    (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und
@@ -212,6 +214,8 @@ hier.
 13. **Benachrichtigungen außerhalb des Tabs:** Angriff, Kampf, Forschung, freier Bauplatz, volles
     Lager und Nachrichten, mit eigenem Ton je Art. Für Browser am PC umgesetzt, offen ist das Handy:
     [Umsetzungsplan](./notifications-plan.md).
+14. **Handy:** Das Spiel auf schmalen Bildschirmen bedienbar machen. Zuerst die Kopfleiste, in der sich
+    Stationsname, Symbole und Rohstoffe überlappen.
 
 ### Später, nur bei nachgewiesenem Bedarf
 

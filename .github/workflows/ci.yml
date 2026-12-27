@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cut off a running deploy; on main the next run waits.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -35,3 +36,71 @@ jobs:
       - uses: actions/checkout@v4
       # Same throwaway PostgreSQL and runner image as `npm run test:integration` locally.
       - run: npm run test:integration
+
+  smoke:
+    name: Production images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: deploy/smoke-test.sh
+
+  publish:
+    name: Publish images
+    needs: smoke
+    if: github.event_name == 'push' && vars.PUBLIC_DOMAIN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        env:
+          PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
+          OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
+          OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          HOSTING_PROVIDER: ${{ vars.HOSTING_PROVIDER }}
+          MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER }}
+        run: |
+          for target in api web; do
+            image="ghcr.io/momoathome/orions-frontier-$target:$GITHUB_SHA"
+            docker build --target "$target" \
+              --build-arg PUBLIC_DOMAIN --build-arg "RELEASE=$GITHUB_SHA" \
+              --build-arg OPERATOR_NAME --build-arg OPERATOR_ADDRESS --build-arg CONTACT_EMAIL \
+              --build-arg HOSTING_PROVIDER --build-arg MAIL_PROVIDER \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              -t "$image" .
+            docker push "$image"
+          done
+
+  deploy:
+    name: Deploy
+    needs: [check, integration, publish]
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.PUBLIC_DOMAIN }}
+    steps:
+      - name: Start this commit on the server
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$DEPLOY_HOST $DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          (umask 077 && echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy)
+          # The key is tied to deploy.sh on the server, which takes the commit as its only input.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=15 "deploy@$DEPLOY_HOST" "$GITHUB_SHA"
+      - name: Check the public address
+        env:
+          PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 \
+            "https://$PUBLIC_DOMAIN/api/health"
