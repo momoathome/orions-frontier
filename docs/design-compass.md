@@ -177,10 +177,8 @@ hier.
    (offen, ob sie zur Spielphilosophie passen). Das Wracksystem ist fertig: Frachter, Ruinen und
    Superstrukturen (Ancient Gate, Derelict Ark, Dyson Fragment) mit je drei Varianten, Animation,
    Bergung und Admin-Menü zum Finden.
-   - **Bilder für alle Wrackstrukturen:** Alle neun Varianten zeichnen noch Platzhalter (Vektor
-     oder Canvas-Textur in `wreck-shape.ts`) und brauchen gemalte Bilder.
-     Dateinamen, Größen und Prompts: [Plan für die Karte](./map-first-impression-plan.md),
-     Scheibe 4.
+   - **Bilder für alle Wrackstrukturen:** umgesetzt, alle neun Varianten haben gemalte Bilder:
+     [Plan für die Karte](./map-first-impression-plan.md), Scheibe 4.
 4. **Ruhm und Individualität:** Auszeichnungen in Stufen (eigener Name, nicht „Medaillen“) aus
    den Logbuchdaten, dynamische Titel für alle sichtbar (z. B. größte Flotte, meiste Forschung),
    Hall of Fame der größten Schlachten, Spielerprofil mit Avatar und Beschreibung. Hall of Fame und

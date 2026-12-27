@@ -2,8 +2,26 @@
 import { LegalLinks } from '../legal/index.js';
 import Wordmark from './Wordmark.vue';
 
-defineProps<{ title: string; lead: string }>();
+const { art = 'hangar' } = defineProps<{
+  title: string;
+  lead: string;
+  art?: 'hangar' | 'emptyScan';
+}>();
+
 defineSlots<{ default(): unknown; switch(): unknown }>();
+
+const arts = {
+  hangar: {
+    src: '/assets/pages/hangar.webp',
+    alt: 'A loaded Mole mining ship floating into the station hangar, past crates full of ore',
+    crop: 'object-center',
+  },
+  emptyScan: {
+    src: '/assets/pages/empty-scan.webp',
+    alt: 'A lone Voyager drone scanning empty space',
+    crop: 'object-[30%_center]',
+  },
+};
 </script>
 
 <template>
@@ -25,11 +43,12 @@ defineSlots<{ default(): unknown; switch(): unknown }>();
       </main>
 
       <img
-        src="/assets/spacecrafts/mole.webp"
-        alt="A Mole mining ship cutting into an asteroid with an orange beam"
-        width="3641"
-        height="2048"
-        class="hidden h-full min-h-0 w-full rounded-2xl border border-ui-line object-cover object-[35%_center] md:block"
+        :src="arts[art].src"
+        :alt="arts[art].alt"
+        width="1400"
+        height="1400"
+        class="hidden h-full min-h-0 w-full rounded-2xl border border-ui-line object-cover md:block"
+        :class="arts[art].crop"
       />
     </div>
     <footer class="px-6 pb-6"><LegalLinks /></footer>

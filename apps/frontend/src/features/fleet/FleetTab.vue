@@ -158,7 +158,7 @@ function statPct(value: number, max: number): number {
               v-if="entry.definition.image"
               :src="entry.definition.image"
               alt=""
-              class="h-9 w-9 shrink-0 object-contain"
+              class="h-9 w-16 shrink-0 rounded object-cover"
               :class="entry.amount > 0 ? '' : 'opacity-40'"
               @error="hideBrokenImage"
             />
@@ -192,14 +192,14 @@ function statPct(value: number, max: number): number {
       <template v-if="activeShip">
         <!-- Selected ship -->
         <section class="ui-card" :aria-label="activeShip.definition.name">
+          <img
+            v-if="activeShip.definition.image"
+            :src="activeShip.definition.image"
+            alt=""
+            class="aspect-2/1 w-full rounded-md object-cover"
+            @error="hideBrokenImage"
+          />
           <div class="flex items-center gap-3">
-            <img
-              v-if="activeShip.definition.image"
-              :src="activeShip.definition.image"
-              alt=""
-              class="h-14 w-14 shrink-0 object-contain drop-shadow-lg"
-              @error="hideBrokenImage"
-            />
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <div class="flex items-center gap-2">
                 <ShipSilhouette :ship-key="activeShip.definition.key" class="text-ui-soft" />

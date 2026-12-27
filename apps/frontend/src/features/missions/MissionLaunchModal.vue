@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import {
   colonyCargoProblem,
   defaultColonyCargo,
+  missionCraft,
   requireSpacecraft,
   SETTLER_KEY,
   VOYAGER_DRONE,
@@ -26,6 +27,10 @@ const { stationId, map, launch } = defineProps<{
 const emit = defineEmits<{ close: []; launched: [] }>();
 const stationStore = useStationStore();
 const stock = computed(() => stationStore.state.details[stationId]?.resources?.resources ?? {});
+
+const craft = computed(() =>
+  missionCraft(launch.kind === 'drone' ? VOYAGER_DRONE.key : SETTLER_KEY)
+);
 
 const name = ref('');
 const cargo = reactive<ResourceMap>(defaultColonyCargo());
@@ -100,6 +105,12 @@ async function send() {
     @close="emit('close')"
   >
     <div class="space-y-4">
+      <img
+        v-if="craft.image"
+        :src="craft.image"
+        alt=""
+        class="aspect-2/1 w-full rounded-md object-cover"
+      />
       <template v-if="launch.kind === 'drone'">
         <p class="text-ui-muted">
           The drone flies one way to the unknown sector

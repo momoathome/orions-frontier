@@ -280,7 +280,7 @@ Stand nach der Umsetzung, gegenüber Spec und Plan:
 - Die Fracht liegt als `jsonb` an `world_missions`. Die Reservierung ist `target_slot_id` mit
   partiellem Unique-Index, keine Spalte am Platz.
 - Die Drohne ist kein Raumschiff, sondern ein Missionsfahrzeug (`missionCraft`, Rolle `drone`).
-  Drohne und Settler nutzen vorhandene Bilder (`probe.webp`, `nomad.webp`).
+  Drohne und Settler haben eigene Bilder (`voyager.webp`, `settler.webp`).
 - Die Regel „eine Station pro Account und Sektor“ bleibt bestehen; die Spec nennt sie nicht.
 - Die Bot-Miner-Reserve für die Expansion und das Umleiten von Missionen bei Stationsverlust
   entfallen, weil Kolonien keinen Miner mehr brauchen und Missionen weiterfliegen.

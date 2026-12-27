@@ -71,8 +71,8 @@ const steps = [
   {
     title: 'Mine',
     image: '/assets/spacecrafts/mole.webp',
-    alt: 'A Mole drilling into an asteroid',
-    crop: 'object-[70%_75%]',
+    alt: 'A Mole cutting into an asteroid with a ring of lasers',
+    crop: 'object-center',
     text: 'Send Moles to asteroids near your station. Each round trip hauls 100 of whatever the rock holds.',
     fact: 'About 15 min per round trip',
   },
@@ -107,7 +107,7 @@ const flowIcons = ['carbon', 'titanium', 'cobalt'];
 const frontier = [
   {
     title: 'Expand',
-    image: '/assets/spacecrafts/nomad.webp',
+    image: '/assets/spacecrafts/settler.webp',
     alt: 'A Settler colony ship',
     text: 'Voyager drones chart unknown sectors. A Settler carries your cargo to a free slot and becomes the new station.',
     fact: 'Up to 10 colonies',
@@ -235,24 +235,18 @@ const awayHaul = stock.map((res) => ({
 
       <!-- Below the actions on phones, behind the headline on wide screens. -->
       <div class="stars absolute inset-0 -z-20" aria-hidden="true"></div>
-      <div class="hero-scene relative -z-10 mt-8 w-full md:absolute md:top-0 md:-left-[8%] md:mt-0">
+      <div
+        class="hero-scene relative -z-10 mt-8 w-full md:absolute md:top-0 md:-left-[1%] md:mt-0 md:w-[86%]"
+      >
         <img
-          src="/assets/spacecrafts/mole.webp"
-          alt="A Mole mining ship cutting into an asteroid with an orange beam"
-          width="3641"
-          height="2048"
+          src="/assets/pages/home-station.webp"
+          alt="A space station at the edge of an asteroid belt, mining ships flying home to its hangar"
+          width="2400"
+          height="1350"
           fetchpriority="high"
           class="hero-image w-full"
         />
-        <!-- Pulsing glow and sparks where the beam meets the rock. -->
-        <div class="beam" aria-hidden="true">
-          <span
-            v-for="n in 6"
-            :key="n"
-            class="spark"
-            :style="{ '--angle': `${n * 40 - 150}deg`, animationDelay: `${n * 0.31}s` }"
-          ></span>
-        </div>
+        <div class="core-glow" aria-hidden="true"></div>
       </div>
 
       <!-- Product preview: rises from the hero's bottom edge into the next section. -->
@@ -643,18 +637,18 @@ const awayHaul = stock.map((res) => ({
   }
 }
 
-/* Sits on the drill tip in the 16:9 scene, so it follows the ship. */
-.beam {
+/* Sits on the station's reactor in the 16:9 scene, so it follows the station. */
+.core-glow {
   position: absolute;
-  left: 66%;
-  top: 75%;
-  width: 14%;
+  left: 39.5%;
+  top: 45.4%;
+  width: 11%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(
-    rgba(255, 170, 90, 0.55),
-    rgba(240, 138, 75, 0.15) 45%,
+    rgba(150, 235, 245, 0.5),
+    rgba(95, 214, 230, 0.15) 45%,
     transparent 70%
   );
   mix-blend-mode: screen;
@@ -664,27 +658,6 @@ const awayHaul = stock.map((res) => ({
   50% {
     opacity: 0.45;
     scale: 0.85;
-  }
-}
-.spark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #ffd9a0;
-  box-shadow: 0 0 6px #f08a4b;
-  animation: spark 1.9s ease-out infinite both;
-}
-@keyframes spark {
-  from {
-    transform: rotate(var(--angle)) translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: rotate(var(--angle)) translateX(70px);
-    opacity: 0;
   }
 }
 
@@ -788,14 +761,12 @@ const awayHaul = stock.map((res) => ({
 @media (prefers-reduced-motion: reduce) {
   .enter,
   .hero-scene,
-  .beam,
-  .spark,
+  .core-glow,
   .stars::after,
   .flow,
   .loop-back {
     animation: none;
   }
-  .spark,
   .flow-icon {
     display: none;
   }
