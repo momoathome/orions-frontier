@@ -11,8 +11,10 @@ import {
 // gives it back on close, blocks the page behind and closes only the topmost window on Escape.
 
 // `full` is for content that needs the whole screen, like the research graph; it brings no padding.
-const { title, wide, xwide, full } = defineProps<{
+const { title, image, wide, xwide, full } = defineProps<{
   title: string;
+  /** Fills the header, with the title on its faded lower edge. */
+  image?: string | null;
   wide?: boolean;
   xwide?: boolean;
   full?: boolean;
@@ -20,6 +22,10 @@ const { title, wide, xwide, full } = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const slots = defineSlots<{
   default(): unknown;
+  /** Lines below the title. */
+  subtitle?(): unknown;
+  /** Navigation that stays visible while the content scrolls. */
+  nav?(): unknown;
   /** Actions that stay visible while the content scrolls. */
   footer?(): unknown;
 }>();
@@ -101,17 +107,37 @@ const onBackdropClick = () => {
         class="ui-modal-window flex outline-none w-full flex-col border border-ui-line-strong bg-ui-panel text-left text-sm text-ui-text shadow-2xl shadow-black/50"
         :class="sectionClass"
       >
-        <header class="flex items-start justify-between gap-4 border-b border-ui-line px-5 py-4">
-          <h2 class="text-xl font-semibold text-ui-bright">{{ title }}</h2>
+        <header
+          class="relative flex shrink-0 items-start justify-between gap-4 px-5 py-4"
+          :class="
+            image ? 'h-44 overflow-hidden rounded-t-[11px] sm:h-52' : 'border-b border-ui-line'
+          "
+        >
+          <template v-if="image">
+            <img :src="image" alt="" class="absolute inset-0 h-full w-full object-cover" />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-ui-panel from-10% via-ui-panel/60 via-45% to-transparent to-80%"
+            />
+          </template>
+          <div class="relative min-w-0 flex-1" :class="{ 'self-end': image }">
+            <h2 class="font-semibold text-ui-bright" :class="image ? 'text-2xl' : 'text-xl'">
+              {{ title }}
+            </h2>
+            <slot name="subtitle" />
+          </div>
           <button
             type="button"
             class="ui-btn ui-btn-icon"
+            :class="{ 'absolute top-4 right-5 bg-ui-panel/80 text-ui-text': image }"
             aria-label="Close"
             @click="emit('close')"
           >
             ✕
           </button>
         </header>
+        <div v-if="slots.nav" class="shrink-0 border-b border-ui-line px-5 pb-3">
+          <slot name="nav" />
+        </div>
         <div class="min-h-0 flex-1" :class="full ? 'overflow-hidden' : 'overflow-y-auto px-5 py-4'">
           <slot />
         </div>
