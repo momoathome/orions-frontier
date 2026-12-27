@@ -131,7 +131,15 @@ const cancelUpgrade = () =>
 
 <template>
   <article class="ui-card" :class="card.accent">
-    <div class="flex items-center justify-between gap-2">
+    <!-- The heading below overlaps the faded lower edge, so the image adds little height. -->
+    <div
+      v-if="item.definition.image"
+      class="relative -mx-3.5 -mt-3.5 -mb-10 h-28 overflow-hidden rounded-t-[7px]"
+    >
+      <img :src="item.definition.image" alt="" loading="lazy" class="h-full w-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-t from-ui-card from-15% to-transparent to-75%" />
+    </div>
+    <div class="relative flex items-center justify-between gap-2">
       <div class="flex items-baseline gap-2">
         <h4 class="text-base font-semibold text-ui-bright">
           <slot name="title">{{ item.definition.name }}</slot>
