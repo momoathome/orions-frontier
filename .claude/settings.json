@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production)",
+      "Read(~/.ssh/id_*)",
+      "PowerShell(Get-Content *.env)",
+      "PowerShell(Get-Content *.env *)",
+      "PowerShell(Get-Content *.ssh*id_*)"
+    ],
+    "ask": [
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh api *-X*)",
+      "Bash(gh api *--method*)",
+      "PowerShell(ssh *)",
+      "PowerShell(scp *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(gh secret *)",
+      "PowerShell(gh variable *)",
+      "PowerShell(gh api *-X*)",
+      "PowerShell(gh api *--method*)"
+    ]
+  }
+}
