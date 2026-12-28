@@ -84,6 +84,16 @@ export async function replacePassword(
   return row?.tokenVersion;
 }
 
+/** False when the account closed meanwhile. Locks the row, so a deletion waits or comes first. */
+export async function touchActiveUser(tx: Tx, id: string, lastSeenAt: Date): Promise<boolean> {
+  const rows = await tx
+    .update(users)
+    .set({ lastSeenAt })
+    .where(and(eq(users.id, id), eq(users.status, 'active')))
+    .returning({ id: users.id });
+  return rows.length > 0;
+}
+
 export async function updateUser(
   tx: QueryDb,
   id: string,

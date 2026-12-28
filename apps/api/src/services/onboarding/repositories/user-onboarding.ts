@@ -16,11 +16,12 @@ export async function insertClaim(
   tx: Tx,
   userId: string,
   missionKey: OnboardingMissionKey,
-  claimedAt: Date
+  claimedAt: Date,
+  skipped: boolean
 ): Promise<boolean> {
   const rows = await tx
     .insert(userOnboarding)
-    .values({ userId, missionKey, claimedAt })
+    .values({ userId, missionKey, claimedAt, skipped })
     .onConflictDoNothing()
     .returning({ userId: userOnboarding.userId });
   return rows.length > 0;

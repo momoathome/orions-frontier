@@ -6,6 +6,7 @@ export {
   findUserById,
   loginUser,
   markUserSeen,
+  pruneActivity,
   registerUser,
   resetPassword,
   toAuthenticatedUser,
@@ -14,6 +15,7 @@ export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from 
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export { deleteApiTokensOfUser } from './repositories/api-tokens.js';
+export { deleteActivityOfUser } from './repositories/player-activity.js';
 export {
   findUserByEmail,
   findUserByUsername,

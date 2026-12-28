@@ -7,7 +7,7 @@ import { operator } from './operator.js';
 <template>
   <LegalPage
     title="Datenschutzerklärung"
-    note="Privacy policy, in German. Short version: we store what the game needs, there is no tracking and no advertising, and you can delete your account in the settings."
+    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, there is no advertising and no analytics service of others, and you can delete your account in the settings."
   >
     <h2>Verantwortlich</h2>
     <address class="not-italic">
@@ -35,6 +35,16 @@ import { operator } from './operator.js';
       widerrufst, dein Passwort änderst oder dein Konto löschst, spätestens nach einem Jahr.
     </p>
 
+    <h2>Auswertung des Spiels</h2>
+    <p>
+      Wir speichern, an welchen Tagen du im Spiel warst, und werten deinen Spielstand aus, zum
+      Beispiel welche Anfängermissionen Spieler abschließen oder überspringen. So sehen wir, wo das
+      Spiel zu schwer oder unklar ist (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die
+      einzelnen Tage löschen wir nach 90 Tagen und mit deinem Konto. Danach bleibt nur, wie viele
+      Spieler eines Registrierungstags an einem Tag gespielt haben, ohne Namen oder Konto. Das alles
+      geschieht auf unserem eigenen Server, private Nachrichten werten wir nicht aus.
+    </p>
+
     <h2>Nachrichten</h2>
     <p>
       Private Nachrichten und Allianz-Beiträge speichern wir auf dem Server, damit die Empfänger sie
@@ -55,8 +65,9 @@ import { operator } from './operator.js';
     <h2>Speicher in deinem Browser</h2>
     <p>
       Das Spiel legt deine Anmeldung und deine Anzeige-Einstellungen im lokalen Speicher des
-      Browsers ab. Das ist technisch nötig (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies, Werbung oder Tracking
-      gibt es nicht, und Schriften und Bilder liegen auf unserem Server.
+      Browsers ab. Das ist technisch nötig (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies, Werbung oder
+      Analysedienste anderer Anbieter gibt es nicht, und Schriften und Bilder liegen auf unserem
+      Server.
     </p>
 
     <h2>Benachrichtigungen</h2>

@@ -4,8 +4,19 @@ import { initDb } from './lib/db/index.js';
 import { runExclusiveWorldTick, startSimulationScheduler } from './services/simulation/index.js';
 import { seedAdminUser, seedAsteroidWorld } from './seed.js';
 import { assertKnownSpacecraftKeys } from './services/station/index.js';
+import { pruneActivity } from './services/auth/index.js';
 import { runMigrations } from './lib/db/migrate.js';
 import { parseEnv } from './lib/env.js';
+
+const PRUNE_INTERVAL_MS = 60 * 60 * 1_000;
+
+const pruneOldActivity = async () => {
+  try {
+    await pruneActivity();
+  } catch (error) {
+    logger.error({ err: error }, 'Pruning old activity failed');
+  }
+};
 
 export const start = async () => {
   try {
@@ -42,8 +53,11 @@ export const start = async () => {
     // Complete overdue work before accepting traffic, then poll PostgreSQL.
     await runExclusiveWorldTick();
     const simulationScheduler = startSimulationScheduler();
+    await pruneOldActivity();
+    const pruneTimer = setInterval(() => void pruneOldActivity(), PRUNE_INTERVAL_MS);
     fastify.addHook('onClose', async () => {
       clearInterval(simulationScheduler);
+      clearInterval(pruneTimer);
     });
 
     // Start server

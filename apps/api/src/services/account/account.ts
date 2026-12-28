@@ -13,6 +13,7 @@ import { deleteAchievementsOfUser } from '../achievements/index.js';
 import { removeDeletedPlayer } from '../alliance/index.js';
 import {
   confirmPassword,
+  deleteActivityOfUser,
   deleteApiTokensOfUser,
   findUserForUpdate,
   updateUser,
@@ -72,6 +73,7 @@ export async function deleteAccount(
     await deleteSubscriptionsOfUser(tx, userId);
     await deleteApiTokensOfUser(tx, userId);
     await deleteAchievementsOfUser(tx, userId);
+    await deleteActivityOfUser(tx, userId);
     await updateUser(tx, userId, {
       username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,
       email: `${userId}${DELETED_EMAIL_DOMAIN}`,
@@ -79,6 +81,7 @@ export async function deleteAccount(
       passwordHash: '',
       status: 'inactive',
       lastSeenAt: null,
+      // Stays the time of the deletion, so closed accounts can be counted per day.
       updatedAt: context.now,
     });
   });

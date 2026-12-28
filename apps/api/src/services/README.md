@@ -29,7 +29,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 
 | Module          | Tables                                                                                                                |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `auth`          | `users`, `api_tokens`                                                                                                 |
+| `auth`          | `users`, `api_tokens`, `player_activity`, `activity_totals`                                                           |
 | `research`      | `user_research`                                                                                                       |
 | `map`           | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`                                       |
 | `logbook`       | `logbook_entries`                                                                                                     |
