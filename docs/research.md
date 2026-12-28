@@ -59,6 +59,9 @@ Derivation and target times: `docs/research-costs-plan.md`.
 | Engineering            | Construction Robotics              | Fabrication Lines, Parallel Shipyard | Parallel Construction, Research Network                       | Prefab Colonies                                  | Nanite Assembly         |
 | Military               | Weapons, Armor                     | Shields                              | Damage Control                                                | Fleet Coordination, Structural R., Capital Hulls | Siege Doctrine          |
 
+Hardened Storage needs Cargo Compression 1. Every level of Fabrication Lines and Parallel Shipyards
+needs the same level of Construction Robotics, every level of Shields the same level of Armor.
+
 Value lines have 5 levels. The exact requirements and maximum levels are in `researchDefinitions`.
 
 ## Effects

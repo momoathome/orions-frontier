@@ -97,6 +97,10 @@ export const LAB_SPEED_CAP = 85;
 /** Every Laboratory but the highest adds a research slot from this level. */
 export const LAB_SLOT_LEVEL = 8;
 
+/** Levels 2–5 each need the same level of `key`; level 1 sits in the research's requirements. */
+const risesWith = (key: ResearchKey): Record<string, Requirements> =>
+  Object.fromEntries([2, 3, 4, 5].map((level) => [level, { research: { [key]: level } }]));
+
 export const researchDefinitions: ResearchDefinition[] = [
   // Extraction
   {
@@ -129,7 +133,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 2,
     kind: 'stat',
     maxLevel: 5,
-    requirements: { buildings: { warehouse: 3 } },
+    requirements: { research: { cargo_compression: 1 }, buildings: { warehouse: 3 } },
     effect: { label: 'Storage', perLevel: 20, format: 'percent' },
   },
   {
@@ -319,7 +323,8 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 2,
     kind: 'stat',
     maxLevel: 5,
-    requirements: { buildings: { shipyard: 3 } },
+    requirements: { research: { construction_robotics: 1 }, buildings: { shipyard: 3 } },
+    levelRequirements: risesWith('construction_robotics'),
     effect: { label: 'Ship build time', perLevel: 6, format: 'percent_less' },
   },
   {
@@ -330,8 +335,10 @@ export const researchDefinitions: ResearchDefinition[] = [
     tier: 2,
     kind: 'capability',
     maxLevel: 2,
-    requirements: { buildings: { shipyard: 5 } },
-    levelRequirements: { 2: { buildings: { shipyard: 10 } } },
+    requirements: { research: { construction_robotics: 1 }, buildings: { shipyard: 5 } },
+    levelRequirements: {
+      2: { research: { construction_robotics: 2 }, buildings: { shipyard: 10 } },
+    },
     effect: { label: 'Production slots', perLevel: 1, format: 'count' },
   },
   {
@@ -412,6 +419,7 @@ export const researchDefinitions: ResearchDefinition[] = [
     kind: 'stat',
     maxLevel: 5,
     requirements: { research: { armor: 1 } },
+    levelRequirements: risesWith('armor'),
     effect: { label: 'Station defense', perLevel: 20, format: 'percent' },
   },
   {
