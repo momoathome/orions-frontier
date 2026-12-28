@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
@@ -82,4 +83,16 @@ export function listSlotsWithStations(db: QueryDb) {
     .leftJoin(stations, eq(spawnSlots.stationId, stations.id))
     .leftJoin(users, eq(stations.userId, users.id))
     .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex));
+}
+
+/** Station slots; one held by a colony ship on its way is taken. */
+export async function countSpawnSlots(db: QueryDb) {
+  const isFree = sql`${spawnSlots.stationId} is null and not ${reserved}`;
+  const [row] = await db
+    .select({
+      free: sql`count(*) filter (where ${isFree})`.mapWith(Number),
+      taken: sql`count(*) filter (where not (${isFree}))`.mapWith(Number),
+    })
+    .from(spawnSlots);
+  return required(row, 'slot count');
 }

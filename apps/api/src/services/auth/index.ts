@@ -15,11 +15,22 @@ export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from 
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export { deleteApiTokensOfUser } from './repositories/api-tokens.js';
-export { deleteActivityOfUser } from './repositories/player-activity.js';
 export {
+  countActivePlayers,
+  deleteActivityOfUser,
+  findFirstCountedDay,
+  listActiveDays,
+  listReturningPlayers,
+  sumActivePlayersPerDay,
+} from './repositories/player-activity.js';
+export {
+  countClosedPlayers,
+  countOpenAccounts,
+  countSignupsPerDay,
   findUserByEmail,
   findUserByUsername,
   findUserForUpdate,
   insertUser,
+  listPlayersWithActivity,
   updateUser,
 } from './repositories/users.js';

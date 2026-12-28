@@ -1,6 +1,9 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, between, count, eq, gt, max, ne, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
+import { playerActivity } from '../../../lib/db/schema/player-activity.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type UserRow = typeof users.$inferSelect;
@@ -100,4 +103,62 @@ export async function updateUser(
   values: Partial<typeof users.$inferInsert>
 ) {
   await tx.update(users).set(values).where(eq(users.id, id));
+}
+
+const isOpen = ne(users.status, 'inactive');
+
+/** Accounts that are not closed. */
+export async function countOpenAccounts(db: QueryDb) {
+  const [row] = await db.select(playersAndBots()).from(users).where(isOpen);
+  return required(row, 'account count');
+}
+
+const signupDay = sql<string>`${users.createdAt}::date::text`;
+const closingDay = sql<string>`${users.updatedAt}::date::text`;
+
+/** Players who signed up per UTC day, closed accounts included; `open` leaves those out. */
+export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
+  return db
+    .select({
+      day: signupDay,
+      players: count(),
+      open: sql`count(*) filter (where ${isOpen})`.mapWith(Number),
+    })
+    .from(users)
+    .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
+    .groupBy(signupDay);
+}
+
+/** Players who closed their account, by their last change: nothing changes a closed one. */
+export async function countClosedPlayers(db: QueryDb, from: string, to: string) {
+  const [row] = await db
+    .select({ players: count() })
+    .from(users)
+    .where(
+      and(eq(users.role, 'player'), eq(users.status, 'inactive'), between(closingDay, from, to))
+    );
+  return row?.players ?? 0;
+}
+
+/** Players whose account is not closed, or one of them, with their active days since `since`. */
+export function listPlayersWithActivity(db: QueryDb, since: string, userId?: string) {
+  return db
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      status: users.status,
+      createdAt: users.createdAt,
+      lastSeenAt: users.lastSeenAt,
+      onboardingHiddenAt: users.onboardingHiddenAt,
+      activeDays: count(playerActivity.day),
+      lastActiveDay: max(playerActivity.day),
+    })
+    .from(users)
+    .leftJoin(
+      playerActivity,
+      and(eq(playerActivity.userId, users.id), sql`${playerActivity.day} >= ${since}`)
+    )
+    .where(and(eq(users.role, 'player'), isOpen, userId ? eq(users.id, userId) : undefined))
+    .groupBy(users.id);
 }

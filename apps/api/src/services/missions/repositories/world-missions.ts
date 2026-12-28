@@ -1,8 +1,10 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { required, type WorldMissionType } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
 import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
 
 /**
@@ -220,4 +222,42 @@ export async function countMovingWorldMissionsByUser(
 /** Settlers and drones under way vanish with the account and free their reserved slot. */
 export async function deleteWorldMissionsOfUser(tx: Tx, userId: string) {
   await tx.delete(worldMissions).where(eq(worldMissions.userId, userId));
+}
+
+/** Missions under way per type; each is one ship. */
+export function countMovingWorldMissions(db: QueryDb) {
+  return db
+    .select({ missionType: worldMissions.missionType, ...playersAndBots() })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .where(eq(worldMissions.status, 'traveling'))
+    .groupBy(worldMissions.missionType);
+}
+
+const isStuck = (minFailures: number) =>
+  and(eq(worldMissions.status, 'traveling'), gte(worldMissions.settleFailures, minFailures));
+
+export async function countStuckWorldMissions(db: QueryDb, minFailures: number) {
+  const [row] = await db
+    .select({ missions: count() })
+    .from(worldMissions)
+    .where(isStuck(minFailures));
+  return row?.missions ?? 0;
+}
+
+/** Missions that keep failing to complete, longest due first, with their owner. */
+export function listStuckWorldMissions(db: QueryDb, minFailures: number, limit: number) {
+  return db
+    .select({
+      id: worldMissions.id,
+      missionType: worldMissions.missionType,
+      failures: worldMissions.settleFailures,
+      dueAt: worldMissions.arrivesAt,
+      owner: { id: users.id, name: users.username, role: users.role },
+    })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .where(isStuck(minFailures))
+    .orderBy(asc(worldMissions.arrivesAt), asc(worldMissions.id))
+    .limit(limit);
 }

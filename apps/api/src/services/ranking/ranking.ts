@@ -4,7 +4,7 @@ import {
   type InfluenceInput,
 } from '@orions-frontier/game-config';
 import type { AllianceRankingEntry, Ranking, RankingEntry } from '@orions-frontier/shared';
-import { getDb } from '../../lib/db/index.js';
+import { getDb, type QueryDb } from '../../lib/db/index.js';
 import {
   listBuildingLevelsByStations,
   listSpacecraftAmountsByStations,
@@ -44,11 +44,11 @@ function rankAlliances(
   return withRanks(sorted, (a) => a.influence);
 }
 
-/** Server-wide ranking by the Influence of every station and ship a player owns. */
-export async function getRanking(userId: string, limit: number): Promise<Ranking> {
-  const db = getDb();
+/** Every owner of a standing station, or one of them, with the Influence of all they own. */
+export async function listInfluence(db: QueryDb, onlyUserId?: string) {
   // known-limit: loads every station's levels and fleet per request; cache or materialize once player counts grow.
-  const owners = await listActiveStationOwners(db);
+  const allOwners = await listActiveStationOwners(db);
+  const owners = onlyUserId ? allOwners.filter((o) => o.userId === onlyUserId) : allOwners;
   const stationIds = owners.map((owner) => owner.stationId);
   const userIds = [...new Set(owners.map((owner) => owner.userId))];
   const [levelRows, researchRows, spacecraftRows] =
@@ -94,14 +94,20 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
     inputFor(row.stationId)?.spacecrafts.push({ key: row.spacecraftKey, amount: row.amount });
   }
 
-  const sorted = [...entries.values()]
-    .map((entry) => ({
-      ...entry,
-      influence: calculateInfluence(
-        inputs.get(entry.userId) ?? { levels: [], research: {}, spacecrafts: [] }
-      ),
-    }))
-    .sort((a, b) => b.influence.total - a.influence.total || a.username.localeCompare(b.username));
+  return [...entries.values()].map((entry) => ({
+    ...entry,
+    influence: calculateInfluence(
+      inputs.get(entry.userId) ?? { levels: [], research: {}, spacecrafts: [] }
+    ),
+  }));
+}
+
+/** Server-wide ranking by the Influence of every station and ship a player owns. */
+export async function getRanking(userId: string, limit: number): Promise<Ranking> {
+  const db = getDb();
+  const sorted = (await listInfluence(db)).sort(
+    (a, b) => b.influence.total - a.influence.total || a.username.localeCompare(b.username)
+  );
   const ranked = withRanks(
     sorted.map(({ influence, ...entry }) => ({
       ...entry,
@@ -111,7 +117,10 @@ export async function getRanking(userId: string, limit: number): Promise<Ranking
     (entry) => entry.influence
   );
   // The requester joins the lookup: their alliance counts even before they own a station.
-  const memberships = await getAllianceMemberships(db, [...userIds, userId]);
+  const memberships = await getAllianceMemberships(db, [
+    ...sorted.map((entry) => entry.userId),
+    userId,
+  ]);
   const tagged = ranked.map((entry) => ({
     ...entry,
     allianceTag: memberships.get(entry.userId)?.tag ?? null,

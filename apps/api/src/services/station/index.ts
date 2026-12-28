@@ -61,6 +61,7 @@ export {
   listStationResourcesByStations,
   listStationResourcesInKeyOrderForUpdate,
   payStationCosts,
+  sumStationResources,
 } from './repositories/station-resources.js';
 export {
   addDockedSpacecraft,
@@ -82,6 +83,7 @@ export {
   takeLockedSpacecraft,
 } from './repositories/station-spacecrafts.js';
 export {
+  countActiveStations,
   countActiveStationsByUser,
   findActiveStation,
   findMiningRoute,

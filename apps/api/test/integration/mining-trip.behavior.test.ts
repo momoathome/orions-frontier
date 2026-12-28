@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sum } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import {
@@ -9,6 +9,7 @@ import {
   asteroidAssignments,
   asteroidVeins,
 } from '../../src/lib/db/schema/asteroids.js';
+import { minedOutAsteroids } from '../../src/lib/db/schema/mined-out-asteroids.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
@@ -23,6 +24,7 @@ import {
   requestAsteroidAssignmentRecall,
 } from '../../src/services/mining/assignment.js';
 import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
+import { utcDay } from '../../src/lib/utc-day.js';
 import { getAsteroidById } from '../../src/services/world/asteroid.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 
@@ -814,14 +816,37 @@ test('the exhausted asteroid remains until the last mining group returns', async
       )
     );
   assert.equal(returns.length, 2);
+  const minedOut = async () => {
+    const [row] = await db
+      .select({ asteroids: minedOutAsteroids.asteroids, units: minedOutAsteroids.units })
+      .from(minedOutAsteroids)
+      .where(
+        and(
+          eq(minedOutAsteroids.day, utcDay(returns[1]!.arrivesAt)),
+          eq(minedOutAsteroids.kind, 'asteroid')
+        )
+      );
+    return row ?? { asteroids: 0, units: 0 };
+  };
+  const [reserve] = await db
+    .select({ units: sum(asteroidVeins.initialAmount).mapWith(Number) })
+    .from(asteroidVeins)
+    .where(eq(asteroidVeins.asteroidId, asteroidId));
+  assert.ok(reserve && reserve.units > 0);
+  const before = await minedOut();
   assert.equal((await settleTripArrival(returns[0]!)).settled, true);
   assert.equal(
     (await db.select({ id: asteroids.id }).from(asteroids).where(eq(asteroids.id, asteroidId)))
       .length,
     1
   );
+  assert.deepEqual(await minedOut(), before, 'an asteroid still mined does not count');
 
   assert.equal((await settleTripArrival(returns[1]!)).settled, true);
+  const counted = { asteroids: before.asteroids + 1, units: before.units + reserve.units };
+  assert.deepEqual(await minedOut(), counted);
+  assert.equal((await settleTripArrival(returns[1]!)).settled, false);
+  assert.deepEqual(await minedOut(), counted, 'settling again counts nothing');
   assert.equal(
     (await db.select({ id: asteroids.id }).from(asteroids).where(eq(asteroids.id, asteroidId)))
       .length,

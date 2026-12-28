@@ -1,4 +1,6 @@
 import { and, asc, between, count, eq, isNull, ne, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroids } from '../../../lib/db/schema/asteroids.js';
 import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
@@ -348,4 +350,14 @@ export function listActiveStationsWithSectorByUser(db: QueryDb, userId: string) 
     .innerJoin(sectors, eq(stations.sectorId, sectors.id))
     .where(and(eq(stations.userId, userId), isNull(stations.destroyedAt)))
     .orderBy(asc(stations.id));
+}
+
+/** Standing stations of players and bots. */
+export async function countActiveStations(db: QueryDb) {
+  const [row] = await db
+    .select(playersAndBots())
+    .from(stations)
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(isNull(stations.destroyedAt));
+  return required(row, 'station count');
 }

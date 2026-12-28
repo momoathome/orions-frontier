@@ -1,6 +1,10 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
+import { ownerFlags, ownerShare } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb } from '../../../lib/db/index.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
+import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -109,4 +113,17 @@ export function listNearestSectors(
       asc(sectors.sectorX)
     )
     .limit(limit);
+}
+
+/** Unlocked sectors by whose standing stations are in them; who unlocked one is not stored. */
+export async function countSectorsByInhabitant(db: QueryDb) {
+  const inhabited = db
+    .select(ownerFlags())
+    .from(sectors)
+    .leftJoin(stations, and(eq(stations.sectorId, sectors.id), isNull(stations.destroyedAt)))
+    .leftJoin(users, eq(users.id, stations.userId))
+    .groupBy(sectors.id)
+    .as('inhabited');
+  const [row] = await db.select(ownerShare(inhabited)).from(inhabited);
+  return required(row, 'sector count');
 }

@@ -12,7 +12,7 @@ const LAYERS = [
   ['world', 'mining', 'combat', 'ranking', 'onboarding'],
   ['transport', 'account'],
   ['bot'],
-  ['simulation'],
+  ['simulation', 'admin'],
 ];
 
 module.exports = {

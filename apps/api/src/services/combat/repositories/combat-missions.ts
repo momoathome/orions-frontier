@@ -249,3 +249,48 @@ export async function sumCombatBetween(
     stationsDestroyed: row?.stationsDestroyed ?? 0,
   };
 }
+
+/** Both sides of these missions, for the admin panel's history. */
+export function listCombatPartiesByIds(db: QueryDb, ids: string[]) {
+  if (ids.length === 0) return Promise.resolve([]);
+  const party = (user: typeof attackerUsers | typeof defenderUsers) => ({
+    id: user.id,
+    name: user.username,
+    role: user.role,
+    status: user.status,
+  });
+  return db
+    .select({
+      id: combatMissions.id,
+      attacker: party(attackerUsers),
+      attackerStation: attackerStations.name,
+      defender: party(defenderUsers),
+      defenderStation: stations.name,
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(attackerStations, eq(combatMissions.attackerStationId, attackerStations.id))
+    .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .where(inArray(combatMissions.id, ids));
+}
+
+/** Players with a battle at one of their stations within `days` before or after their last visit. */
+export async function listPlayersAttackedAroundLastVisit(db: QueryDb, days: number) {
+  const lastVisit = sql`coalesce(${defenderUsers.lastSeenAt}, ${defenderUsers.createdAt})`;
+  const span = sql`${days} * interval '1 day'`;
+  const rows = await db
+    .selectDistinct({ userId: stations.userId })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    .where(
+      and(
+        eq(defenderUsers.role, 'player'),
+        isNotNull(combatMissions.winner),
+        between(spacecraftTrips.arrivesAt, sql`${lastVisit} - ${span}`, sql`${lastVisit} + ${span}`)
+      )
+    );
+  return rows.map((row) => row.userId);
+}

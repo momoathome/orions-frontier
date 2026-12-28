@@ -11,11 +11,14 @@ export {
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   countArrivedExpeditionsByUser,
+  countMovingWorldMissions,
   countMovingWorldMissionsByUser,
+  countStuckWorldMissions,
   deleteWorldMissionsOfUser,
   findNextWorldMissionDueAt,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,
+  listStuckWorldMissions,
   lockUserWorldMissions,
   updateWorldMission,
 } from './repositories/world-missions.js';

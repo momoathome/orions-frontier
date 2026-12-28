@@ -24,8 +24,10 @@ export {
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   addAssignmentRecallRequest,
-  deleteAsteroid,
+  countAsteroidsByMiner,
+  countSalvageByKind,
   deleteAsteroidAssignment,
+  deleteMinedOutAsteroid,
   deleteStationAssignments,
   findAssignmentRouteForUpdate,
   findAsteroidForUpdate,
@@ -42,10 +44,13 @@ export {
   listAsteroidVeinsInChunks,
   listStationAssignmentsWithAsteroid,
   sumAsteroidRemainingAmount,
+  sumAsteroidUnits,
+  sumMinedOutByKind,
   updateAsteroidAssignment,
   updateAsteroidVeinRemaining,
 } from './repositories/asteroids.js';
 export {
+  countSectorsByInhabitant,
   findSectorByCoordinates,
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
@@ -55,6 +60,7 @@ export {
 } from './repositories/sectors.js';
 export {
   assignSpawnSlot,
+  countSpawnSlots,
   findFreeSpawnSlotForUpdate,
   findSpawnSlot,
   listFreeSpawnSlots,

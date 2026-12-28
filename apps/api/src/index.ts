@@ -4,11 +4,12 @@ import { initDb } from './lib/db/index.js';
 import { runExclusiveWorldTick, startSimulationScheduler } from './services/simulation/index.js';
 import { seedAdminUser, seedAsteroidWorld } from './seed.js';
 import { assertKnownSpacecraftKeys } from './services/station/index.js';
+import { recordDailyStats } from './services/admin/index.js';
 import { pruneActivity } from './services/auth/index.js';
 import { runMigrations } from './lib/db/migrate.js';
 import { parseEnv } from './lib/env.js';
 
-const PRUNE_INTERVAL_MS = 60 * 60 * 1_000;
+const HOURLY_WORK_MS = 60 * 60 * 1_000;
 
 const pruneOldActivity = async () => {
   try {
@@ -16,6 +17,19 @@ const pruneOldActivity = async () => {
   } catch (error) {
     logger.error({ err: error }, 'Pruning old activity failed');
   }
+};
+
+const writeDailyStats = async () => {
+  try {
+    await recordDailyStats();
+  } catch (error) {
+    logger.error({ err: error }, 'Writing the daily stats failed');
+  }
+};
+
+const runHourlyWork = async () => {
+  await pruneOldActivity();
+  await writeDailyStats();
 };
 
 export const start = async () => {
@@ -53,11 +67,11 @@ export const start = async () => {
     // Complete overdue work before accepting traffic, then poll PostgreSQL.
     await runExclusiveWorldTick();
     const simulationScheduler = startSimulationScheduler();
-    await pruneOldActivity();
-    const pruneTimer = setInterval(() => void pruneOldActivity(), PRUNE_INTERVAL_MS);
+    await runHourlyWork();
+    const hourlyTimer = setInterval(() => void runHourlyWork(), HOURLY_WORK_MS);
     fastify.addHook('onClose', async () => {
       clearInterval(simulationScheduler);
-      clearInterval(pruneTimer);
+      clearInterval(hourlyTimer);
     });
 
     // Start server

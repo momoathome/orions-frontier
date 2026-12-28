@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { getDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
+import { utcDay } from '../../lib/utc-day.js';
 import {
   countActivePlayer,
   deleteActiveDaysBefore,
@@ -48,8 +49,6 @@ export const findUserById = async (id: string) => {
 const LAST_SEEN_THROTTLE_MS = 10 * 60 * 1_000;
 
 const ACTIVITY_KEPT_MS = 90 * 24 * 60 * 60 * 1_000;
-
-const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
  * Keeps `lastSeenAt` within ten minutes without a write on every request, and records each day a

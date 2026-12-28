@@ -300,7 +300,7 @@ const forTools = (row: LogbookRow): LogbookRow => {
 
 export async function getLogbook(
   userId: string,
-  page: { limit: number; offset: number },
+  page: { limit: number; offset: number; type?: LogbookEntryType },
   forTool = false
 ): Promise<LogbookEntry[]> {
   const rows = await listLogbookEntriesByUser(getDb(), userId, page);

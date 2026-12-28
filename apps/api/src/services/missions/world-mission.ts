@@ -32,6 +32,7 @@ import { WORLD_CONFIG } from '../../lib/world-config.js';
 import { calcArrivesAt, calcDistance, calcTravelHours } from '../../lib/travel.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { logger as rootLogger } from '../../lib/logger.js';
+import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import { recordProgress } from '../achievements/index.js';
 import {
   creditStationResources,
@@ -414,7 +415,7 @@ export async function completeDueWorldMissions(
       const failures = await recordWorldMissionFailure(db, candidate.id, retryFrom ?? now);
       logger.error(
         { missionId: candidate.id, failures, err: error },
-        failures >= 10
+        failures >= SETTLE_FAILURES_NEEDING_REPAIR
           ? 'World mission keeps failing to complete; needs repair'
           : 'Failed to complete world mission'
       );

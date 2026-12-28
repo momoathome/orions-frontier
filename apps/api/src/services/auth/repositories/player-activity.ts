@@ -1,4 +1,4 @@
-import { eq, lt, sql } from 'drizzle-orm';
+import { and, asc, between, countDistinct, eq, gte, lt, min, sql, sum } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { activityTotals, playerActivity } from '../../../lib/db/schema/player-activity.js';
 
@@ -28,4 +28,43 @@ export async function deleteActiveDaysBefore(db: QueryDb, day: string) {
 
 export async function deleteActivityOfUser(tx: Tx, userId: string) {
   await tx.delete(playerActivity).where(eq(playerActivity.userId, userId));
+}
+
+/** Days the user was active since `since`, oldest first. */
+export async function listActiveDays(db: QueryDb, userId: string, since: string) {
+  const rows = await db
+    .select({ day: playerActivity.day })
+    .from(playerActivity)
+    .where(and(eq(playerActivity.userId, userId), gte(playerActivity.day, since)))
+    .orderBy(asc(playerActivity.day));
+  return rows.map((row) => row.day);
+}
+
+/** Different players active on any of these days. */
+export async function countActivePlayers(db: QueryDb, from: string, to: string) {
+  const [row] = await db
+    .select({ players: countDistinct(playerActivity.userId) })
+    .from(playerActivity)
+    .where(between(playerActivity.day, from, to));
+  return row?.players ?? 0;
+}
+
+/** The first day active players were counted; null before that. */
+export async function findFirstCountedDay(db: QueryDb) {
+  const [row] = await db.select({ day: min(activityTotals.day) }).from(activityTotals);
+  return row?.day ?? null;
+}
+
+/** Active players per day, closed accounts included; days without any are missing. */
+export function sumActivePlayersPerDay(db: QueryDb, from: string, to: string) {
+  return db
+    .select({ day: activityTotals.day, players: sum(activityTotals.players).mapWith(Number) })
+    .from(activityTotals)
+    .where(between(activityTotals.day, from, to))
+    .groupBy(activityTotals.day);
+}
+
+/** Active players per signup day, from `signupsFrom` on. */
+export function listReturningPlayers(db: QueryDb, signupsFrom: string) {
+  return db.select().from(activityTotals).where(gte(activityTotals.signupDay, signupsFrom));
 }

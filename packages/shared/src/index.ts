@@ -91,3 +91,4 @@ export * from './transport.js';
 export * from './client-error.js';
 export * from './notifications.js';
 export * from './game-data.js';
+export * from './admin.js';
