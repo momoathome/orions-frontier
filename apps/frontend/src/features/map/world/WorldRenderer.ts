@@ -20,7 +20,7 @@ import type {
   SectorMapResponse,
   SectorSlot,
   StationVisualProfile,
-  VisibleBattle,
+  VisibleCombat,
   VisibleStation,
 } from '@orions-frontier/shared';
 import { loadMapImage } from './map-images.js';
@@ -395,7 +395,7 @@ export class WorldRenderer {
   }
 
   /** Battles fought in view within the last seconds; each plays once. */
-  setBattles(battles: VisibleBattle[]): void {
+  setBattles(battles: VisibleCombat[]): void {
     this.battles.addLive(battles, gameNow());
   }
 

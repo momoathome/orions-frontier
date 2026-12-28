@@ -88,7 +88,7 @@ export type RequirementBlocker = z.infer<typeof RequirementBlockerSchema>;
 export const ResearchEffectSchema = z
   .object({
     label: z.string(),
-    perLevel: z.number(),
+    perLevel: z.number().describe('Percent points per level, or a plain number for `count`.'),
     format: z.enum(['percent', 'percent_less', 'count']),
   })
   .meta({

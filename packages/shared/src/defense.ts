@@ -19,7 +19,9 @@ export const DefenseUpgradeDefinitionSchema = z
     name: z.string(),
     description: z.string(),
     image: z.string().nullable(),
-    baseBuildTime: z.number(),
+    baseBuildTime: z
+      .number()
+      .describe('Seconds for level 1; each level takes 1.4 times as long, before speed-ups.'),
     maxLevel: z.number(),
     requirements: RequirementsSchema,
   })
@@ -29,7 +31,10 @@ export type DefenseUpgradeDefinition = z.infer<typeof DefenseUpgradeDefinitionSc
 export type DefenseUpgradeCost = z.infer<typeof ResourceCostSchema>;
 
 export const DefenseUpgradeEffectSchema = z
-  .object({ type: z.literal('defense_score'), value: z.number() })
+  .object({
+    type: z.literal('defense_score'),
+    value: z.number().describe('Defense power, without research.'),
+  })
   .meta({ id: 'DefenseUpgradeEffect' });
 export type DefenseUpgradeEffect = z.infer<typeof DefenseUpgradeEffectSchema>;
 

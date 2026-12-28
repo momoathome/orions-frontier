@@ -168,8 +168,8 @@ export const UserTripSchema = z
     spacecraft: z
       .object({
         role: SpacecraftRoleSchema,
-        speed: z.number(),
-        cargo: z.number(),
+        speed: z.number().describe('A ship covers speed × 80 world units per hour.'),
+        cargo: z.number().describe('Resource units per ship.'),
         name: z.string(),
         image: z.string(),
       })

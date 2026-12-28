@@ -23,12 +23,18 @@ export const SpacecraftDefinitionSchema = z
     description: z.string().nullable(),
     role: SpacecraftRoleSchema,
     image: z.string().nullable(),
-    attack: z.number(),
-    defense: z.number(),
-    cargo: z.number(),
-    speed: z.number(),
-    miningRate: z.number(),
-    buildTime: z.number(),
+    attack: z.number().describe('Attack power per ship, without research.'),
+    defense: z.number().describe('Defense power per docked ship, without research.'),
+    cargo: z.number().describe('Resource units per ship, without research.'),
+    speed: z
+      .number()
+      .describe(
+        'Without research. A ship covers speed × 80 world units per hour, twice with warp.'
+      ),
+    miningRate: z
+      .number()
+      .describe('Resource units per hour and ship while it mines, without research; 0 for others.'),
+    buildTime: z.number().describe('Seconds per ship; multiply by `buildTimeFactor`.'),
     crew: z.number().describe('Hangar crew places occupied by one spacecraft.'),
   })
   .meta({ id: 'SpacecraftDefinition' });
@@ -66,7 +72,7 @@ export type StationSpacecraftWithDefinition = z.infer<typeof StationSpacecraftWi
 export const StationSpacecraftsResponseSchema = z.object({
   stationId: z.string(),
   spacecrafts: z.array(StationSpacecraftWithDefinitionSchema),
-  hangar: z.object({ capacity: z.number(), used: z.number() }),
+  hangar: z.object({ capacity: z.number(), used: z.number() }).describe('Crew places.'),
   productionSlots: z.number().describe('Ships the shipyard builds at the same time.'),
   buildTimeFactor: z
     .number()

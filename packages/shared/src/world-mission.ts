@@ -32,7 +32,7 @@ export const FrontierTargetSchema = z
     sectorY: z.number(),
     x: z.number(),
     y: z.number(),
-    distance: z.number(),
+    distance: z.number().describe('World units.'),
     travelHours: z.number().nullable(),
   })
   .meta({ id: 'FrontierTarget' });
@@ -53,7 +53,7 @@ export const FrontierResponseSchema = z.object(frontierFields).meta({
 export type FrontierResponse = z.infer<typeof FrontierResponseSchema>;
 
 export const SectorSlotSchema = SlotViewSchema.extend({
-  distance: z.number(),
+  distance: z.number().describe('World units.'),
   travelHours: z.number(),
 }).meta({
   id: 'SectorSlot',

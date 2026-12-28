@@ -31,7 +31,9 @@ export const BuildingDefinitionSchema = z
     name: z.string(),
     description: z.string(),
     image: z.string().nullable(),
-    baseBuildTime: z.number(),
+    baseBuildTime: z
+      .number()
+      .describe('Seconds for level 1; each level takes 1.45 times as long, before speed-ups.'),
     maxLevel: z.number(),
     effectType: BuildingEffectTypeSchema,
   })
@@ -40,12 +42,19 @@ export type BuildingDefinition = z.infer<typeof BuildingDefinitionSchema>;
 
 /** Amount of one resource an upgrade, ship or research level costs. */
 export const ResourceCostSchema = z
-  .object({ resourceKey: ResourceKeySchema, amount: z.number() })
+  .object({ resourceKey: ResourceKeySchema, amount: z.number().describe('Resource units.') })
   .meta({ id: 'ResourceCost' });
 export type BuildingUpgradeCost = z.infer<typeof ResourceCostSchema>;
 
 export const BuildingEffectSchema = z
-  .object({ type: BuildingEffectTypeSchema, value: z.number() })
+  .object({
+    type: BuildingEffectTypeSchema,
+    value: z
+      .number()
+      .describe(
+        'Percent off the time for construction_speed, spacecraft_production_bonus and research_speed; crew places for hangar_capacity; units per resource for storage_capacity and protected_storage; world units for scanner_range.'
+      ),
+  })
   .meta({ id: 'BuildingEffect' });
 export type BuildingEffect = z.infer<typeof BuildingEffectSchema>;
 

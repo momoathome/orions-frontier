@@ -80,11 +80,11 @@ const BattleForceSchema = z.object({
   after: FleetSizeClassSchema.nullable().describe('Null: no ship is left.'),
 });
 
-export const BattleReportSchema = z
+export const VisibleCombatReportSchema = z
   .object({ kind: z.literal('report'), report: CombatReportSchema })
-  .meta({ id: 'BattleReport' });
+  .meta({ id: 'VisibleCombatReport' });
 
-export const BattleContactSchema = z
+export const CombatContactSchema = z
   .object({
     kind: z.literal('contact'),
     id: z.string(),
@@ -108,13 +108,13 @@ export const BattleContactSchema = z
     attackers: BattleForceSchema,
     defenders: BattleForceSchema,
   })
-  .meta({ id: 'BattleContact', description: 'A foreign battle inside scanner range, anonymous.' });
-export type BattleContact = z.infer<typeof BattleContactSchema>;
+  .meta({ id: 'CombatContact', description: 'A foreign combat inside scanner range, anonymous.' });
+export type CombatContact = z.infer<typeof CombatContactSchema>;
 
-export const VisibleBattleSchema = z
-  .discriminatedUnion('kind', [BattleReportSchema, BattleContactSchema])
-  .meta({ id: 'VisibleBattle' });
-export type VisibleBattle = z.infer<typeof VisibleBattleSchema>;
+export const VisibleCombatSchema = z
+  .discriminatedUnion('kind', [VisibleCombatReportSchema, CombatContactSchema])
+  .meta({ id: 'VisibleCombat' });
+export type VisibleCombat = z.infer<typeof VisibleCombatSchema>;
 
 export const AttackForecastSchema = z
   .object({

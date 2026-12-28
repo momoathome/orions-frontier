@@ -10,6 +10,7 @@ export enum ErrorCode {
   // Validation
   VALIDATION_ERROR = 'VALIDATION_ERROR',
   INVALID_INPUT = 'INVALID_INPUT',
+  RATE_LIMITED = 'RATE_LIMITED',
 
   // Resources
   NOT_FOUND = 'NOT_FOUND',

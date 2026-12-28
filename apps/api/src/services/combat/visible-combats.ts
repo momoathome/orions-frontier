@@ -1,5 +1,5 @@
 import { BATTLE_SCENE, fleetSizeClass } from '@orions-frontier/game-config';
-import { required, type FleetSizeClass, type VisibleBattle } from '@orions-frontier/shared';
+import { required, type FleetSizeClass, type VisibleCombat } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import { getSharingScope } from '../alliance/index.js';
 import { isPointVisible, type ChunkRange } from '../map/index.js';
@@ -19,7 +19,7 @@ const sizeOf = (ships: number): FleetSizeClass | null => (ships > 0 ? fleetSizeC
 const BEARING_STEP = Math.PI / 4;
 
 /** All an outsider's scanner shows: where, who won, rough sizes and direction, never types, names or counts. */
-function toContact({ mission, attacker, defender, arrivesAt }: BattleRow): VisibleBattle {
+function toContact({ mission, attacker, defender, arrivesAt }: BattleRow): VisibleCombat {
   const bearing = Math.atan2(attacker.y - defender.y, attacker.x - defender.x);
   const docked = total(mission.scouting?.dockedShips);
   return {
@@ -45,12 +45,12 @@ function toContact({ mission, attacker, defender, arrivesAt }: BattleRow): Visib
  * Battles just fought in view, for the map to play. Whoever may read the report gets exactly that
  * report; everyone else needs the station inside their scanner and gets an anonymous contact.
  */
-export async function getVisibleBattles(
+export async function getVisibleCombats(
   range: ChunkRange,
   userId: string,
   now: Date,
   scannerBypass = false
-): Promise<VisibleBattle[]> {
+): Promise<VisibleCombat[]> {
   const db = getDb();
   const rows = await listBattlesInChunks(db, range, new Date(now.getTime() - LISTED_MS));
   if (rows.length === 0) return [];
@@ -69,7 +69,7 @@ export async function getVisibleBattles(
   const readable = rows.filter(mayRead);
   const reports = await toReports(db, readable, userId, scope?.memberIds ?? []);
   const reportById = new Map(reports.map((report) => [report.id, report]));
-  return rows.flatMap((row): VisibleBattle[] => {
+  return rows.flatMap((row): VisibleCombat[] => {
     const report = reportById.get(row.mission.id);
     if (report) return [{ kind: 'report', report }];
     return scannerBypass || isPointVisible(coverages, row.defender) ? [toContact(row)] : [];

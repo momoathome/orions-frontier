@@ -92,10 +92,10 @@ export function estimateMiningCycle(input: MiningCycleTiming): MiningCycleEstima
 
 export const MiningPreviewSchema = z
   .object({
-    distance: z.number(),
-    speed: z.number(),
-    miningRate: z.number(),
-    cargoCapacity: z.number(),
+    distance: z.number().describe('World units, one way.'),
+    speed: z.number().describe('A ship covers speed × 80 world units per hour.'),
+    miningRate: z.number().describe('Resource units per hour and miner.'),
+    cargoCapacity: z.number().describe('Resource units per miner.'),
     oneWayTravelHours: z.number(),
     miningHours: z.number(),
     roundTripHours: z.number(),

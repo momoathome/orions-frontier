@@ -1,4 +1,4 @@
-import type { CombatReport, VisibleBattle } from '@orions-frontier/shared';
+import type { CombatReport, VisibleCombat } from '@orions-frontier/shared';
 import {
   contactBattle,
   DEBRIS_OFFSET,
@@ -58,7 +58,7 @@ export class BattlePlayer {
   constructor(private reducedMotion: () => boolean = () => false) {}
 
   /** The battles of the last poll; `now` is the game clock their arrival is told in. */
-  addLive(battles: VisibleBattle[], now: number): void {
+  addLive(battles: VisibleCombat[], now: number): void {
     for (const entry of battles) {
       const { id, arrivesAt, returnTripId } = entry.kind === 'report' ? entry.report : entry;
       if (this.seen.has(id)) continue;

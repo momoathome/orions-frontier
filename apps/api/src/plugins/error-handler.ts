@@ -32,7 +32,7 @@ export function errorHandler(
   if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
     return reply.status(error.statusCode).send({
       error: {
-        code: ErrorCode.INVALID_INPUT,
+        code: error.statusCode === 429 ? ErrorCode.RATE_LIMITED : ErrorCode.INVALID_INPUT,
         message: error.message,
       },
     });
@@ -50,6 +50,7 @@ export function errorHandler(
 const getStatusCode = (code: ErrorCode): number => {
   switch (code) {
     case ErrorCode.UNAUTHORIZED:
+    case ErrorCode.INVALID_CREDENTIALS:
       return 401;
     case ErrorCode.FORBIDDEN:
       return 403;
@@ -59,8 +60,9 @@ const getStatusCode = (code: ErrorCode): number => {
       return 409;
     case ErrorCode.VALIDATION_ERROR:
     case ErrorCode.INVALID_INPUT:
-    case ErrorCode.INVALID_CREDENTIALS:
       return 400;
+    case ErrorCode.RATE_LIMITED:
+      return 429;
     default:
       return 500;
   }

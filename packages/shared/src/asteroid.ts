@@ -106,12 +106,12 @@ export const AsteroidDetailAssignmentSchema = z
       ),
     spacecraftKey: z.string(),
     spacecraftName: z.string(),
-    spacecraftMiningRate: z.number(),
+    spacecraftMiningRate: z.number().describe('Resource units per hour and ship.'),
     spacecraftCargo: z.number().describe('Cargo capacity per single spacecraft of this type.'),
-    assignedAmount: z.number(),
+    assignedAmount: z.number().describe('Ships.'),
     assignedAt: z.iso.datetime(),
     recallRequestedAt: z.iso.datetime().nullable(),
-    recallRequestedAmount: z.number(),
+    recallRequestedAmount: z.number().describe('Ships.'),
     activeTrip: z
       .object({
         id: z.string(),

@@ -141,7 +141,7 @@ test('a user can register, login and load their authenticated profile', async ()
     url: '/api/auth/login',
     payload: { email: credentials.email, password: 'wrong' },
   });
-  assert.equal(wrongPassword.statusCode, 400);
+  assert.equal(wrongPassword.statusCode, 401);
   assert.equal(wrongPassword.json().error.code, 'INVALID_CREDENTIALS');
 
   const login = await app.inject({

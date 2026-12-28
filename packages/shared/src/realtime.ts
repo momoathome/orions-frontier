@@ -1,25 +1,49 @@
-import type { ResourceMap } from './resource.js';
+import { z } from 'zod';
+import { ResourceMapSchema } from './resource.js';
 
-/** Server→Client-Events über den WebSocket. Server und Client teilen diese Payloads. */
-export interface RealtimeEvents {
-  mining_tick_completed: Record<string, never>;
-  transport_tick_completed: { settled: number };
-  resources_updated: { stationId: string; resources: ResourceMap };
-  building_upgrade_completed: { stationId: string; buildingKey: string; newLevel: number };
-  defense_upgrade_completed: { stationId: string; upgradeKey: string; newLevel: number };
-  spacecraft_build_completed: {
-    stationId: string;
-    spacecraftKey: string;
-    amount: number;
-    orderId: string;
-  };
-  world_mission_completed: { missionId: string; missionType: string };
-  research_completed: { technologyKey: string; newLevel: number };
-  /** An attack on one of the player's stations was launched; composition stays hidden. */
-  incoming_attack: { missionId: string; defenderStationId: string; arrivesAt: string };
-  message_received: { messageId: string; fromUserId: string; fromUsername: string };
-  /** Load `/me/achievements` for what the player has not been shown. */
-  achievement_unlocked: Record<string, never>;
-}
+/** Server→client events over the WebSocket. Server, client and API docs share these payloads. */
+export const realtimeEventSchemas = {
+  mining_tick_completed: z
+    .record(z.string(), z.never())
+    .describe('Mining moved on; load trips and stock again.'),
+  transport_tick_completed: z
+    .object({ settled: z.number() })
+    .describe('Freighters arrived or came home.'),
+  resources_updated: z
+    .object({ stationId: z.string(), resources: ResourceMapSchema })
+    .describe('Stock of one of your stations after a delivery or payment.'),
+  building_upgrade_completed: z
+    .object({ stationId: z.string(), buildingKey: z.string(), newLevel: z.number() })
+    .describe('A building upgrade finished.'),
+  defense_upgrade_completed: z
+    .object({ stationId: z.string(), upgradeKey: z.string(), newLevel: z.number() })
+    .describe('A defense upgrade finished.'),
+  spacecraft_build_completed: z
+    .object({
+      stationId: z.string(),
+      spacecraftKey: z.string(),
+      amount: z.number(),
+      orderId: z.string(),
+    })
+    .describe('A ship order finished.'),
+  world_mission_completed: z
+    .object({ missionId: z.string(), missionType: z.string() })
+    .describe('An expedition or colony ship arrived.'),
+  research_completed: z
+    .object({ technologyKey: z.string(), newLevel: z.number() })
+    .describe('A research level finished.'),
+  incoming_attack: z
+    .object({ combatId: z.string(), defenderStationId: z.string(), arrivesAt: z.iso.datetime() })
+    .describe('An attack on one of your stations was launched; its fleet stays hidden.'),
+  message_received: z
+    .object({ messageId: z.string(), fromUserId: z.string(), fromUsername: z.string() })
+    .describe('Another player wrote to you.'),
+  achievement_unlocked: z
+    .record(z.string(), z.never())
+    .describe('Load `/me/achievements` for what the player has not been shown.'),
+};
 
+export type RealtimeEvents = {
+  [K in keyof typeof realtimeEventSchemas]: z.infer<(typeof realtimeEventSchemas)[K]>;
+};
 export type RealtimeEventType = keyof RealtimeEvents;
