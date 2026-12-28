@@ -7,7 +7,7 @@ import { operator } from './operator.js';
 <template>
   <LegalPage
     title="Datenschutzerklärung"
-    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, there is no advertising and no analytics service of others, and you can delete your account in the settings."
+    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, the operator can look at a single account to help or against abuse, there is no advertising and no analytics service of others, and you can delete your account in the settings."
   >
     <h2>Verantwortlich</h2>
     <address class="not-italic">
@@ -43,6 +43,16 @@ import { operator } from './operator.js';
       einzelnen Tage löschen wir nach 90 Tagen und mit deinem Konto. Danach bleibt nur, wie viele
       Spieler eines Registrierungstags an einem Tag gespielt haben, ohne Namen oder Konto. Das alles
       geschieht auf unserem eigenen Server, private Nachrichten werten wir nicht aus.
+    </p>
+
+    <h2>Einblick in einzelne Konten</h2>
+    <p>
+      Der Betreiber kann sich ein einzelnes Konto ansehen, um einem Spieler zu helfen, um Missbrauch
+      zu verhindern und um das Spiel zu verbessern. Sichtbar sind dabei deine E-Mail-Adresse, die
+      Tage, an denen du gespielt hast, dein Spielstand, dein Logbuch und deine Kämpfe. Private
+      Nachrichten und Allianz-Beiträge werden dort nicht angezeigt. Nichts davon geht an andere.
+      Bittest du uns um Hilfe, gehört das zum Spiel (Art. 6 Abs. 1 lit. b DSGVO), sonst ist es unser
+      berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
     </p>
 
     <h2>Nachrichten</h2>
