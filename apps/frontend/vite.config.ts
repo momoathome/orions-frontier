@@ -19,6 +19,8 @@ export default defineConfig(({ isSsrBuild }) => ({
     port: 5173,
     strictPort: true,
     headers: NO_FRAMING,
+    // As in production: links such as /api/docs work on the address of the game.
+    proxy: { '/api/': process.env['API_PROXY_TARGET'] ?? 'http://localhost:3000' },
     watch: {
       usePolling: true,
     },

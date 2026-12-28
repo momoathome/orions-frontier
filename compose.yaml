@@ -73,6 +73,7 @@ services:
     environment:
       VITE_API_URL: http://localhost:${API_PORT:-3000}
       VITE_WS_URL: ws://localhost:${API_PORT:-3000}
+      API_PROXY_TARGET: http://api:3000
     ports:
       - '127.0.0.1:${FRONTEND_PORT:-5173}:5173'
     volumes:
