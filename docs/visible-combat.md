@@ -1,198 +1,193 @@
-# Konzept: Kampf sichtbar machen
+# Concept: making combat visible
 
-Status: Umgesetzt, alle Scheiben. Konzept und Entscheidungen vom 2026-12-24. Backlog-Punkt 8 im
-[Design-Kompass](./design-compass.md#backlog).
+Status: implemented, all slices. Concept and decisions from 2026-12-24. Backlog item 8 in the
+[design compass](./design-compass.md#backlog).
 
-## Ziel
+## Goal
 
-Wenn eine Flotte an einer Station ankommt, sieht man auf der Karte einen Kampf statt nur einer
-Zeile im Logbuch. Je näher man heranzoomt, desto mehr erkennt man: erst dass gekämpft wird, dann wer
-im Vorteil ist, dann welche Schiffe kämpfen.
+When a fleet arrives at a station, the map shows a combat instead of just a line in the logbook. The
+closer you zoom in, the more you recognize: first that there is fighting, then who has the upper hand,
+then which ships are fighting.
 
-## Ausgangslage
+## Starting point
 
-- **Ein Kampf hat keine Dauer.** Der Server entscheidet ihn bei Ankunft in einem Schritt: stärkere
-  Seite gewinnt, Verlierer verliert alles, Gewinner anteilig. Die Überlebenden fliegen sofort zurück.
-- **Der Kampfbericht enthält schon fast alles:** entsandte Flotte, angedockte Schiffe, Verluste je
-  Schiffstyp auf beiden Seiten, Beute, Integritätsschaden, Vernichtung, Ankunftszeit.
-- **Die Karte zeichnet Flotten schon als Keile** aus Pfeilspitzen, getrennt nach leichten und
-  Großkampfschiffen.
-- **Kämpfe sind selten.** In den Playtests startet jeder Bot etwa einen Angriff pro Tag. Wer nur
-  zufällig hinschaut, sieht fast nie einen.
+- **A combat has no duration.** The server decides it on arrival in one step: the stronger side wins,
+  the loser loses everything, the winner a share. The survivors fly back immediately.
+- **The combat report already contains almost everything:** fleet sent, docked ships, losses per ship
+  type on both sides, loot, integrity damage, destruction, arrival time.
+- **The map already draws fleets as wedges** of arrowheads, separated into light and capital ships.
+- **Combats are rare.** In the playtests each bot starts about one attack per day. Whoever only looks
+  by chance almost never sees one.
 
-## Grundentscheidung: Wiedergabe statt Simulation
+## Basic decision: replay instead of simulation
 
-Die Szene spielt den fertigen Bericht nach, je nach Flottengröße 30 bis 90 Sekunden lang
-([Dauer](#dauer)), beginnend mit der Ankunftszeit.
-Sie ändert nichts am Ergebnis und rechnet nichts neu. Gleicher Bericht, gleiche Szene: Der Zufall
-für Bewegungen kommt aus der Kampf-ID.
+The scene replays the finished report, for 30 to 90 seconds depending on fleet size
+([duration](#duration)), beginning at the arrival time. It changes nothing about the result and
+recalculates nothing. Same report, same scene: the randomness for movements comes from the combat ID.
 
-- **Live:** Wer die Karte offen hat, sieht den Kampf zur Ankunftszeit.
-- **Nochmal ansehen:** Im Kampfbericht startet **Watch battle** dieselbe Szene an der Station. Ohne
-  diesen Knopf hätten Abendspieler nichts davon, deshalb gehört er in den ersten Schnitt.
-- **Rückflug:** Die Überlebenden sind laut Server schon unterwegs. Der Keil des Rückflugs wird
-  während der Szene ausgeblendet und erscheint danach an seiner echten Position.
+- **Live:** Whoever has the map open sees the combat at the arrival time.
+- **Watch again:** In the combat report, **Watch battle** starts the same scene at the station.
+  Without this button, evening players would get nothing out of it, so it belongs in the first cut.
+- **Return flight:** According to the server the survivors are already on their way. The wedge of the
+  return flight is hidden during the scene and then appears at its real position.
 
-Echte Kampfdauer mit Eingreifen wäre eine neue Spielregel mit Folgen für Balance, Sperren und
-Offline-Spieler. Das ist hier ausdrücklich nicht gemeint.
+A real combat duration with intervention would be a new game rule with consequences for balance, locks
+and offline players. That is explicitly not meant here.
 
-## Zoomstufen
+## Zoom levels
 
-Vier Stufen, die weich überblenden, wie es die Asteroiden heute schon tun. Die Karte zoomt von 0,06 bis 4.
+Four levels that cross-fade softly, as the asteroids already do today. The map zooms from 0.06 to 4.
 
-| Stufe         | Zoom       | Was man sieht                                                                     | Frage, die sie beantwortet |
-| ------------- | ---------- | --------------------------------------------------------------------------------- | -------------------------- |
-| 0 Symbol      | unter 0,15 | Zwei Pfeilspitzen gegeneinander, pulsierend, immer gleich groß auf dem Schirm     | Wo wird gekämpft?          |
-| 1 Fronten     | 0,15–0,8   | Zwei Schwärme aus Pfeilspitzen, Schusslinien, Explosionen, eine Seite wird dünner | Wer gewinnt?               |
-| 2 Silhouetten | 0,8–2      | Jedes Schiff mit eigener Form und Größe, Wracks treiben                           | Womit kämpfen sie?         |
-| 3 Details     | über 2     | Triebwerke, Bugkanonen, Schildtreffer, Rümpfe brechen auseinander                 | Macht Spaß anzusehen       |
+| Level         | Zoom       | What you see                                                                 | Question it answers          |
+| ------------- | ---------- | ---------------------------------------------------------------------------- | ---------------------------- |
+| 0 Symbol      | under 0.15 | Two arrowheads against each other, pulsing, always the same size on screen   | Where is there fighting?     |
+| 1 Fronts      | 0.15–0.8   | Two swarms of arrowheads, lines of fire, explosions, one side is thinned out | Who is winning?              |
+| 2 Silhouettes | 0.8–2      | Every ship with its own shape and size, wrecks drift                         | What are they fighting with? |
+| 3 Details     | above 2    | Engines, bow guns, shield hits, hulls break apart                            | Fun to watch                 |
 
-Farben wie auf der Karte: eigene Angriffe orange, Verteidiger blau, feindliche Flotten rot.
-Die Farbe sagt immer die Seite, nie den Schiffstyp.
+Colors as on the map: own attacks orange, defenders blue, hostile fleets red. The color always tells
+the side, never the ship type.
 
-## Silhouetten
+## Silhouettes
 
-Eigene, schlichte und kantige Vektorformen von oben, keine verkleinerten Bilder:
+Own, plain and angular vector shapes from above, not scaled-down images:
 
-- Die vorhandenen Schiffsbilder sind Szenen in Schrägansicht mit Hintergrund. Sie lassen sich weder
-  drehen noch sauber verkleinern.
-- Ein Merlin ist bei Zoom 2 nur rund 18 Pixel lang. Da zählt allein der Umriss.
-- Eine Form aus 6–18 Punkten je Hälfte lässt sich in jeder Seitenfarbe zeichnen, drehen und zerbrechen.
+- The existing ship images are scenes in an oblique view with a background. They can neither be
+  rotated nor scaled down cleanly.
+- At zoom 2 a Merlin is only about 18 pixels long. Only the outline counts there.
+- A shape of 6–18 points per half can be drawn in any side color, rotated and broken apart.
 
-**Regel: ein Schiff, ein Merkmal.** Jede Form hat genau eine Eigenheit, die auch bei 16 Pixeln
-übrig bleibt. Die Rolle steckt in der Formfamilie:
+**Rule: one ship, one feature.** Every shape has exactly one peculiarity that remains even at 16
+pixels. The role is in the shape family:
 
-| Familie             | Schiff    | Merkmal                               | Länge |
-| ------------------- | --------- | ------------------------------------- | ----- |
-| Jäger, spitz        | Merlin    | Pfeil mit langer Nase, Flossen hinten | 9     |
-|                     | Comet     | breites Dreieck, Klappen am Heck      | 11    |
-|                     | Javelin   | gegabelter Bug mit Schienenkanone     | 13    |
-|                     | Sentinel  | Schildplatten vor kleinem Rumpf       | 14    |
-| Schwere Schiffe     | Ares      | eine Riesenkanone mit Ringen          | 22    |
-|                     | Hammer    | Hammerkopf auf schmalem Stiel         | 26    |
-| Großkampfschiffe    | Nova      | Rammbug, gepanzerte Schultern         | 28    |
-|                     | Horus     | drei spitze Rümpfe nebeneinander      | 40    |
-|                     | Reaper    | Sense: eine Klinge, eine kurze Kralle | 54    |
-| Arbeit, stumpf      | Mole      | Käfer auf vier Beinen                 | 10    |
-|                     | Titan     | Brücke auf breiten Beinen             | 20    |
-|                     | Collector | offener Käfig, Cockpit an einer Seite | 10    |
-|                     | Reclaimer | schwimmendes Dock mit offener Bucht   | 20    |
-| Fracht und Siedlung | Courier   | schmale Nase, Kisten, breites Heck    | 10    |
-|                     | Hauler    | Containerreihen, hohe Brücke am Heck  | 22    |
-|                     | Settler   | Glaskuppel, Wohnring um die Mitte     | 26    |
+| Family               | Ship      | Feature                                   | Length |
+| -------------------- | --------- | ----------------------------------------- | ------ |
+| Fighters, pointed    | Merlin    | Arrow with a long nose, fins at the back  | 9      |
+|                      | Comet     | wide triangle, flaps at the stern         | 11     |
+|                      | Javelin   | forked bow with a railgun                 | 13     |
+|                      | Sentinel  | shield plates in front of a small hull    | 14     |
+| Heavy ships          | Ares      | one giant gun with rings                  | 22     |
+|                      | Hammer    | hammerhead on a narrow stem               | 26     |
+| Capital ships        | Nova      | ram bow, armored shoulders                | 28     |
+|                      | Horus     | three pointed hulls side by side          | 40     |
+|                      | Reaper    | scythe: one blade, one short claw         | 54     |
+| Work, blunt          | Mole      | beetle on four legs                       | 10     |
+|                      | Titan     | bridge on wide legs                       | 20     |
+|                      | Collector | open cage, cockpit on one side            | 10     |
+|                      | Reclaimer | floating dock with an open bay            | 20     |
+| Cargo and settlement | Courier   | narrow nose, crates, wide stern           | 10     |
+|                      | Hauler    | rows of containers, high bridge at stern  | 22     |
+|                      | Settler   | glass dome, habitat ring around the waist | 26     |
 
-Länge in Welteinheiten; eine Station misst zum Vergleich 44–128 im Kern. Die Reihenfolge folgt der
-Crew, aber gestaucht: Der Reaper braucht 60-mal so viel Crew wie der Merlin und ist sechsmal so lang.
-Miner und Frachter brauchen eine Form, weil alle angedockten Schiffe mitverteidigen.
+Length in world units; for comparison, a station measures 44–128 at its core. The order follows the
+crew, but compressed: the Reaper needs 60 times as much crew as the Merlin and is six times as long.
+Miners and freighters need a shape because all docked ships take part in the defense.
 
-**Mehr Tiefe ohne Bilder:**
+**More depth without images:**
 
-- **Dunkler Rumpf, farbige Kante,** sobald ein Schiff groß genug ist. So wirkt der Reaper wie ein
-  Koloss und nicht wie ein orangefarbener Fleck.
-- **Triebwerksflamme** hinten, damit die Flugrichtung sofort klar ist.
-- **Bruchstücke aus derselben Form:** Ein zerstörtes Schiff wird entlang einer Linie geteilt, die
-  Hälften treiben grau auseinander. Kein zusätzliches Bild je Schiff.
-- **Waffen nach Größe:** Jäger schießen kurze dünne Striche, Großkampfschiffe seltene dicke Strahlen,
-  Hammer werfen Bomben auf die Station.
+- **Dark hull, colored edge,** as soon as a ship is large enough. This way the Reaper looks like a
+  colossus and not like an orange blot.
+- **Engine flame** at the back so that the direction of flight is clear at once.
+- **Fragments from the same shape:** A destroyed ship is split along a line, the halves drift apart in
+  gray. No additional image per ship.
+- **Weapons by size:** Fighters shoot short thin lines, capital ships rare thick beams, Hammers drop
+  bombs on the station.
 
-**Nutzen über den Kampf hinaus:** Dieselben Formen können die Pfeilspitzen fliegender Flotten beim
-Heranzoomen ersetzen und als Symbole im Fleet-Reiter, im Startdialog und im Kampfbericht stehen.
-Dadurch sieht jeder sie täglich, nicht nur im Kampf.
+**Use beyond combat:** The same shapes can replace the arrowheads of flying fleets when zooming in and
+serve as symbols in the Fleet tab, the launch dialog and the combat report. This way everyone sees
+them daily, not only in combat.
 
-**Vorlage.** Die Formen folgen den eigenen Schiffsbildern: Symbol und Bild zeigen dasselbe Merkmal.
-Reaper und Collector sind wie auf ihren Bildern nicht symmetrisch.
+**Reference.** The shapes follow our own ship images: symbol and image show the same feature. Reaper
+and Collector are asymmetrical, as in their images.
 
-## Ablauf der Szene
+## Course of the scene
 
-| Anteil   | Phase          | Bild                                                                                |
-| -------- | -------------- | ----------------------------------------------------------------------------------- |
-| 0–10 %   | Anflug         | Keil löst sich auf, Verteidiger legen von der Station ab                            |
-| 10–75 %  | Schlagabtausch | Schüsse, Verluste gleichmäßig verteilt, kleine Schiffe zuerst                       |
-| 75–88 %  | Entscheidung   | die letzten Schiffe des Verlierers fallen                                           |
-| 88–100 % | Ausklang       | Bomber treffen die Station, Beute wird geladen, Bruchstücke treiben zum Trümmerfeld |
+| Share   | Phase    | Picture                                                                      |
+| ------- | -------- | ---------------------------------------------------------------------------- |
+| 0–10%   | Approach | The wedge breaks up, defenders undock from the station                       |
+| 10–75%  | Exchange | Shots, losses spread evenly, small ships first                               |
+| 75–88%  | Decision | the last ships of the loser fall                                             |
+| 88–100% | Fade-out | Bombers hit the station, loot is loaded, fragments drift to the debris field |
 
-### Dauer
+### Duration
 
-**30 Sekunden bis 10 Schiffe, danach 10 Sekunden mehr je Verdopplung, höchstens 90.** Gezählt werden
-alle Schiffe beider Seiten.
+**30 seconds up to 10 ships, then 10 seconds more per doubling, at most 90.** All ships of both sides
+are counted.
 
-| Schiffe | 10   | 20   | 40   | 80   | 160  | 320  | 640 und mehr |
-| ------- | ---- | ---- | ---- | ---- | ---- | ---- | ------------ |
-| Dauer   | 30 s | 40 s | 50 s | 60 s | 70 s | 80 s | 90 s         |
+| Ships    | 10   | 20   | 40   | 80   | 160  | 320  | 640 and more |
+| -------- | ---- | ---- | ---- | ---- | ---- | ---- | ------------ |
+| Duration | 30 s | 40 s | 50 s | 60 s | 70 s | 80 s | 90 s         |
 
-- Je Verdopplung und nicht je Schiff, sonst liefe ein Kampf mit 300 Schiffen eine Viertelstunde.
-- Der kürzeste Rückflug zum nächsten Stationsplatz dauert auch mit Warp rund 7 Minuten. Die Szene ist
-  also immer vorbei, bevor die Überlebenden zu Hause sind.
-- Unter **Watch battle** gibt es doppelte Geschwindigkeit und Überspringen.
+- Per doubling and not per ship, otherwise a combat with 300 ships would run for a quarter of an hour.
+- The shortest return flight to the nearest station slot takes around 7 minutes even with warp. So the
+  scene is always over before the survivors are home.
+- **Watch battle** offers double speed and skipping.
 
-- **Tödlicher Treffer:** Jeder Verlust wird sichtbar von einem noch lebenden Gegner oder der Station
-  abgeschossen. Die Verluste stehen im Bericht, die Szene sucht nur den Schützen dazu aus.
-- **Explosion:** Blitz, Funken und Druckwelle. Großkampfschiffe brennen vorher knapp eine Sekunde.
-- **Stationsverteidigung** schießt sichtbar mit und wird nie zerstört, genau wie in der Regel.
-- **Niemand da:** Trifft der Angriff auf keine Schiffe, dauert die Szene nur 12 Sekunden.
-- **Vernichtung:** Fällt die Integrität auf 0, zerbricht die Station am Ende.
-- **Trümmer:** Das Trümmerfeld aus dem Kampf erscheint erst mit dem Ausklang.
-- **Große Flotten:** Bis zehn Schiffe eines Typs eins zu eins, darüber immer langsamer wachsend, wie
-  bei den Keilen heute. Höchstens etwa 60 Schiffe je Seite. Jeder Typ ist mit mindestens einem Schiff
-  vertreten, die echten Zahlen stehen im Bericht.
-- **Mehrere Wellen** an derselben Station laufen nacheinander. Trifft die nächste ein, während noch
-  eine läuft, wird die laufende schneller zu Ende gespielt.
-- **Weniger Bewegung:** Wer das im System eingestellt hat, sieht ein Standbild mit Ergebnis.
+- **Fatal hit:** Every loss is visibly shot down by an opponent still alive or by the station. The
+  losses are in the report, the scene only picks the shooter for them.
+- **Explosion:** flash, sparks and shock wave. Capital ships burn for just under a second first.
+- **Station defense** visibly joins in the shooting and is never destroyed, exactly as in the rule.
+- **Nobody there:** If the attack meets no ships, the scene lasts only 12 seconds.
+- **Destruction:** If integrity falls to 0, the station breaks apart at the end.
+- **Debris:** The debris field from the combat appears only with the fade-out.
+- **Large fleets:** Up to ten ships of a type one to one, above that growing ever more slowly, as with
+  the wedges today. At most about 60 ships per side. Every type is represented by at least one ship,
+  the real numbers are in the report.
+- **Several waves** at the same station run one after another. If the next one arrives while one is
+  still running, the running one is played to its end faster.
+- **Reduced motion:** Whoever has set this in their system sees a still image with the result.
 
-## Wer sieht was
+## Who sees what
 
-Die Szene zeigt nie mehr als der Bericht. Gefiltert wird auf dem Server.
+The scene never shows more than the report. Filtering happens on the server.
 
-| Zuschauer                         | Sicht                                                        |
-| --------------------------------- | ------------------------------------------------------------ |
-| Angreifer mit Überlebenden        | beide Seiten vollständig                                     |
-| Angreifer, alles verloren         | eigene Schiffe; Gegner nur als Mündungsfeuer aus dem Dunkeln |
-| Verteidiger                       | beide Seiten vollständig                                     |
-| Allianz eines Beteiligten         | wie dieses Mitglied                                          |
-| Fremde mit der Station im Scanner | Symbol, namenlose Schwärme nach Größenklasse, grobe Richtung |
-| Fremde ohne Scanner               | nichts                                                       |
+| Viewer                                 | View                                                        |
+| -------------------------------------- | ----------------------------------------------------------- |
+| Attacker with survivors                | both sides completely                                       |
+| Attacker, everything lost              | own ships; opponents only as muzzle flashes out of the dark |
+| Defender                               | both sides completely                                       |
+| Alliance of a participant              | like this member                                            |
+| Others with the station in the scanner | symbol, nameless swarms by size class, rough direction      |
+| Others without scanner                 | nothing                                                     |
 
-## Technik
+## Technology
 
-- **Dateien** in `apps/frontend/src/features/map/world/`: `battle-scene.ts` (reine Szene),
-  `fleet-layout.ts` (sichtbare Schiffe und Aufstellung, auch für fliegende Flotten),
-  `battle-player.ts` (was wann läuft: live, Wellen, Wiedergabe), `CombatLayer.ts` (Zeichnung) und
-  `ship-sprites.ts` (Textur-Atlas).
-- **Formen als Daten** in einer Datei, Schlüssel ist der Schiffsschlüssel. Ein Test stellt sicher,
-  dass jedes Schiff eine Form hat.
-- **Ein Textur-Atlas** aus den Formen beim ersten Bedarf, danach nur noch eingefärbte Sprites. Der
-  bestehende Messtest für `TripLayer` (gezeichnete Formen statt Zeit) ist das Vorbild für die Grenze.
-- **Szene als reine Funktion:** `(Bericht, Sekunde) → Positionen, Schüsse, Verluste`. So lassen sich
-  Verluste und Sieger ohne Grafik testen: Am Ende stimmen die sichtbaren Überlebenden im Verhältnis
-  zum Bericht.
-- **Server:** `GET /world/battles` listet die Kämpfe der letzten 105 Sekunden im Kartenausschnitt.
-  Wer den Kampfbericht lesen darf, bekommt genau diesen Bericht; alle anderen mit der Station im
-  Scanner nur Ort, Sieger, Größenklassen und die Anflugrichtung in 45°-Schritten. Die Karte fragt im Takt der Reisen (alle fünf
-  Sekunden und nach jeder Ankunft).
-- **Dauer** steht als `battleSeconds` in `@orions-frontier/game-config`.
+- **Files** in `apps/frontend/src/features/map/world/`: `battle-scene.ts` (pure scene),
+  `fleet-layout.ts` (visible ships and formation, also for flying fleets), `battle-player.ts` (what
+  runs when: live, waves, replay), `CombatLayer.ts` (drawing) and `ship-sprites.ts` (texture atlas).
+- **Shapes as data** in one file, keyed by the ship key. A test ensures that every ship has a shape.
+- **One texture atlas** from the shapes on first need, after that only tinted sprites. The existing
+  measurement test for `TripLayer` (drawn shapes instead of time) is the model for the limit.
+- **Scene as a pure function:** `(report, second) → positions, shots, losses`. This way losses and
+  winner can be tested without graphics: at the end the visible survivors match the report in
+  proportion.
+- **Server:** `GET /world/combats` lists the combats of the last 105 seconds in the map view. Whoever
+  may read the combat report gets exactly this report; everyone else with the station in the scanner
+  only location, winner, size classes and the approach direction in 45° steps. The map asks at the
+  pace of the trips (every five seconds and after every arrival).
+- **Duration** is `battleSeconds` in `@orions-frontier/game-config`.
 
-## Umsetzung in Scheiben
+## Implementation in slices
 
-1. **Formen:** 16 Silhouetten, Vorschauseite für die Abnahme. Du entscheidest, bevor weitergebaut
-   wird.
-2. **Szene** als reine Funktion mit Tests.
-3. **Karte:** Stufen 0–2, live und über **Watch battle**.
-4. **Fremde Zuschauer** mit gefiltertem Endpunkt. Gehört fest zum Feature.
-5. **Details:** Stufe 3, Stationstreffer, Vernichtung, Bruchstücke.
-6. **Formen überall:** fliegende Flotten, Fleet-Reiter, Bericht.
+1. **Shapes:** 16 silhouettes, preview page for approval. You decide before building continues.
+2. **Scene** as a pure function with tests.
+3. **Map:** levels 0–2, live and through **Watch battle**.
+4. **Other viewers** with a filtered endpoint. A fixed part of the feature.
+5. **Details:** level 3, station hits, destruction, fragments.
+6. **Shapes everywhere:** flying fleets, Fleet tab, report.
 
-Nach Scheibe 4 ist das Feature vollständig nutzbar. Es ändert keine Spielregel und braucht keine Migration.
+After slice 4 the feature is completely usable. It changes no game rule and needs no migration.
 
-## Entscheidungen
+## Decisions
 
-Bestätigt am 2026-12-24:
+Confirmed on 2026-12-24:
 
-- **Stil:** schlicht und kantig, ohne viele Innenlinien.
-- **Fremde Kämpfe** sieht jeder mit der Station im Scanner, anonym wie unter
-  [Wer sieht was](#wer-sieht-was).
-- **Dauer** hängt an der Zahl der Schiffe und ist länger als 20 Sekunden.
+- **Style:** plain and angular, without many inner lines.
+- **Foreign combats** are seen by everyone with the station in the scanner, anonymously as under
+  [who sees what](#who-sees-what).
+- **Duration** depends on the number of ships and is longer than 20 seconds.
 
-## Offene Frage
+## Open question
 
-**Ergebnis verraten?** Während der Live-Szene läuft das Logbuch normal weiter, es verrät also den
-Ausgang. Es zu verzögern hielte die Spannung, aber auch wichtige Informationen zurück.
+**Give away the result?** During the live scene the logbook continues normally, so it reveals the
+outcome. Delaying it would keep the suspense but also hold back important information.

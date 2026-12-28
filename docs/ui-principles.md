@@ -1,117 +1,116 @@
-# UI-Grundsätze
+# UI principles
 
-Status: Zielbild und Regeln für die Überarbeitung der Spieler-UI. Neue oder geänderte Ansichten
-werden an diesen Regeln gemessen.
+Status: target picture and rules for reworking the player UI. New or changed views are measured
+against these rules.
 
 ## Problem
 
-Die UI folgt der Interaktion eines RTS: erst auswählen, dann Informationen sehen. Ein Idle-Game wird
-aber in Check-ins gespielt (siehe Session-Takt im [Design-Kompass](./design-compass.md)). Wer
-zurückkommt, sieht ohne Auswahl fast nichts über Stationen, Flotte und Ressourcen. Mit Auswahl ist
-alles auf acht Tabs verteilt, in Schrift von 7–10px.
+The UI follows the interaction of an RTS: select first, then see information. But an idle game is
+played in check-ins (see the session rhythm in the [design compass](./design-compass.md)). Whoever
+comes back sees almost nothing about stations, fleet and resources without a selection. With a
+selection, everything is spread over eight tabs in type of 7–10px.
 
-Jeder Bildschirm muss drei Fragen beantworten:
+Every screen must answer three questions:
 
-1. **Was ist passiert**, während ich weg war?
-2. **Was läuft gerade**, und wann ist es fertig?
-3. **Was sollte ich jetzt entscheiden?**
+1. **What happened** while I was away?
+2. **What is running now**, and when will it be done?
+3. **What should I decide now?**
 
-Das Asteroid-Panel (nächstes Ereignis, nächste Lieferung, Erschöpfung in Stunden) beantwortet das
-heute schon und ist das Vorbild für alle anderen Ansichten.
+The asteroid panel (next event, next delivery, exhaustion in hours) already answers this today and is
+the model for all other views.
 
-## Regeln
+## Rules
 
-| #   | Regel                                                                                                                                                                                                                                        |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | **Lesbarkeit.** Fließtext mindestens 13px, Labels mindestens 11px, spielrelevante Zahlen mindestens 14px. Nichts unter 11px.                                                                                                                 |
-| R2  | **Lage ohne Klick.** Was Aufmerksamkeit braucht (Queue fertig, Schiffe idle, Lager fast voll, Angriff), ist ohne Auswahl sichtbar.                                                                                                           |
-| R3  | **Zeit statt Zustand.** Alles Zeitgebundene zeigt Countdown oder Fortschritt: „fertig in 4:12“ statt „active“.                                                                                                                               |
-| R4  | **Sperren erklären sich.** Statt „Insufficient resources“: was fehlt und wann es reicht („−120 Carbon · in ~20 min“).                                                                                                                        |
-| R5  | **Leere ist eine Aufgabe.** Ein leerer Zustand sagt, warum er leer ist, und bietet die nächste Aktion an. Eine fehlende Voraussetzung steht einmal oben.                                                                                     |
-| R6  | **Richtige Ebene.** Kontoweites (Ranking, Logbook, Warnungen) gehört nicht in das Panel einer Station.                                                                                                                                       |
-| R7  | **Map nur für Räumliches.** Die Map zeigt, wo etwas ist; Panels und Listen zeigen, was es ist und was man tun kann.                                                                                                                          |
-| R8  | **Ein Vokabular.** Eine Kartenform, eine Zeilenform, feste Farben für Ressourcen und Zustände (outbound, mining, returning, Warnung, Gefahr).                                                                                                |
-| R9  | **Ereignis gibt Rückmeldung.** Ein abgeschlossenes Ereignis zeigt sein Ergebnis sichtbar am Objekt, keine Toasts, und einen Logbook-Eintrag, der dorthin springt. Einzige Ausnahme: der Vollbildmoment beim Freischalten eines Achievements. |
-| R10 | **Raum nach Wichtigkeit.** Keine halb leeren Flächen; die Map bleibt immer vollständig sichtbar.                                                                                                                                             |
+| #   | Rule                                                                                                                                                                                                             |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **Readability.** Body text at least 13px, labels at least 11px, numbers that matter for play at least 14px. Nothing below 11px.                                                                                  |
+| R2  | **The situation without a click.** Whatever needs attention (queue finished, ships idle, storage almost full, attack) is visible without a selection.                                                            |
+| R3  | **Time instead of state.** Everything tied to time shows a countdown or progress: "done in 4:12" instead of "active".                                                                                            |
+| R4  | **Locks explain themselves.** Instead of "Insufficient resources": what is missing and when it will be enough ("−120 Carbon · in ~20 min").                                                                      |
+| R5  | **Emptiness is a task.** An empty state says why it is empty and offers the next action. A missing requirement is stated once at the top.                                                                        |
+| R6  | **The right level.** Account-wide things (ranking, logbook, warnings) do not belong in the panel of one station.                                                                                                 |
+| R7  | **The map only for spatial things.** The map shows where something is; panels and lists show what it is and what you can do.                                                                                     |
+| R8  | **One vocabulary.** One card shape, one row shape, fixed colors for resources and states (outbound, mining, returning, warning, danger).                                                                         |
+| R9  | **Events give feedback.** A completed event shows its result visibly on the object, no toasts, and a logbook entry that jumps there. The only exception: the full-screen moment when an achievement is unlocked. |
+| R10 | **Space by importance.** No half-empty areas; the map always stays completely visible.                                                                                                                           |
 
-## Zielbild (Desktop)
+## Target picture (desktop)
 
 ```
-┌─ Ressourcen: Wert · Rate/h · Lagerbalken ──── Logbook · Ranking #17 ─────────── 🔔3 ┐
+┌─ Resources: value · rate/h · storage bar ──── Logbook · Ranking #17 ─────────── 🔔3 ┐
 ├──────────────┬──────────────────────────────────────────────┬────────────────────────┤
-│ LAGEBILD     │                                              │ DETAIL (Auswahl)       │
-│ ⚠ 3 Mole idle│                                              │ Station / Asteroid /   │
-│ ⚠ Lager 92%  │                    MAP                       │ Schiff: was läuft,     │
-│ Stationen    │                                              │ wann fertig, was kann  │
-│  Alpha ▓▓░ 2m│                                              │ ich tun                │
-│ Operationen  │                                              │                        │
+│ SITUATION    │                                              │ DETAIL (selection)     │
+│ ⚠ 3 Mole idle│                                              │ Station / asteroid /   │
+│ ⚠ Storage 92%│                    MAP                       │ ship: what is running, │
+│ Stations     │                                              │ when is it done, what  │
+│  Alpha ▓▓░ 2m│                                              │ can I do               │
+│ Operations   │                                              │                        │
 │  Mining 1:15 │                                              │                        │
-│  Bau    4:12 │                                              │                        │
+│  Build  4:12 │                                              │                        │
 └──────────────┴──────────────────────────────────────────────┴────────────────────────┘
 ```
 
-- **Top-Bar:** Ressourcen der gewählten Station, größer, mit Rate pro Stunde und Lagerfüllung.
-  Logbook und Ranking öffnen kontoweite Overlays; die Glocke zählt ungelesene Ereignisse.
-- **Lagebild (links, immer sichtbar):** Warnungen zuerst, dann jede Station mit ihrer Queue und dem
-  nächsten Fertigstellungszeitpunkt, dann laufende Operationen mit Countdown, sortiert nach
-  Fertigstellung. Ein Klick wählt das Objekt auf der Map und öffnet das Detail-Panel.
-- **Map (Mitte):** wird nie von einem Panel verdeckt.
-- **Detail-Panel (rechts):** ersetzt das untere Stations-Panel. Stationsbereiche bleiben Buildings,
-  Fleet, Logistics, Frontier und Defense. Research ist account-weit und öffnet sich als Graph über
-  die Top-Bar.
+- **Top bar:** resources of the selected station, larger, with rate per hour and storage level.
+  Logbook and ranking open account-wide overlays; the bell counts unread events.
+- **Situation overview (left, always visible):** warnings first, then every station with its queue and
+  the next completion time, then running operations with a countdown, sorted by completion. A click
+  selects the object on the map and opens the detail panel.
+- **Map (center):** is never covered by a panel.
+- **Detail panel (right):** replaces the bottom station panel. The station areas remain Buildings,
+  Fleet, Logistics, Frontier and Defense. Research is account-wide and opens as a graph from the top
+  bar.
 
-## Folgerungen für die Bereiche
+## What follows for each area
 
-- **Buildings:** Raster aus Karten in voller Breite. Jede Karte zeigt Effekt jetzt → nächste Stufe,
-  Kosten mit fehlenden Ressourcen in Rot, Bauzeit und Upgrade direkt auf der Karte. Bezahlbares ist
-  hervorgehoben (R4, R10).
-- **Fleet:** Wofür ist das Schiff da, wo sind die Schiffe gerade (idle, unterwegs, an Asteroid X),
-  Vergleich der Typen statt einzelner Balken ohne Bezug.
-- **Logistics:** geht weitgehend im Lagebild auf; im Panel bleibt die Detailansicht.
-- **Frontier:** eine Zeile „Explorer nötig → Shipyard“ statt „no ship available“ in jeder Zeile (R5).
-- **Logbook:** Feed mit Icons, gruppiert nach „seit deinem letzten Besuch“, Einträge springen zum
-  Objekt (R9).
-- **Ranking:** eigener Rang groß, Nachbarn ±3, Zusammensetzung der eigenen Influence. Spieler brauchen einen
-  Anzeigenamen; heute erscheinen generierte `user-<uuid>`-Namen.
-- **Research:** Graph mit Detailpanel; Blocker als Chips, die zum fehlenden Gebäude springen (R3, R4).
+- **Buildings:** grid of cards at full width. Every card shows the effect now → next level, the costs
+  with missing resources in red, the build time and the upgrade right on the card. What is affordable
+  is highlighted (R4, R10).
+- **Fleet:** what the ship is for, where the ships are right now (idle, on the way, at asteroid X), a
+  comparison of the types instead of single bars without a reference.
+- **Logistics:** mostly merges into the situation overview; the panel keeps the detail view.
+- **Frontier:** one line "Explorer needed → Shipyard" instead of "no ship available" in every row (R5).
+- **Logbook:** feed with icons, grouped by "since your last visit"; entries jump to the object (R9).
+- **Ranking:** your own rank in large type, neighbors ±3, the composition of your own Influence.
+  Players need a display name; today generated `user-<uuid>` names appear.
+- **Research:** graph with a detail panel; blockers as chips that jump to the missing building (R3,
+  R4).
 
-## Datenlage
+## Data available
 
-Stand 2026-10-29. Das Frontend hat außer `auth` keinen Store; jede Komponente lädt selbst.
+As of 2026-10-29. Apart from `auth` the frontend has no store; every component loads for itself.
 
-Kontoweit vorhanden:
+Available account-wide:
 
-- `GET /stations` – eigene Stationen mit Integrität.
-- `GET /me/trips` – alle laufenden Trips. Miner im Abbau stecken im Trip `mining_return`, dessen
-  Abflug in der Zukunft liegt; die Phase liefert `getMiningTripPhase` aus `shared`.
-- `GET /me/world-missions`, `GET /me/combats` (enthält eingehende Angriffe), `GET /me/logbook`,
+- `GET /stations` – your own stations with integrity.
+- `GET /me/trips` – all running trips. Miners at work are in the `mining_return` trip whose departure
+  lies in the future; `getMiningTripPhase` from `shared` returns the phase.
+- `GET /me/world-missions`, `GET /me/combats` (contains incoming attacks), `GET /me/logbook`,
   `GET /world/ranking`.
 - WebSocket: `building_upgrade_completed`, `spacecraft_build_completed`, `defense_upgrade_completed`,
   `world_mission_completed`, `incoming_attack`, `resources_updated`, `mining_tick_completed`.
 
-Nur pro Station, also ein Request je Station:
+Only per station, so one request for each station:
 
-- `GET /me/resources?stationId=` – Bestand, Rate der letzten Stunde, Lagerkapazität.
-- `GET /stations/:id/buildings` – `upgradeEndsAt` je Gebäude.
-- `GET /stations/:id/spacecrafts` – `amount` und `lockedAmount` (idle = Differenz), `buildOrders`
-  mit `endsAt`, Hangar.
+- `GET /me/resources?stationId=` – stock, rate of the last hour, storage capacity.
+- `GET /stations/:id/buildings` – `upgradeEndsAt` per building.
+- `GET /stations/:id/spacecrafts` – `amount` and `lockedAmount` (idle = the difference), `buildOrders`
+  with `endsAt`, hangar.
 
-Folgen:
+Consequences:
 
-- Das Lagebild lässt sich mit den vorhandenen Endpunkten bauen, kostet aber 3 Requests je Station.
-  Bei mehreren Stationen lohnt ein kontoweiter Übersichts-Endpunkt; erst einführen, wenn das spürbar
-  wird.
-- Die Queue-Anzeige im Stations-Panel zählt nur, wenn Buildings- oder Fleet-Tab geladen wurden. Sie
-  zeigt sonst „0 active“, obwohl gebaut wird.
-- `/me/resources` wird von vier Komponenten getrennt geladen. Ein gemeinsamer Store für Stationen,
-  Ressourcen und Queues ist die Voraussetzung für das Lagebild.
+- The situation overview can be built with the existing endpoints but costs 3 requests per station.
+  With several stations an account-wide overview endpoint pays off; introduce it only when this
+  becomes noticeable.
+- The queue display in the station panel only counts when the Buildings or Fleet tab has been loaded.
+  Otherwise it shows "0 active" although something is being built.
+- `/me/resources` is loaded separately by four components. One shared store for stations, resources
+  and queues is the precondition for the situation overview.
 
-## Reihenfolge
+## Order
 
-1. **Typografie- und Abstandsskala** (R1): Skala festlegen, `text-[7px]` bis `text-[10px]` ersetzen.
-2. **Gemeinsamer Store** für Stationen, Ressourcen, Queues und Trips, gespeist von den WebSocket-
-   Ereignissen.
-3. **Lagebild links** (R2, R3).
-4. **Ranking und Logbook in die Top-Bar**, Detail-Panel nach rechts (R6, R10).
-5. **Buildings und Fleet** nach R4 und R5 neu.
-6. **Logbook als Feed** (R9), Anzeigenamen im Ranking, danach Research.
+1. **Type and spacing scale** (R1): define the scale, replace `text-[7px]` to `text-[10px]`.
+2. **Shared store** for stations, resources, queues and trips, fed by the WebSocket events.
+3. **Situation overview on the left** (R2, R3).
+4. **Ranking and logbook into the top bar**, detail panel to the right (R6, R10).
+5. **Buildings and fleet** redone according to R4 and R5.
+6. **Logbook as a feed** (R9), display names in the ranking, then research.

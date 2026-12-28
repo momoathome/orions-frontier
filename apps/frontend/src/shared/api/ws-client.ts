@@ -41,7 +41,7 @@ class WebSocketClient {
       this.ws.onmessage = (event) => {
         try {
           if (typeof event.data !== 'string') return;
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- eigener Server, Format siehe apps/api/src/lib/realtime.ts.
+          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- our own server, for the format see apps/api/src/lib/realtime.ts.
           const message = JSON.parse(event.data) as ServerMessage;
           if (message.type === 'authenticated') {
             this.startPing();
@@ -75,7 +75,7 @@ class WebSocketClient {
     callback: (payload: RealtimeEvents[K]) => void
   ): () => void {
     return this.subscribe(type, (payload) => {
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Server und Client teilen `RealtimeEvents`; die Zuordnung type→payload garantiert publishUserEvent.
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- server and client share `RealtimeEvents`; publishUserEvent guarantees the mapping type→payload.
       callback(payload as RealtimeEvents[K]);
     });
   }

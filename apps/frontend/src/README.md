@@ -1,66 +1,66 @@
 # Frontend
 
-Vue 3 ohne Pinia: Stores sind modulweite `reactive()`-Objekte (`useXStore()`). `main.ts`, `App.vue`
-und `router/` starten die App; darunter liegen `features/` (fachliche Einheiten) und `shared/`
-(Basis). `npm run check:boundaries` (dependency-cruiser, `.dependency-cruiser.frontend.cjs`) prüft
-die Regeln hier.
+Vue 3 without Pinia: stores are module-wide `reactive()` objects (`useXStore()`). `main.ts`,
+`App.vue` and `router/` start the app; below them are `features/` (domain units) and `shared/` (the
+base). `npm run check:boundaries` (dependency-cruiser, `.dependency-cruiser.frontend.cjs`) checks the
+rules here.
 
-## Regeln
+## Rules
 
-- Ein Ordner in `features/` ist eine fachliche Einheit, benannt wie das API-Modul. Von außen nur über
-  seine `index.ts` importieren; sie exportiert genau das, was andere Features, der Router oder die
-  App brauchen. Innerhalb des Features direkt importieren, nie die eigene `index.ts`.
-- Keine Zyklen, auch nicht über `index.ts` oder reine Typ-Importe. Abhängigkeiten zeigen wie in der
-  API nach unten: `research` kennt `station` nicht, `station` liest Forschungs-Modifikatoren aus
-  `research`. Braucht eine untere Einheit Daten von oben, kommen sie als Prop (z. B. Stationen für
+- A folder in `features/` is one domain unit, named like the API module. From outside, import it only
+  through its `index.ts`, which exports exactly what other features, the router or the app need.
+  Inside the feature import directly, never through its own `index.ts`.
+- No cycles, not even through `index.ts` or type-only imports. Dependencies point downwards as in the
+  API: `research` does not know `station`, `station` reads research modifiers from `research`. If a
+  lower unit needs data from above, it comes in as a prop (for example stations for
   `ResearchDetail`).
-- `shared/` importiert kein Feature und nicht die App.
-- Ein Store gehört dem Feature, dessen Daten er hält.
+- `shared/` imports no feature and not the app.
+- A store belongs to the feature whose data it holds.
 
 ## Features
 
-| Ordner          | Inhalt                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| `legal`         | Impressum, Datenschutzerklärung und die Links dorthin                                            |
-| `auth`          | Konto, Sitzung, Seiten für Login, Registrierung und Passwort, Kontoeinstellungen                 |
-| `site`          | Öffentliche Seiten auf Englisch und Deutsch: Startseite, Anleitung, Schiffe, Vergleich           |
-| `research`      | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                               |
-| `logbook`       | Logbuch, ungelesene Einträge                                                                     |
-| `notifications` | Benachrichtigungen außerhalb des Tabs: Anmeldung, Töne, Einstellungen; Anzeige in `public/sw.js` |
-| `achievements`  | Übersicht, Abzeichen und der Effekt beim Freischalten                                            |
-| `messages`      | Private Nachrichten, Brief-Knopf, Blockieren                                                     |
-| `ranking`       | Rangliste                                                                                        |
-| `station`       | Stationsliste und -details, Gebäude, Bau-Slots und Warteschlange, Bauregeln, Gründung            |
-| `fleet`         | Raumschiffe, Werft                                                                               |
-| `mining`        | Asteroid-Panel, Miner zuweisen und abziehen, Logistik                                            |
-| `combat`        | Kampfberichte, Angriffsziel, Verteidigung der Station                                            |
-| `missions`      | Grenzgebiet: Expeditionen, Kolonien, Bergung von Trümmerfeldern                                  |
-| `transport`     | Transporte zwischen eigenen Stationen: einmalig oder als Route                                   |
-| `onboarding`    | Anfängermissionen: Briefing-Karte, Abholen, Kapitelübersicht                                     |
-| `overview`      | Lagebild über alle Features: Reisen, Warnungen, laufende Vorgänge, HUD, Stations-Panel           |
-| `map`           | Kartenseite (`MapView`) und Pixi-Renderer (`world/`); setzt alle Features zusammen               |
+| Folder          | Content                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `legal`         | Legal notice, privacy policy and the links to them                                                 |
+| `auth`          | Account, session, pages for login, registration and password, account settings                     |
+| `site`          | Public pages in English and German: home, guide, ships, game data, comparison                      |
+| `research`      | Research state, modifiers, research tree, requirement chips                                        |
+| `logbook`       | Logbook, unread entries                                                                            |
+| `notifications` | Notifications outside the tab: subscribing, sounds, settings; they are displayed by `public/sw.js` |
+| `achievements`  | Overview, badges and the unlock effect                                                             |
+| `messages`      | Private messages, message button, blocking                                                         |
+| `ranking`       | Ranking                                                                                            |
+| `station`       | Station list and details, buildings, build slots and queue, build rules, founding                  |
+| `fleet`         | Spacecraft, shipyard                                                                               |
+| `mining`        | Asteroid panel, assigning and recalling miners, logistics                                          |
+| `combat`        | Combat reports, attack target, station defense                                                     |
+| `missions`      | Frontier: expeditions, colonies, salvaging debris fields                                           |
+| `transport`     | Transports between your own stations: once or as a route                                           |
+| `onboarding`    | Beginner missions: briefing card, claiming, chapter overview                                       |
+| `overview`      | Situation overview across all features: trips, warnings, running work, HUD, station panel          |
+| `map`           | Map page (`MapView`) and Pixi renderer (`world/`); puts all features together                      |
 
-`overview` hält den Sync des Spielbildschirms: `start()` lädt Stationen, Reisen, Kämpfe, Logbuch und
-Rangliste und lädt nach Ticks, Abschlüssen und Reconnects nach. `station` hört selbst nur auf
-Ereignisse, die eine Station betreffen.
+`overview` holds the sync of the game screen: `start()` loads stations, trips, combats, logbook and
+ranking, and reloads after ticks, completions and reconnects. `station` itself only listens to events
+that concern a station.
 
-## Öffentliche Seiten
+## Public pages
 
-`shared/lib/site-pages.ts` listet die Seiten für Suchmaschinen mit Titel, Beschreibung und Datum. Der
-Build schreibt sie über `prerender.ts` als fertiges HTML nach `dist`, dazu `sitemap.xml` und eine
-leere Hülle mit `noindex` für alle anderen Routen; Adressen ohne Datei beantwortet Caddy mit 404. Das
-Markup muss auf dem Server und im Browser gleich entstehen (kein `window` im Setup), und die CSP
-verbietet `style`-Attribute darin. Neue Seiten nur für ein eigenes Thema, nicht für Suchwörter.
+`shared/lib/site-pages.ts` lists the pages for search engines with title, description and date. The
+build writes them through `prerender.ts` as finished HTML to `dist`, plus `sitemap.xml` and an empty
+shell with `noindex` for all other routes; Caddy answers addresses without a file with 404. The markup
+must come out the same on the server and in the browser (no `window` in setup), and the CSP forbids
+`style` attributes in it. Add new pages only for a topic of their own, not for search terms.
 
 ## Shared
 
-- `shared/api/`: HTTP- und WebSocket-Client.
-- `shared/lib/`: Formatierung, Debounce, Ressourcen-Namen und -Farben, `live` (Uhr und
-  Online-Status).
-- `shared/ui/`: fachfreie Bausteine (`UiModal`, `PanelShell`, `CostList`, `QueueList`, …).
+- `shared/api/`: HTTP and WebSocket client.
+- `shared/lib/`: formatting, debounce, resource names and colors, `live` (clock and online status).
+- `shared/ui/`: building blocks without domain knowledge (`UiModal`, `PanelShell`, `CostList`,
+  `QueueDock`, …).
 
-## Neuer Code
+## New code
 
-Gehört er zu einem Feature, kommt er dorthin; braucht ein anderes Feature ihn, in dessen `index.ts`
-aufnehmen. Nur was kein Feature kennt, gehört nach `shared/`. Neues Feature: Ordner mit `index.ts`
-anlegen und in diese Tabelle eintragen.
+If it belongs to a feature, it goes there; if another feature needs it, add it to that feature's
+`index.ts`. Only what knows no feature belongs in `shared/`. For a new feature: create a folder with
+an `index.ts` and add it to this table.

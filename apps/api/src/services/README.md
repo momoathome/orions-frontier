@@ -1,34 +1,33 @@
 # Services
 
-Spielregeln der API als modularer Monolith. Routen, `src/index.ts`, `src/seed.ts` und `src/tools/`
-rufen die Module auf; darunter liegt nur `lib/` (Basis). Jedes Modul besitzt seine Tabellen und fragt
-sie in `<modul>/repositories/` ab. `npm run check:boundaries` (dependency-cruiser,
-`.dependency-cruiser.cjs`) prüft alle Regeln hier.
+The game rules of the API as a modular monolith. Routes, `src/index.ts`, `src/seed.ts` and
+`src/tools/` call the modules; below them there is only `lib/` (the base). Every module owns its
+tables and queries them in `<module>/repositories/`. `npm run check:boundaries` (dependency-cruiser,
+`.dependency-cruiser.cjs`) checks all the rules here.
 
-## Regeln
+## Rules
 
-- Ein Ordner ist eine fachliche Einheit. Von außen nur über seine `index.ts` importieren; sie
-  exportiert genau das, was andere Ordner, Routen oder Werkzeuge brauchen. Innerhalb des Ordners
-  direkt importieren, nie die eigene `index.ts`.
-- Ein Ordner importiert nur Ordner **niedrigerer** Schichten, nie die eigene oder eine höhere.
-  Braucht eine untere Schicht etwas von oben, kommt es als Parameter oder Rückgabewert.
-- Keine Zyklen, auch nicht über reine Typ-Importe.
-- `lib/` importiert keine Services. Routen fragen die Datenbank nicht selbst ab (außer
-  `/health`), Services kennen weder Routen noch `tools/`.
-- Services fragen die Datenbank nur über die **eigenen** Repositories ab. `drizzle-orm` und
-  `lib/db/schema` importieren sie höchstens als Typ (`import type`); `getDb()`, `Tx` und `QueryDb`
-  aus `lib/db` für Transaktionen bleiben erlaubt.
-- Tests dürfen Interna direkt importieren.
+- A folder is one domain unit. From outside, import it only through its `index.ts`, which exports
+  exactly what other folders, routes or tools need. Inside the folder import directly, never through
+  its own `index.ts`.
+- A folder imports only folders of **lower** layers, never of its own or a higher one. If a lower
+  layer needs something from above, it comes in as a parameter or return value.
+- No cycles, not even through type-only imports.
+- `lib/` imports no services. Routes do not query the database themselves (except `/health`), and
+  services know neither routes nor `tools/`.
+- Services query the database only through their **own** repositories. They import `drizzle-orm` and
+  `lib/db/schema` at most as types (`import type`); `getDb()`, `Tx` and `QueryDb` from `lib/db` stay
+  allowed for transactions.
+- Tests may import internals directly.
 
-## Datenhoheit
+## Data ownership
 
-Jede Tabelle gehört genau einem Modul. Nur dessen Repositories lesen und schreiben sie; andere
-Module, Routen und `tools/` bekommen die Daten über die `index.ts` des Besitzers. Der Besitzer
-exportiert dort die Funktionen, die andere brauchen, mit fachlichem Namen (`payStationCosts`,
-`reserveSpacecraft`, `listUserResearch`, …), nie das Repository selbst. Bots lesen so dieselben
-Daten wie Spieler.
+Every table belongs to exactly one module. Only that module's repositories read and write it; other
+modules, routes and `tools/` get the data through the owner's `index.ts`. There the owner exports the
+functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft`,
+`listUserResearch`, …), never the repository itself. This way bots read the same data as players.
 
-| Modul           | Tabellen                                                                                                              |
+| Module          | Tables                                                                                                                |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `auth`          | `users`                                                                                                               |
 | `research`      | `user_research`                                                                                                       |
@@ -45,51 +44,48 @@ Daten wie Spieler.
 | `achievements`  | `user_counters`, `user_achievements`                                                                                  |
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
 
-Der Besitzer ist das unterste Modul, das die Tabelle braucht, damit alle anderen ihn über die
-Schichten erreichen. Reisen liegen deshalb in `fleet` (Schicht 1), nicht in `transport`: Abbau,
-Kampf, Station und Weltansicht lesen oder schreiben sie. `queued_jobs` gehört `station`, weil
-Gebäude, Verteidigung und Forschung aus einer Station bezahlt und in einer Warteschlange
-gestartet werden; die Forschungs-Warteschlange (`station/research-queue.ts`) liegt darum dort,
-`research` behält Stufen und Effekte.
+The owner is the lowest module that needs the table, so that all others can reach it through the
+layers. That is why trips live in `fleet` (layer 1) and not in `transport`: mining, combat, station
+and the world view read or write them. `queued_jobs` belongs to `station` because buildings, defense
+and research are paid from a station and started in one queue; the research queue
+(`station/research-queue.ts`) therefore lives there, while `research` keeps levels and effects.
 
-Transaktionen dürfen Modulgrenzen überqueren: Ein Modul öffnet `tx` und reicht ihn an die
-Funktionen anderer Module weiter, damit ein Spielzug atomar bleibt. Wer `tx` öffnet, bestimmt die
-Sperr-Reihenfolge.
+Transactions may cross module boundaries: a module opens `tx` and passes it to the functions of other
+modules, so that one move in the game stays atomic. Whoever opens `tx` decides the lock order.
 
-Das Schema in `lib/db/schema` bleibt zentral; es ist der Vertrag für Migrationen und
-`drizzle-kit`.
+The schema in `lib/db/schema` stays central; it is the contract for migrations and `drizzle-kit`.
 
 ## Repositories
 
-Liegen in `<modul>/repositories/`, eine Datei pro Schema-Datei in `lib/db/schema` (`stations.ts`,
-`asteroids.ts`, …); Kind-Tabellen wie `asteroidVeins` gehören zur Datei ihrer Eltern-Tabelle.
-Eine Abfrage mit Join liegt im Repository der Tabelle, deren Zeilen sie liefert; fremde Tabellen
-darf sie dabei lesen, schreiben nur die eigenen.
+They live in `<module>/repositories/`, one file per schema file in `lib/db/schema` (`stations.ts`,
+`asteroids.ts`, …); child tables such as `asteroidVeins` belong in the file of their parent table. A
+query with a join lives in the repository of the table whose rows it returns; it may read foreign
+tables but write only its own.
 
-- Einfache Funktionen, erster Parameter `db: QueryDb` (lesen, innerhalb oder außerhalb einer
-  Transaktion) oder `tx: Tx` (schreiben, sperren). Der Service öffnet die Transaktion.
-- Namen sagen, was passiert: `find…`, `list…`, `insert…`, `update…`, `delete…`; `…ForUpdate` sperrt
-  die Zeile. Atomare Bedingungen tragen einen fachlichen Namen und melden, ob sie gegriffen haben,
-  z. B. `reserveSpacecraft(tx, id, amount): Promise<boolean>`.
-- Keine Spielregeln: keine `AppError`-Meldungen, keine Werte aus `game-config`. Prüfen und Melden
-  bleibt im Service.
-- Repositories importieren nur `lib/db`, `@orions-frontier/shared` und Repositories des eigenen
-  Moduls, keine Services.
-- Wert-Konstanten aus dem Schema, die Services brauchen (z. B. `goalTypes`), reicht das passende
-  Repository weiter; Services importieren das Schema nur als Typ.
+- Plain functions, first parameter `db: QueryDb` (reading, inside or outside a transaction) or
+  `tx: Tx` (writing, locking). The service opens the transaction.
+- Names say what happens: `find…`, `list…`, `insert…`, `update…`, `delete…`; `…ForUpdate` locks the
+  row. Atomic conditions carry a domain name and report whether they applied, for example
+  `reserveSpacecraft(tx, id, amount): Promise<boolean>`.
+- No game rules: no `AppError` messages, no values from `game-config`. Checking and reporting stays
+  in the service.
+- Repositories import only `lib/db`, `@orions-frontier/shared` and repositories of their own module,
+  no services.
+- Value constants from the schema that services need (for example `goalTypes`) are passed on by the
+  matching repository; services import the schema only as a type.
 
-## Schichten
+## Layers
 
-| Schicht | Ordner                                                                         | Inhalt                                                                                                                                                       |
-| ------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0       | `lib/`                                                                         | DB und Schema, Ausführungskontext, Realtime, Reise, Weltkonfiguration und -generierung, Abschluss-Ereignisse                                                 |
-| 1       | `auth`, `research`, `map`, `logbook`, `fleet`, `notifications`, `achievements` | Konten; Forschungsstufen und Effekte; Sektoren, Asteroiden, Sicht-Geometrie; Logbuch; Reisen; Benachrichtigungen außerhalb des Tabs; Zähler und Achievements |
-| 2       | `alliance`, `messages`                                                         | Allianzen, Ränge, Anfragen, Diplomatie, Version der gemeinsamen Scanner-Abdeckung; private Nachrichten und Blockieren                                        |
-| 3       | `station`                                                                      | Station, Ressourcen, Gebäude, Verteidigung, Raumschiffe, Warteschlangen inkl. Forschung, Scanner-Abdeckung (mit Allianz-Radar)                               |
-| 4       | `missions`                                                                     | Weltmissionen (Expedition, Kolonie)                                                                                                                          |
-| 5       | `world`, `mining`, `combat`, `ranking`, `onboarding`                           | Karten- und Asteroidenansicht; Abbau-Aufträge, Ladung, Vorschau; Kampf, Bergung, Vernichtung; Rangliste; Anfängermissionen                                   |
-| 6       | `transport`, `account`                                                         | Reisen der Spieler, Ankünfte abrechnen und an Abbau oder Kampf weitergeben; Konto löschen                                                                    |
-| 7       | `bot`                                                                          | Bot-Entscheidungen; nutzen dieselben Services wie Spieler                                                                                                    |
-| 8       | `simulation`                                                                   | Takt: fällige Arbeit in fester Reihenfolge abarbeiten                                                                                                        |
+| Layer | Folders                                                                        | Content                                                                                                                                                  |
+| ----- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | `lib/`                                                                         | Database and schema, execution context, realtime, travel, world configuration and generation, completion events                                          |
+| 1     | `auth`, `research`, `map`, `logbook`, `fleet`, `notifications`, `achievements` | Accounts; research levels and effects; sectors, asteroids, visibility geometry; logbook; trips; notifications outside the tab; counters and achievements |
+| 2     | `alliance`, `messages`                                                         | Alliances, ranks, requests, diplomacy, version of the shared scanner coverage; private messages and blocking                                             |
+| 3     | `station`                                                                      | Station, resources, buildings, defense, spacecraft, queues including research, scanner coverage (with alliance radar)                                    |
+| 4     | `missions`                                                                     | World missions (expedition, colony)                                                                                                                      |
+| 5     | `world`, `mining`, `combat`, `ranking`, `onboarding`                           | Map and asteroid view; mining assignments, cargo, preview; combat, salvage, destruction; ranking; beginner missions                                      |
+| 6     | `transport`, `account`                                                         | Player trips, settling arrivals and passing them on to mining or combat; deleting an account                                                             |
+| 7     | `bot`                                                                          | Bot decisions; they use the same services as players                                                                                                     |
+| 8     | `simulation`                                                                   | The tick: works through everything that is due in a fixed order                                                                                          |
 
-Neuer Ordner: in `LAYERS` in `.dependency-cruiser.cjs` und in diese Tabelle eintragen.
+For a new folder: add it to `LAYERS` in `.dependency-cruiser.cjs` and to this table.

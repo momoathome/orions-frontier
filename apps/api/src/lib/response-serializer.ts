@@ -1,13 +1,13 @@
 import { serializerCompiler } from 'fastify-type-provider-zod';
 
-// eslint-disable-next-line no-restricted-syntax -- durchläuft beliebige Antwortwerte rekursiv.
+// eslint-disable-next-line no-restricted-syntax -- walks any response values recursively.
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' &&
   value !== null &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** Paths of fields in `input` that serialization left out; undefined values do not count. */
-// eslint-disable-next-line no-restricted-syntax -- durchläuft beliebige Antwortwerte rekursiv.
+// eslint-disable-next-line no-restricted-syntax -- walks any response values recursively.
 export const droppedFields = (input: unknown, output: unknown, path = '$'): string[] => {
   if (Array.isArray(input)) {
     return Array.isArray(output)

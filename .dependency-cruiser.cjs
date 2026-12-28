@@ -1,8 +1,8 @@
-/** Abhängigkeitsregeln der API. Schichten und Ordner: apps/api/src/services/README.md. */
+/** Dependency rules of the API. Layers and folders: apps/api/src/services/README.md. */
 /**
- * Schichten der Service-Ordner, von unten nach oben. Ein Ordner importiert nur Ordner
- * niedrigerer Schichten, nie die eigene oder eine höhere. Bezüge nach oben laufen über
- * Parameter oder Rückgabewerte, nicht über Importe.
+ * Layers of the service folders, from bottom to top. A folder only imports folders of lower
+ * layers, never of its own or a higher one. References upwards go through parameters or return
+ * values, not through imports.
  */
 const LAYERS = [
   ['auth', 'research', 'map', 'logbook', 'fleet', 'notifications', 'achievements'],
@@ -20,14 +20,14 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'Keine Zyklen.',
+      comment: 'No cycles.',
       from: {},
       to: { circular: true },
     },
     {
       name: 'services-only-via-index',
       severity: 'error',
-      comment: 'Ein Service-Ordner wird von außen nur über seine index.ts importiert.',
+      comment: 'A service folder is imported from outside only through its index.ts.',
       from: { path: '^apps/api/src/services/([^/]+)/' },
       to: {
         path: '^apps/api/src/services/',
@@ -37,22 +37,21 @@ module.exports = {
     {
       name: 'no-own-index',
       severity: 'error',
-      comment:
-        'Innerhalb eines Service-Ordners direkt importieren, nicht über die eigene index.ts.',
+      comment: 'Import directly within a service folder, not through its own index.ts.',
       from: { path: '^apps/api/src/services/([^/]+)/.+' },
       to: { path: '^apps/api/src/services/$1/index\\.ts$' },
     },
     {
       name: 'outside-only-via-index',
       severity: 'error',
-      comment: 'Routen, Werkzeuge und App-Start importieren Services nur über index.ts.',
+      comment: 'Routes, tools and app start import services only through index.ts.',
       from: { pathNot: '^apps/api/src/services/' },
       to: { path: '^apps/api/src/services/', pathNot: '^apps/api/src/services/[^/]+/index\\.ts$' },
     },
     {
       name: 'lib-is-base',
       severity: 'error',
-      comment: 'lib ist die Basis und kennt weder Services, Routen noch Werkzeuge.',
+      comment: 'lib is the base and knows neither services nor routes nor tools.',
       from: { path: '^apps/api/src/lib/' },
       to: {
         path: '^apps/api/src/(services|routes|tools|middleware|plugins)/|^apps/api/src/[^/]+\\.ts$',
@@ -62,7 +61,7 @@ module.exports = {
       name: 'repositories-only-data-access',
       severity: 'error',
       comment:
-        'Repositories kapseln Datenbank-Abfragen und kennen nur lib und Repositories des eigenen Moduls.',
+        'Repositories encapsulate database queries and know only lib and the repositories of their own module.',
       from: { path: '^apps/api/src/services/([^/]+)/repositories/' },
       to: {
         path: '^apps/api/src/(services|routes|tools|middleware|plugins)/|^apps/api/src/[^/]+\\.ts$',
@@ -73,7 +72,7 @@ module.exports = {
       name: 'own-repositories-only',
       severity: 'error',
       comment:
-        'Jede Tabelle gehört einem Modul. Andere Module bekommen ihre Daten über dessen index.ts, nie über seine Repositories.',
+        'Every table belongs to one module. Other modules get its data through the index.ts of that module, never through its repositories.',
       from: { path: '^apps/api/src/services/([^/]+)/' },
       to: {
         path: '^apps/api/src/services/[^/]+/repositories/',
@@ -83,7 +82,7 @@ module.exports = {
     {
       name: 'repositories-not-from-outside',
       severity: 'error',
-      comment: 'Routen, Werkzeuge, lib und App-Start greifen nie auf Repositories zu.',
+      comment: 'Routes, tools, lib and app start never access repositories.',
       from: { pathNot: '^apps/api/src/services/' },
       to: { path: '^apps/api/src/services/[^/]+/repositories/' },
     },
@@ -91,7 +90,7 @@ module.exports = {
       name: 'services-query-via-repositories',
       severity: 'error',
       comment:
-        'Services fragen die Datenbank nur über die eigenen Repositories ab; Schema und drizzle-orm nur als Typ.',
+        'Services query the database only through their own repositories; schema and drizzle-orm only as types.',
       from: {
         path: '^apps/api/src/services/',
         pathNot: '^apps/api/src/services/[^/]+/repositories/',
@@ -104,7 +103,7 @@ module.exports = {
     {
       name: 'services-not-from-entrypoints',
       severity: 'error',
-      comment: 'Services kennen weder Routen noch Werkzeuge noch den App-Start.',
+      comment: 'Services know neither routes nor tools nor the app start.',
       from: { path: '^apps/api/src/services/' },
       to: { path: '^apps/api/src/(routes|tools)/|^apps/api/src/[^/]+\\.ts$' },
     },
@@ -112,7 +111,7 @@ module.exports = {
       name: 'routes-use-services',
       severity: 'error',
       comment:
-        'Routen fragen die Datenbank nicht selbst ab; das tun Services (Health-Check ausgenommen).',
+        'Routes do not query the database themselves; services do (except the health check).',
       from: { path: '^apps/api/src/routes/', pathNot: '^apps/api/src/routes/health/' },
       to: { path: '^apps/api/src/lib/db/|^node_modules/drizzle-orm/' },
     },
@@ -120,14 +119,14 @@ module.exports = {
     {
       name: 'nobody-imports-tools',
       severity: 'error',
-      comment: 'Werkzeuge (Playtest, Reports) sind Einstiegspunkte, kein Baustein.',
+      comment: 'Tools (playtest, reports) are entry points, not a building block.',
       from: { pathNot: '^apps/api/src/tools/' },
       to: { path: '^apps/api/src/tools/' },
     },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    // Auch reine Typ-Importe zählen als Abhängigkeit.
+    // Type-only imports count as a dependency too.
     tsPreCompilationDeps: true,
   },
 };
@@ -137,7 +136,7 @@ function layerRules() {
     layer.map((name) => ({
       name: `layer-${name}`,
       severity: 'error',
-      comment: `services/${name} (Schicht ${i + 1}) importiert nur niedrigere Schichten.`,
+      comment: `services/${name} (layer ${i + 1}) only imports lower layers.`,
       from: { path: `^apps/api/src/services/${name}/` },
       to: {
         path: `^apps/api/src/services/(${LAYERS.slice(i).flat().join('|')})/`,

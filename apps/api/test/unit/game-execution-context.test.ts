@@ -87,7 +87,7 @@ test('execution contexts reject invalid seeds, times and namespaces', () => {
 });
 
 test('context resolution ignores callback indices and other unrelated values', () => {
-  // @ts-expect-error -- simuliert den Index, den `.map(fn)` als zweites Argument übergibt.
+  // @ts-expect-error -- simulates the index that `.map(fn)` passes as the second argument.
   const context = resolveGameExecutionContext(0);
   assert.equal(typeof context.at, 'function');
   assert.equal(typeof context.nextId, 'function');

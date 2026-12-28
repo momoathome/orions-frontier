@@ -58,7 +58,7 @@ async function request<T>(method: string, path: string, body?: object, params?: 
     throw new ApiError(response.status, data, response.statusText);
   }
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- T ist der shared-Typ aus dem Antwort-Schema der Route; der Server kodiert jede Antwort damit.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- T is the shared type from the response schema of the route; the server encodes every response with it.
   return data as T;
 }
 

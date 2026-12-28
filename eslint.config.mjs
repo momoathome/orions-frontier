@@ -1,4 +1,4 @@
-// Lint-Regeln für API und Frontend; Modulgrenzen prüft dependency-cruiser.
+// Lint rules for API and frontend; dependency-cruiser checks the module boundaries.
 import { fileURLToPath } from 'node:url';
 import { globalIgnores } from 'eslint/config';
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
@@ -6,47 +6,47 @@ import pluginVue from 'eslint-plugin-vue';
 import skipFormatting from '@vue/eslint-config-prettier/skip-formatting';
 
 const typescriptRules = {
-  // Routen-Plugins sind async per Fastify-Konvention, auch ohne await.
+  // Route plugins are async by Fastify convention, even without await.
   '@typescript-eslint/require-await': 'off',
   '@typescript-eslint/no-unused-vars': [
     'error',
     { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
   ],
   '@typescript-eslint/consistent-type-imports': 'error',
-  // Kein `as` außer `as const`; Ausnahmen brauchen ein eslint-disable mit Begründung.
+  // No `as` except `as const`; exceptions need an eslint-disable with a reason.
   '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
   '@typescript-eslint/switch-exhaustiveness-check': [
     'error',
     { considerDefaultExhaustiveForUnions: true },
   ],
   '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-  // `value || null` macht aus leeren Eingaben bewusst `null`.
+  // `value || null` deliberately turns empty input into `null`.
   '@typescript-eslint/prefer-nullish-coalescing': [
     'error',
     { ignorePrimitives: { string: true, number: true } },
   ],
-  // Nach dmmulroy/anti-slop: Werte mit bekanntem Typ nicht zu `unknown` verbreitern, Abhängigkeiten nicht wegmocken.
+  // After dmmulroy/anti-slop: do not widen values of a known type to `unknown`, do not mock dependencies away.
   'no-restricted-syntax': [
     'error',
     {
-      // Ausgenommen: das Subjekt eines Type-Guards und Fehlerparameter (`error`, `cause`).
+      // Exempt: the subject of a type guard and error parameters (`error`, `cause`).
       selector:
         ":function:not([returnType.typeAnnotation.type='TSTypePredicate']) > Identifier.params[name!=/^(error|cause)$/] > TSTypeAnnotation > TSUnknownKeyword, :function > AssignmentPattern.params > Identifier.left > TSTypeAnnotation > TSUnknownKeyword",
       message:
-        'Kein `unknown`-Parameter; den echten Typ annehmen oder am Rand mit Zod/Type-Guard prüfen.',
+        'No `unknown` parameter; accept the real type or check at the boundary with Zod or a type guard.',
     },
     {
-      // Generic-Constraints (`T extends Record<string, unknown>`) bleiben erlaubt.
+      // Generic constraints (`T extends Record<string, unknown>`) stay allowed.
       selector:
         "TSTypeAnnotation > TSTypeReference[typeName.name='Record'] > TSTypeParameterInstantiation > :matches(TSUnknownKeyword, TSObjectKeyword), TSIndexSignature > TSTypeAnnotation > :matches(TSUnknownKeyword, TSObjectKeyword)",
       message:
-        'Kein offenes Dictionary (`Record<string, unknown>`); konkreten Typ, `satisfies` oder `Partial<…>` verwenden.',
+        'No open dictionary (`Record<string, unknown>`); use a concrete type, `satisfies` or `Partial<…>`.',
     },
     {
       selector:
         "CallExpression > MemberExpression.callee:matches([object.name=/^(vi|jest)$/][property.name=/^(mock|doMock|unstable_mockModule)$/], [property.name='module']:matches([object.name='mock'], [object.property.name='mock']))",
       message:
-        'Kein Modul-Mocking; die Abhängigkeit als Parameter oder Plugin übergeben und im Test echt ersetzen.',
+        'No module mocking; pass the dependency as a parameter or plugin and really replace it in the test.',
     },
   ],
 };
@@ -54,7 +54,7 @@ const typescriptRules = {
 const vueRules = {
   'vue/block-order': ['error', { order: ['script', 'template', 'style'] }],
   'vue/multi-word-component-names': 'off',
-  // Vue-3-Stil, den `flat/recommended` nicht abdeckt.
+  // Vue 3 style that `flat/recommended` does not cover.
   'vue/component-api-style': ['error', ['script-setup']],
   'vue/component-name-in-template-casing': ['error', 'PascalCase'],
   'vue/no-undef-components': ['error', { ignorePatterns: ['RouterLink', 'RouterView'] }],
@@ -71,7 +71,7 @@ const vueRules = {
   'vue/html-button-has-type': 'error',
   'vue/prefer-use-template-ref': 'error',
   'vue/require-explicit-slots': 'error',
-  // Reaktivität: Props und Refs nicht im Setup-Wurzelbereich „auspacken“.
+  // Reactivity: do not unwrap props and refs in the root scope of setup.
   'vue/define-props-destructuring': 'error',
   'vue/no-ref-object-reactivity-loss': 'error',
   'vue/no-setup-props-reactivity-loss': 'error',
@@ -97,46 +97,46 @@ const vueRules = {
   'vue/no-v-text': 'error',
   'vue/prefer-v-model': 'error',
   'vue/slot-name-casing': 'error',
-  // Kernregeln, die ESLint selbst nur im <script> prüft.
+  // Core rules that ESLint itself only checks in <script>.
   'vue/eqeqeq': 'error',
   'vue/no-console': 'error',
   'vue/no-constant-condition': 'error',
   'vue/no-useless-concat': 'error',
   'vue/object-shorthand': 'error',
   'vue/prefer-template': 'error',
-  // Die typescript-eslint-Regeln sehen nur `<script>`; das hier gilt im Template.
+  // The typescript-eslint rules only see `<script>`; this applies in the template.
   'vue/no-restricted-syntax': [
     'error',
     {
       selector: "VElement TSAsExpression:not([typeAnnotation.typeName.name='const'])",
-      message: 'Kein `as` im Template; Typ im <script> klären.',
+      message: 'No `as` in the template; settle the type in <script>.',
     },
     {
       selector: 'VElement TSNonNullExpression',
-      message: 'Kein `!` im Template; Wert im <script> prüfen.',
+      message: 'No `!` in the template; check the value in <script>.',
     },
-    // Logik gehört ins <script>: das Template bindet nur Werte und ruft Handler auf.
+    // Logic belongs in <script>: the template only binds values and calls handlers.
     {
       selector:
         "VElement > VExpressionContainer ArrowFunctionExpression, VAttribute[directive=true][key.name.name!='on'] ArrowFunctionExpression",
       message:
-        'Keine Callbacks (map/filter/…) im Template; als computed oder Funktion ins <script>.',
+        'No callbacks (map/filter/…) in the template; move them to <script> as a computed or function.',
     },
     {
       selector:
         "VOnExpression[body.length>1], VAttribute[key.name.name='on'] ArrowFunctionExpression > BlockStatement",
-      message: 'Handler mit mehreren Anweisungen als Funktion ins <script>.',
+      message: 'Move handlers with several statements to <script> as a function.',
     },
     {
       selector: 'VElement ConditionalExpression ConditionalExpression',
-      message: 'Kein verschachteltes `?:` im Template; ins <script>.',
+      message: 'No nested `?:` in the template; move it to <script>.',
     },
     {
       selector: 'VElement NewExpression',
-      message: 'Kein `new` im Template; Wert im <script> berechnen.',
+      message: 'No `new` in the template; compute the value in <script>.',
     },
   ],
-  // Optionale Props sind über den Typ (`?`) schon eindeutig.
+  // Optional props are already clear from the type (`?`).
   'vue/require-default-prop': 'off',
   'vue/define-props-declaration': ['error', 'type-based'],
   'vue/define-emits-declaration': ['error', 'type-literal'],
@@ -156,7 +156,7 @@ export default defineConfigWithVueTs(
   vueTsConfigs.stylisticTypeChecked,
   skipFormatting,
   {
-    // Ohne festes Wurzelverzeichnis rät typescript-eslint im Monorepo falsch.
+    // Without a fixed root directory typescript-eslint guesses wrong in the monorepo.
     languageOptions: {
       parserOptions: { tsconfigRootDir: fileURLToPath(new URL('.', import.meta.url)) },
     },
@@ -168,12 +168,12 @@ export default defineConfigWithVueTs(
     rules: { '@typescript-eslint/no-floating-promises': 'off' },
   },
   {
-    // Tests, Seed und Playtest arbeiten mit Daten, die sie selbst angelegt haben.
+    // Tests, seed and playtest work with data they created themselves.
     files: ['apps/api/test/**/*.ts', 'apps/api/src/seed.ts'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
-    // ESLint kennt den Typparameter aus `<script generic>` nicht und hält `<T>` für den Default.
+    // ESLint does not know the type parameter from `<script generic>` and takes `<T>` for the default.
     files: ['**/*.vue'],
     rules: { '@typescript-eslint/no-unnecessary-type-arguments': 'off' },
   }

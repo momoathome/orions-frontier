@@ -94,7 +94,7 @@ function analyzeWarnings(candidate: BotMetrics, diagnostics: PlaytestDiagnostic[
   const metrics: PlaytestMetrics = {
     bots: [candidate],
     profiles: [],
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Fixture: die Softlock-Analyse liest keine Laufmetriken.
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Fixture: the softlock analysis reads no run metrics.
     run: {} as PlaytestMetrics['run'],
     stations: [],
     world: {

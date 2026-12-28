@@ -1,74 +1,68 @@
-# Umsetzungsplan: Achievements
+# Implementation plan: achievements
 
-Status: vollständig gebaut am 2026-12-25. Teil von Backlog-Punkt 4 („Ruhm und
-Individualität“) im [Design-Kompass](./design-compass.md#backlog). Übersicht und fünf Effekte zum
-Ausprobieren: [Mockup](./mockups/achievements.html), im Browser öffnen.
+Status: completely built on 2026-12-25. Part of backlog item 4 (“Fame and individuality”) in the
+[design compass](./design-compass.md#backlog). Overview and five effects to try out: [mockup](./mockups/achievements.html), open it in the browser.
 
-## Ziel
+## Goal
 
-Jeder Spieler hat immer ein nächstes Ziel vor Augen. Wer es erreicht, bekommt einen großen Moment: Das
-Abzeichen fliegt aus der Bildschirmmitte auf ihn zu.
+Every player always has a next goal in view. Whoever reaches it gets a big moment: the badge flies towards them from the middle of the screen.
 
-Es gibt 30 Reihen mit je fünf Stufen und 12 einmalige Feats, zusammen 162 Achievements. Alles zählt für
-das ganze Konto, über alle Stationen, auch über den Verlust einer Station hinweg.
+There are 30 lines with five tiers each and 12 one-time feats, 162 achievements in total. Everything counts for the whole account, across all stations, also
+beyond the loss of a station.
 
-## Ausgangslage
+## Starting point
 
-- Fast jeder zählbare Vorgang ergibt schon ein Ereignis (`lib/completion-events.ts`), mit Mengen und
-  Spieler.
-- Das Logbuch taugt nicht als Quelle. Es wird erst nach dem Abschluss der Transaktion geschrieben, ein
-  Absturz dazwischen verliert den Eintrag. Ein Zähler darf nichts verlieren.
-- Der Signalweg zum Browser (`packages/shared/src/realtime.ts`) und erzeugte Töne samt Lautstärke
-  (`features/notifications/sounds.ts`) sind da.
-- Es gibt noch keinen öffentlichen Server, also auch keinen alten Fortschritt nachzutragen.
+- Almost every countable action already results in an event (`lib/completion-events.ts`), with amounts and player.
+- The logbook is no good as a source. It is written only after the transaction has completed, a crash in between loses the entry. A counter must lose nothing.
+- The signal path to the browser (`packages/shared/src/realtime.ts`) and generated sounds including volume (`features/notifications/sounds.ts`) exist.
+- There is no public server yet, so there is no old progress to add either.
 
-## Entscheidungen
+## Decisions
 
-| Frage                        | Entscheidung                                                  |
-| ---------------------------- | ------------------------------------------------------------- |
-| Welcher Effekt?              | Supernova für alle Stufen und Feats.                          |
-| Bringen Achievements Boni?   | Nein, nur Ruhm, wie die Titel. Sonst werden sie zur Pflicht.  |
-| Was zählt als geliefert?     | Nur, was im Lager ankommt. Verfallenes zählt nicht.           |
-| Zählen Bots?                 | Ja, über denselben Weg. Sie bekommen nur keine Anzeige.       |
-| Sehen andere den Stand?      | Zuerst nein. Später im Spielerprofil.                         |
-| Achievements fürs Einloggen? | Nein, auch nicht für Nachrichten. Das erzeugt Druck und Spam. |
+| Question                      | Decision                                                         |
+| ----------------------------- | ---------------------------------------------------------------- |
+| Which effect?                 | Supernova for all tiers and feats.                               |
+| Do achievements give bonuses? | No, only fame, like the titles. Otherwise they become a duty.    |
+| What counts as delivered?     | Only what arrives in storage. What is lost does not count.       |
+| Do bots count?                | Yes, through the same path. They just get no display.            |
+| Do others see the progress?   | Not at first. Later in the player profile.                       |
+| Achievements for logging in?  | No, and not for messages either. That creates pressure and spam. |
 
-**Abweichung von den UI-Regeln:** [R9](./ui-principles.md) will Ergebnisse am Objekt zeigen statt als
-Einblendung. Der Vollbildmoment bricht das bewusst. Er bleibt den Achievements vorbehalten.
+**Deviation from the UI rules:** [R9](./ui-principles.md) wants results shown at the object instead of as an overlay. The full-screen moment breaks this deliberately.
+It remains reserved for the achievements.
 
-## Der Katalog
+## The catalog
 
-Grobes Zeitziel: Stufe I am ersten Tag, II in der ersten Woche, III im ersten Monat, IV nach einem
-Vierteljahr, V nach etwa einem Jahr. Grundlage für Abbau und Bau sind die Tageswerte aus dem
-7-Tage-Test mit 32 Bots, etwa 4.000 Carbon, 2.200 Hydrogenium und 10 Gebäudestufen je Spieler. Die Werte
-für Kämpfe sind geschätzt, denn die Bots kämpfen zu selten. Vor dem Start noch einmal prüfen.
+Rough time target: tier I on the first day, II in the first week, III in the first month, IV after a quarter of a year, V after about a year. The basis for mining and
+construction are the daily values from the 7-day test with 32 bots, about 4,000 Carbon, 2,200 Hydrogenium and 10 building levels per player. The values for combat are
+estimated, because the bots fight too rarely. Check once more before the launch.
 
 ### Mining
 
-| Achievement        | Ziel                                       |     I |    II |    III |      IV |         V |
+| Achievement        | Goal                                       |     I |    II |    III |      IV |         V |
 | ------------------ | ------------------------------------------ | ----: | ----: | -----: | ------: | --------: |
-| **Black Gold**     | Deliver … Carbon to your stations          | 1.000 | 8.000 | 50.000 | 250.000 | 1.200.000 |
-| **Hull Stock**     | Deliver … Titanium to your stations        | 1.000 | 8.000 | 50.000 | 250.000 | 1.200.000 |
-| **Fuel Line**      | Deliver … Hydrogenium to your stations     |   500 | 4.000 | 25.000 | 125.000 |   600.000 |
-| **Kyber Vein**     | Deliver … Kyber Crystal to your stations   |   100 |   800 |  5.000 |  25.000 |   120.000 |
-| **Star Salt**      | Deliver … Astatine to your stations        |   150 | 1.200 |  8.000 |  40.000 |   200.000 |
-| **Round Trip**     | Complete … mining deliveries               |    10 |   150 |  1.000 |   5.000 |    25.000 |
-| **Picked Clean**   | Exhaust … asteroids                        |     1 |    10 |     75 |     350 |     1.500 |
-| **Salvage Rights** | Salvage … resources from wrecks and debris |   500 | 4.000 | 25.000 | 125.000 |   600.000 |
-| **Autopilot**      | Have … miners reassigned on their own      |     5 |    50 |    250 |   1.000 |     5.000 |
+| **Black Gold**     | Deliver … Carbon to your stations          | 1,000 | 8,000 | 50,000 | 250,000 | 1,200,000 |
+| **Hull Stock**     | Deliver … Titanium to your stations        | 1,000 | 8,000 | 50,000 | 250,000 | 1,200,000 |
+| **Fuel Line**      | Deliver … Hydrogenium to your stations     |   500 | 4,000 | 25,000 | 125,000 |   600,000 |
+| **Kyber Vein**     | Deliver … Kyber Crystal to your stations   |   100 |   800 |  5,000 |  25,000 |   120,000 |
+| **Star Salt**      | Deliver … Astatine to your stations        |   150 | 1,200 |  8,000 |  40,000 |   200,000 |
+| **Round Trip**     | Complete … mining deliveries               |    10 |   150 |  1,000 |   5,000 |    25,000 |
+| **Picked Clean**   | Exhaust … asteroids                        |     1 |    10 |     75 |     350 |     1,500 |
+| **Salvage Rights** | Salvage … resources from wrecks and debris |   500 | 4,000 | 25,000 | 125,000 |   600,000 |
+| **Autopilot**      | Have … miners reassigned on their own      |     5 |    50 |    250 |   1,000 |     5,000 |
 
 ### Logistics
 
-| Achievement      | Ziel                                   |     I |     II |    III |      IV |         V |
+| Achievement      | Goal                                   |     I |     II |    III |      IV |         V |
 | ---------------- | -------------------------------------- | ----: | -----: | -----: | ------: | --------: |
-| **Supply Lines** | Ship … resources between your stations | 1.000 | 10.000 | 75.000 | 400.000 | 2.000.000 |
-| **Warp Speed**   | Finish … flights with the warp drive   |     1 |     25 |    200 |   1.000 |     5.000 |
+| **Supply Lines** | Ship … resources between your stations | 1,000 | 10,000 | 75,000 | 400,000 | 2,000,000 |
+| **Warp Speed**   | Finish … flights with the warp drive   |     1 |     25 |    200 |   1,000 |     5,000 |
 
 ### Construction
 
-| Achievement       | Ziel                         |   I |  II | III |  IV |     V |
+| Achievement       | Goal                         |   I |  II | III |  IV |     V |
 | ----------------- | ---------------------------- | --: | --: | --: | --: | ----: |
-| **Foundation**    | Complete … building upgrades |  10 |  50 | 150 | 400 | 1.000 |
+| **Foundation**    | Complete … building upgrades |  10 |  50 | 150 | 400 | 1,000 |
 | **Reactor Heart** | Raise a Core to level …      |   3 |   6 |  10 |  15 |    20 |
 | **Deep Vaults**   | Raise a Warehouse to level … |   3 |   6 |  10 |  15 |    20 |
 | **Watchful Eye**  | Raise a Scanner to level …   |   3 |   6 |  10 |  15 |    20 |
@@ -76,46 +70,46 @@ für Kämpfe sind geschätzt, denn die Bots kämpfen zu selten. Vor dem Start no
 
 ### Fleet
 
-| Achievement        | Ziel                                    |   I |  II | III |    IV |     V |
+| Achievement        | Goal                                    |   I |  II | III |    IV |     V |
 | ------------------ | --------------------------------------- | --: | --: | --: | ----: | ----: |
-| **Shipwright**     | Build … ships                           |   5 |  50 | 250 | 1.000 | 5.000 |
+| **Shipwright**     | Build … ships                           |   5 |  50 | 250 | 1,000 | 5,000 |
 | **Drill Sergeant** | Build … miners                          |   3 |  15 |  50 |   150 |   500 |
-| **Strike Wing**    | Build … warships                        |   5 |  50 | 250 | 1.000 | 5.000 |
+| **Strike Wing**    | Build … warships                        |   5 |  50 | 250 | 1,000 | 5,000 |
 | **Heavy Metal**    | Build … heavy warships, Horus or Reaper |   1 |   5 |  25 |    75 |   250 |
 
 ### Research
 
-| Achievement      | Ziel                       |   I |  II | III |  IV |   V |
+| Achievement      | Goal                       |   I |  II | III |  IV |   V |
 | ---------------- | -------------------------- | --: | --: | --: | --: | --: |
 | **Curious Mind** | Complete … research levels |   1 |  10 |  30 |  60 |  98 |
 
 ### Exploration
 
-| Achievement       | Ziel                   |   I |  II | III |  IV |   V |
+| Achievement       | Goal                   |   I |  II | III |  IV |   V |
 | ----------------- | ---------------------- | --: | --: | --: | --: | --: |
 | **Into the Dark** | Complete … expeditions |   1 |   5 |  20 |  60 | 200 |
 | **New Horizons**  | Found … colonies       |   1 |   2 |   4 |   6 |   8 |
 
 ### Combat
 
-| Achievement         | Ziel                                |   I |    II |    III |      IV |       V |
+| Achievement         | Goal                                |   I |    II |    III |      IV |       V |
 | ------------------- | ----------------------------------- | --: | ----: | -----: | ------: | ------: |
 | **First Strike**    | Win … attacks                       |   1 |     5 |     25 |     100 |     400 |
 | **Hold the Line**   | Repel … attacks on your stations    |   1 |     5 |     25 |     100 |     400 |
-| **Scrap Maker**     | Destroy … enemy ships               |   5 |    50 |    400 |   2.500 |  15.000 |
-| **Plunder**         | Bring home … looted resources       | 250 | 2.500 | 20.000 | 120.000 | 600.000 |
+| **Scrap Maker**     | Destroy … enemy ships               |   5 |    50 |    400 |   2,500 |  15,000 |
+| **Plunder**         | Bring home … looted resources       | 250 | 2,500 | 20,000 | 120,000 | 600,000 |
 | **Untouched**       | Win … battles without losing a ship |   1 |     5 |     20 |      75 |     250 |
 | **Station Breaker** | Destroy … enemy stations            |   1 |     3 |     10 |      25 |      75 |
 
 ### Alliance
 
-| Achievement         | Ziel                           |   I |  II | III |  IV |   V |
+| Achievement         | Goal                           |   I |  II | III |  IV |   V |
 | ------------------- | ------------------------------ | --: | --: | --: | --: | --: |
 | **Comrade in Arms** | Send … fleets to defend allies |   1 |   5 |  20 |  75 | 250 |
 
-### Feats, einmalig
+### Feats, one-time
 
-| Achievement         | Ziel                                                |
+| Achievement         | Goal                                                |
 | ------------------- | --------------------------------------------------- |
 | **Full Spectrum**   | Deliver all five resources                          |
 | **Briefed**         | Finish every briefing chapter                       |
@@ -130,146 +124,127 @@ für Kämpfe sind geschätzt, denn die Bots kämpfen zu selten. Vor dem Start no
 | **Ark Raider**      | Salvage a Derelict Ark                              |
 | **Sphere Splinter** | Salvage a Dyson Fragment                            |
 
-**Feste Obergrenzen:** 98 ist die Summe aller Forschungsstufen, 20 die höchste Gebäudestufe, 8 die
-höchste Zahl an Kolonien. Ein Test vergleicht diese Werte mit den Spielregeln, damit Stufe V nie
-unerreichbar wird.
+**Fixed upper limits:** 98 is the sum of all research levels, 20 the highest building level, 8 the highest number of colonies. A test compares these values with the
+game rules so that tier V never becomes unreachable.
 
-## Der Moment
+## The moment
 
-Beim Freischalten läuft es so ab:
+When something is unlocked, it goes like this:
 
-1. Der Server meldet ein neues Achievement. Die Seite lädt alle noch nicht gezeigten.
-2. Die Karte wird dunkel, der Effekt läuft zwei bis dreieinhalb Sekunden.
-3. Das Abzeichen kommt zur Ruhe, dazu Name, Stufe, Bedingung und „Continue“. Ein Klick überspringt den
-   Effekt, ein zweiter schließt.
+1. The server reports a new achievement. The page loads all that have not been shown yet.
+2. The map goes dark, the effect runs for two to three and a half seconds.
+3. The badge comes to rest, with name, tier, condition and “Continue”. One click skips the effect, a second one closes.
 
-Gewählt ist die Supernova. Zur Wahl standen:
+The supernova was chosen. The options were:
 
-| Variante           | Wirkung                                       | Dauer bis zum Text |
-| ------------------ | --------------------------------------------- | ------------------ |
-| 1. Warp-Sprung     | schnell und direkt                            | 2,0 s              |
-| 2. Supernova       | stärkste Explosion, Spannung durch die Stille | 2,5 s              |
-| 3. Sternenschmiede | handwerklich, hartes Aufprallen               | 2,8 s              |
-| 4. Kristallbruch   | Splitter fliegen am Spieler vorbei            | 2,7 s              |
-| 5. Ancient Gate    | langsam und feierlich, passt zur Spielwelt    | 3,4 s              |
+| Variant          | Impression                                  | Time until the text |
+| ---------------- | ------------------------------------------- | ------------------- |
+| 1. Warp jump     | fast and direct                             | 2.0 s               |
+| 2. Supernova     | strongest explosion, tension by the silence | 2.5 s               |
+| 3. Star forge    | crafted, hard impact                        | 2.8 s               |
+| 4. Crystal break | splinters fly past the player               | 2.7 s               |
+| 5. Ancient Gate  | slow and solemn, fits the game world        | 3.4 s               |
 
-**Regeln, damit es nicht nervt:**
+**Rules so that it does not annoy:**
 
-- Nach einer Abwesenheit läuft nur der Effekt der höchsten neuen Stufe. Darunter steht „and 4 more“ mit
-  einem Link zur Übersicht. Springt eine Reihe über mehrere Stufen, zählt nur die höchste.
-- Der Effekt wartet, bis der Tab sichtbar ist, kein Fenster offen ist und kein Kampf abgespielt wird.
-- Als gezeigt gilt ein Achievement erst, wenn der Effekt beginnt. Wer vorher neu lädt, verpasst nichts.
-- Teilchen, Licht und Klang wachsen mit der Stufe.
-- Bei reduzierter Bewegung im Betriebssystem erscheint das Abzeichen ohne Flug, Blitz und Wackeln.
-- Der Ton hat eine eigene Lautstärke unter Settings › Game, denn die der Benachrichtigungen ist nur
-  sichtbar, wenn diese an sind. Bei null bleibt er aus. Ohne vorherige Eingabe erlaubt der
-  Browser keinen Ton, dann läuft der Effekt stumm.
+- After an absence only the effect of the highest new tier runs. Below it stands “and 4 more” with a link to the overview. If a line jumps across several tiers, only the
+  highest counts.
+- The effect waits until the tab is visible, no window is open and no combat is being played.
+- An achievement counts as shown only when the effect begins. Whoever reloads before that misses nothing.
+- Particles, light and sound grow with the tier.
+- With reduced motion in the operating system, the badge appears without flight, flash and shaking.
+- The sound has its own volume under Settings › Game, because that of the notifications is visible only when they are on. At zero it stays off. Without a previous input the
+  browser allows no sound, then the effect runs silently.
 
-## Technik
+## Technology
 
-### Zählen
+### Counting
 
-| Tabelle             | Felder                                                     | Zweck                        |
-| ------------------- | ---------------------------------------------------------- | ---------------------------- |
-| `user_counters`     | Spieler, Schlüssel, Wert                                   | Summen und Höchststände      |
-| `user_achievements` | Spieler, Achievement, Stufe, freigeschaltet am, gezeigt am | was erreicht und gezeigt ist |
+| Table               | Fields                                           | Purpose                         |
+| ------------------- | ------------------------------------------------ | ------------------------------- |
+| `user_counters`     | player, key, value                               | sums and highest values         |
+| `user_achievements` | player, achievement, tier, unlocked at, shown at | what has been reached and shown |
 
-Beide haben den Spieler im Primärschlüssel, die Migration ist `0045`. Ein Fremdschlüssel auf das Konto
-fehlt absichtlich: Er würde beim Zählen die Kontozeile sperren, während die Abrechnung schon Stationen
-hält, und könnte sich so mit einem Angriff gegenseitig blockieren. Das Löschen des Kontos räumt beide
-Tabellen selbst auf.
+Both have the player in the primary key, the migration is `0045`. A foreign key to the account is missing on purpose: it would lock the account row while counting, while the
+settlement already holds stations, and could thus deadlock with an attack. Deleting the account clears both tables itself.
 
-Eine reine Funktion übersetzt Ereignisse in Zähleränderungen. `recordProgress` schreibt sie
-**in derselben Transaktion**, die den Vorgang abrechnet, und trägt überschrittene Stufen ein. So zählt
-jeder Vorgang genau einmal, auch bei Absturz oder zwei gleichzeitigen Prozessen.
+A pure function translates events into counter changes. `recordProgress` writes them **in the same transaction** that settles the action and enters the tiers that were passed. So
+every action counts exactly once, also after a crash or with two simultaneous processes.
 
-- Aufrufstellen: Ankunft von Flügen, fertige Gebäude, Schiffe und Forschung, Missionen, neue Station,
-  Kapitel der Einführung.
-- Der Aufruf steht als letzter Schritt vor dem Abschluss und sortiert nach Spieler und Schlüssel. Sonst
-  könnten sich zwei Transaktionen gegenseitig blockieren.
-- Erst nach dem Abschluss geht das Signal `achievement_unlocked` an den Browser, dazu ein Eintrag ins
-  Logbuch.
+- Call sites: arrival of flights, finished buildings, ships and research, missions, new station, chapters of the introduction.
+- The call is the last step before the commit and sorts by player and key. Otherwise two transactions could block each other.
+- Only after the commit does the signal `achievement_unlocked` go to the browser, along with an entry in the logbook.
 
-**Was den Ereignissen dafür fehlte und jetzt ergänzt ist:**
+**What the events lacked for this and what has now been added:**
 
-| Für                                  | Ergänzt                                                     |
-| ------------------------------------ | ----------------------------------------------------------- |
-| Salvage Rights, die drei Wrack-Feats | Art des Asteroiden in der Lieferung, abgebautes Großwrack   |
-| Warp Speed                           | Ankunft eines Flugs mit Warp, der Flug kennt den Wert schon |
-| Kampfreihen, Lone Wolf, Wipeout      | Flottengröße und ein Eintrag auch für den Verteidiger       |
-| Comrade in Arms                      | Ankunft einer Flotte beim Verbündeten                       |
-| Fortress, Payback, Phoenix           | je eine kleine Abfrage beim passenden Vorgang               |
+| For                                   | Added                                                        |
+| ------------------------------------- | ------------------------------------------------------------ |
+| Salvage Rights, the three wreck feats | kind of the asteroid in the delivery, emptied large wreck    |
+| Warp Speed                            | arrival of a flight with warp, the flight already knows this |
+| Combat lines, Lone Wolf, Wipeout      | fleet size and an entry for the defender too                 |
+| Comrade in Arms                       | arrival of a fleet at the ally                               |
+| Fortress, Payback, Phoenix            | one small query each at the matching action                  |
 
-**Nichts verraten:** Fortschritt darf nicht mehr zeigen als der Kampfbericht. Ein Angreifer ohne
-Heimkehrer sieht heute die Zahl der zerstörten Schiffe, aber nicht die Typen. Scrap Maker zählt deshalb nur
-die Zahl. Neue Kampfreihen müssen dieselbe Prüfung bestehen.
+**Reveal nothing:** Progress must not show more than the combat report. Today an attacker without ships returning sees the number of destroyed ships but not the types. Scrap Maker
+therefore counts only the number. New combat lines must pass the same check.
 
-### Schnittstelle
+### Interface
 
-- `GET /me/achievements`: Zählerstände, erreichte Stufen, noch nicht Gezeigtes. Nur für das eigene Konto.
-- `POST /me/achievements/seen`: merkt sich Gezeigtes. Mehrfaches Senden ändert nichts.
+- `GET /me/achievements`: counters, tiers reached, what has not been shown yet. Only for one's own account.
+- `POST /me/achievements/seen`: remembers what has been shown. Sending it several times changes nothing.
 
-### Aufteilung
+### Structure
 
-| Ort                                        | Inhalt                                         |
-| ------------------------------------------ | ---------------------------------------------- |
-| `packages/game-config/src/achievements.ts` | der Katalog mit Schlüsseln, Zielen und Grenzen |
-| `packages/shared`                          | Antwortformate und das neue Signal             |
-| `apps/api/src/services/achievements`       | Zählen und Lesen, neues Modul auf Ebene 1      |
-| `apps/frontend/src/features/achievements`  | Übersicht, Abzeichen, Warteschlange und Effekt |
+| Place                                      | Content                                     |
+| ------------------------------------------ | ------------------------------------------- |
+| `packages/game-config/src/achievements.ts` | the catalog with keys, goals and thresholds |
+| `packages/shared`                          | response formats and the new signal         |
+| `apps/api/src/services/achievements`       | counting and reading, new module on layer 1 |
+| `apps/frontend/src/features/achievements`  | overview, badges, queue and effect          |
 
-Der Effekt wird erst geladen, wenn er gebraucht wird. Er zeichnet auf eine Fläche über der Karte und
-braucht keine neue Bibliothek und keine Bilddateien. Der Code aus dem Mockup ist die Vorlage.
+The effect is loaded only when it is needed. It draws on a surface above the map and needs no new library and no image files. The code from the mockup is the template.
 
-## Die Übersicht
+## The overview
 
-Ein eigener Punkt in der oberen Leiste öffnet das Fenster:
+An item of its own in the top bar opens the window:
 
-- Gesamtstand, etwa „53 / 162“
-- „Almost there“: die drei Reihen, die der nächsten Stufe am nächsten sind
-- alle Reihen nach Kategorie, mit Abzeichen, Ziel, Balken und allen fünf Grenzen
-- die Feats, von Anfang an lesbar
-- Klick auf ein erreichtes Abzeichen spielt den Effekt noch einmal
+- total, for example “53 / 162”
+- “Almost there”: the three lines that are closest to the next tier
+- all lines by category, with badge, goal, bar and all five thresholds
+- the feats, readable from the start
+- a click on a badge that has been reached plays the effect once more
 
-## Reihenfolge
+## Order
 
-Alle drei Schritte sind umgesetzt. Offen ist nur der Testlauf für die Grenzen, siehe
-[Bekannte Grenzen](#bekannte-grenzen).
+All three steps are implemented. Only the test run for the thresholds is open, see [Known limits](#known-limits).
 
-### 1. Zählen und Übersicht
+### 1. Counting and overview
 
-Tabellen, Zählfunktion, Schnittstelle und das Fenster für alles, was die Ereignisse heute schon hergeben:
-Abbau, Transporte, Bau, Flotte, Forschung, Erkundung. Danach ist der Fortschritt sichtbar und richtig.
+Tables, counting function, interface and the window for everything the events already provide today: mining, transports, construction, fleet, research, exploration. After that the
+progress is visible and correct.
 
-### 2. Der Moment
+### 2. The moment
 
-Der gewählte Effekt mit Ton, Warteschlange, Zusammenfassung nach Abwesenheit und reduzierter Bewegung.
+The chosen effect with sound, queue, summary after an absence and reduced motion.
 
-### 3. Kampf, Allianz und Feats
+### 3. Combat, alliance and feats
 
-Die fehlenden Angaben in den Ereignissen, dann die übrigen Reihen. Danach ein Testlauf, um die Grenzen zu
-prüfen.
+The missing details in the events, then the remaining lines. After that a test run to check the thresholds.
 
 ## Tests
 
-- **Unit:** welches Ereignis welchen Zähler ändert. Stufen genau an der Grenze, Sprung über mehrere Stufen.
-  Jede Reihe steigt, die festen Obergrenzen sind erreichbar.
-- **Integration:** Zwei Prozesse rechnen denselben Flug ab, er zählt einmal. Bricht die Abrechnung ab, zählt
-  nichts. Zwei Stationen zahlen auf dasselbe Konto ein. Fremder Fortschritt ist nicht lesbar. Konto löschen
-  entfernt alles.
-- **Frontend:** Die Warteschlange wartet auf den sichtbaren Tab und fasst mehrere zusammen.
-- **Von Hand:** echte Freischaltung im laufenden Spiel, mehrere auf einmal, schmale Breite, reduzierte
-  Bewegung. Noch offen: ein schwächerer Rechner.
+- **Unit:** which event changes which counter. Tiers exactly at the threshold, a jump across several tiers. Every line rises, the fixed upper limits are reachable.
+- **Integration:** Two processes settle the same flight, it counts once. If the settlement is aborted, nothing counts. Two stations pay into the same account. Progress of others is not
+  readable. Deleting the account removes everything.
+- **Frontend:** The queue waits for the visible tab and combines several.
+- **By hand:** a real unlock in the running game, several at once, narrow width, reduced motion. Still open: a weaker computer.
 
-## Bekannte Grenzen
+## Known limits
 
-- **Die Grenzen der Kampfreihen** sind geschätzt. Nach den ersten Wochen mit echten Spielern prüfen. Eine
-  höhere Grenze nimmt niemandem eine erreichte Stufe.
-- **Supply Lines** lässt sich durch Hin- und Herschicken füllen. Das kostet Flugzeit und bringt keinen
-  Vorteil, also bleibt es zunächst so.
-- **Kämpfe zwischen eigenen Zweitkonten** zählen. Sobald der Stand öffentlich wird, braucht das eine Regel.
+- **The thresholds of the combat lines** are estimated. Check after the first weeks with real players. A higher threshold takes no tier away from anyone who has reached it.
+- **Supply Lines** can be filled by sending back and forth. That costs flight time and brings no advantage, so it stays that way for now.
+- **Combats between one's own second accounts** count. As soon as the progress becomes public, this needs a rule.
 
-## Nicht enthalten
+## Not included
 
-Belohnungen, Anzeige für andere Spieler, Ranglisten nach Achievements, Meldungen außerhalb des Tabs,
-Titel und Hall of Fame ([eigener Plan](./hall-of-fame-plan.md)).
+Rewards, display for other players, rankings by achievements, notifications outside the tab, titles and Hall of Fame ([own plan](./hall-of-fame-plan.md)).

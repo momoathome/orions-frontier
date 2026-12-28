@@ -1,120 +1,116 @@
-# Umsetzungsplan: API-Vertrag und OpenAPI-Doku
+# Implementation plan: API contract and OpenAPI docs
 
-Backlog-Punkt 3. Das Ziel sind **Antwort-Schemas für alle Routen**. Die OpenAPI-Doku entsteht
-daraus als Nebenprodukt. Der Vertrag soll für Server, Frontend und Doku an einer Stelle stehen.
+Backlog item 3. The goal is **response schemas for all routes**. The OpenAPI docs come out of that as a
+by-product. The contract should stand in one place for server, frontend and docs.
 
-## Leitlinie: Das Backend ist führend
+## Guideline: the backend leads
 
-Der Vertrag beschreibt, was das Backend **heute tatsächlich liefert**, nicht was ein Typ behauptet
-oder das Frontend erwartet.
+The contract describes what the backend **actually delivers today**, not what a type claims or the
+frontend expects.
 
-- Typlügen werden so korrigiert, dass der Typ zur Antwort passt. Ein Typ, der etwas anderes
-  behauptet als die Leitung liefert, wird angepasst, nicht die Antwort.
-- Von Hand nachgebaute Typen im Frontend werden durch die Typen aus dem Vertrag ersetzt. Erwartet
-  das Frontend ein Feld, das nicht geliefert wird, wird das Frontend angepasst.
-- Ausnahme: Eine Antwort ist eindeutig falsch, zum Beispiel ein uneinheitliches Fehlerformat oder
-  ein privates Feld, das nicht hinausgehen darf. Dann wird das Backend in derselben Scheibe
-  korrigiert, und der Plan nennt es ausdrücklich.
+- Type lies are corrected so that the type matches the response. A type that claims something other than
+  what goes over the wire is adjusted, not the response.
+- Types rebuilt by hand in the frontend are replaced by the types from the contract. If the frontend
+  expects a field that is not delivered, the frontend is adjusted.
+- Exception: a response is clearly wrong, for example an inconsistent error format or a private field that
+  must not go out. Then the backend is corrected in the same slice, and the plan names it explicitly.
 
-## Ziel
+## Goal
 
-- Jede Route deklariert ihre Antwort pro Statuscode mit einem Zod-Schema. Der Server gibt nur
-  Felder aus, die im Schema stehen. Passt eine Antwort nicht zum Schema, ist das ein Fehler und
-  kein stiller Drift.
-- Die Antworttypen, die API-Services und Frontend verwenden, sind aus genau diesen Schemas
-  abgeleitet.
-- `GET /api/docs` zeigt eine lesbare OpenAPI-3.1-Doku aller Routen mit Auth, Parametern, Bodies,
-  Antworten, Fehlern und wiederverwendbaren Komponenten.
+- Every route declares its response per status code with a Zod schema. The server outputs only fields that
+  are in the schema. If a response does not match the schema, that is an error and not silent drift.
+- The response types used by API services and frontend are derived from exactly these schemas.
+- `GET /api/docs` shows readable OpenAPI 3.1 docs of all routes with auth, parameters, bodies, responses,
+  errors and reusable components.
 
-## Bestandsaufnahme (Stand 2026-11-30, geprüft)
+## Inventory (as of 2026-11-30, verified)
 
-### Werkzeuge und Serializer
+### Tools and serializer
 
-- `fastify-type-provider-zod` 7.0.0 und Zod 4.6.7 sind installiert. `validatorCompiler` und
-  `serializerCompiler` sind in `app.ts` gesetzt. `jsonSchemaTransform` und
-  `jsonSchemaTransformObject` für `@fastify/swagger` liefert die Bibliothek mit.
-- Der Serializer ruft `safeEncode(schema, data)` auf. Lokal geprüft:
-  - Überzählige Felder werden entfernt.
-  - Ein falscher Typ wirft `ResponseSerializationError`. Der Error-Handler macht daraus eine 500
-    und loggt sie.
-  - `Date` wird zu einem ISO-String kodiert.
+- `fastify-type-provider-zod` 7.0.0 and Zod 4.6.7 are installed. `validatorCompiler` and
+  `serializerCompiler` are set in `app.ts`. The library ships `jsonSchemaTransform` and
+  `jsonSchemaTransformObject` for `@fastify/swagger`.
+- The serializer calls `safeEncode(schema, data)`. Checked locally:
+  - Surplus fields are removed.
+  - A wrong type throws `ResponseSerializationError`. The error handler turns it into a 500 and logs it.
+  - `Date` is encoded as an ISO string.
 
-### Routen
+### Routes
 
-43 Routen. Alle prüfen Parameter, Query und Body mit Zod, keine hat ein Antwort-Schema.
+43 routes. All of them check parameters, query and body with Zod, none has a response schema.
 
-| Bereich     | Anzahl | Routen                                                                                                                                                                                    |
+| Area        | Number | Routes                                                                                                                                                                                    |
 | ----------- | -----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auth`      |      3 | `GET me`, `POST login`, `POST register` (201)                                                                                                                                             |
 | `world`     |      6 | `GET chunks`, `trips`, `sectors`, `spawn-slots`, `frontier`, `ranking`                                                                                                                    |
-| `stations`  |     17 | Liste, Gründung (201), Gebäude, Verteidigung, Raumschiffe, Abbau-Zuweisungen, Upgrades (200), Bauaufträge (202), Abbrüche (204), Angriff (201), Prognose, Expedition (201), Kolonie (201) |
-| `asteroids` |      4 | Detail, Abbau-Vorschau, Zuweisung (201), Rückruf (202)                                                                                                                                    |
-| `me`        |     10 | Ressourcen, Reisen, Logbuch, Kampfberichte (Liste und Detail), Weltmissionen, Forschung (Stand, Start mit 202, Abbruch mit 204, Warteschlangen-Abbruch mit 204)                           |
+| `stations`  |     17 | List, founding (201), buildings, defense, spacecraft, mining assignments, upgrades (200), build orders (202), cancellations (204), attack (201), forecast, expedition (201), colony (201) |
+| `asteroids` |      4 | Detail, mining preview, assignment (201), recall (202)                                                                                                                                    |
+| `me`        |     10 | Resources, trips, logbook, combat reports (list and detail), world missions, research (state, start with 202, cancel with 204, queue cancel with 204)                                     |
 | `admin`     |      2 | `GET wrecks`, `POST sectors`                                                                                                                                                              |
-| `health`    |      1 | 200 oder 503                                                                                                                                                                              |
+| `health`    |      1 | 200 or 503                                                                                                                                                                                |
 
-### Typen auf der Leitung
+### Types on the wire
 
-Die gesamte Integrationssuite (179 Tests, alle grün) lief mit einem temporären Hook, der jedes
-`Date` in Antworten meldete. Ergebnis:
+The entire integration suite (179 tests, all green) ran with a temporary hook that reported every `Date`
+in responses. Result:
 
-- **Typlüge 1, die einzige mit Zeitpunkten:** `AuthenticatedUser.createdAt` und `updatedAt` gehen
-  als `Date` aus `toAuthenticatedUser` hinaus. Auf der Leitung sind sie ISO-Strings, das Frontend
-  bekommt sie aber als `Date` typisiert. Betroffen sind `GET /auth/me`, `POST /auth/login` und
-  `POST /auth/register`.
-- Alle anderen getroffenen Routen liefern Zeitpunkte schon als Strings. Für die 20 ungetesteten
-  Routen klärt das erst die Abdeckung in Scheibe 1.
+- **Type lie 1, the only one with times:** `AuthenticatedUser.createdAt` and `updatedAt` leave
+  `toAuthenticatedUser` as `Date`. On the wire they are ISO strings, but the frontend gets them typed as
+  `Date`. Affected are `GET /auth/me`, `POST /auth/login` and `POST /auth/register`.
+- All other routes that were hit already deliver times as strings. For the 20 untested routes only the
+  coverage in slice 1 settles this.
 
-Die Drizzle-Spalten liefern alle `Date` (keine `mode: 'string'`). Jede neue Abbildung in einem
-Service muss deshalb umwandeln, das Schema erzwingt es ab jetzt.
+The Drizzle columns all return `Date` (no `mode: 'string'`). Every new mapping in a service must therefore
+convert, and from now on the schema enforces it.
 
-### Antworttypen außerhalb von `shared`
+### Response types outside `shared`
 
-Die meisten Services geben `shared`-Typen zurück (`Station`, `Ranking`, `FrontierResponse`,
-`SectorMapResponse`, …). Zwei Antworttypen liegen nur im API-Paket:
+Most services return `shared` types (`Station`, `Ranking`, `FrontierResponse`, `SectorMapResponse`, …).
+Two response types exist only in the API package:
 
 - `StationMiningAssignment` in `services/mining/assignment.ts`
 - `AdminWreck` in `services/map/admin-wrecks.ts`
 
-Einige Routen bauen ihr Antwortobjekt ohne eigenen Typ, etwa `{ stationId, buildings, buildSlots
-}`, `{ stationId, upgrades }`, `{ resources, rates, storageCapacity }` und `{ asteroids, stations }`.
+Some routes build their response object without a type of its own, such as `{ stationId, buildings,
+buildSlots }`, `{ stationId, upgrades }`, `{ resources, rates, storageCapacity }` and `{ asteroids,
+stations }`.
 
-### Von Hand nachgebaute Typen im Frontend
+### Types rebuilt by hand in the frontend
 
-Diese Typen doppeln den Vertrag und weichen teilweise ab:
+These types duplicate the contract and partly deviate:
 
-| Frontend                                                                      | Backend liefert                                                                |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `MiningAssignment` (`station/store.ts`): vier Felder                          | `StationMiningAssignment`: deutlich mehr, darunter `id`, Raumschiff, Restmenge |
-| `WorldChunk` (`map/world/ChunkStreamer.ts`)                                   | `{ asteroids, stations }` ohne Typ                                             |
-| `AdminWreck` (`map/AdminMenu.vue`)                                            | `AdminWreck` im API-Paket                                                      |
-| `{ upgrades }` inline (`combat/DefenseTab.vue`)                               | `{ stationId, upgrades }`                                                      |
-| `{ buildings; buildSlots }` und `{ assignments }` inline (`station/store.ts`) | `{ stationId, buildings, buildSlots }` und `{ assignments }`                   |
-| `errorBodySchema` (`shared/api/api-client.ts`) akzeptiert zwei Fehlerformen   | zwei Formen, siehe unten                                                       |
+| Frontend                                                                      | Backend delivers                                                                  |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `MiningAssignment` (`station/store.ts`): four fields                          | `StationMiningAssignment`: far more, including `id`, spacecraft, remaining amount |
+| `WorldChunk` (`map/world/ChunkStreamer.ts`)                                   | `{ asteroids, stations }` without a type                                          |
+| `AdminWreck` (`map/AdminMenu.vue`)                                            | `AdminWreck` in the API package                                                   |
+| `{ upgrades }` inline (`combat/DefenseTab.vue`)                               | `{ stationId, upgrades }`                                                         |
+| `{ buildings; buildSlots }` and `{ assignments }` inline (`station/store.ts`) | `{ stationId, buildings, buildSlots }` and `{ assignments }`                      |
+| `errorBodySchema` (`shared/api/api-client.ts`) accepts two error shapes       | two shapes, see below                                                             |
 
-`StationDetail` im Store ist kein Antworttyp, sondern Zustand aus mehreren Antworten. Er bleibt,
-seine Felder kommen aber aus dem Vertrag.
+`StationDetail` in the store is not a response type but state from several responses. It stays, but its
+fields come from the contract.
 
-### Uneinheitliche Fehlerantworten
+### Inconsistent error responses
 
-Der Error-Handler sendet `{ error: { code, message, details? } }`. Drei Routen senden stattdessen
-selbst `{ message }`:
+The error handler sends `{ error: { code, message, details? } }`. Three routes send `{ message }`
+themselves instead:
 
 - `GET /asteroids/:id` (404)
-- `GET /asteroids/:id/mining-preview` (400 und 404, aus `services/mining/preview.ts`)
+- `GET /asteroids/:id/mining-preview` (400 and 404, from `services/mining/preview.ts`)
 - `DELETE /asteroids/:id/assignments/:assignmentId` (404)
 
-Hier ist das Backend falsch und wird angepasst: Diese Routen werfen `AppError`. Das Frontend liest
-`message` heute aus beiden Formen, kein Aufrufer verliert dadurch eine Meldung.
+Here the backend is wrong and is adjusted: these routes throw `AppError`. The frontend reads `message` from
+both shapes today, so no caller loses a message.
 
-### Testabdeckung über HTTP
+### Test coverage over HTTP
 
-Die Suite ruft 23 der 43 Routen über HTTP auf. Ohne HTTP-Test sind:
+The suite calls 23 of the 43 routes over HTTP. Without an HTTP test are:
 
 - `GET /health`
 - `GET /stations`
 - `GET /stations/:id/buildings`, `defense`, `mining-assignments`, `spacecrafts`
-- `POST /stations/:id/spacecrafts` (Bauauftrag), `POST …/defense/:key/upgrade`
+- `POST /stations/:id/spacecrafts` (build order), `POST …/defense/:key/upgrade`
 - `DELETE …/buildings/:key/upgrade`, `DELETE …/defense/:key/upgrade`
 - `POST /stations/:id/expeditions`, `POST /stations/:id/colonies`
 - `DELETE /asteroids/:id/assignments/:assignmentId`
@@ -122,312 +118,284 @@ Die Suite ruft 23 der 43 Routen über HTTP auf. Ohne HTTP-Test sind:
 - `GET /me/combats/:id`, `GET /me/world-missions`
 - `GET /world/frontier`, `GET /world/trips`
 
-Behavior-Tests prüfen deren Services direkt. Ein Schemafehler würde dort aber erst in Produktion
-als 500 auffallen. Diese Lücke schließt Scheibe 1, bevor das erste Schema strikt wird.
+Behavior tests check their services directly. But a schema error would only show up there in production as a 500. Slice 1 closes this gap before the first schema becomes strict.
 
-### Sonstiges
+### Other findings
 
-- **Sichtbarkeitsdaten:** Scannerabhängige Felder tragen `VisibleAsteroid.scanned`,
-  `VisibleStation.integrity` und `RadarContact.signature`. Die Union `VisibleWorldMovement` aus
-  `own_trip` und `radar_contact` unterscheidet sich über `kind`.
-- **CSP:** `helmet` setzt `default-src 'none'` für die ganze API. Die Swagger-Oberfläche würde
-  damit nicht laden.
-- **Falscher Kommentar:** `api-client.ts` sagt „die Route prüft ihr Schema serverseitig“. Für
-  Antworten stimmt das heute nicht.
+- **Visibility data:** `VisibleAsteroid.scanned`, `VisibleStation.integrity` and `RadarContact.signature`
+  carry scanner-dependent fields. The union `VisibleWorldMovement` of `own_trip` and `radar_contact` is
+  distinguished by `kind`.
+- **CSP:** `helmet` sets `default-src 'none'` for the whole API. The Swagger interface would not load with
+  it.
+- **Wrong comment:** `api-client.ts` says “the route checks its schema on the server”. For responses that
+  is not true today.
 
-## Entscheidungen
+## Decisions
 
-### Ort und Form der Schemas
+### Place and form of the schemas
 
-1. **Eine Quelle:** Antwort-Schemas liegen in `packages/shared`, im Fachbereich der heutigen Datei
-   (`station.ts`, `world.ts`, …). Aus jedem Interface wird ein Schema, der Typ wird unter demselben
-   Namen abgeleitet:
+1. **One source:** Response schemas live in `packages/shared`, in the domain of today's file
+   (`station.ts`, `world.ts`, …). Every interface becomes a schema, and the type is derived under the same
+   name:
 
    ```ts
    export const StationSchema = z.object({ … }).meta({ id: 'Station' });
    export type Station = z.infer<typeof StationSchema>;
    ```
 
-   Die Imports in Frontend und API bleiben damit unverändert. `shared` hängt schon von Zod ab.
+   The imports in frontend and API stay unchanged. `shared` already depends on Zod.
 
-2. **Namen:** `<Typ>Schema` für das Schema und `<Typ>` für den Typ. Für Antworthüllen ohne eigenen
-   Fachtyp gilt `<Route>Response`, zum Beispiel `StationBuildingsResponse` und
+2. **Names:** `<Type>Schema` for the schema and `<Type>` for the type. For response envelopes without a
+   domain type of their own, `<Route>Response` applies, for example `StationBuildingsResponse` and
    `WorldChunkResponse`.
-3. **Komponenten:** Wiederverwendete Schemas bekommen `.meta({ id })`. Mit
-   `jsonSchemaTransformObject` erscheinen sie in der Spec als `components/schemas` mit `$ref`,
-   statt in jeder Route ausgeschrieben zu werden. Hüllen, die nur einmal vorkommen, bleiben inline.
-4. **Die zwei API-eigenen Antworttypen ziehen nach `shared` um:** `StationMiningAssignment` und
-   `AdminWreck`. Der Service importiert den Typ dann von dort.
-5. **Services geben den Vertragstyp zurück:** Jede Service-Funktion, deren Ergebnis eine Route
-   ausliefert, deklariert den `shared`-Typ als Rückgabetyp. TypeScript fängt dann fehlende oder
-   falsch typisierte Felder schon beim Typecheck und nicht erst als 500 zur Laufzeit.
+3. **Components:** Reused schemas get `.meta({ id })`. With `jsonSchemaTransformObject` they appear in the
+   spec as `components/schemas` with `$ref` instead of being written out in every route. Envelopes that
+   occur only once stay inline.
+4. **The two response types owned by the API move to `shared`:** `StationMiningAssignment` and
+   `AdminWreck`. The service then imports the type from there.
+5. **Services return the contract type:** Every service function whose result a route delivers declares the
+   `shared` type as its return type. TypeScript then catches missing or wrongly typed fields at the
+   typecheck and not only as a 500 at runtime.
 
-### Inhalt der Schemas
+### Content of the schemas
 
-6. **Format auf der Leitung, nicht das Domänenobjekt:** Zeitpunkte sind `z.iso.datetime()`, also
-   Strings. Es gibt keine Codecs und nicht zwei Typen je Schema. Für Typlüge 1 heißt das:
-   `toAuthenticatedUser` liefert ISO-Strings, und `AuthenticatedUser` wird aus dem Schema
-   abgeleitet. Die drei Aufrufer im API-Paket, falls einer `Date` braucht, werden im Typecheck
-   sichtbar und angepasst.
-7. **Felder wie heute:** Für jedes Feld gilt die heutige Form. Ein Feld, das immer da ist, aber
-   leer sein kann, ist `.nullable()`. `.optional()` gilt nur, wo der Schlüssel heute wirklich fehlt,
-   etwa `OwnWorldTrip.miningStartedAt`. Ohne Not wird nichts umgebaut.
-8. **Strikte Ausgabe, kein Durchreichen:** kein `z.any()`, `z.unknown()`, `.passthrough()` oder
-   `z.looseObject()` in Antworten. Für Maps über Ressourcen und Schlüssel gilt `z.record(enum,
-…)` oder `z.partialRecord`, nicht `z.record(z.string(), z.any())`.
-9. **Unions immer mit Diskriminator:** `VisibleWorldMovement` und jede weitere Variante nutzen
-   `z.discriminatedUnion('kind', …)`. Eine einfache `z.union` nimmt beim Kodieren den ersten
-   passenden Zweig. Mit dem Entfernen überzähliger Felder kann sie so Felder einer anderen Variante
-   verschlucken oder ausliefern. Das ist sicherheitsrelevant, denn es geht um Scanner-Daten.
-10. **Feldbeschreibungen:** Die heutigen JSDoc-Kommentare an Interface-Feldern werden zu
-    `.describe()`. Damit landen sie in der Spec, und es gibt keinen Kommentar mehr neben dem
-    Schema.
+6. **Format on the wire, not the domain object:** Times are `z.iso.datetime()`, that is, strings. There are
+   no codecs and not two types per schema. For type lie 1 this means: `toAuthenticatedUser` returns ISO
+   strings, and `AuthenticatedUser` is derived from the schema. If one of the three callers in the API
+   package needs `Date`, it shows up in the typecheck and is adjusted.
+7. **Fields as today:** Today's form applies to every field. A field that is always there but can be empty
+   is `.nullable()`. `.optional()` applies only where the key is really missing today, such as
+   `OwnWorldTrip.miningStartedAt`. Nothing is restructured without need.
+8. **Strict output, no passing through:** no `z.any()`, `z.unknown()`, `.passthrough()` or
+   `z.looseObject()` in responses. For maps over resources and keys, `z.record(enum, …)` or
+   `z.partialRecord` applies, not `z.record(z.string(), z.any())`.
+9. **Unions always with a discriminator:** `VisibleWorldMovement` and every further variant use
+   `z.discriminatedUnion('kind', …)`. A plain `z.union` takes the first matching branch when encoding.
+   Combined with removing surplus fields, it can swallow or deliver fields of another variant. This is
+   relevant to security because scanner data is involved.
+10. **Field descriptions:** Today's JSDoc comments on interface fields become `.describe()`. This puts them
+    into the spec, and there is no comment next to the schema any more.
 
-### Statuscodes und Fehler
+### Status codes and errors
 
-11. **Je Statuscode ein Schema:**
-    - 200 und 201 bekommen das Antwort-Schema.
-    - 202 und 204 bekommen `z.null()` mit Beschreibung. Ob die Bibliothek das für leere
-      Antworten sauber ausgibt, prüft Scheibe 0. Ist das nicht der Fall, gilt die dort gefundene
-      Form für alle.
-    - `/health` bekommt für 200 und 503 dasselbe Schema.
-12. **Ein Fehlerformat:** Ein `ErrorResponseSchema` in `shared` (`{ error: { code, message,
-details? } }`, `code` als Enum aus `ErrorCode`) wird über eine Konstante aus `lib/route.ts` für
-    `4XX` und `5XX` an jede Route gehängt. Die drei Routen mit `{ message }` werfen stattdessen
-    `AppError`. Das Frontend ersetzt sein `errorBodySchema` durch `ErrorResponseSchema`.
+11. **One schema per status code:**
+    - 200 and 201 get the response schema.
+    - 202 and 204 get `z.null()` with a description. Slice 0 checks whether the library outputs this
+      cleanly for empty responses. If not, the form found there applies to all.
+    - `/health` gets the same schema for 200 and 503.
+12. **One error format:** An `ErrorResponseSchema` in `shared` (`{ error: { code, message, details? } }`,
+    `code` as an enum from `ErrorCode`) is attached to every route for `4XX` and `5XX` through a constant
+    from `lib/route.ts`. The three routes with `{ message }` throw `AppError` instead. The frontend replaces
+    its `errorBodySchema` with `ErrorResponseSchema`.
 
-### Netz und Grenzen
+### Safety net and limits
 
-13. **Das Schema ist ein zweites Netz, kein Ersatz.** Die Sichtbarkeitsregeln bleiben in den
-    Services (`AGENTS.md`). Das Schema verhindert nur, dass ein versehentlich mitgegebenes Feld
-    ausgeliefert wird. Unschärfen wie gerundete Integrity oder `null` außerhalb der Abdeckung
-    bleiben Service-Logik und behalten ihre Tests.
-14. **Drift in Tests sichtbar machen:** Das Entfernen überzähliger Felder ist in Produktion das
-    Netz, in Tests würde es Drift verstecken. `buildTestApp` setzt deshalb
-    `strictSerializerCompiler`: Er serialisiert wie Produktion und schlägt fehl, wenn dabei ein
-    Feld weggefallen ist. Produktion entfernt die Felder weiter still. Liefert ein Service ein Feld,
-    das nicht im Vertrag steht, entscheidet die jeweilige Scheibe: ins Schema aufnehmen, wenn das
-    Frontend es nutzt, sonst im Service weglassen.
-15. **Vollständigkeitsprüfung:** Ein Test baut die App, sammelt alle Routen über `onRoute` und
-    schlägt fehl, wenn eine Route unter `/api` kein `schema.response` hat oder `response` keinen
-    Erfolgsstatus beschreibt. Er führt eine Ausnahmeliste, die nur schrumpfen darf. In der letzten
-    Routen-Scheibe wird sie gelöscht.
-16. **Leistung:** `safeEncode` läuft bei jeder Antwort. Kritisch sind `/world/chunks` (große Listen)
-    und `/world/trips` (wird oft abgefragt). Gemessen wird vorher und nachher mit dem Seed eines
-    Playtests: der Median der Serialisierungszeit aus 50 Aufrufen. Kostet es mehr als 10 % der
-    Antwortzeit, bekommt die Route einen `known-limit:`-Kommentar und eine gezielte Lösung, etwa
-    ein flacheres Schema für die Liste. Sie bleibt nicht ohne Schema.
+13. **The schema is a second net, not a replacement.** The visibility rules stay in the services
+    (`AGENTS.md`). The schema only prevents an accidentally included field from being delivered. Blurring
+    such as rounded integrity or `null` outside the coverage remains service logic and keeps its tests.
+14. **Make drift visible in tests:** In production, removing surplus fields is the net; in tests it would
+    hide drift. `buildTestApp` therefore sets `strictSerializerCompiler`: it serializes like production and
+    fails if a field was dropped. Production continues to remove the fields silently. If a service delivers
+    a field that is not in the contract, the respective slice decides: include it in the schema if the
+    frontend uses it, otherwise omit it in the service.
+15. **Completeness check:** A test builds the app, collects all routes through `onRoute` and fails if a
+    route under `/api` has no `schema.response` or `response` describes no success status. It keeps a list
+    of exceptions that may only shrink. In the last route slice it is deleted.
+16. **Performance:** `safeEncode` runs on every response. Critical are `/world/chunks` (large lists) and
+    `/world/trips` (polled often). Measurements are taken before and after with the seed of a playtest: the
+    median serialization time of 50 calls. If it costs more than 10% of the response time, the route gets a
+    `known-limit:` comment and a targeted solution, such as a flatter schema for the list. It does not stay
+    without a schema.
 
 ### OpenAPI
 
-17. **Registrierung:** `@fastify/swagger` mit `openapi: '3.1.0'`, `transform: jsonSchemaTransform`
-    und `transformObject: jsonSchemaTransformObject`, registriert vor `autoload`.
-    `@fastify/swagger-ui` liefert die Spec unter `/api/docs/json` und die Oberfläche unter
-    `/api/docs`.
-18. **Automatische Metadaten** in einem `onRoute`-Hook, damit keine Route sie von Hand pflegt:
-    - `security: [{ bearerAuth: [] }]`, wenn `onRequest` `authenticate` enthält.
-    - `tags` aus dem ersten Pfadsegment (auth, me, stations, asteroids, world, admin, health).
-    - `operationId` aus Methode und Pfad, zum Beispiel `getStationBuildings` und
-      `postStationAttack`. Die IDs sind stabil und eindeutig, der Doku-Test prüft das.
-19. **Texte:** `summary` (eine Zeile) und `description` stehen im Schema-Objekt der Route. Sie
-    werden aus den heutigen JSDoc-Kommentaren übernommen, und der JSDoc entfällt. Es gibt nur eine
-    Stelle.
-20. **CSP:** Nur die Antworten unter `/api/docs` bekommen eine gelockerte CSP (`script-src 'self'`,
-    `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`), überall sonst bleibt
-    `default-src 'none'`.
-21. **Erreichbarkeit:** Die Doku ist auch in Produktion erreichbar. Sie ist für die Bewerbung
-    gedacht und enthält keine Geheimnisse. Admin-Routen erscheinen unter dem Tag `admin`, ihre
-    Prüfung bleibt serverseitig. `/api/docs` ist von der Rate-Limit-Ausnahme nicht betroffen, das
-    Rate-Limit ist pro Route opt-in.
+17. **Registration:** `@fastify/swagger` with `openapi: '3.1.0'`, `transform: jsonSchemaTransform` and
+    `transformObject: jsonSchemaTransformObject`, registered before `autoload`. `@fastify/swagger-ui`
+    delivers the spec under `/api/docs/json` and the interface under `/api/docs`.
+18. **Automatic metadata** in an `onRoute` hook so that no route maintains it by hand:
+    - `security: [{ bearerAuth: [] }]` if `onRequest` contains `authenticate`.
+    - `tags` from the first path segment (auth, me, stations, asteroids, world, admin, health).
+    - `operationId` from method and path, for example `getStationBuildings` and `postStationAttack`. The IDs
+      are stable and unique, the docs test checks that.
+19. **Texts:** `summary` (one line) and `description` stand in the schema object of the route. They are taken
+    from today's JSDoc comments, and the JSDoc is dropped. There is only one place.
+20. **CSP:** Only the responses under `/api/docs` get a relaxed CSP (`script-src 'self'`,
+    `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`), everywhere else `default-src 'none'` stays.
+21. **Availability:** The docs are also reachable in production. They are meant to present the project
+    and contain no secrets. Admin routes appear under the tag `admin`, their check stays on the server.
+    `/api/docs` is not affected by the rate limit exception, the rate limit is opt-in per route.
 
-## Nicht-Ziele
+## Non-goals
 
-- Kein generierter API-Client und keine Codegen-Pipeline. Das Frontend nutzt weiter
-  `apiClient.get<T>()`, nur `T` stammt jetzt sicher aus dem Vertrag.
-- Keine Laufzeitprüfung der Antworten im Frontend. Der Server garantiert den Vertrag.
-- Keine Versionierung (`/v1`) und kein Abgleich mit älteren Versionen. Es gibt genau ein Frontend,
-  das mit der API ausgeliefert wird.
-- Keine eingecheckte `openapi.json` und keine Erkennung von Breaking Changes in CI. Das lohnt sich
-  erst bei externen Clients.
-- Realtime-Nachrichten (`shared/src/realtime.ts`) gehören nicht zu OpenAPI. Dieselbe
-  Zod-Umstellung kann später folgen, wenn Bedarf da ist.
-- Keine `examples` in der Spec, solange niemand sie vermisst.
+- No generated API client and no codegen pipeline. The frontend keeps using `apiClient.get<T>()`, only `T`
+  now reliably comes from the contract.
+- No runtime check of the responses in the frontend. The server guarantees the contract.
+- No versioning (`/v1`) and no comparison with older versions. There is exactly one frontend, which is
+  shipped with the API.
+- No checked-in `openapi.json` and no detection of breaking changes in CI. That is worthwhile only with
+  external clients.
+- No separate specification for the WebSocket. The messages are Zod schemas in `shared/src/realtime.ts` and
+  appear in `/api/docs` as text and as the schema `RealtimeMessage`.
+- No `examples` in the spec as long as nobody misses them.
 
-## Scheiben
+## Slices
 
-Jede Scheibe ist für sich mergebar. Nach jeder Scheibe sind `npm run check` und die betroffenen
-Integrationstests grün.
+Each slice can be merged on its own. After each slice `npm run check` and the affected integration tests are
+green.
 
-### Scheibe 0: Spike an den Auth-Routen (erledigt)
+### Slice 0: spike on the auth routes (done)
 
-Umgesetzt:
+Implemented:
 
-- `AuthenticatedUserSchema` und `AuthResponseSchema` in `shared/auth.ts`, dazu `UserRoleSchema`
-  und `UserStatusSchema`. `toAuthenticatedUser` liefert ISO-Strings, damit ist Typlüge 1 behoben.
-  Die einzige Stelle, die `Date` erwartete, war eine Fixture in `frontend/test/unit/auth-store.test.ts`.
-- `ErrorResponseSchema` in `shared/index.ts` und `errorResponses` in `lib/route.ts`. Im Kopf von
-  `lib/route.ts` steht das Muster.
-- Antwort-Schemas für `GET /auth/me`, `POST /auth/login` und `POST /auth/register` (201).
-- `lib/response-serializer.ts` mit `strictSerializerCompiler`. `buildApp({ strictResponses })`
-  setzt ihn, `buildTestApp` schaltet ihn ein.
+- `AuthenticatedUserSchema` and `AuthResponseSchema` in `shared/auth.ts`, plus `UserRoleSchema` and
+  `UserStatusSchema`. `toAuthenticatedUser` returns ISO strings, which fixes type lie 1. The only place that
+  expected `Date` was a fixture in `frontend/test/unit/auth-store.test.ts`.
+- `ErrorResponseSchema` in `shared/index.ts` and `errorResponses` in `lib/route.ts`. The head of
+  `lib/route.ts` contains the pattern.
+- Response schemas for `GET /auth/me`, `POST /auth/login` and `POST /auth/register` (201).
+- `lib/response-serializer.ts` with `strictSerializerCompiler`. `buildApp({ strictResponses })` sets it,
+  `buildTestApp` switches it on.
 - Tests:
-  - `auth.api.test.ts`: genau die Felder des Vertrags, `createdAt` als ISO-String, die Felder der
-    Validierungsfehler.
-  - `unit/response-serializer.test.ts`: die strikte Prüfung selbst.
+  - `auth.api.test.ts`: exactly the fields of the contract, `createdAt` as an ISO string, the fields of the
+    validation errors.
+  - `unit/response-serializer.test.ts`: the strict check itself.
 
-Geklärt:
+Settled:
 
-- **202 und 204:** `z.null()` funktioniert. Die Route sendet `reply.status(…).send(null)`, weil der
-  typisierte Provider ein Argument verlangt. Bei 204 bleibt der Body leer, bei 202 steht dort
-  `null`. Das Frontend behandelt beides gleich (Entscheidung 11 gilt).
-- **Strikter Serializer:** Er braucht keine Schema-Kopien. Er serialisiert wie Produktion und
-  vergleicht danach Eingabe und Ausgabe. Jedes Feld, das die Kodierung weggelassen hat, lässt den
-  Test scheitern (Entscheidung 14 gilt).
-- **`.meta({ id })`:** Die Route verweist mit `$ref` auf `#/components/schemas/<id>`, und die
-  Ausgabeschemas tragen `additionalProperties: false`. Weil auch Eingabeschemas registriert
-  werden, erscheint zusätzlich eine `…Input`-Variante. Ob die in der Doku stört, entscheidet
-  Scheibe 1.
-- **Neu: Ein `Date` in einem Datumsfeld des Schemas ist eine 500.** Eine vergessene Umwandlung
-  fällt also sofort auf und wird nicht still zum falschen Typ.
-- **Neu: Fehlerantworten werden ebenfalls geprüft.** Passt eine Fehlerantwort nicht, sendet Fastify
-  `FST_ERR_FAILED_ERROR_SERIALIZATION` (500) statt des eigentlichen Fehlers. Der erste Versuch mit
-  `details: z.json()` scheiterte genau so an Validierungsfehlern, weil `error.validation` in
-  `params` Zod-Interna mitträgt. Deshalb ist `details` jetzt eine typisierte Union: eine Liste von
-  Validierungsfehlern oder `{ reason }`. Der Error-Handler sendet von Validierungsfehlern nur
-  `keyword`, `instancePath`, `schemaPath` und `message`, `params` fällt weg. Das ist eine bewusste
-  Korrektur am Backend: Kein Client hat `params` gelesen, das Frontend nutzt nur `message`.
+- **202 and 204:** `z.null()` works. The route sends `reply.status(…).send(null)` because the typed provider
+  requires an argument. With 204 the body stays empty, with 202 it contains `null`. The frontend treats both
+  the same (decision 11 applies).
+- **Strict serializer:** It needs no schema copies. It serializes like production and then compares input and
+  output. Every field that the encoding dropped makes the test fail (decision 14 applies).
+- **`.meta({ id })`:** The route refers to `#/components/schemas/<id>` with `$ref`, and the output schemas
+  carry `additionalProperties: false`. Because input schemas are registered too, an additional `…Input`
+  variant appears. Slice 1 decides whether it is a nuisance in the docs.
+- **New: a `Date` in a date field of the schema is a 500.** A forgotten conversion is therefore noticed
+  immediately and does not silently become the wrong type.
+- **New: error responses are checked as well.** If an error response does not match, Fastify sends
+  `FST_ERR_FAILED_ERROR_SERIALIZATION` (500) instead of the actual error. The first attempt with
+  `details: z.json()` failed on validation errors in exactly this way, because `error.validation` carries Zod
+  internals in `params`. `details` is therefore now a typed union: a list of validation errors or
+  `{ reason }`. The error handler sends only `keyword`, `instancePath`, `schemaPath` and `message` of
+  validation errors, `params` is dropped. This is a deliberate correction of the backend: no client read
+  `params`, the frontend uses only `message`.
 
-### Scheibe 1 (erledigt): Infrastruktur, Doku und Abdeckung
+### Slice 1 (done): infrastructure, docs and coverage
 
-- Abhängigkeiten `@fastify/swagger` und `@fastify/swagger-ui` installieren und in `app.ts`
-  registrieren.
-- Den `onRoute`-Hook für Security, Tags und `operationId` einrichten, die CSP unter `/api/docs`
-  lockern.
+- Install the dependencies `@fastify/swagger` and `@fastify/swagger-ui` and register them in `app.ts`.
+- Set up the `onRoute` hook for security, tags and `operationId`, relax the CSP under `/api/docs`.
 - Test `api-docs.api.test.ts`:
-  - `/api/docs/json` ist gültiges OpenAPI 3.1 und enthält alle registrierten Pfade.
-  - Die `operationId`s sind eindeutig.
-  - Geschützte Routen tragen `security`.
-  - `/api/docs` antwortet mit HTML.
-- Den Vollständigkeitstest (Entscheidung 15) mit der Ausnahmeliste der übrigen 40 Routen anlegen.
-- `contract.api.test.ts` anlegen: Ein geseedeter Spieler mit Station ruft jede der 20 bisher
-  ungetesteten Routen einmal über HTTP auf, und der Test prüft den Erfolgsstatus. Er enthält
-  keine Fachprüfungen, die stehen in den Behavior-Tests. Ab hier fällt jeder Schemafehler in CI
-  auf statt in Produktion.
+  - `/api/docs/json` is valid OpenAPI 3.1 and contains all registered paths.
+  - The `operationId`s are unique.
+  - Protected routes carry `security`.
+  - `/api/docs` answers with HTML.
+- Create the completeness test (decision 15) with the exception list of the remaining 40 routes.
+- Create `contract.api.test.ts`: a seeded player with a station calls each of the 20 previously untested
+  routes once over HTTP, and the test checks the success status. It contains no domain checks, those are in
+  the behavior tests. From here on every schema error shows up in CI instead of in production.
 
-Ergebnis: Der Test heißt `test/unit/api-docs.test.ts` und baut die App ohne Datenbank. Die
-Ausnahmeliste des Vollständigkeitstests war nach Scheibe 4 leer und ist gelöscht. Der Test prüft
-zusätzlich, dass jeder `$ref` auflöst, die Doku-Seite eine eigene CSP bekommt und die API
-`default-src 'none'` behält.
+Result: The test is called `test/unit/api-docs.test.ts` and builds the app without a database. The exception
+list of the completeness test was empty after slice 4 and is deleted. The test also checks that every `$ref`
+resolves, the docs page gets its own CSP and the API keeps `default-src 'none'`.
 
-### Scheibe 2 (erledigt): Welt und Sichtbarkeit (höchstes Risiko zuerst)
+### Slice 2 (done): world and visibility (highest risk first)
 
-- Schemas für `VisibleAsteroid`, `VisibleStation`, `StationVisualProfile`, `OwnWorldTrip` und
-  `RadarContact` (diskriminiert als `VisibleWorldMovement`), außerdem `SlotView`,
-  `SlotMapResponse`, `Ranking`, `RankingEntry`, `InfluenceBreakdown`, `SectorMapResponse`,
-  `FrontierResponse` und `WorldChunkResponse`.
-- Routen: `world/chunks`, `world/trips`, `world/sectors`, `world/spawn-slots`, `world/frontier` und
+- Schemas for `VisibleAsteroid`, `VisibleStation`, `StationVisualProfile`, `OwnWorldTrip` and `RadarContact`
+  (discriminated as `VisibleWorldMovement`), also `SlotView`, `SlotMapResponse`, `Ranking`, `RankingEntry`,
+  `InfluenceBreakdown`, `SectorMapResponse`, `FrontierResponse` and `WorldChunkResponse`.
+- Routes: `world/chunks`, `world/trips`, `world/sectors`, `world/spawn-slots`, `world/frontier` and
   `world/ranking`.
-- Neue Fälle in `scanner-visibility.behavior.test.ts` oder einem API-Test:
-  - Ein Radar-Kontakt außerhalb der Abdeckung liefert über HTTP genau die Felder von
-    `radar_contact`.
-  - Eine fremde, ungescannte Station liefert `integrity: null`.
-- Leistung von `/world/chunks` und `/world/trips` messen (Entscheidung 16) und das Ergebnis hier
-  eintragen.
+- New cases in `scanner-visibility.behavior.test.ts` or an API test:
+  - A radar contact outside the coverage delivers exactly the fields of `radar_contact` over HTTP.
+  - A foreign, unscanned station delivers `integrity: null`.
+- Measure the performance of `/world/chunks` and `/world/trips` (decision 16) and enter the result here.
 
-Ergebnis Leistung (Entscheidung 16), gemessen mit dem Serializer allein:
+Performance result (decision 16), measured with the serializer alone:
 
-| Antwort                                                     | `JSON.stringify` | mit Schema |
-| ----------------------------------------------------------- | ---------------- | ---------- |
-| `/world/chunks`, 3000 Asteroiden und 100 Stationen (608 kB) | 0,42 ms          | 0,79 ms    |
-| `/world/trips`, 300 Bewegungen                              | 0,09 ms          | 0,19 ms    |
+| Response                                                  | `JSON.stringify` | with schema |
+| --------------------------------------------------------- | ---------------- | ----------- |
+| `/world/chunks`, 3000 asteroids and 100 stations (608 kB) | 0.42 ms          | 0.79 ms     |
+| `/world/trips`, 300 movements                             | 0.09 ms          | 0.19 ms     |
 
-Die rund 0,4 ms Aufschlag bleiben weit unter 10 % der Antwortzeit. Ein `known-limit:` ist nicht
-nötig.
+The extra 0.4 ms or so stays far below 10% of the response time. A `known-limit:` is not necessary.
 
-### Scheibe 3 (erledigt): Stationen
+### Slice 3 (done): stations
 
-- Schemas für Station, Gebäude mit Effekten und Bauplätzen, Verteidigung, Raumschiffe und Werft,
-  Bauaufträge, Abbau-Zuweisungen (`StationMiningAssignment` zieht um), Kampfbericht,
-  Angriffsprognose und Weltmission.
-- Routen: alle 17 unter `stations/`, mit 201, 202 und 204 wie heute.
-- Bestehende Tests: `player-economy.api.test.ts`, `queue.api.test.ts`, `combat.api.test.ts` und
+- Schemas for station, buildings with effects and construction slots, defense, spacecraft and Shipyard, build
+  orders, mining assignments (`StationMiningAssignment` moves), combat report, attack forecast and world
+  mission.
+- Routes: all 17 under `stations/`, with 201, 202 and 204 as today.
+- Existing tests: `player-economy.api.test.ts`, `queue.api.test.ts`, `combat.api.test.ts` and
   `contract.api.test.ts`.
 
-Ergebnis: Der Vertragstest fand eine echte Abweichung. `GET /stations/:id/defense` gab das interne
-Seed-Feld `startingLevel` jeder Definition mit aus. Der Service entfernt es jetzt. Eine Prüfung
-aller Definitionen aus `game-config` fand keine weitere. Raumschiff-Definitionen tragen `costs` und
-`requirements` absichtlich, das erweiterte Schema bildet sie ab.
+Result: The contract test found a real deviation. `GET /stations/:id/defense` also output the internal seed
+field `startingLevel` of every definition. The service now removes it. A check of all definitions from
+`game-config` found no other. Spacecraft definitions carry `costs` and `requirements` on purpose, the extended
+schema covers them.
 
-### Scheibe 4 (erledigt): Asteroiden, eigener Spieler, Admin, Health
+### Slice 4 (done): asteroids, own player, admin, health
 
-- Schemas für `AsteroidDetail`, `MiningPreview`, Ressourcen-Übersicht, eigene Reisen
-  (`UserTrip`), Logbuch, Forschungsstand, Kampfberichte, Weltmissionen, Admin-Wracks (`AdminWreck`
-  zieht um), Sektor-Freischaltung und Health.
-- Die drei Routen mit `{ message }` auf `AppError` umstellen, `services/mining/preview.ts` gibt
-  dafür einen `ErrorCode` statt eines Statuscodes zurück.
-- Routen: `asteroids/` (4), `me/` (10), `admin/` (2) und `health`.
-- Die Ausnahmeliste des Vollständigkeitstests ist danach leer und wird gelöscht.
+- Schemas for `AsteroidDetail`, `MiningPreview`, resource overview, own trips (`UserTrip`), logbook, research
+  state, combat reports, world missions, admin wrecks (`AdminWreck` moves), sector unlock and health.
+- Convert the three routes with `{ message }` to `AppError`; `services/mining/preview.ts` returns an
+  `ErrorCode` instead of a status code for this.
+- Routes: `asteroids/` (4), `me/` (10), `admin/` (2) and `health`.
+- The exception list of the completeness test is then empty and is deleted.
 
-Ergebnis: `services/mining/preview.ts` wirft `AppError` (`NOT_FOUND`, `INVALID_INPUT`) und gibt
-`MiningPreview` zurück. `get-asteroid` und `delete-assignment` werfen ebenfalls `AppError`. Health
-kennt nur noch `ok` und `degraded`, die Datenbank `ok` und `error`. Den Wert `unknown` konnte die
-Route nie liefern, er ist entfernt. Danach liefen alle 183 Integrationstests mit dem strikten
-Serializer grün.
+Result: `services/mining/preview.ts` throws `AppError` (`NOT_FOUND`, `INVALID_INPUT`) and returns
+`MiningPreview`. `get-asteroid` and `delete-assignment` also throw `AppError`. Health knows only `ok` and
+`degraded`, the database `ok` and `error`. The route could never deliver the value `unknown`, so it is removed.
+After that all 183 integration tests ran green with the strict serializer.
 
-### Scheibe 5 (erledigt): Frontend dem Backend angleichen
+### Slice 5 (done): align the frontend with the backend
 
-- Nachgebaute Typen durch Importe aus `shared` ersetzen:
-  - `MiningAssignment` durch `StationMiningAssignment`
-  - `WorldChunk` durch `WorldChunkResponse`
-  - `AdminWreck` durch den Typ aus `shared`
-  - die inline-Hüllen in `station/store.ts` und `combat/DefenseTab.vue` durch die
-    `…Response`-Typen
-- `StationDetail` setzt sich aus den Vertragstypen zusammen.
-- `errorBodySchema` in `api-client.ts` durch `ErrorResponseSchema` ersetzen und den Kommentar zur
-  Typzusicherung so formulieren, dass er jetzt stimmt.
-- Jede Stelle, die `npm run typecheck` danach meldet, ist eine echte Abweichung. Sie wird im
-  Frontend behoben, so wie das Backend liefert.
-- Prüfung im Browser: Karte, Stationspanel, Verteidigung, Forschung, Logbuch und Admin-Menü laden
-  ohne Konsolenfehler.
+- Replace rebuilt types with imports from `shared`:
+  - `MiningAssignment` with `StationMiningAssignment`
+  - `WorldChunk` with `WorldChunkResponse`
+  - `AdminWreck` with the type from `shared`
+  - the inline envelopes in `station/store.ts` and `combat/DefenseTab.vue` with the `…Response` types
+- `StationDetail` is composed of the contract types.
+- Replace `errorBodySchema` in `api-client.ts` with `ErrorResponseSchema` and word the comment on the type
+  assertion so that it is now correct.
+- Every place that `npm run typecheck` then reports is a real deviation. It is fixed in the frontend, the way
+  the backend delivers.
+- Check in the browser: map, station panel, defense, research, logbook and admin menu load without console
+  errors.
 
-Ergebnis: vue-tsc meldete nach dem Tausch keine Abweichung. Zusätzlich ersetzt
-`AssignMinersForm.vue` seinen nachgebauten `MiningPreview` durch den aus `shared`. Das Admin-Menü
-behält die inline-Hülle `{ wrecks: AdminWreck[] }`, die genau dem Routenschema entspricht. Im
-Browser luden Karte, Stationspanel mit allen Reitern, Forschung, Logbuch, Ranking und die
-Abbau-Vorschau ohne Konsolenfehler, und alle API-Aufrufe antworteten mit 200. Das Admin-Menü war
-nicht prüfbar, weil das Testkonto keine Admin-Rolle hat.
+Result: vue-tsc reported no deviation after the exchange. In addition, `AssignMinersForm.vue` replaces its
+rebuilt `MiningPreview` with the one from `shared`. The admin menu keeps the inline envelope
+`{ wrecks: AdminWreck[] }`, which matches the route schema exactly. In the browser, map, station panel with all
+tabs, research, logbook, ranking and the mining preview loaded without console errors, and all API calls
+answered with 200. The admin menu could not be checked because the test account has no admin role.
 
-### Scheibe 6 (erledigt): Lesbarkeit der Doku
+### Slice 6 (done): readability of the docs
 
-- Jede Route hat `summary` und, wo nötig, `description`, übernommen aus dem JSDoc (Entscheidung 19).
-- Jedes Feld mit nicht offensichtlicher Bedeutung hat `.describe()` (Entscheidung 10). Mindestens:
-  `scanned`, `integrity`, `remainingFraction`, `signature`, `velocityX/Y` und `groupSize`.
-- Die Spec ist einmal mit der Swagger-Oberfläche durchgeklickt: Jede Gruppe öffnet, `$ref`s lösen
-  auf, und „Authorize“ mit einem Token funktioniert.
-- Kurzer Abschnitt in `README.md` mit dem Link auf `/api/docs` und den zwei Sätzen zum
-  Vertragsprinzip.
-- `npm run verify` läuft durch.
+- Every route has `summary` and, where needed, `description`, taken from the JSDoc (decision 19).
+- Every field with a non-obvious meaning has `.describe()` (decision 10). At least: `scanned`, `integrity`,
+  `remainingFraction`, `signature`, `velocityX/Y` and `groupSize`.
+- The spec has been clicked through once in the Swagger interface: every group opens, `$ref`s resolve, and
+  “Authorize” works with a token.
+- Short section in `README.md` with the link to `/api/docs` and the two sentences on the contract principle.
+- `npm run verify` passes.
 
-Ergebnis: Alle 43 Routen haben `summary`, die meisten auch `description`. Die JSDoc-Kommentare der
-Routen sind entfernt, und `api-docs.test.ts` prüft, dass keine Route ohne `summary` bleibt.
-`.describe()` ist ergänzt für `groupSize` und die eigene `integrity`. Die Swagger-Oberfläche zeigt
-alle Gruppen, die Union von `/world/trips` mit beiden Varianten und 52 Komponenten. Der
-„Authorize“-Dialog öffnet mit `bearerAuth`. Ein Aufruf mit Token wurde dort nicht durchgespielt,
-den Token-Transport decken die Integrationstests ab. `npm run verify` läuft durch: 178 API-Unit-, 19 Frontend-Unit- und
-183 Integrationstests sowie der Playtest-E2E. Dabei fiel eine Frontend-Fixture ohne `code` in der
-Fehlerantwort auf. Sie ist an den Vertrag angepasst.
+Result: All 43 routes have `summary`, most also `description`. The JSDoc comments of the routes are removed, and
+`api-docs.test.ts` checks that no route stays without `summary`. `.describe()` is added for `groupSize` and the
+own `integrity`. The Swagger interface shows all groups, the union of `/world/trips` with both variants and 52
+components. The “Authorize” dialog opens with `bearerAuth`. A call with a token was not played through there, the
+integration tests cover the token transport. `npm run verify` passes: 178 API unit, 19 frontend unit and 183
+integration tests as well as the playtest E2E. A frontend fixture without `code` in the error response came to
+light in the process. It is aligned with the contract.
 
-## Risiken
+## Risks
 
-- **500 statt Drift:** Eine Antwort, die nicht zum Schema passt, ist ab jetzt ein Serverfehler.
-  Abgefangen wird das durch den Typecheck der Service-Rückgabetypen (Entscheidung 5), den strikten
-  Test-Serializer (Entscheidung 14) und den HTTP-Aufruf jeder Route (Scheibe 1).
-- **Felder verschwinden still in Produktion:** Fehlt einem Schema ein Feld, entfernt Produktion es
-  ohne Fehler. Der strikte Test-Serializer macht das in CI sichtbar. Entfällt er nach Scheibe 0,
-  bleibt nur die Regel, jedes Schema aus dem bestehenden Interface abzuleiten und nicht aus dem
-  Gedächtnis.
-- **Leistung** bei großen Listen, siehe Entscheidung 16.
-- **Bundlegröße:** Das Frontend importiert die Typen mit `import type`, das kostet nichts. Nur
-  Laufzeit-Importe wie `ErrorResponseSchema` zählen, und Zod ist im Frontend schon enthalten.
-- **Bauvorgang:** `shared` wird vor API und Frontend gebaut (`build:packages`). Neue Zod-Exporte
-  ändern daran nichts.
+- **500 instead of drift:** A response that does not match the schema is a server error from now on. This is
+  caught by the typecheck of the service return types (decision 5), the strict test serializer (decision 14) and
+  the HTTP call of every route (slice 1).
+- **Fields disappear silently in production:** If a schema lacks a field, production removes it without an
+  error. The strict test serializer makes this visible in CI. If it is dropped after slice 0, only the rule
+  remains to derive every schema from the existing interface and not from memory.
+- **Performance** with large lists, see decision 16.
+- **Bundle size:** The frontend imports the types with `import type`, which costs nothing. Only runtime imports
+  such as `ErrorResponseSchema` count, and Zod is already included in the frontend.
+- **Build process:** `shared` is built before API and frontend (`build:packages`). New Zod exports do not change
+  that.

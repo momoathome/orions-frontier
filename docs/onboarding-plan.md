@@ -1,18 +1,17 @@
-# Anfängermissionen: Umsetzungsplan
+# Beginner missions: implementation plan
 
-Status: umgesetzt, erster Schnitt aus der [Spec](./onboarding.md#erster-schnitt): Kapitel 1 und
-2 mit Ressourcen und Mole, Briefing-Karte mit **Zeigen** und **Abholen**. Titel und Funkstimme
-kommen danach.
+Status: implemented, first cut from the [spec](./onboarding.md#first-cut): chapters 1 and 2 with
+resources and Mole, briefing card with **Show** and **Claim**. Titles and radio voice come later.
 
-## Grundsatz
+## Principle
 
-Der Fortschritt wird beim Lesen aus dem Spielzustand abgeleitet. Gespeichert wird nur, was
-abgeholt wurde. Die Kette ist linear: Die aktuelle Mission ist die erste nicht abgeholte. Spätere
-Missionen dürfen schon erfüllt sein; sie lassen sich dann sofort nacheinander abholen.
+Progress is derived from the game state on read. Only what has been claimed is stored. The chain is
+linear: the current mission is the first one not claimed. Later missions may already be fulfilled; they
+can then be claimed one after another immediately.
 
-Belohnungen gehen an die älteste aktive Station des Spielers (Heimatstation).
+Rewards go to the player's oldest active station (home station).
 
-## 1. Daten: `packages/game-config/src/onboarding.ts`
+## 1. Data: `packages/game-config/src/onboarding.ts`
 
 ```ts
 export interface OnboardingMission {
@@ -23,17 +22,16 @@ export interface OnboardingMission {
 export const ONBOARDING_MISSIONS: readonly OnboardingMission[];
 ```
 
-- Nur Daten, keine Bedingungen: `game-config` kennt keinen Spielzustand. Die Bedingungen liegen im
-  Service (Abschnitt 3) und werden über den `key` zugeordnet. Ein Test stellt sicher, dass jeder
-  Key eine Bedingung hat.
-- Die Schlüssel als Zod-Enum in `packages/shared` (`OnboardingMissionKeySchema`), damit API und
-  Frontend denselben Typ nutzen.
-- Texte (Titel, Warum-Satz) und das Ziel von **Zeigen** gehören ins Frontend, nicht in die
-  Konfiguration; sie sind reine Darstellung.
-- Die Belohnungen sind Platzhalter im Mix des nächsten Schritts, 150–1k je Mission. Mission 4 gibt
-  zusätzlich `{ key: 'mole', amount: 1 }`, Mission 8 den Kapitel-Batzen.
+- Only data, no conditions: `game-config` knows no game state. The conditions live in the service
+  (section 3) and are matched by `key`. A test ensures that every key has a condition.
+- The keys as a Zod enum in `packages/shared` (`OnboardingMissionKeySchema`) so that API and frontend use
+  the same type.
+- Texts (title, reason sentence) and the target of **Show** belong in the frontend, not in the
+  configuration; they are pure presentation.
+- The rewards are placeholders in the mix of the next step, 150–1k per mission. Mission 4 additionally
+  gives `{ key: 'mole', amount: 1 }`, mission 8 the chapter bonus.
 
-## 2. Schema und Migration
+## 2. Schema and migration
 
 `apps/api/src/lib/db/schema/user-onboarding.ts`:
 
@@ -46,115 +44,112 @@ user_onboarding(
 )
 ```
 
-Dazu ein Feld `users.onboarding_hidden_at timestamp` für **Ausblenden**.
+Plus a field `users.onboarding_hidden_at timestamp` for **Hide**.
 
-- Migration `0039_user_onboarding.sql` und Schema-Export in `lib/db/schema/index.ts`.
-- Die Tabelle gehört dem neuen Modul `onboarding` (in die Tabelle „Datenhoheit“ im
-  Services-README eintragen). `onboarding_hidden_at` bleibt bei `auth` als Teil von `users`.
+- Migration `0039_user_onboarding.sql` and schema export in `lib/db/schema/index.ts`.
+- The table belongs to the new module `onboarding` (enter it in the data ownership table of the services
+  README). `onboarding_hidden_at` stays with `auth` as part of `users`.
 
 ## 3. Service `apps/api/src/services/onboarding/`
 
-Schicht 5 neben `world`, `mining`, `combat` und `ranking`. Eintragen in `LAYERS` in
-`.dependency-cruiser.cjs` und in die Schichten-Tabelle im README.
+Layer 5 next to `world`, `mining`, `combat` and `ranking`. Enter it in `LAYERS` in
+`.dependency-cruiser.cjs` and in the layer table of the README.
 
-Dateien:
+Files:
 
-- `repositories/user-onboarding.ts`: `listClaimedMissions(db, userId)` und
-  `insertClaim(tx, userId, key): Promise<boolean>` (`ON CONFLICT DO NOTHING`, meldet, ob die Zeile
-  neu ist).
-- `conditions.ts`: reine Funktionen `(snapshot) => { done: boolean; progress?: [number, number] }`
-  je Mission. Kein Datenbankzugriff, damit sie sich einzeln testen lassen.
-- `snapshot.ts`: `loadOnboardingSnapshot(db, userId)` sammelt den Zustand nur über die
-  `index.ts` der anderen Module.
-- `onboarding.ts`: `getOnboarding(userId)` und `claimOnboardingMission(userId, key)`.
+- `repositories/user-onboarding.ts`: `listClaimedMissions(db, userId)` and
+  `insertClaim(tx, userId, key): Promise<boolean>` (`ON CONFLICT DO NOTHING`, reports whether the row is
+  new).
+- `conditions.ts`: pure functions `(snapshot) => { done: boolean; progress?: [number, number] }` per
+  mission. No database access, so that they can be tested individually.
+- `snapshot.ts`: `loadOnboardingSnapshot(db, userId)` collects the state only through the `index.ts` of
+  the other modules.
+- `onboarding.ts`: `getOnboarding(userId)` and `claimOnboardingMission(userId, key)`.
 
-Bedingungen für Kapitel 1 und die vorhandenen Funktionen, aus denen der Snapshot gefüllt wird:
+Conditions for chapter 1 and the existing functions that fill the snapshot:
 
-| #   | Mission         | Bedingung                                                         | Quelle                                                                  |
-| --- | --------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 1   | Mole zuweisen   | mindestens ein Abbau-Auftrag                                      | `map.listStationAssignmentsWithAsteroid`                                |
-| 2   | Erste Lieferung | mindestens eine Lieferung seit Kontoerstellung                    | `fleet.listMiningDeliveriesSince`                                       |
-| 3   | Lager 2         | `warehouse` ≥ 2 auf irgendeiner Station                           | `station.listBuildingLevelsByStations`                                  |
-| 4   | Zweite Mole     | zwei Aufträge mit verschiedener `asteroidPrimaryResourceKey`      | `map.listStationAssignmentsWithAsteroid`                                |
-| 5   | Erste Forschung | eine Forschung auf Stufe ≥ 1 oder in der Warteschlange            | `station.getResearchState`                                              |
-| 6   | Werft 2         | `shipyard` ≥ 2                                                    | wie 3                                                                   |
-| 7   | Scanner 3       | `scanner` ≥ 3                                                     | wie 3                                                                   |
-| 8   | Verteidigung    | `weapons` ≥ 1 und mindestens ein Merlin, angedockt oder unterwegs | `research.listUserResearch`, `station.listStationSpacecraftsByStations` |
+| #   | Mission        | Condition                                                   | Source                                                                  |
+| --- | -------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | Assign a Mole  | at least one mining assignment                              | `map.listStationAssignmentsWithAsteroid`                                |
+| 2   | First delivery | at least one delivery since the account was created         | `fleet.listMiningDeliveriesSince`                                       |
+| 3   | Warehouse 2    | `warehouse` ≥ 2 on any station                              | `station.listBuildingLevelsByStations`                                  |
+| 4   | Second Mole    | two assignments with different `asteroidPrimaryResourceKey` | `map.listStationAssignmentsWithAsteroid`                                |
+| 5   | First research | one research at level ≥ 1 or in the queue                   | `station.getResearchState`                                              |
+| 6   | Shipyard 2     | `shipyard` ≥ 2                                              | as 3                                                                    |
+| 7   | Scanner 3      | `scanner` ≥ 3                                               | as 3                                                                    |
+| 8   | Defense        | `weapons` ≥ 1 and at least one Merlin, docked or under way  | `research.listUserResearch`, `station.listStationSpacecraftsByStations` |
 
-Mission 1 und 4 zählen über alle Stationen. Ein abgezogener Miner macht eine schon erfüllte, aber
-nicht abgeholte Mission wieder offen; das ist gewollt, weil die Karte den aktuellen Zustand
-erklärt.
+Missions 1 and 4 count across all stations. A withdrawn miner makes a mission that is already fulfilled
+but not claimed open again; this is intended because the card explains the current state.
 
-**Lesen** (`getOnboarding`): Für ausgeblendete Spieler `null`. Sonst die Liste aller
-Missionen mit `claimed`, `done`, `progress`, die aktuelle Mission und den Schutz-Countdown
-(`protectedUntil` bzw. `createdAt + 24 h`, wie im Kampf berechnet).
+**Read** (`getOnboarding`): `null` for players who have hidden it. Otherwise the list of all missions with
+`claimed`, `done`, `progress`, the current mission and the protection countdown (`protectedUntil` or
+`createdAt + 24 h`, calculated as in combat).
 
-**Abholen** (`claimOnboardingMission`), alles in einer Transaktion:
+**Claim** (`claimOnboardingMission`), everything in one transaction:
 
-1. Nutzer mit `auth.findUserForUpdate` sperren. Das serialisiert gleichzeitige
-   Abholungen desselben Spielers. Bots holen genauso ab.
-2. Prüfen, dass `key` die erste nicht abgeholte Mission ist und ihre Bedingung erfüllt ist
-   (Snapshot innerhalb von `tx` laden).
-3. Heimatstation mit `station.findStationForUpdate` sperren. Freien Lagerplatz gegen
-   `station.getStationStorageCapacity` prüfen; reicht er nicht, Fehler `STORAGE_FULL` statt
-   kappen. Das Frontend zeigt dann die Warnung am Knopf.
-4. `insertClaim`; meldet es `false`, Fehler „schon abgeholt“.
-5. `station.creditStationResources`, bei Mission 4 `station.addDockedSpacecraft` für die Mole.
-6. Am Kapitelende einen Logbuch-Eintrag schreiben (neues Ereignis `onboarding_chapter_completed`
-   in `lib/completion-events.ts`, Text im Logbuch-Service, `eventId` aus Nutzer und Kapitel, damit
-   der eindeutige Index doppelte Einträge verhindert).
+1. Lock the user with `auth.findUserForUpdate`. This serializes simultaneous claims of the same player.
+   Bots claim in the same way.
+2. Check that `key` is the first unclaimed mission and that its condition is met (load the snapshot
+   inside `tx`).
+3. Lock the home station with `station.findStationForUpdate`. Check free storage space against
+   `station.getStationStorageCapacity`; if it is not enough, error `STORAGE_FULL` instead of capping. The
+   frontend then shows the warning at the button.
+4. `insertClaim`; if it reports `false`, error “already claimed”.
+5. `station.creditStationResources`, for mission 4 `station.addDockedSpacecraft` for the Mole.
+6. Write a logbook entry at the end of a chapter (new event `onboarding_chapter_completed` in
+   `lib/completion-events.ts`, text in the logbook service, `eventId` from user and chapter so that the
+   unique index prevents duplicate entries).
 
-Danach wie die anderen Services die Ressourcen der Station über die Realtime-Verbindung neu
-senden.
+After that, resend the station's resources through the realtime connection like the other services.
 
-**Ausblenden**: `hideOnboarding(userId)` setzt `onboarding_hidden_at`. Eine Funktion zum
-Wiedereinblenden gibt es im ersten Schnitt nicht.
+**Hide**: `hideOnboarding(userId)` sets `onboarding_hidden_at`. There is no function to show it again in
+the first cut.
 
 ## 4. API
 
-Unter `apps/api/src/routes/me/onboarding/`, nach dem Muster von `routes/me/research/`:
+Under `apps/api/src/routes/me/onboarding/`, following the pattern of `routes/me/research/`:
 
-- `GET /me/onboarding` → Zustand aus `getOnboarding`.
-- `POST /me/onboarding/claims` mit `{ missionKey }` → neuer Zustand plus gebuchte Belohnung.
+- `GET /me/onboarding` → state from `getOnboarding`.
+- `POST /me/onboarding/claims` with `{ missionKey }` → new state plus the credited reward.
 - `POST /me/onboarding/hide`.
 
-Request- und Response-Schemas als Zod in `packages/shared/src/onboarding.ts`.
+Request and response schemas as Zod in `packages/shared/src/onboarding.ts`.
 
 ## 5. Frontend
 
-Neuer Feature-Ordner `apps/frontend/src/features/onboarding/` mit `store.ts` (Pinia, wie die
-anderen Features) und `BriefingCard.vue`.
+New feature folder `apps/frontend/src/features/onboarding/` with `store.ts` (Pinia, like the other
+features) and `BriefingCard.vue`.
 
-- Die Karte sitzt oben in `SituationPanel.vue` in der Übersicht. Sie zeigt Kapitel, Titel, den
-  Warum-Satz, den Fortschritt, die Belohnung mit `CostList` und die Knöpfe **Zeigen**,
-  **Abholen** und **Ausblenden**.
-- **Zeigen** nutzt das vorhandene `emit('open', stationId, section)` aus `SituationPanel`. Die Ziele
-  stehen neben den Texten im Frontend: `{ kind: 'station', section }` mit `section` aus `stationSections`
-  (`buildings`, `fleet`, `defense`, …) oder `{ kind: 'research' }` für das Forschungspanel.
-  Mission 1 führt in `fleet`, wo Miner zugewiesen werden.
-- Bei Mission 8 zeigt die Karte den Schutz-Countdown und verweist auf den Defense-Reiter.
-- **Abholen**: Beim Fehler `STORAGE_FULL` zeigt der Knopf „Lager voll“. Für die fliegenden
-  Ressourcen reicht eine CSS-Animation vom Knopf zur `TopHud`-Ressourcenleiste; danach die
-  Ressourcen aus der Antwort übernehmen. Kein Toast.
-- Die Kapitelübersicht ist ein `UiModal` mit Häkchen je Mission.
-- Der Store lädt den Zustand beim Start und nach Realtime-Ereignissen, die eine Bedingung ändern
-  können (Gebäude, Forschung, Schiffe, Lieferungen). Dafür einfach neu laden, kein eigener Kanal.
+- The card sits at the top of `SituationPanel.vue` in the overview. It shows chapter, title, the reason
+  sentence, the progress, the reward with `CostList` and the buttons **Show**, **Claim** and **Hide**.
+- **Show** uses the existing `emit('open', stationId, section)` from `SituationPanel`. The targets stand
+  next to the texts in the frontend: `{ kind: 'station', section }` with `section` from `stationSections`
+  (`buildings`, `fleet`, `defense`, …) or `{ kind: 'research' }` for the research panel. Mission 1 leads
+  to `fleet`, where miners are assigned.
+- For mission 8 the card shows the protection countdown and points to the Defense tab.
+- **Claim**: On the error `STORAGE_FULL` the button shows “Storage full”. For the flying resources a CSS
+  animation from the button to the `TopHud` resource bar is enough; then take over the resources from the
+  response. No toast.
+- The chapter overview is a `UiModal` with a check mark per mission.
+- The store loads the state at the start and after realtime events that can change a condition
+  (buildings, research, ships, deliveries). Simply reload for that, no channel of its own.
 
 ## 6. Tests
 
-- Unit: `conditions.test.ts` mit je einem erfüllten und einem offenen Snapshot pro Mission;
-  Konfigurations-Test, dass jeder Key eine Bedingung hat und die Kapitel lückenlos sind.
-- Integration: zwei gleichzeitige `claimOnboardingMission` desselben Spielers → genau eine Zeile,
-  Ressourcen nur einmal gebucht. Dazu: Bot holt im Entscheidungs-Tick ab, volles Lager wird abgelehnt, eine
-  Mission außer der Reihe wird abgelehnt.
+- Unit: `conditions.test.ts` with one fulfilled and one open snapshot per mission; a configuration test
+  that every key has a condition and the chapters have no gaps.
+- Integration: two simultaneous `claimOnboardingMission` of the same player → exactly one row, resources
+  credited only once. In addition: a bot claims in the decision tick, full storage is rejected, a mission
+  out of order is rejected.
 
-## 7. Reihenfolge
+## 7. Order
 
-1. `game-config` und `shared`: Missionsliste, Keys, Schemas.
-2. Schema, Migration, Schema-Export.
-3. Service mit Repository, Snapshot, Bedingungen; Unit-Tests.
-4. Abholen in der Transaktion; Integrationstest.
-5. Routen.
-6. Frontend: Store, Briefing-Karte, Zeigen, Abholen, Ausblenden, Kapitelübersicht.
-7. `npm run verify`, danach ein Playtest-Durchlauf für die Belohnungswerte. Die Leitplanke aus der
-   Spec gilt: Die zweite Station darf nicht unter etwa einen Tag rutschen.
+1. `game-config` and `shared`: mission list, keys, schemas.
+2. Schema, migration, schema export.
+3. Service with repository, snapshot, conditions; unit tests.
+4. Claiming in the transaction; integration test.
+5. Routes.
+6. Frontend: store, briefing card, show, claim, hide, chapter overview.
+7. `npm run verify`, then a playtest run for the reward values. The guardrail from the spec applies: the
+   second station must not slip below about one day.

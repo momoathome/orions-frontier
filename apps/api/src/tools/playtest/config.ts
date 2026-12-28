@@ -91,7 +91,7 @@ export interface SoftlockThresholds {
 }
 
 type RawPlaytestConfig = z.input<typeof playtestConfigSchema>;
-/** Datei- und CLI-Werte vor dem Zusammenführen; `validatePlaytestConfig` prüft das Ergebnis. */
+/** File and CLI values before merging; `validatePlaytestConfig` checks the result. */
 type PlaytestOverrides = Omit<RawPlaytestConfig, 'profileWeights'> & {
   profileWeights?: Partial<BotProfileWeights>;
 };

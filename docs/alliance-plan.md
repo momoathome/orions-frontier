@@ -1,149 +1,139 @@
-# Umsetzungsplan: Allianzen
+# Implementation plan: alliances
 
-Status: Plan, Entscheidungen bestätigt am 2026-11-30 (siehe [Entscheidungen](#entscheidungen)).
-Deckt die Backlog-Punkte 7 (Allianzen) und 8 (Diplomatie) im
-[Design-Kompass](./design-compass.md#backlog) ab. Arbeitsweise, Testbefehle und Commit-Regeln wie im
-[Sektor-Plan](./sector-expansion-plan.md#arbeitsweise-red--green--refactor).
+Status: implemented, decisions confirmed on 2026-11-30 (see [Decisions](#decisions)). Covered the backlog
+items 7 (alliances) and 8 (diplomacy) of that time in the [design compass](./design-compass.md#backlog). Way
+of working, test commands and commit rules as in the
+[sector plan](./sector-expansion-plan.md#way-of-working-red--green--refactor).
 
-## Ziel
+## Goal
 
-Spieler schließen sich zusammen, um sich gegenseitig zu warnen, zu verteidigen und gemeinsam
-Gebiet zu halten. Die Allianz ist kein zweites Wirtschaftssystem, sondern eine soziale Schicht über
-dem vorhandenen Kampf: Sie macht Kriege größer, lesbarer und persönlicher. Das passt zur ersten
-Säule (Territorium und Vernichtung) und zur dritten (jeder Spielstil zählt): Wer nur abends
-reinschaut, überlebt, weil aktive Verbündete reagieren.
+Players join forces to warn and defend each other and to hold territory together. The alliance is not a second
+economic system but a social layer on top of the existing combat: it makes wars larger, more readable and more
+personal. This fits the first pillar (territory and destruction) and the third (every play style counts):
+whoever only looks in during the evening survives because active allies react.
 
-## Vorbilder
+## Role models
 
-| Spiel         | Was es gut macht                                                                                                                                                                                                                                                                                                     | Was wir nicht übernehmen                                                                               |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Die Stämme    | Kleine Stämme (je Welt 25–40 Mitglieder), vorgefertigte Rollen (Herzog, Diplomat, Forenmoderator) mit Rechten, internes Forum, Unterstützungstruppen in Dörfern von Mitgliedern, Diplomatie als Liste (Verbündet, NAP, Feind) ohne harte Regelwirkung. Soziale Tiefe entsteht aus Fakes, Spionen und Absprachen.     | Frei konfigurierbare Rechtematrix; Stammesgründer-Probleme bei Inaktivität (Support überträgt nichts). |
-| Travian       | Allianz bis 60 Spieler, Botschaft als Voraussetzung, Bündnis (max. 3 Allianzen) und NAP (max. 3), Allianzboni durch Rohstoffspenden (4 Arten, je 5 Stufen).                                                                                                                                                          | Botschaftsgebäude, Spenden-Boni (zweites Wirtschaftssystem, belohnt Größe).                            |
-| OGame         | AKS: Flotten mehrerer Spieler greifen gemeinsam an oder halten sich zur Verteidigung bei Verbündeten; Halten kostet Treibstoff, Rückruf erstattet ihn nicht. Allianzdepot versorgt gehaltene Flotten. Allianzklassen mit Boni.                                                                                       | Gemeinsamer Angriff im ersten Wurf, Allianzklassen, Depot.                                             |
-| Void Pioneers | Allianz-Tag `[TAG]` vor jedem Namen (Ranglisten, Hall of Fame, Titel), Allianz-Rundschreiben, Diplomatiestatus Krieg hebt die Bashregel auf, strenges Push-Verbot für Ressourcen, Hall of Fame der größten Schlachten, Kopfgeld, Titel. Verbot externer Tools, die einer Allianz einen Echtzeit-Vorteil verschaffen. | Bashregel als Zähler (wir haben keine, siehe Frage 9).                                                 |
+| Game          | What it does well                                                                                                                                                                                                                                                                                          | What we do not adopt                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Tribal Wars   | Small tribes (25–40 members depending on the world), ready-made roles (duke, diplomat, forum moderator) with rights, internal forum, support troops in members' villages, diplomacy as a list (ally, NAP, enemy) without hard rule effects. Social depth comes from fakes, spies and agreements.           | Freely configurable rights matrix; tribe founder problems with inactivity (support transfers nothing). |
+| Travian       | Alliance of up to 60 players, embassy as a requirement, confederacy (max. 3 alliances) and NAP (max. 3), alliance bonuses through resource donations (4 kinds, 5 levels each).                                                                                                                             | Embassy building, donation bonuses (second economic system, rewards size).                             |
+| OGame         | ACS: fleets of several players attack together or hold at allies for defense; holding costs fuel, a recall does not refund it. The alliance depot supplies held fleets. Alliance classes with bonuses.                                                                                                     | Joint attack in the first cut, alliance classes, depot.                                                |
+| Void Pioneers | Alliance tag `[TAG]` in front of every name (rankings, Hall of Fame, titles), alliance circular, the diplomacy status war lifts the bashing rule, strict push ban for resources, Hall of Fame of the largest battles, bounties, titles. Ban on external tools that give an alliance a real-time advantage. | Bashing rule as a counter (we have none, see question 9).                                              |
 
-Quellen: [Void Pioneers, Spielregeln](https://void-pioneers.de/regeln) und Startseite;
-[InnoGames-Support zu Stammesrechten](https://support.innogames.com/kb/TribalWars/en_DK/1207);
-[Die-Stämme-Welteinstellungen](https://de251.die-staemme.de/page/settings);
-[Travian: Allianz, Bündnis und NAP](https://support.travian.com/de/articles/84-allianz-bundnis-and-nap);
-[OGame-Wiki: AKS](https://ogame.fandom.com/wiki/ACS). Das Allianzmenü von Void Pioneers ist ohne
-Login nicht einsehbar.
+Sources: [Void Pioneers, game rules](https://void-pioneers.de/regeln) and landing page;
+[InnoGames support on tribe rights](https://support.innogames.com/kb/TribalWars/en_DK/1207);
+[Tribal Wars world settings](https://de251.die-staemme.de/page/settings);
+[Travian: alliance, confederacy and NAP](https://support.travian.com/de/articles/84-allianz-bundnis-and-nap);
+[OGame wiki: ACS](https://ogame.fandom.com/wiki/ACS). The alliance menu of Void Pioneers cannot be viewed
+without a login.
 
-## Leitfragen: Was macht ein gutes Allianzsystem aus?
+## Key questions: what makes a good alliance system?
 
-Jede Frage mit unserer Antwort. Die bestätigten Grundsatzentscheidungen stehen zusätzlich unter
-[Entscheidungen](#entscheidungen).
+Every question with our answer. The confirmed basic decisions are also listed under [Decisions](#decisions).
 
-**1. Welches Spielerproblem löst die Allianz?**
-Heute ist jeder allein gegen Bots und Spieler. Wer offline ist, verliert Stationen. Die Allianz löst
-drei Probleme: Ich erfahre rechtzeitig von einer Gefahr, jemand kann mir helfen, und mein Sieg wird
-gesehen. Alles im Plan muss auf eins davon einzahlen.
+**1. Which player problem does the alliance solve?**
+Today everyone is alone against bots and players. Whoever is offline loses stations. The alliance solves three
+problems: I learn of a danger in time, somebody can help me, and my victory is seen. Everything in the plan must
+contribute to one of these.
 
-**2. Was bekommt ein Mitglied, das ein Einzelspieler nicht hat?**
-Information und Hilfe, keine Zahlenboni. Konkret: eingehende Angriffe auf Mitglieder sehen, geteilte
-Kampfberichte, Flotten zur Verteidigung bei Verbündeten stationieren, Schutz vor Angriffen aus der
-eigenen Allianz und zum Schluss das gemeinsame Radar, der stärkste Vorteil. Keine Produktions-, Forschungs- oder Kampfboni: Die würden große Allianzen doppelt
-stärken und Einzelspieler zwingen beizutreten.
+**2. What does a member get that a solo player does not have?**
+Information and help, no numeric bonuses. Specifically: seeing incoming attacks on members, shared combat
+reports, stationing fleets at allies for defense, protection from attacks from the own alliance and, last, the
+shared radar, the strongest advantage. No production, research or combat bonuses: they would strengthen large
+alliances twice and force solo players to join.
 
-**3. Wie verhindern wir, dass eine Riesenallianz den Server erstickt?**
-Mitgliedergrenze als Wert in `game-config` (mindestens 20, vielleicht später ohne Grenze, siehe
-Entscheidung A), Bündnisse ohne Regelwirkung, keine Boni nach Größe. Die Allianzrangliste zeigt neben der Summe den Durchschnitt pro Mitglied, damit kleine
-starke Allianzen sichtbar werden. Erfahrung aus Travian und Foren: Wachsende Grenzen und Bündnisse
-mit Regelwirkung führen zu Blobs.
+**3. How do we prevent a giant alliance from smothering the server?**
+Member limit as a value in `game-config` (at least 20, perhaps without a limit later, see decision A), pacts
+without rule effects, no bonuses by size. The alliance ranking shows the average per member next to the sum so
+that small strong alliances become visible. Experience from Travian and forums: growing limits and pacts with
+rule effects lead to blobs.
 
-**4. Wie kommt man rein, und wer entscheidet?**
-Bewerbung des Spielers oder Einladung der Allianz; angenommen wird von Gründer oder Offizier. Pro
-Spieler höchstens eine offene Bewerbung und eine Mitgliedschaft. Einladungen und Bewerbungen
-verfallen nach 7 Tagen.
+**4. How do you get in, and who decides?**
+Application by the player or invitation by the alliance; founder or officer accepts. At most one open
+application and one membership per player. Invitations and applications expire after 7 days.
 
-**5. Wie viel Verwaltung braucht es?**
-Drei feste Ränge statt einer Rechtematrix:
+**5. How much administration does it need?**
+Three fixed ranks instead of a rights matrix:
 
-| Recht                                    | Gründer | Offizier | Mitglied |
-| ---------------------------------------- | :-----: | :------: | :------: |
-| Bewerbungen annehmen, Spieler einladen   |    ✓    |    ✓     |          |
-| Mitglieder entfernen (keine Offiziere)   |    ✓    |    ✓     |          |
-| Offiziere ernennen und entfernen         |    ✓    |          |          |
-| Profil, Beschreibung, Rundschreiben      |    ✓    |    ✓     |          |
-| Diplomatie                               |    ✓    |    ✓     |          |
-| Gründerrolle übergeben, Allianz auflösen |    ✓    |          |          |
-| Pinnwand lesen und schreiben, austreten  |    ✓    |    ✓     |    ✓     |
+| Right                                     | Founder | Officer | Member |
+| ----------------------------------------- | :-----: | :-----: | :----: |
+| Accept applications, invite players       |    ✓    |    ✓    |        |
+| Remove members (not officers)             |    ✓    |    ✓    |        |
+| Appoint and remove officers               |    ✓    |         |        |
+| Profile, description, circular            |    ✓    |    ✓    |        |
+| Diplomacy                                 |    ✓    |    ✓    |        |
+| Hand over founder role, dissolve alliance |    ✓    |         |        |
+| Read and write on the board, leave        |    ✓    |    ✓    |   ✓    |
 
-Eine Rechtematrix kommt erst, wenn Spieler nachweislich mehr Abstufung brauchen.
+A rights matrix comes only when players demonstrably need more gradation.
 
-**6. Was passiert, wenn der Gründer verschwindet?**
-Die Stämme zeigt das Problem: Ein inaktiver Herzog blockiert den Stamm. Bei uns geht die Gründerrolle
-nach 14 Tagen ohne Login automatisch an den dienstältesten Offizier, sonst an das dienstälteste
-Mitglied. Tritt der Gründer aus, muss er vorher übergeben; das letzte Mitglied löst die Allianz beim
-Austritt auf.
+**6. What happens when the founder disappears?**
+Tribal Wars shows the problem: an inactive duke blocks the tribe. With us the founder role passes automatically
+to the longest-serving officer after 14 days without a login, otherwise to the longest-serving member. If the
+founder leaves, they must hand over first; the last member dissolves the alliance when leaving.
 
-**7. Wie verhindern wir Missbrauch durch Wechseln?**
-Nach Austritt oder Rauswurf 24 Stunden Sperre für einen neuen Beitritt. Sonst springt man in eine
-Allianz, liest Berichte und eingehende Angriffe mit und geht wieder. Geteilte Daten gelten nur für
-aktuelle Mitglieder und filtert der Server bei jeder Anfrage nach der heutigen Mitgliedschaft.
+**7. How do we prevent abuse by switching?**
+After leaving or being removed, a new joining is blocked for 24 hours. Otherwise one jumps into an alliance,
+reads along with reports and incoming attacks and leaves again. Shared data is valid only for current members,
+and the server filters it by today's membership on every request.
 
-**8. Dürfen Mitglieder einander angreifen?**
-Nein. `startAttack` lehnt Ziele aus der eigenen Allianz ab, Bots eingeschlossen, weil sie denselben
-Service nutzen. Ein Angriff, der schon fliegt, wenn beide Spieler in dieselbe Allianz kommen, dreht
-bei Ankunft ohne Kampf ab. Bündnis und NAP bleiben Etiketten wie bei den Stämmen: Wer sie bricht,
-bricht ein Wort, keine Regel. Das hält den Code klein und die Diplomatie spannend.
+**8. May members attack each other?**
+No. `startAttack` rejects targets from the own alliance, bots included, because they use the same service. An
+attack that is already flying when both players join the same alliance turns away on arrival without combat. Pact
+and NAP remain labels as in Tribal Wars: whoever breaks them breaks a word, not a rule. This keeps the code
+small and the diplomacy exciting.
 
-**9. Was bewirkt Krieg?**
-Krieg ist eine öffentliche Erklärung mit Ziel und Zähler, keine Regeländerung: Die Karte färbt
-feindliche Stationen ein, und beide Allianzen sehen einen Kriegsstand (vernichtete Influence,
-gesenkte Integrität, Siege). Bei Void Pioneers hebt Krieg die Bashregel auf; wir haben keine
-Bashregel, also gibt es nichts aufzuheben. Bekommen wir eine, ist Krieg die natürliche Ausnahme.
+**9. What does war do?**
+War is a public declaration with target and counter, not a rule change: the map colors enemy stations, and both
+alliances see a war score (destroyed influence, lowered integrity, victories). In Void Pioneers war lifts the
+bashing rule; we have no bashing rule, so there is nothing to lift. If we get one, war is the natural exception.
 
-**10. Wie sieht man Allianzen in der Welt?**
-Der Tag `[ABC]` (2–5 Zeichen) steht überall vor dem Spielernamen: Karte, Rangliste, Kampfbericht,
-Logbuch, Spielerprofil. Die Karte färbt Stationsnamen nach Beziehung: eigen, Allianz, verbündet,
-Feind, neutral. Damit erfüllt die Allianz die Regel „sichtbares Ergebnis“.
+**10. How do you see alliances in the world?**
+The tag `[ABC]` (2–5 characters) stands in front of the player name everywhere: map, ranking, combat report,
+logbook, player profile. The map colors station names by relation: own, alliance, allied, enemy, neutral. With
+this the alliance fulfils the rule “visible result”.
 
-**11. Wie unterstützt die Allianz alle Spielstile?**
-Der Abendspieler profitiert von der Verteidigung durch Verbündete und vom gemeinsamen Lagebild, der
-Aktive vom Organisieren. Unterstützungsflotten verteidigen ohne Zutun des Besitzers. Keine Pflicht
-zur Anwesenheit, keine täglichen Allianzaufgaben.
+**11. How does the alliance support all play styles?**
+The evening player benefits from the defense by allies and the shared situation overview, the active player from
+organizing. Support fleets defend without any action by the owner. No obligation to be present, no daily alliance
+tasks.
 
-**12. Wie kommunizieren Mitglieder?**
-Erst eine Pinnwand pro Allianz (persistiert, neueste 200 Beiträge) und ein Rundschreiben ins Logbuch
-aller Mitglieder. Kein Chat in Echtzeit im ersten Schritt; die Pinnwand bekommt aber WebSocket-Pushes
-über den vorhandenen `publishUserEvent`. Private Nachrichten (Backlog 6) sind ein eigener Plan.
+**12. How do members communicate?**
+First a board per alliance (persisted, newest 200 posts) and a circular into the logbook of all members. No
+real-time chat in the first step; but the board gets WebSocket pushes through the existing `publishUserEvent`.
+Private messages (backlog 6) are a plan of their own.
 
-**13. Gibt es Ressourcen zwischen Spielern?**
-Nein, auch nicht in der Allianz. Heute gibt es keinen Transport zwischen Spielern
-(`trip_purpose` kennt nur Mining, Kampf und Umzug). Ressourcen zu verschieben öffnet Pushen über
-Zweitaccounts, das Void Pioneers mit Regeln und Moderation bekämpfen muss. Hilfe läuft über Schiffe,
-nicht über Rohstoffe.
+**13. Are there resources between players?**
+No, not in the alliance either. Today there is no transport between players (`trip_purpose` knows only mining,
+combat and relocation). Moving resources opens the door to pushing through second accounts, which Void Pioneers
+has to fight with rules and moderation. Help goes through ships, not through resources.
 
-**14. Was machen Bots?**
-Bots nutzen dieselben Services, also gilt der Angriffsschutz in der Allianz für sie automatisch.
-Bots gründen vorerst keine Allianzen und treten keiner bei (Entscheidung C). Sie bewerten Allianzen nur über die vorhandene Feindseligkeit (`calculateHostility`), etwa
-als Vergeltung gegen die Allianz eines Angreifers.
+**14. What do bots do?**
+Bots use the same services, so the attack protection within the alliance applies to them automatically. For now
+bots found no alliances and join none (decision C). They judge alliances only through the existing hostility
+(`calculateHostility`), for example as retaliation against the alliance of an attacker.
 
-**15. Woran merken wir, dass es funktioniert?**
-Im Playtest: Anteil der aktiven Spieler in Allianzen, Zahl der Unterstützungsflotten, Anteil der
-Angriffe, die durch Verbündete abgewehrt werden, und ob die größte Allianz unter einem Drittel der
-aktiven Spieler bleibt.
+**15. How do we notice that it works?**
+In the playtest: share of active players in alliances, number of support fleets, share of attacks that are
+repelled by allies, and whether the largest alliance stays below a third of the active players.
 
-## Invarianten
+## Invariants
 
-- PostgreSQL ist die Quelle. Ein Spieler hat höchstens eine Mitgliedschaft
-  (`alliance_members.user_id` ist Primärschlüssel). Beitritt sperrt die Allianzzeile
-  (`for update`) und zählt die Mitglieder in derselben Transaktion; die Grenze kann auch bei
-  gleichzeitigen Annahmen nicht überschritten werden.
-- Rechte prüft der Server bei jeder Aktion neu nach der aktuellen Rolle.
-- Geteilte Information (eingehende Angriffe, Berichte, Pinnwand) filtert der Server nach der
-  aktuellen Mitgliedschaft. Ein Rauswurf entzieht den Zugriff sofort, auch über bekannte UUIDs
-  (`NOT_FOUND`, wie bei Scanner-Sichtbarkeit).
-- Bots gehen durch dieselben Services und Rechte.
-- Zeitliche Regeln (Verfall von Bewerbungen, Gründerübergabe, Beitrittssperre) werden beim Lesen
-  oder bei der nächsten Aktion ausgewertet, nicht per Tick. Die Gründerübergabe läuft über die
-  vorhandene Fälligkeitsabfrage und ist idempotent.
+- PostgreSQL is the source. A player has at most one membership (`alliance_members.user_id` is the primary key).
+  Joining locks the alliance row (`for update`) and counts the members in the same transaction; the limit cannot
+  be exceeded even with simultaneous acceptances.
+- The server checks rights anew on every action by the current role.
+- The server filters shared information (incoming attacks, reports, board) by the current membership. A removal
+  withdraws access immediately, also through known UUIDs (`NOT_FOUND`, as with scanner visibility).
+- Bots go through the same services and rights.
+- Time-based rules (expiry of applications, founder handover, joining block) are evaluated on read or at the next
+  action, not per tick. The founder handover runs through the existing due-work query and is idempotent.
 
-## Datenmodell
+## Data model
 
-Neue Tabellen in `apps/api/src/lib/db/schema/alliances.ts`, Migration mit der nächsten freien
-Nummer (heute `0033`), Schema-Export.
+New tables in `apps/api/src/lib/db/schema/alliances.ts`, migration with the next free number (today `0033`),
+schema export.
 
 ```text
 alliances            id, tag, name, description, created_at
@@ -152,222 +142,196 @@ alliance_members     user_id PK → users, alliance_id → alliances, role found
                      joined_at; index (alliance_id)
 alliance_requests    id, alliance_id, user_id, kind application|invitation, message,
                      created_at, expires_at; unique (alliance_id, user_id)
-users                + alliance_left_at (für die Beitrittssperre)
+users                + alliance_left_at (for the joining block)
 ```
 
-Später, je Scheibe: `alliance_posts` (Scheibe 2), `station_garrisons` (Scheibe 4),
-`alliance_relations` (Scheibe 5),
-`alliances.coverage_version` (Scheibe 6).
+Later, per slice: `alliance_posts` (slice 2), `station_garrisons` (slice 4), `alliance_relations` (slice 5),
+`alliances.coverage_version` (slice 6).
 
-Services: neuer Ordner `apps/api/src/services/alliance/` nach
-`apps/api/src/services/README.md`. Typen in `packages/shared/src/alliance.ts`, Werte (Grenze,
-Fristen, Tag-Länge) in `packages/game-config`.
+Services: new folder `apps/api/src/services/alliance/` following `apps/api/src/services/README.md`. Types in
+`packages/shared/src/alliance.ts`, values (limit, deadlines, tag length) in `packages/game-config`.
 
-## Scheibe 1: Allianz-Kern
+## Slice 1: alliance core
 
-Ziel: Spieler können eine Allianz gründen, beitreten, verwalten und verlassen; der Tag ist überall
-sichtbar; Mitglieder greifen einander nicht an.
+Goal: players can found, join, manage and leave an alliance; the tag is visible everywhere; members do not attack
+each other.
 
-**1.1 Gründen und Profil**
+**1.1 Founding and profile**
 
-- Red (Integration): Gründen legt Allianz und Gründer-Mitgliedschaft in einer Transaktion an. Tag und
-  Name sind ohne Groß- und Kleinschreibung eindeutig. Wer schon Mitglied ist oder in der
-  Beitrittssperre steckt, wird abgewiesen.
-- Routen: `GET /alliances`, `POST /alliances`, `GET /alliances/:id` (öffentliches Profil mit
-  Mitgliederliste und Rang), `PATCH /alliances/:id` (Tag, Name, Beschreibung),
-  `DELETE /alliances/:id` (auflösen). Influence pro Mitglied kommt mit Scheibe 3: `ranking` liegt
-  in Schicht 5, `alliance` in Schicht 2.
+- Red (integration): Founding creates alliance and founder membership in one transaction. Tag and name are unique
+  regardless of upper and lower case. Whoever is already a member or in the joining block is rejected.
+- Routes: `GET /alliances`, `POST /alliances`, `GET /alliances/:id` (public profile with member list and rank),
+  `PATCH /alliances/:id` (tag, name, description), `DELETE /alliances/:id` (dissolve). Influence per member comes
+  with slice 3: `ranking` is on layer 5, `alliance` on layer 2.
 
-**1.2 Bewerbung und Einladung**
+**1.2 Application and invitation**
 
-- Red (Integration): Zwei Offiziere nehmen gleichzeitig die letzte freie Stelle an; genau einer
-  gewinnt, der andere bekommt einen Fehler. Annehmen löscht alle anderen offenen Anfragen des
-  Spielers.
-- Red: Abgelaufene Anfragen lassen sich nicht annehmen und erscheinen nicht mehr.
-- Routen: `POST /alliances/:id/applications`, `POST /alliances/:id/invitations` (per Spielername),
-  `POST /alliance-requests/:id/accept`, `DELETE /alliance-requests/:id` (ablehnen, zurückziehen),
-  `GET /me/alliance` (Mitgliedschaft, Rang, offene Anfragen, Beitrittssperre).
-- Rang und Austritt: `PATCH /alliances/:id/members/:userId` (`role: founder` übergibt),
-  `DELETE /alliances/:id/members/:userId` (eigene ID tritt aus, fremde wirft raus).
+- Red (integration): Two officers accept the last free place at the same time; exactly one wins, the other gets an
+  error. Accepting deletes all other open requests of the player.
+- Red: Expired requests cannot be accepted and no longer appear.
+- Routes: `POST /alliances/:id/applications`, `POST /alliances/:id/invitations` (by player name),
+  `POST /alliance-requests/:id/accept`, `DELETE /alliance-requests/:id` (decline, withdraw), `GET /me/alliance`
+  (membership, rank, open requests, joining block).
+- Rank and leaving: `PATCH /alliances/:id/members/:userId` (`role: founder` hands over),
+  `DELETE /alliances/:id/members/:userId` (own ID leaves, another's removes).
 
-**1.3 Ränge, Rauswurf, Austritt, Übergabe**
+**1.3 Ranks, removal, leaving, handover**
 
-- Red (Unit/Integration): die Rechtetabelle aus Frage 5 als eine Funktion
-  `canAllianceAction(role, action, targetRole)`; Integrationstests für Rauswurf durch Offizier, Offizier gegen Offizier
-  abgewiesen, Gründer kann ohne Übergabe nicht austreten, letztes Mitglied löst auf.
-- Red: Gründer 14 Tage ohne Login → beim nächsten Lesen der Allianz übernimmt der dienstälteste
-  Offizier. Zweimal gleichzeitig ausgewertet ergibt genau eine Übergabe.
-- „Ohne Login“ misst `users.last_seen_at`, das `authenticate` höchstens alle 10 Minuten schreibt.
-  Nachfolger ist der dienstälteste aktive Offizier, sonst das dienstälteste aktive Mitglied; ist
-  niemand aktiv, bleibt der Gründer.
+- Red (unit/integration): the rights table from question 5 as one function
+  `canAllianceAction(role, action, targetRole)`; integration tests for removal by an officer, officer against
+  officer rejected, the founder cannot leave without a handover, the last member dissolves.
+- Red: founder 14 days without a login → at the next read of the alliance the longest-serving officer takes over.
+  Evaluated twice at the same time results in exactly one handover.
+- “Without a login” is measured by `users.last_seen_at`, which `authenticate` writes at most every 10 minutes. The
+  successor is the longest-serving active officer, otherwise the longest-serving active member; if nobody is
+  active, the founder stays.
 
-**1.4 Kein Angriff in der eigenen Allianz**
+**1.4 No attack within the own alliance**
 
-- Red (Integration): `startAttack` auf ein Mitglied der eigenen Allianz wird abgewiesen, Prognose
-  ebenso. Ein fliegender Angriff, dessen Spieler inzwischen in einer Allianz sind, dreht bei Ankunft
-  ohne Kampf ab und erzeugt einen Logbucheintrag.
-- Green: Prüfung in `lockUsersAndCheckProtection` neben dem Angriffsschutz, damit Spieler und Bots
-  sie teilen.
+- Red (integration): `startAttack` on a member of the own alliance is rejected, and so is the forecast. A flying
+  attack whose players are in one alliance by now turns away on arrival without combat and creates a logbook entry.
+- Green: check in `lockUsersAndCheckProtection` next to the attack protection so that players and bots share it.
 
-**1.5 Tag überall**
+**1.5 Tag everywhere**
 
-- `RankingEntry`, Stationsliste der Karte, Kampfbericht und Spielerprofil bekommen
-  `allianceTag: string | null`. Eine Abfrage pro Liste, kein N+1.
-- Frontend: Allianzseite (Profil, Mitglieder, Anfragen) als Fenster aus der oberen Leiste.
-  Stationsnamen auf der Karte in der Farbe der Beziehung (eigen, Allianz, neutral).
-- Logbuch: beigetreten, ausgetreten, entfernt, Rang geändert, Gründer übergeben.
+- `RankingEntry`, station list of the map, combat report and player profile get `allianceTag: string | null`. One
+  query per list, no N+1.
+- Frontend: alliance page (profile, members, requests) as a window from the top bar. Station names on the map in
+  the color of the relation (own, alliance, neutral).
+- Logbook: joined, left, removed, rank changed, founder handed over.
 
-## Scheibe 2: Gemeinsames Lagebild
+## Slice 2: shared situation overview
 
-Ziel: Mitglieder wissen, was ihren Verbündeten passiert. Das ist der größte Nutzen bei wenig Code.
+Goal: members know what is happening to their allies. This is the greatest benefit for little code.
 
-- **Eingehende Angriffe auf Mitglieder:** Alle Mitglieder sehen Ziel, Ankunftszeit und Angreifer
-  (wenn der Verteidiger ihn kennt, also mit Signature Analysis) in einer Allianzliste und als
-  Markierung auf der Karte. Gleiche Felder wie beim Verteidiger, nicht mehr.
-  `docs/scanner-visibility.md` bekommt dafür eine Zeile.
-- **Geteilte Kampfberichte:** Berichte, in denen ein Mitglied Angreifer oder Verteidiger ist, sind
-  für alle aktuellen Mitglieder lesbar, aber nur aus der Zeit der eigenen Mitgliedschaft
-  (`report.created_at >= joined_at`).
-- **Pinnwand:** `alliance_posts` (id, alliance_id, user_id, body bis 2.000 Zeichen, created_at),
-  neueste 200 bleiben. Offiziere löschen fremde Beiträge. Rundschreiben als Logbucheintrag an alle
-  Mitglieder, höchstens eines pro Stunde.
-- Red (Integration): Ein entferntes Mitglied bekommt für Bericht, Angriff und Pinnwand sofort
-  `NOT_FOUND`. Ein neues Mitglied sieht keine Berichte aus der Zeit davor.
+- **Incoming attacks on members:** All members see target, arrival time and attacker (if the defender knows them,
+  that is, with Signature Analysis) in an alliance list and as a marker on the map. The same fields as for the
+  defender, no more. `docs/scanner-visibility.md` gets a line for this.
+- **Shared combat reports:** Reports in which a member is attacker or defender are readable for all current
+  members, but only from the time of their own membership (`report.created_at >= joined_at`).
+- **Board:** `alliance_posts` (id, alliance_id, user_id, body up to 2,000 characters, created_at), the newest 200
+  stay. Officers delete posts of others. Circular as a logbook entry to all members, at most one per hour.
+- Red (integration): A removed member immediately gets `NOT_FOUND` for report, attack and board. A new member sees
+  no reports from the time before.
 
-## Scheibe 3: Allianzrangliste
+## Slice 3: alliance ranking
 
-- `getRanking` gruppiert dieselbe Influence nach Allianz: Summe, Mitglieder, Durchschnitt.
-  Sortiert nach Summe, Durchschnitt als eigene Spalte.
-- Später zusammen mit Backlog 9 (Ruhm): Hall of Fame zeigt den Tag, größte Schlacht zwischen
-  Allianzen.
+- `getRanking` groups the same influence by alliance: sum, members, average. Sorted by sum, average as a column of
+  its own.
+- Later together with backlog 9 (glory): the Hall of Fame shows the tag, largest battle between alliances.
 
-## Scheibe 4: Verteidigung bei Verbündeten
+## Slice 4: defense at allies
 
-Ziel: Ein Spieler schickt Kampfschiffe zu einem Mitglied; sie verteidigen dort, bis er sie
-zurückruft.
+Goal: a player sends combat ships to a member; they defend there until they are recalled.
 
-- Neuer Reisezweck `support` und `support_return`. Eine Zeile in `station_garrisons`
-  (owner_user_id, home_station_id, host_station_id, fleet, status outbound|stationed|returning,
-  trip_id) begleitet die Flotte vom Start bis zur Landung zu Hause. Die Schiffe bleiben in den
-  Flottenzeilen der Heimatstation gesperrt (`locked_amount`), wie bei einem Angriff.
-- Umgesetzt: `POST /stations/:stationId/support`, `GET /me/garrisons`,
-  `POST /garrisons/:id/recall`; Zielpanel zeigt bei Mitgliedern „Send support“, der
-  Verteidigungstab Garnisonen mit Rückruf. Fällt die Heimatstation, zieht die Garnison auf die
-  nächste eigene Station um; fällt der Gastgeber, fliegt sie heim.
-- Kampf: Verteidigungskraft = Station + angedockte Schiffe + stationierte Schiffe, jeweils mit der
-  Forschung des Besitzers. Verluste treffen stationierte Schiffe anteilig wie angedockte. Heute zählt
-  die Verteidigung eines Schiffs „nur zu Hause“; das wird zu „zu Hause oder stationiert“.
-- Rückruf jederzeit, Rückflug mit normaler Reisezeit. Verlässt ein Spieler die Allianz oder wird
-  entfernt, fliegen seine stationierten Schiffe automatisch heim (idempotent über die
-  Fälligkeitsabfrage).
-- Stationierte Schiffe zählen nicht zur Crew und zum Hangar des Gastgebers, aber zur Influence
-  ihres Besitzers.
-- Kosten: keine Haltekosten, nur ein Warp beim Abflug kostet Hydrogenium. `known-limit:`
-  Stundenkosten fürs Stationieren erst, wenn Garnisonen sich als zu billig erweisen.
-- Red (Integration): Angriff auf eine Station mit Garnison; Verluste korrekt auf Gastgeber und
-  Unterstützer verteilt; beide bekommen den Bericht. Zweiter Test: Austritt während des Hinflugs,
-  die Flotte kehrt ohne Kampf um.
-- Bots: Ziel `support_ally` erst, wenn Bots in Allianzen sind (Entscheidung C).
+- New trip purpose `support` and `support_return`. A row in `station_garrisons` (owner_user_id, home_station_id,
+  host_station_id, fleet, status outbound|stationed|returning, trip_id) accompanies the fleet from the launch to
+  the landing at home. The ships stay locked in the fleet rows of the home station (`locked_amount`), as with an
+  attack.
+- Implemented: `POST /stations/:stationId/support`, `GET /me/garrisons`, `POST /garrisons/:id/recall`; the target
+  panel shows “Send support” for members, the Defense tab shows garrisons with a recall. If the home station falls,
+  the garrison moves to the nearest own station; if the host falls, it flies home.
+- Combat: defense power = station + docked ships + stationed ships, each with the research of the owner. Losses hit
+  stationed ships proportionally like docked ones. Today the defense of a ship counts “only at home”; this becomes
+  “at home or stationed”.
+- Recall at any time, return flight with normal travel time. If a player leaves the alliance or is removed, their
+  stationed ships fly home automatically (idempotent through the due-work query).
+- Stationed ships do not count towards the crew and hangar of the host but towards the influence of their owner.
+- Costs: no upkeep, only a warp at departure costs Hydrogenium. `known-limit:` hourly costs for stationing only if
+  garrisons turn out to be too cheap.
+- Red (integration): attack on a station with a garrison; losses distributed correctly between host and supporter;
+  both get the report. Second test: leaving during the outbound flight, the fleet turns back without combat.
+- Bots: goal `support_ally` only when bots are in alliances (decision C).
 
-## Scheibe 5: Diplomatie
+## Slice 5: diplomacy
 
-- `alliance_relations` (alliance_a, alliance_b mit a < b, kind ally|nap|war, status
-  proposed|active, proposed_by, created_at). Bündnis und NAP brauchen Annahme, Krieg ist einseitig
-  und sofort aktiv. Beenden einseitig; Krieg erst nach 48 Stunden beendbar.
-- Wirkung nur in Darstellung: Kartenfarbe verbündet oder Feind, Diplomatieliste im Profil,
-  Logbuch an alle Mitglieder beider Seiten.
-- Kriegsstand: aus den Kampfberichten zwischen beiden Allianzen seit Kriegsbeginn berechnet
-  (vernichtete Schiffe, gesenkte Integrität, vernichtete Stationen). Keine eigene Zähltabelle;
-  `combat/war-score.ts` zählt über die aktuellen Mitglieder (known-limit).
-- Grenze: höchstens 3 Bündnisse pro Allianz (wie Travian), NAP und Krieg unbegrenzt. Eigene
-  Bündnisvorschläge zählen mit, eingehende nicht.
-- Diplomatie führen Gründer und Offiziere (Recht `diplomacy`). Vorschläge sehen nur die Mitglieder
-  der beiden Allianzen, aktive Beziehungen alle. Umgesetzt: `GET|POST /alliances/:id/relations`,
-  `POST .../relations/:relationId/accept`, `DELETE .../relations/:relationId`; Kartenlabels in
-  Grün (Bündnis), Gelb (NAP), Rot (Krieg).
+- `alliance_relations` (alliance_a, alliance_b with a < b, kind ally|nap|war, status proposed|active, proposed_by,
+  created_at). Pact and NAP need acceptance, war is one-sided and active immediately. Ending is one-sided; war can
+  be ended only after 48 hours.
+- Effect only in the presentation: map color allied or enemy, diplomacy list in the profile, logbook to all members
+  of both sides.
+- War score: calculated from the combat reports between both alliances since the beginning of the war (destroyed
+  ships, lowered integrity, destroyed stations). No counter table of its own; `combat/war-score.ts` counts over the
+  current members (known-limit).
+- Limit: at most 3 pacts per alliance (like Travian), NAP and war unlimited. Own pact proposals count, incoming
+  ones do not.
+- Founder and officers handle diplomacy (right `diplomacy`). Only the members of the two alliances see proposals,
+  everyone sees active relations. Implemented: `GET|POST /alliances/:id/relations`,
+  `POST .../relations/:relationId/accept`, `DELETE .../relations/:relationId`; map labels in green (pact), yellow
+  (NAP), red (war).
 
-## Scheibe 6: Allianz-Radar
+## Slice 6: alliance radar
 
-Ziel: Jedes Mitglied sieht, was irgendeine Station der Allianz erfasst. Das ist der stärkste
-Vorteil einer Allianz und kommt deshalb zuletzt, wenn Kern, Lagebild und Verteidigung im Playtest
-laufen.
+Goal: every member sees what any station of the alliance covers. This is the strongest advantage of an alliance and
+therefore comes last, when core, situation overview and defense work in the playtest.
 
-**Befund im Code:** Jede Sichtbarkeitsprüfung geht durch `getUserScannerCoverages(userId)` in
-`services/station/scanner-coverage.ts`: Karte (`/world/chunks`), Asteroiddetail, Mining-Zuweisung
-und -Vorschau, Autonomie, Kampfprognose, Stationen und Bots. Das Radar ist damit eine Änderung an
-einer Stelle, keine zweite Regel.
+**Finding in the code:** Every visibility check goes through `getUserScannerCoverages(userId)` in
+`services/station/scanner-coverage.ts`: map (`/world/chunks`), asteroid detail, mining assignment and preview,
+autonomy, combat forecast, stations and bots. The radar is therefore a change in one place, not a second rule.
 
-**6.1 Gemeinsame Abdeckung**
+**6.1 Shared coverage**
 
-- Regel: Die Abdeckung eines Mitglieds ist die Vereinigung der Scannerkreise aller Stationen aller
-  Mitglieder. Jede Station nutzt ihr eigenes Scannerlevel und die Sensor-Arrays-Forschung ihres
-  Besitzers. Heute nimmt die Funktion die Forschung des Betrachters; das wird pro Besitzer.
-- Die Abdeckung gilt für Sicht und Aufträge gleichermaßen, wie heute im eigenen Stationsnetz: Ein
-  Mitglied darf einen Asteroiden abbauen, den nur ein Verbündeter erfasst. Ein Pfad, eine Regel.
-- Persönlich bleiben: von eigenen Minern aufgedeckte Asteroiden außerhalb der Abdeckung und die
-  Forschungssperre für Kyber und Astatin (die Adern sieht nur, wer die Forschung hat).
-- Red (Integration): Ein Mitglied sieht einen Asteroiden, den nur die Station eines Verbündeten
-  erfasst, und kann Miner zuweisen. Nach dem Rauswurf liefern Detail und Zuweisung sofort
-  `NOT_FOUND`. Ein Spieler ohne Allianz sieht genau dasselbe wie vorher.
-- `docs/scanner-visibility.md`: Regel ergänzen, den Punkt aus „Bewusst vertagt“ streichen.
+- Rule: The coverage of a member is the union of the scanner circles of all stations of all members. Each station
+  uses its own scanner level and the Sensor Arrays research of its owner. Today the function takes the research of
+  the viewer; this becomes per owner.
+- The coverage applies equally to sight and orders, as today within the own station network: a member may mine an
+  asteroid that only an ally covers. One path, one rule.
+- Personal remain: asteroids outside the coverage revealed by own miners and the research lock for Kyber and
+  Astatine (only those with the research see the veins).
+- Red (integration): A member sees an asteroid that only an ally's station covers and can assign miners. After the
+  removal, detail and assignment immediately return `NOT_FOUND`. A player without an alliance sees exactly the same
+  as before.
+- `docs/scanner-visibility.md`: extend the rule, remove the item from “Deliberately postponed”.
 
-**6.2 Messen**
+**6.2 Measuring**
 
-- Heute hat ein Spieler wenige Kreise, eine volle Allianz hat 20 × Stationen pro Mitglied, also
-  leicht 60–100. `visibleChunkBounds` erzeugt einen Chunkbereich pro Kreis und damit eine
-  Bedingung pro Kreis in SQL; die Punktprüfung wächst mit Objekte × Kreise.
-- Vor dem Cache messen: `GET /world/chunks` und `GET /world/trips` mit einer Allianz von 20
-  Mitgliedern zu je 4 Stationen, p95 vorher und nachher. Schwelle wie im Sichtbarkeitsdokument:
-  über 100 ms p95 ist zu langsam.
-- Erste billige Abhilfe ohne Cache: überlappende Chunkbereiche vor der Abfrage zusammenlegen.
+- Today a player has few circles, a full alliance has 20 × stations per member, so easily 60–100.
+  `visibleChunkBounds` creates one chunk range per circle and thus one condition per circle in SQL; the point check
+  grows with objects × circles.
+- Measure before the cache: `GET /world/chunks` and `GET /world/trips` with an alliance of 20 members with 4
+  stations each, p95 before and after. Threshold as in the visibility document: above 100 ms p95 is too slow.
+- First cheap remedy without a cache: merge overlapping chunk ranges before the query.
 
-**6.3 Cache der Allianzabdeckung**
+**6.3 Cache of the alliance coverage**
 
-- Gecacht wird nur die Kreisliste pro Allianz, im Speicher des API-Prozesses, Schlüssel
-  `allianceId`.
-- Gültigkeit über eine Versionsspalte `alliances.coverage_version`. Jede Änderung der Abdeckung
-  erhöht sie in derselben Transaktion: Station gegründet oder vernichtet, Scanner
-  ausgebaut, Sensor Arrays erforscht, Mitglied beigetreten, ausgetreten oder entfernt. Eine Anfrage
-  liest die Version (eine Zeile per Primärschlüssel) und nimmt die Liste aus dem Cache, wenn die
-  Version passt, sonst lädt sie neu.
-- Damit bleibt PostgreSQL die Quelle, der Cache ist auch mit mehreren API-Prozessen nie veraltet,
-  und eine Berechtigung hängt nie an einer alten Liste.
-- Risiko: Ein vergessener Auslöser macht die Abdeckung veraltet. Deshalb erhöhen die vorhandenen
-  Abschlusspfade (Bau, Forschung, Gründung, Vernichtung) die Version über eine gemeinsame Funktion
-  `touchAllianceCoverage(tx, userId)`, und ein Test pro Auslöser prüft, dass der neue Kreis bei der
-  nächsten Anfrage sichtbar ist.
-- `known-limit:` Der Cache wächst mit der Zahl der Allianzen ohne Verdrängung. Eine Obergrenze mit
-  LRU erst, wenn der Speicher es verlangt.
+- Only the list of circles per alliance is cached, in the memory of the API process, key `allianceId`.
+- Validity through a version column `alliances.coverage_version`. Every change of the coverage raises it in the same
+  transaction: station founded or destroyed, scanner upgraded, Sensor Arrays researched, member joined, left or
+  removed. A request reads the version (one row by primary key) and takes the list from the cache if the version
+  matches, otherwise it reloads.
+- PostgreSQL thus remains the source, the cache is never outdated even with several API processes, and a permission
+  never depends on an old list.
+- Risk: a forgotten trigger makes the coverage outdated. Therefore the existing completion paths (construction,
+  research, founding, destruction) raise the version through a shared function `touchAllianceCoverage(tx, userId)`,
+  and one test per trigger checks that the new circle is visible at the next request.
+- `known-limit:` The cache grows with the number of alliances without eviction. An upper limit with LRU only when
+  memory demands it.
 
-**Umgesetzt:** `alliance` liegt jetzt eine Schicht unter `station` (Schicht 2 und 3), damit die
-Scanner-Abdeckung die Mitglieder lesen kann. Die Version kommt aus der Sequenz
-`alliance_coverage_version_seq`. Ein zurückgerollter Bump wird so nie wiederverwendet, und der
-Cache kann keine Liste unter einer gültigen Version halten. Messung (20 × 4 Stationen, 20.000
-Asteroiden): `GET /world/chunks` 57 ms p95, unter der Schwelle. Das Zusammenlegen der Chunkbereiche
-entfällt. Kein Miner-Test für die Zuweisung: Normale Asteroiden dürfen ohnehin blind abgebaut
-werden. Der Test prüft Trümmer über das Asteroiddetail.
+**Implemented:** `alliance` now lies one layer below `station` (layers 2 and 3) so that the scanner coverage can read
+the members. The version comes from the sequence `alliance_coverage_version_seq`. A rolled-back bump is thus never
+reused, and the cache cannot hold a list under a valid version. Measurement (20 × 4 stations, 20,000 asteroids):
+`GET /world/chunks` 57 ms p95, below the threshold. Merging the chunk ranges is dropped. No miner test for the
+assignment: normal asteroids may be mined blind anyway. The test checks debris through the asteroid detail.
 
-## Entscheidungen
+## Decisions
 
-Bestätigt am 2026-11-30.
+Confirmed on 2026-11-30.
 
-- **A. Mitgliedergrenze:** mindestens 20; überlegt wird, ganz ohne Grenze zu spielen. Die Grenze
-  bleibt ein Wert in `game-config` (`null` = keine Grenze). Wir starten mit 20 und heben nach dem
-  Playtest an oder auf. Grund: Anheben ist eine Konfigurationsänderung, eine nachträglich
-  eingeführte Grenze zwingt Allianzen, Mitglieder zu entlassen. Außerdem wachsen mit dem Radar die
-  Kosten jeder Sichtbarkeitsabfrage mit der Mitgliederzahl.
-- **B. Gründen:** ohne Voraussetzung, jeder Spieler kann sofort gründen.
-- **C. Bots:** vorerst nicht in Allianzen.
-- **D. Angriff in der eigenen Allianz:** hart gesperrt.
-- **E. Gemeinsamer Angriff (AKS):** kein Feature. Gleichzeitige Ankunft mehrerer Angriffe ist
-  Spielertiming.
-- **F. Allianz-Radar:** kommt, als letzte Scheibe (6) mit Cache der Allianzabdeckung.
+- **A. Member limit:** at least 20; playing without any limit is being considered. The limit remains a value in
+  `game-config` (`null` = no limit). We start with 20 and raise or lift it after the playtest. Reason: raising is a
+  configuration change, a limit introduced later forces alliances to dismiss members. In addition, with the radar the
+  costs of every visibility query grow with the number of members.
+- **B. Founding:** without a requirement, every player can found immediately.
+- **C. Bots:** not in alliances for now.
+- **D. Attack within the own alliance:** hard lock.
+- **E. Joint attack (ACS):** not a feature. Simultaneous arrival of several attacks is player timing.
+- **F. Alliance radar:** comes, as the last slice (6) with a cache of the alliance coverage.
 
-## Nicht in diesem Plan
+## Not in this plan
 
-- Allianzboni, Allianzforschung, Allianzbank, Ressourcenspenden oder -transfer zwischen Spielern.
-- Frei konfigurierbare Ränge und Rechte, Allianzforum mit Unterforen.
-- Chat in Echtzeit, private Nachrichten (Backlog 6, eigener Plan).
-- Allianzwechsel ganzer Stationen, Übernahme, Fusion zweier Allianzen.
-- Bashregel und Urlaubsmodus.
-- Gemeinsamer Angriff mehrerer Spieler (Entscheidung E).
+- Alliance bonuses, alliance research, alliance bank, resource donations or transfers between players.
+- Freely configurable ranks and rights, alliance forum with subforums.
+- Real-time chat, private messages (backlog 6, own plan).
+- Moving whole stations between alliances, takeover, merging two alliances.
+- Bashing rule and vacation mode.
+- Joint attack by several players (decision E).

@@ -1,173 +1,152 @@
-# Benachrichtigungen außerhalb des Tabs
+# Notifications outside the tab
 
-Status: Umgesetzt für Browser am PC (2026-12-25), alle drei Scheiben. Mit echtem Push geprüft in Chrome und
-Edge unter Windows: Spiel im Vordergrund, Hintergrund-Tab, Tab nach dem Neuladen ohne Klick und kein
-Spiel-Tab. Offen: Firefox, Chrome und Edge nach dem Beenden des Browsers, und wie die Töne klingen.
+Status: Implemented for browsers on the PC (2026-12-25), all three slices. Checked with real push in Chrome and Edge on
+Windows: game in the foreground, background tab, tab after a reload without a click and no game tab. Open: Firefox, Chrome and
+Edge after quitting the browser, and how the sounds sound.
 
-## Ziel
+## Goal
 
-Wer das Spiel nicht vor Augen hat, erfährt trotzdem von Angriffen, fertiger Forschung und vollem Lager.
-Am Ton erkennt man, worum es geht, ohne hinzusehen.
+Whoever does not have the game in front of them still learns of attacks, finished research and full storage. The sound tells what
+it is about without looking.
 
-## Was der Browser erlaubt
+## What the browser allows
 
-- **Web Push** weckt ein kleines Skript des Spiels (Service Worker), auch ohne offenen Tab. Der Browser
-  selbst muss laufen.
-- **Eigene Töne in einer Benachrichtigung kann kein Browser.** Sie nutzt den Systemton oder bleibt stumm
-  (`silent`). Eigene Töne kann nur eine offene Seite des Spiels abspielen, auch im Hintergrund.
-- **Ton erst nach einer Eingabe:** Nach dem Laden braucht die Seite meist einen Klick oder Tastendruck,
-  bevor sie Ton abspielen darf.
-- **Schlafende Tabs:** Chrome kann Hintergrund-Tabs einfrieren oder entladen. Der Service Worker ist davon
-  nicht betroffen, deshalb darf die Meldung nie vom Tab abhängen.
+- **Web Push** wakes a small script of the game (service worker), even without an open tab. The browser itself must be running.
+- **No browser can play custom sounds in a notification.** It uses the system sound or stays silent (`silent`). Only an open page of
+  the game can play custom sounds, also in the background.
+- **Sound only after an input:** After loading, the page usually needs a click or key press before it may play sound.
+- **Sleeping tabs:** Chrome can freeze or discard background tabs. The service worker is not affected, so the notification must never
+  depend on the tab.
 
-Daraus folgt, was der Spieler bekommt:
+It follows what the player gets:
 
-| Zustand am PC                                 | Benachrichtigung                        | Ton         |
-| --------------------------------------------- | --------------------------------------- | ----------- |
-| Spiel im Vordergrund                          | keine, das Spiel zeigt es               | eigener Ton |
-| Spiel offen, anderer Tab oder anderes Fenster | ja                                      | eigener Ton |
-| Spiel offen, Tab schläft oder Ton gesperrt    | ja                                      | Systemton   |
-| Kein Tab, Browser läuft                       | ja                                      | Systemton   |
-| Browser ganz beendet                          | beim nächsten Start, falls noch aktuell | Systemton   |
+| State on the PC                          | Notification                        | Sound        |
+| ---------------------------------------- | ----------------------------------- | ------------ |
+| Game in the foreground                   | none, the game shows it             | custom sound |
+| Game open, another tab or another window | yes                                 | custom sound |
+| Game open, tab asleep or sound blocked   | yes                                 | system sound |
+| No tab, browser running                  | yes                                 | system sound |
+| Browser quit completely                  | at the next start, if still current | system sound |
 
-Die letzte Zeile lässt sich mit einer Webseite nicht verbessern. Chrome und Edge können nach dem Schließen
-des Fensters im Hintergrund weiterlaufen, wenn der Spieler das in den Browser-Einstellungen erlaubt.
+The last row cannot be improved with a website. Chrome and Edge can keep running in the background after the window is closed if the
+player allows it in the browser settings.
 
-## Ein einziger Weg
+## A single path
 
-Der Server schickt jede Meldung immer als Push, egal ob das Spiel offen ist. Der Service Worker
-entscheidet dann:
+The server always sends every notification as a push, whether or not the game is open. The service worker then decides:
 
-1. Er sucht offene Spielseiten und bittet **eine** davon, den passenden Ton zu spielen. So klingen drei
-   offene Tabs nicht dreifach.
-2. Die Seite bestätigt, dass der Ton wirklich läuft. Nach 500 ms ohne Bestätigung gilt er als nicht
-   gespielt.
-3. Hat eine Spielseite den Fokus, zeigt er nichts an. Sonst zeigt er die Benachrichtigung: stumm, wenn der
-   eigene Ton lief, sonst mit Systemton.
+1. It looks for open game pages and asks **one** of them to play the matching sound. So three open tabs do not sound three times.
+2. The page confirms that the sound is really playing. After 500 ms without a confirmation it counts as not played.
+3. If a game page has the focus, it shows nothing. Otherwise it shows the notification: silent if the custom sound played, otherwise
+   with the system sound.
 
-So gibt es immer genau einen Ton und keinen zweiten Weg über den WebSocket, der abweichen könnte.
+This way there is always exactly one sound and no second path through the WebSocket that could deviate.
 
-## Meldungen und Töne
+## Notifications and sounds
 
-| Meldung                    | Auslöser im Code                                                                              | Ton                            |
-| -------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------ |
-| Angriff auf dich           | `startAttack`, dieselbe Stelle wie `incoming_attack`, nur für den Verteidiger                 | **Alarm:** drei drängende Töne |
-| Dein Kampf ist entschieden | `combat_resolved`, für Angreifer und Verteidiger                                              | **Kampf:** tiefer Schlag       |
-| Forschung fertig           | `research_completed`                                                                          | **Fertig:** heller Aufstieg    |
-| Bauplatz frei              | `building_completed` oder `defense_completed`, und danach baut die Station nichts mehr        | **Fertig**                     |
-| Lager voll                 | `mining_delivery_completed` bei einem Rohstoff, der nur noch teilweise passte, `storage_full` | **Hinweis:** zwei weiche Töne  |
-| Private Nachricht          | dieselbe Stelle wie `message_received`                                                        | **Nachricht:** kurzes Ping     |
+| Notification           | Trigger in the code                                                                | Sound                         |
+| ---------------------- | ---------------------------------------------------------------------------------- | ----------------------------- |
+| Attack on you          | `startAttack`, the same place as `incoming_attack`, only for the defender          | **Alarm:** three urgent tones |
+| Your combat is decided | `combat_resolved`, for attacker and defender                                       | **Combat:** deep strike       |
+| Research finished      | `research_completed`                                                               | **Done:** bright rise         |
+| Construction slot free | `building_completed` or `defense_completed`, and nothing is being built afterwards | **Done**                      |
+| Storage full           | `mining_delivery_completed` for a resource that only partly fitted, `storage_full` | **Hint:** two soft tones      |
+| Private message        | the same place as `message_received`                                               | **Message:** short ping       |
 
-- Alle sechs sind einzeln abschaltbar und anfangs an. Einzelne Gebäude und Schiffe melden sich nicht.
-- **Lager voll** kommt so nur bei der Lieferung, die das Lager für einen Rohstoff füllt, nicht bei jeder
-  weiteren, die verfällt.
-- **Keine Flut:** Gleiche Meldungen derselben Station ersetzen sich. Der Ton spielt höchstens einmal je Art
-  in zehn Sekunden, der Alarm immer.
-- **Verspätetes:** Holt der Server nach einem Ausfall Arbeit nach, meldet er nichts, das älter als eine
-  Stunde ist. Eine Angriffswarnung verfällt mit der Ankunft, alles andere nach zwölf Stunden.
-- **Klick** öffnet das vorhandene Spielfenster oder ein neues, an der richtigen Stelle: Station,
-  Kampfbericht, Forschung oder Unterhaltung.
-- Beispiel: „Incoming attack on Frontier Station“, darunter „Lands at 21:40“. Die Uhrzeit rechnet der
-  Service Worker in die Zeitzone des Spielers um.
+- All six can be switched off individually and are on at the start. Individual buildings and ships do not notify.
+- **Storage full** thus comes only with the delivery that fills the storage for a resource, not with every further one that is lost.
+- **No flood:** Identical notifications of the same station replace each other. The sound plays at most once per kind in ten seconds, the
+  alarm always.
+- **Late ones:** If the server catches up on work after an outage, it reports nothing that is older than an hour. An attack warning
+  expires with the arrival, everything else after twelve hours.
+- **A click** opens the existing game window or a new one, in the right place: station, combat report, research or conversation.
+- Example: “Incoming attack on Frontier Station”, below it “Lands at 21:40”. The service worker converts the time into the player's time
+  zone.
 
-**Woher die Töne kommen:** Kurze, im Browser erzeugte Klänge (Web Audio) statt Dateien. Das kostet keine
-Ladezeit und braucht keine Lizenz. Gefallen sie nicht, ersetzen wir sie später durch Dateien, ohne sonst
-etwas zu ändern.
+**Where the sounds come from:** Short sounds generated in the browser (Web Audio) instead of files. This costs no loading time and needs no
+license. If we do not like them, we replace them with files later without changing anything else.
 
-## Einstellungen
+## Settings
 
-Eigener Reiter „Notifications“ im Einstellungsfenster, neben „Game“ und „Account“:
+A tab of its own, “Notifications”, in the settings window next to “Game” and “Account”:
 
-- **Hauptschalter** für diesen Browser. Erst dieser Klick löst die Frage des Browsers aus.
-- **Je Meldung** ein Schalter und ein Knopf zum Anhören.
-- **Lautstärke**, auch ganz aus.
-- **„Send test“** schickt eine echte Meldung über den ganzen Weg. Der Dialog sagt danach, ob sie im Browser
-  ankam. Kam sie an, war aber nicht zu sehen, nennt er die Windows-Einstellungen „Benachrichtigungen“ und
-  „Nicht stören“; das Spiel kann beides nicht selbst erkennen.
-- **Blockiert** der Browser die Erlaubnis, steht dort, wo man sie wieder einschaltet. Ein zweites Mal
-  fragen darf das Spiel dann nicht.
+- **Main switch** for this browser. Only this click triggers the browser's question.
+- **Per notification** a switch and a button to listen.
+- **Volume**, also completely off.
+- **“Send test”** sends a real notification along the whole path. The dialog then says whether it arrived in the browser. If it arrived but
+  was not to be seen, it names the Windows settings “Notifications” and “Do not disturb”; the game cannot detect either itself.
+- If the browser **blocks** the permission, it says where to switch it on again. The game may not ask a second time then.
 
-Alle Einstellungen gelten je Browser.
+All settings apply per browser.
 
 ## Server
 
-- **Neuer Ordner `notifications`** auf Schicht 1, damit Nachrichten, Kampf und Takt ihn erreichen.
-  Eintrag in `LAYERS` und `services/README.md`.
-- **Tabelle `push_subscriptions`** (Migration `0044`): Nutzer, Endpunkt (eindeutig), zwei Schlüssel des
-  Browsers, abgeschaltete Meldungen, Zeitpunkt. Höchstens zehn je Konto.
-- **Routen:** öffentlichen Schlüssel lesen, Browser anmelden oder ändern, Test senden. Abmelden
-  geschieht im Browser; der Dienst antwortet danach mit 410 und der Server löscht den Eintrag.
-- **Versand** mit `web-push`, nach dem Commit und ohne den Spielzug aufzuhalten. Bei einem kurzen Ausfall
-  des Dienstes zwei weitere Versuche. Meldet er 404 oder 410, wird der Eintrag gelöscht.
-- **Schlüssel:** `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY`, in Produktion Pflicht. `compose.yaml`
-  bringt ein Paar für die lokale Entwicklung mit, das die Produktion ablehnt. Wer sie austauscht, macht alle Anmeldungen ungültig; die Seite meldet sich beim nächsten Laden
-  neu an.
-- `known-limit`: Stürzt die API genau zwischen Commit und Versand ab, geht diese eine Meldung verloren. Eine
-  Ausgangstabelle lohnt sich erst, wenn das auffällt.
+- **New folder `notifications`** on layer 1 so that messages, combat and tick can reach it. Entry in `LAYERS` and `services/README.md`.
+- **Table `push_subscriptions`** (migration `0044`): user, endpoint (unique), two keys of the browser, switched-off notifications, time. At
+  most ten per account.
+- **Routes:** read the public key, subscribe or change a browser, send a test. Unsubscribing happens in the browser; the service then answers
+  with 410 and the server deletes the entry.
+- **Sending** with `web-push`, after the commit and without holding up the game move. Two further attempts during a short outage of the
+  service. If it reports 404 or 410, the entry is deleted.
+- **Keys:** `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, required in production. `compose.yaml` ships a pair for local development that
+  production rejects. Replacing them invalidates all subscriptions; the page subscribes again at the next load.
+- `known-limit`: If the API crashes exactly between commit and sending, this one notification is lost. An outbox table is worthwhile only
+  when that is noticed.
 
-## Sicherheit und Datenschutz
+## Security and privacy
 
-- **Adressen prüfen:** Die Endpunkt-Adresse kommt vom Browser, und der Server ruft sie auf. Erlaubt sind nur
-  `https` und die bekannten Dienste von Google, Mozilla, Microsoft und Apple. Sonst könnte jemand den Server
-  auf interne Adressen loslassen.
-- **Abmelden** beendet die Anmeldung dieses Browsers, sonst sieht die nächste Person fremde Meldungen. Meldet
-  sich dort ein anderes Konto an, wechselt der Eintrag den Besitzer.
-- **Passwort geändert oder zurückgesetzt:** alle Anmeldungen werden ungültig, weil sie wie eine
-  Sitzung an der `token_version` hängen. Der eigene Browser meldet sich von
-  selbst wieder an.
-- **Konto löschen** entfernt sie ebenfalls. Das muss `deleteAccount` selbst tun, weil die Nutzerzeile bleibt.
-- Der Inhalt ist verschlüsselt, der Dienst sieht nur Zeitpunkt und Empfängergerät. Private Nachrichten nennen
-  den Absender, nicht den Text.
-- Die Datenschutzerklärung bekommt einen Absatz zu Push-Diensten.
+- **Check addresses:** The endpoint address comes from the browser, and the server calls it. Only `https` and the known services of Google,
+  Mozilla, Microsoft and Apple are allowed. Otherwise somebody could let the server loose on internal addresses.
+- **Logging out** ends the subscription of this browser, otherwise the next person sees somebody else's notifications. If another account
+  logs in there, the entry changes its owner.
+- **Password changed or reset:** all subscriptions become invalid because, like a session, they depend on the `token_version`. The player's
+  own browser subscribes again by itself.
+- **Deleting the account** removes them as well. `deleteAccount` has to do this itself because the user row stays.
+- The content is encrypted, the service sees only the time and the recipient device. Private messages name the sender, not the text.
+- The privacy policy gets a paragraph on push services.
 
-## Scheiben
+## Slices
 
-### 1. Der ganze Weg mit dem Angriff
+### 1. The whole path with the attack
 
-Tabelle, Routen, Versand, Service Worker, Hauptschalter, „Send test“, Alarmton mit Bestätigung und Systemton
-als Ersatz, Klick zur Station. Dazu Abmelden, Passwortwechsel, Konto löschen und die Datenschutzerklärung.
-Danach zeigt sich, ob die Technik trägt.
+Table, routes, sending, service worker, main switch, “Send test”, alarm sound with confirmation and system sound as a fallback, click to the
+station. Plus logging out, password change, deleting the account and the privacy policy. After that it shows whether the technology holds.
 
-### 2. Übrige Meldungen und Töne
+### 2. Remaining notifications and sounds
 
-Die fünf anderen Meldungen mit ihren Tönen, Schalter je Meldung, Anhören, Lautstärke, Schutz vor Flut.
+The five other notifications with their sounds, a switch per notification, listening, volume, protection against floods.
 
-### 3. Spieler dafür gewinnen
+### 3. Winning players over
 
-Ein einmaliger, wegklickbarer Hinweis in der Übersicht, wenn es sich lohnt: nach dem ersten Angriff oder wenn
-die erste lange Forschung startet. Nie direkt beim ersten Besuch.
+A one-time, dismissible hint in the overview when it is worthwhile: after the first attack or when the first long research starts. Never
+directly at the first visit.
 
 ## Tests
 
-- **Integration:** Nur der Verteidiger bekommt die Angriffswarnung. Abgeschaltete Meldungen gehen nicht raus.
-  Fremde Adressen werden abgelehnt. 410 löscht den Eintrag. Abmelden, Passwortwechsel und Konto löschen
-  entfernen ihn. Kontowechsel im selben Browser überträgt ihn.
-- **Unit:** Welche Ereignisse welche Meldung ergeben, und die Entscheidung des Service Workers für jede Zeile
-  der Tabelle oben.
-- **Von Hand am PC:** jede Zeile der Tabelle in Chrome, Edge und Firefox unter Windows, jeweils mit echtem
-  Push. Das geht schon lokal, denn `localhost` gilt als sicher. Dabei klärt sich auch, wie sich Firefox bei
-  geschlossenem Fenster verhält; das ist bisher nicht belegt.
+- **Integration:** Only the defender gets the attack warning. Switched-off notifications do not go out. Foreign addresses are rejected. 410
+  deletes the entry. Logging out, a password change and deleting the account remove it. An account change in the same browser transfers it.
+- **Unit:** Which events result in which notification, and the decision of the service worker for every row of the table above.
+- **By hand on the PC:** every row of the table in Chrome, Edge and Firefox on Windows, each with real push. This already works locally because
+  `localhost` counts as secure. It also settles how Firefox behaves with a closed window; that is not verified so far.
 
-## Bekannte Stolperstellen
+## Known pitfalls
 
-- **Brave** schaltet den Push-Dienst von Google ab Werk aus. Die Anmeldung schlägt dann fehl, und das
-  Einstellungsfenster muss das sagen.
-- **Erste Anmeldung:** In einem frischen Chrome-Profil brauchte Googles Dienst rund 26 Sekunden, Edge eine.
-  Das Einstellungsfenster sagt, dass es dauern kann.
-- **Private Fenster** erlauben oft gar keine Meldungen.
-- **Safari auf dem Mac** verlangt zu jedem Push eine sichtbare Meldung. Die Regel „im Vordergrund keine
-  anzeigen“ braucht dort eine Ausnahme. Gehört nicht zum ersten Schritt.
+- **Brave** switches off Google's push service by default. The subscription then fails, and the settings window must say so.
+- **First subscription:** In a fresh Chrome profile Google's service needed around 26 seconds, Edge one. The settings window says that it can
+  take a while.
+- **Private windows** often allow no notifications at all.
+- **Safari on the Mac** demands a visible notification for every push. The rule “show none in the foreground” needs an exception there. Not
+  part of the first step.
 
-## Nicht enthalten
+## Not included
 
-Handy und Installation als App, Nachtruhe (Windows hat „Nicht stören“), E-Mail, Discord, Meldungen über
-Angriffe auf Verbündete, Ambiente und Effekte im Spiel (Backlog-Punkt 12 im
-[Design-Kompass](./design-compass.md#backlog)).
+Phones and installation as an app, quiet hours (Windows has “Do not disturb”), email, Discord, notifications about attacks on allies, ambience
+and effects in the game (backlog item 12 in the [design compass](./design-compass.md#backlog)).
 
-## Quellen
+## Sources
 
-- [Töne: Bug-Eintrag bei Mozilla zu eigenen Klängen](https://bugzilla.mozilla.org/show_bug.cgi?id=1105222),
-  [Übersicht von Pushpad](https://pushpad.xyz/blog/sound-on-web-push-notifications)
-- [Push bei geschlossenem Browser](https://web.dev/articles/push-notifications-faq)
-- [Ton erst nach einer Eingabe](https://developer.chrome.com/blog/web-audio-autoplay)
-- [Einfrieren von Tabs](https://developer.chrome.com/blog/freezing-on-energy-saver)
+- [Sounds: Mozilla bug entry on custom sounds](https://bugzilla.mozilla.org/show_bug.cgi?id=1105222),
+  [overview by Pushpad](https://pushpad.xyz/blog/sound-on-web-push-notifications)
+- [Push with a closed browser](https://web.dev/articles/push-notifications-faq)
+- [Sound only after an input](https://developer.chrome.com/blog/web-audio-autoplay)
+- [Freezing of tabs](https://developer.chrome.com/blog/freezing-on-energy-saver)
