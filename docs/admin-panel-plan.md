@@ -1,7 +1,7 @@
 # Admin panel
 
-Status: Plan (2026-12-28), nothing built except the activity data it reads (`player_activity`, `activity_totals`,
-`user_onboarding.skipped`).
+Status (2026-12-29): slices 1 and 2 are built, slices 3 to 7 are open. [Deviations](#deviations-in-slices-1-and-2) lists where
+the built part differs from the plan.
 
 ## Goal
 
@@ -129,9 +129,9 @@ so the proposal is to leave it out.
 
 Each one can go live alone.
 
-1. **Foundation and overview:** page, access, `daily_stats` including the totals of the world, key figures, return rate, beginner
+1. **Foundation and overview (done):** page, access, `daily_stats` including the totals of the world, key figures, return rate, beginner
    missions, and a row with flights, mined asteroids and unlocked sectors.
-2. **Players:** list, filters and the page of one player, reading only.
+2. **Players (done):** list, filters and the page of one player, reading only.
 3. **Feedback:** button in the game (free text, optional "may we ask back?"), rate limit, area in the panel with open and done.
 4. **Balancing:** the four groups, with the jump into the player list.
 5. **World and bots:** the live figures with their lists, goals and last actions of the bots. The wreck menu of the map stays where
@@ -140,6 +140,24 @@ Each one can go live alone.
 7. **Visitors:** how many visitors of the public pages sign up. Tool without cookies, to be chosen then.
 
 Slices 1 to 3 are enough for the first test with 5 to 10 players.
+
+## Deviations in slices 1 and 2
+
+- **No switch "players or bots" in the overview.** Bots have no active days, signups or closed accounts, so most of it would be
+  empty. "Universe now" shows both side by side. Balancing can add the switch to the same bar.
+- **Unlocked sectors are split by whose stations stand in them,** because nobody stored who unlocked a sector.
+- **The admin's own station, ships and miners are in no figure.** Only a trip of the admin that is stuck still appears under "Needs
+  attention", because it needs the same repair.
+- **Mined-out asteroids have a table of their own,** `mined_out_asteroids` in `map`: the settlement runs below the module `admin`.
+  `daily_stats` stores its running totals.
+- **`daily_stats` keeps its sums as jsonb,** so later slices add figures without a migration.
+- **The return rate always shows 13 weeks,** and "day 7" means active on exactly that day.
+- **"Stuck in the beginner missions"** means 3 days without a claim, players who left included.
+- **"Attacked and gone"** means gone for 7 days with a battle at one of their stations within 7 days of the last visit.
+- **Stuck trips** appear from 10 failed settlements on, the limit at which the log asks for a repair.
+- **Closed accounts** are not in the list and have no page: their data is deleted, only the count remains.
+- **The history is the logbook** with side, opponent and stations added to combats. Attacks still flying are in the Empire tab.
+- **Offers of pacts are hidden as well as circulars,** because the existing filter for tools does both.
 
 ## Checks
 
@@ -155,3 +173,7 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - Activity counts from the day this version goes live; earlier days do not exist.
 - The operator's own playing account counts as a player.
 - Beginner missions claimed before the column existed do not say whether they were skipped.
+- "Active in 7 days" counts distinct players and loses those who closed their account since.
+- Accounts closed before slice 1 went live have no reliable closing date.
+- Beginner missions leave out closed accounts, because their claims are deleted.
+- The list computes all players in memory, at most once in five minutes. With thousands of players it needs a stored Influence.

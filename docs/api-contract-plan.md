@@ -214,7 +214,7 @@ Behavior tests check their services directly. But a schema error would only show
     delivers the spec under `/api/docs/json` and the interface under `/api/docs`.
 18. **Automatic metadata** in an `onRoute` hook so that no route maintains it by hand:
     - `security: [{ bearerAuth: [] }]` if `onRequest` contains `authenticate`.
-    - `tags` from the first path segment (auth, me, stations, asteroids, world, admin, health).
+    - `tags` from the first path segment (auth, me, stations, asteroids, world, health).
     - `operationId` from method and path, for example `getStationBuildings` and `postStationAttack`. The IDs
       are stable and unique, the docs test checks that.
 19. **Texts:** `summary` (one line) and `description` stand in the schema object of the route. They are taken
@@ -222,7 +222,8 @@ Behavior tests check their services directly. But a schema error would only show
 20. **CSP:** Only the responses under `/api/docs` get a relaxed CSP (`script-src 'self'`,
     `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`), everywhere else `default-src 'none'` stays.
 21. **Availability:** The docs are also reachable in production. They are meant to present the project
-    and contain no secrets. Admin routes appear under the tag `admin`, their check stays on the server.
+    and contain no secrets. Admin routes do not appear: everything under `/api/admin` is hidden
+    centrally by its prefix, including schemas that only the admin panel uses.
     `/api/docs` is not affected by the rate limit exception, the rate limit is opt-in per route.
 
 ## Non-goals

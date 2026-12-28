@@ -31,7 +31,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `auth`          | `users`, `api_tokens`, `player_activity`, `activity_totals`                                                           |
 | `research`      | `user_research`                                                                                                       |
-| `map`           | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`                                       |
+| `map`           | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`, `mined_out_asteroids`                |
 | `logbook`       | `logbook_entries`                                                                                                     |
 | `fleet`         | `spacecraft_trips`, `transport_routes`                                                                                |
 | `station`       | `stations`, `station_resources`, `station_buildings`, `station_spacecrafts`, `spacecraft_build_orders`, `queued_jobs` |
@@ -43,6 +43,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | `notifications` | `push_subscriptions`                                                                                                  |
 | `achievements`  | `user_counters`, `user_achievements`                                                                                  |
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
+| `admin`         | `daily_stats`                                                                                                         |
 
 The owner is the lowest module that needs the table, so that all others can reach it through the
 layers. That is why trips live in `fleet` (layer 1) and not in `transport`: mining, combat, station
@@ -86,6 +87,6 @@ tables but write only its own.
 | 5     | `world`, `mining`, `combat`, `ranking`, `onboarding`                           | Map and asteroid view; mining assignments, cargo, preview; combat, salvage, destruction; ranking; beginner missions                                      |
 | 6     | `transport`, `account`                                                         | Player trips, settling arrivals and passing them on to mining or combat; deleting an account                                                             |
 | 7     | `bot`                                                                          | Bot decisions; they use the same services as players                                                                                                     |
-| 8     | `simulation`                                                                   | The tick: works through everything that is due in a fixed order                                                                                          |
+| 8     | `simulation`, `admin`                                                          | The tick: works through everything that is due in a fixed order; figures and player pages of the admin panel, daily sums                                 |
 
 For a new folder: add it to `LAYERS` in `.dependency-cruiser.cjs` and to this table.
