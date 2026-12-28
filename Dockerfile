@@ -7,7 +7,7 @@ COPY packages/game-config/package.json packages/game-config/package.json
 COPY packages/shared/package.json packages/shared/package.json
 RUN npm ci
 COPY . .
-# Vite bakes these into the bundle and its CSP, so the image is tied to one public address.
+# Vite bakes these into the bundle, so the image is tied to one public address.
 ARG PUBLIC_DOMAIN
 ENV VITE_API_URL=https://$PUBLIC_DOMAIN
 ENV VITE_WS_URL=wss://$PUBLIC_DOMAIN/ws

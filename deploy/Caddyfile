@@ -1,7 +1,8 @@
 (app_headers) {
-	# A meta tag cannot set frame-ancestors, see vite.config.ts.
 	header X-Frame-Options DENY
-	header Content-Security-Policy "frame-ancestors 'none'"
+	# Vite inlines font subsets under 4 kB as data: URLs; Pixi starts its workers from blob: URLs.
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' wss://{$DOMAIN}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header Cross-Origin-Opener-Policy same-origin
 	# The API sends these itself.
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header X-Content-Type-Options nosniff

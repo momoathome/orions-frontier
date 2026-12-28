@@ -39,7 +39,8 @@ $compose up -d --no-build --pull missing --wait --wait-timeout 180
 curl -fsSk "$base/api/health" >/dev/null || fail "api through Caddy"
 curl -fsSk "$base/api/auth/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" >/dev/null || fail "admin login"
-curl -fsSk "$base/" | grep -q 'wss://localhost' || fail "CSP without socket origin"
+curl -fsSkI "$base/" | grep -qi '^content-security-policy: .*wss://localhost;' || fail "CSP without socket origin"
+curl -fsSkI "$base/" | grep -qi '^cross-origin-opener-policy: same-origin' || fail "app without COOP"
 curl -fsSk "$base/" | grep -q 'https://localhost/og.jpg' || fail "link preview without full address"
 curl -fsSkI "$base/og.jpg" | grep -qi '^content-type: image/jpeg' || fail "link preview image"
 curl -fsSkI "$base/map" | grep -qi '^x-frame-options: DENY' || fail "app route headers"

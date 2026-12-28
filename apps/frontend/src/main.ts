@@ -1,3 +1,5 @@
+// First: Zod reads this while the schemas of the other imports are created.
+import './shared/lib/zod-config.js';
 import { createApp, createSSRApp } from 'vue';
 import {
   SCROLL_RESTORATION_CAPTURE_DEFAULT,

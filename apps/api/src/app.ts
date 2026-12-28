@@ -47,7 +47,7 @@ export async function buildApp(
     options.strictResponses ? strictSerializerCompiler : serializerCompiler
   );
 
-  // The API answers JSON only, so nothing may load or frame it; the app's CSP is in vite.config.ts.
+  // The API answers JSON only, so nothing may load or frame it; the app's CSP is in deploy/Caddyfile.
   await app.register(helmet, {
     contentSecurityPolicy: {
       useDefaults: false,
