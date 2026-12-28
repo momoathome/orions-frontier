@@ -1,0 +1,114 @@
+Orion's Frontier – Proprietary License (English translation)
+Copyright © 2024–2026 Maurice Knoll (https://github.com/momoathome)
+All rights reserved.
+
+This translation is provided for convenience only. The German text in the file
+LICENSE is the only binding version and prevails wherever the two differ.
+
+This repository is NOT open-source software. It is provided for viewing only.
+The visibility of the source code grants no right of use beyond what sections 2
+and 2a expressly permit.
+
+1. Subject matter
+
+   "Work" means all contents of this repository and its Git history, in
+   particular source code, configuration, database schemas, game definitions
+   and balancing values, documentation, artwork, logos, the name "Orion's
+   Frontier" and all build artifacts generated from them.
+
+2. Permitted use
+
+   Natural persons are granted a non-exclusive, non-transferable,
+   non-sublicensable right, revocable at any time, to
+
+   a) view and read the Work,
+   b) clone it for private, non-commercial learning purposes and run it locally
+      on their own devices, provided that the instance operated in this way is
+      accessible only to that person.
+
+   Any other use requires the prior written consent of the rights holder.
+
+2a. Wikis, fan content and tools
+
+   In addition, every person is granted a non-exclusive, non-transferable,
+   non-sublicensable right, revocable at any time, to
+
+   a) publish game data, meaning names, values, costs, requirements, formulas
+      and descriptions of game content, in wikis, guides, calculators, videos
+      and similar fan content, including in translation and in their own
+      presentation;
+   b) use screenshots and the artwork shown in the game there in order to
+      describe the game;
+   c) use the name "Orion's Frontier" to refer to the game;
+   d) develop and publish their own tools that access the API at
+      https://orionsfrontier.com/api with the account of the respective player.
+
+   The following conditions apply:
+
+   - The use is non-commercial. Advertising placed by the provider of a wiki or
+     video platform itself does not conflict with this.
+   - The content does not present itself as official.
+   - Source code from this repository is not published along with it.
+   - Tools respect the request limits of the API and trigger game commands only
+     in response to an action by the player. Automated playing is not
+     permitted.
+   - Tools use a player's password and access token only on that player's own
+     device and transmit them to no one except the API.
+
+3. Expressly prohibited
+
+   Unless section 2a permits it, the following in particular is prohibited
+   without prior written consent:
+
+   a) publishing, redistributing, selling, renting out or otherwise making the
+      Work or parts of it available to third parties, including in modified
+      form, as a fork in a public repository or as part of another project;
+   b) operating the Work or a game based on it as a service, for example on a
+      server that is accessible to the public or to third parties;
+   c) publishing the Work or parts of it again under one's own or another name
+      (re-release);
+   d) any commercial use, including indirect use, for example through
+      advertising, in-game purchases, donations or subscriptions;
+   e) publishing or distributing derivative works;
+   f) using artwork, logos or the name "Orion's Frontier" for other projects,
+      products or brands;
+   g) using the Work to train, fine-tune or evaluate artificial intelligence or
+      machine learning systems. The rights holder hereby expressly reserves the
+      rights of use against text and data mining within the meaning of
+      section 44b(3) of the German Copyright Act (UrhG) and Article 4(3) of
+      Directive (EU) 2019/790;
+   h) removing or altering copyright, license or authorship notices;
+   i) circumventing protection, authentication or access restrictions of an
+      instance operated by the rights holder, or burdening such an instance by
+      automated means.
+
+4. Contributions
+
+   Anyone who submits contributions (e.g. issues, pull requests, patches)
+   grants the rights holder a right to use them that is free of charge,
+   unlimited in time and territory, transferable and sublicensable, for all
+   types of use, including modification and licensing under different terms.
+   There is no entitlement to acceptance, attribution or remuneration.
+
+5. Termination
+
+   If this license is violated, all rights granted expire automatically and
+   without notice. All copies of the Work must then be deleted without undue
+   delay. Further claims, in particular for injunctive relief and damages,
+   remain reserved.
+
+6. Warranty and liability
+
+   The Work is provided free of charge and without any warranty, as is. The
+   rights holder is liable only for intent and gross negligence, for damage
+   arising from injury to life, body or health, and under the German Product
+   Liability Act (Produkthaftungsgesetz). Any further liability is excluded to
+   the extent permitted by law.
+
+7. Final provisions
+
+   The law of the Federal Republic of Germany applies, excluding the UN
+   Convention on Contracts for the International Sale of Goods. If a provision
+   is or becomes invalid, the validity of the remaining provisions is not
+   affected. Please send requests for further rights of use via
+   https://github.com/momoathome.

@@ -315,14 +315,31 @@ Direction, decisions, target numbers and open work are in the
 Implementation plans (`docs/*-plan.md`) carry their state in the status line and describe the moment
 they were implemented. What applies today is in the contracts above and in the code.
 
+## Wikis, tools and API
+
+The game runs at <https://orionsfrontier.com>. Fan content is welcome:
+
+- **Game data:** You may use values, costs, requirements and formulas in wikis, guides and calculators, along with the game's
+  artwork.
+- **API:** Your own tools may use the API with the player's account. The
+  [API docs](https://orionsfrontier.com/api/docs) describe routes, units, error codes and live
+  events.
+- **Limits:** non-commercial, not presented as official, within the request limits, no
+  automated playing; password and token stay on the player's device.
+
+The API has no versions yet and can change. The rules are in section 2a of the license
+([English translation](LICENSE.en)); the German [LICENSE](LICENSE) is binding.
+
 ## License
 
 Copyright © 2024–2026 Maurice Knoll. All rights reserved.
 
 Orion's Frontier is a personal passion project and **not open-source software**. You may view the
-source code, the artwork and all other content and run them locally for private learning. Publishing, redistributing, running your own
+source code, the artwork and all other content and run them locally for private learning;
+[wikis and tools](#wikis-tools-and-api) may do more. Publishing, redistributing, running your own
 servers, re-releasing, commercial use and training AI models are expressly prohibited without prior
-written consent. The full text in [LICENSE](LICENSE) (German) is binding.
+written consent. The full text in [LICENSE](LICENSE) (German) is binding;
+[LICENSE.en](LICENSE.en) is a translation.
 
 ## Feedback
 

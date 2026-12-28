@@ -4,7 +4,8 @@ Alle Rechte vorbehalten.
 
 Dieses Repository ist KEINE Open-Source-Software. Es wird ausschließlich zur
 Ansicht bereitgestellt. Die Sichtbarkeit des Quellcodes begründet kein
-Nutzungsrecht über das in Abschnitt 2 ausdrücklich Erlaubte hinaus.
+Nutzungsrecht über das in den Abschnitten 2 und 2a ausdrücklich Erlaubte
+hinaus.
 
 1. Gegenstand
 
@@ -26,9 +27,39 @@ Nutzungsrecht über das in Abschnitt 2 ausdrücklich Erlaubte hinaus.
    Jede weitere Nutzung bedarf der vorherigen schriftlichen Zustimmung des
    Rechteinhabers.
 
+2a. Wikis, Fan-Inhalte und Werkzeuge
+
+   Jeder Person wird zusätzlich ein einfaches, nicht übertragbares, nicht
+   unterlizenzierbares und jederzeit widerrufliches Recht eingeräumt,
+
+   a) Spieldaten, also Namen, Werte, Kosten, Voraussetzungen, Formeln und
+      Beschreibungen von Spielinhalten, in Wikis, Anleitungen, Rechnern,
+      Videos und ähnlichen Fan-Inhalten zu veröffentlichen, auch übersetzt
+      und in eigener Darstellung;
+   b) dort Bildschirmfotos und die im Spiel gezeigten Grafiken zu verwenden,
+      um das Spiel zu beschreiben;
+   c) den Namen "Orion's Frontier" zu nennen, um sich auf das Spiel zu
+      beziehen;
+   d) eigene Werkzeuge zu entwickeln und zu veröffentlichen, die mit dem Konto
+      des jeweiligen Spielers die API unter https://orionsfrontier.com/api
+      ansprechen.
+
+   Dafür gelten diese Bedingungen:
+
+   - Die Nutzung ist nicht kommerziell. Werbung, die der Anbieter einer
+     Wiki- oder Videoplattform selbst schaltet, steht dem nicht entgegen.
+   - Der Inhalt gibt sich nicht als offiziell aus.
+   - Quellcode aus diesem Repository wird nicht mitveröffentlicht.
+   - Werkzeuge halten die Anfragelimits der API ein und lösen Spielbefehle nur
+     auf eine Handlung des Spielers hin aus. Automatisches Spielen ist nicht
+     erlaubt.
+   - Werkzeuge verwenden Passwort und Zugangstoken eines Spielers nur auf
+     dessen eigenem Gerät und übertragen sie an niemanden außer die API.
+
 3. Ausdrücklich untersagt
 
-   Ohne vorherige schriftliche Zustimmung ist insbesondere untersagt:
+   Soweit Abschnitt 2a es nicht erlaubt, ist ohne vorherige schriftliche
+   Zustimmung insbesondere untersagt:
 
    a) das Werk oder Teile davon zu veröffentlichen, weiterzuverbreiten, zu
       verkaufen, zu vermieten oder anderweitig Dritten zugänglich zu machen,

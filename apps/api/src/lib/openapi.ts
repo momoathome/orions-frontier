@@ -103,7 +103,7 @@ const transformObject: typeof jsonSchemaTransformObject = (document) => {
 
 const DESCRIPTION = `Persistent shared-world idle game. Every answer follows the response schema shown here; scanner-limited fields are filtered on the server.
 
-There is no version guarantee yet: fields and routes can change with any release. CORS keeps web pages on other domains out; scripts, apps and extensions can use everything.
+**Tools and wikis** may use this API with the player's own account. The rules are in section 2a of the [license](https://github.com/momoathome/orions-frontier/blob/main/LICENSE.en). There is no version guarantee yet: fields and routes can change with any release. CORS keeps web pages on other domains out; scripts, apps and extensions can use everything.
 
 ## Signing in
 
