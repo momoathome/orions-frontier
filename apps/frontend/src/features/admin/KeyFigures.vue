@@ -46,7 +46,7 @@ const isIncomplete = computed(() => figures.value.some(({ figure }) => figure.pr
       <KeyFigure v-for="figure in figures" :key="figure.label" v-bind="figure" />
     </div>
     <p class="mt-2 text-[13px] text-ui-muted">
-      New players include accounts closed since; the lists behind the figures show only open ones.
+      The figures can include accounts closed since; the lists behind them show only open ones.
       <template v-if="isIncomplete && overview.firstCountedDay">
         Active days are counted since {{ formatDate(overview.firstCountedDay) }}, so there is no
         comparison with a time before that.
