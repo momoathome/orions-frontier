@@ -1,7 +1,4 @@
-import { requireSpacecraft, type ResearchModifiers } from '@orions-frontier/game-config';
-
-/** How steeply the winner's losses fall with its superiority; higher spares a clear winner more. */
-const LOSS_EXPONENT = 1.5;
+import { COMBAT, requireSpacecraft, type ResearchModifiers } from '@orions-frontier/game-config';
 
 /** Defense power of a station in a fight: its upgrades and its docked ships, research applied. */
 export function defensePower(
@@ -24,9 +21,9 @@ export function defensePower(
 /**
  * One fight without side effects. Attack power (fleet attack) meets defense power (station defense
  * plus docked ships' defense). The stronger side wins; the loser loses every ship in the fight and
- * the winner loses `(loser ÷ winner)^LOSS_EXPONENT` of each group, rounded down. Station defense is never
- * destroyed, and a ship's defense only counts at home. Returns the losses per attacking group key
- * and per defending fleet row id.
+ * the winner loses `(loser ÷ winner)^COMBAT.LOSS_EXPONENT` of each group, rounded down. Station
+ * defense is never destroyed, and a ship's defense only counts at home. Returns the losses per
+ * attacking group key and per defending fleet row id.
  */
 export function resolveBattle(
   groups: readonly { key: string; amount: number; spacecraft: { attack: number } }[],
@@ -56,9 +53,9 @@ export function resolveBattle(
   // Below 1 for the winner, so each of its groups keeps at least one ship.
   const winnerShare =
     winner === 'attacker'
-      ? (defenderPower / attackerPower) ** LOSS_EXPONENT
+      ? (defenderPower / attackerPower) ** COMBAT.LOSS_EXPONENT
       : defenderPower > 0
-        ? (attackerPower / defenderPower) ** LOSS_EXPONENT
+        ? (attackerPower / defenderPower) ** COMBAT.LOSS_EXPONENT
         : 0;
   const attackerShare = winner === 'attacker' ? winnerShare : 1;
   const defenderShare = winner === 'defender' ? winnerShare : 1;
@@ -76,7 +73,10 @@ export function resolveBattle(
   return { attackerLosses, defenderLosses, winner, attackerPower, defenderPower };
 }
 
-/** A won wave takes 30% of every unprotected resource, in the given order, until the cargo is full. */
+/**
+ * A won wave takes `COMBAT.LOOT_SHARE` of every unprotected resource, in the given order, until the
+ * cargo is full.
+ */
 export function lootFromStock(
   resources: readonly { resourceKey: string; amount: number }[],
   protectedAmount: number,
@@ -87,7 +87,7 @@ export function lootFromStock(
   for (const resource of resources) {
     if (cargoLeft <= 0) break;
     const available = Math.max(0, resource.amount - protectedAmount);
-    const amount = Math.min(cargoLeft, Math.floor(available * 0.3));
+    const amount = Math.min(cargoLeft, Math.floor(available * COMBAT.LOOT_SHARE));
     if (amount <= 0) continue;
     loot[resource.resourceKey] = amount;
     cargoLeft -= amount;

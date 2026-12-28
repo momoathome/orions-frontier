@@ -90,3 +90,4 @@ export * from './messages.js';
 export * from './transport.js';
 export * from './client-error.js';
 export * from './notifications.js';
+export * from './game-data.js';

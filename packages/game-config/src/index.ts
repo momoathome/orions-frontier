@@ -55,6 +55,8 @@ export {
   calculateResearchSlots,
   getResearchDefinition,
   isResearchKey,
+  LAB_SLOT_LEVEL,
+  LAB_SPEED_CAP,
   LAB_SPEED_PER_LEVEL,
   laboratoryBonus,
   requirementBlockers,
@@ -70,9 +72,15 @@ export {
   researchModifiers,
 } from './research-effects.js';
 export type { ResearchModifiers } from './research-effects.js';
-export { calculateInfluence, investedUpgradeCosts } from './influence.js';
+export {
+  calculateInfluence,
+  INFLUENCE_FLEET_SHARE,
+  INFLUENCE_RESOURCES_PER_POINT,
+  investedUpgradeCosts,
+} from './influence.js';
 export type { InfluenceInput } from './influence.js';
 export { colonyCargoProblem, defaultColonyCargo, SETTLER_KEY } from './colony.js';
+export { COMBAT } from './combat.js';
 export { BATTLE_SCENE, battleSeconds } from './battle-scene.js';
 export { TRAVEL_SPEED_FACTOR, WARP, warpCost } from './warp.js';
 export { ALLIANCE, canAllianceAction, MAX_ALLIANCE_MEMBERS } from './alliance.js';

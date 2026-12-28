@@ -103,7 +103,7 @@ const transformObject: typeof jsonSchemaTransformObject = (document) => {
 
 const DESCRIPTION = `Persistent shared-world idle game. Every answer follows the response schema shown here; scanner-limited fields are filtered on the server.
 
-**Tools and wikis** may use this API with the player's own account. The rules are in section 2a of the [license](https://github.com/momoathome/orions-frontier/blob/main/LICENSE.en). There is no version guarantee yet: fields and routes can change with any release. CORS keeps web pages on other domains out; scripts, apps and extensions can use everything.
+**Tools and wikis** may use this API: \`GET /api/game-data\` without a login, everything else with the player's own account. The rules are in section 2a of the [license](https://github.com/momoathome/orions-frontier/blob/main/LICENSE.en). There is no version guarantee yet: fields and routes can change with any release. Web pages on other domains can load only \`/api/game-data\`, CORS blocks the rest; scripts, apps and extensions can use everything.
 
 ## Signing in
 
@@ -134,7 +134,7 @@ Every error has the body \`{ "error": { "code", "message", "details"? } }\`. Dec
 
 ## Limits
 
-1,000 requests per minute for each IP address, over all routes; signing in, registering and a few other routes count on their own and allow less. The headers \`x-ratelimit-remaining\` and \`retry-after\` say how much is left and when to go on.
+1,000 requests per minute for each IP address, over all routes; the game data (60), signing in, registering and a few other routes count on their own and allow less. The headers \`x-ratelimit-remaining\` and \`retry-after\` say how much is left and when to go on.
 
 ## Live events
 

@@ -319,7 +319,9 @@ they were implemented. What applies today is in the contracts above and in the c
 
 The game runs at <https://orionsfrontier.com>. Fan content is welcome:
 
-- **Game data:** You may use values, costs, requirements and formulas in wikis, guides and calculators, along with the game's
+- **Game data:** Values, costs, requirements and formulas are, as JSON straight from
+  `packages/game-config`, at [/api/game-data](https://orionsfrontier.com/api/game-data), without a login and for web
+  pages on any domain. You may use it in wikis, guides and calculators, along with the game's
   artwork.
 - **API:** Your own tools may use the API with the player's account. The
   [API docs](https://orionsfrontier.com/api/docs) describe routes, units, error codes and live
