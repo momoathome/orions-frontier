@@ -34,7 +34,7 @@ async function submit() {
       >, the link is on its way. It works once and for 30 minutes. Nothing there? Check your spam
       folder.
     </p>
-    <form v-else class="flex flex-col gap-5" @submit.prevent="submit">
+    <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
       <label class="flex flex-col gap-1.5">
         <span class="text-[13px] text-ui-soft">Email</span>
         <input

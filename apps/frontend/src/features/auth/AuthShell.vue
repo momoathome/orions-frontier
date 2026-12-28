@@ -32,24 +32,27 @@ const arts = {
     </header>
 
     <div class="grid flex-1 gap-2 px-6 pb-6 md:grid-cols-2">
-      <main class="flex items-center justify-center py-12">
+      <main class="flex items-center justify-center py-12 md:py-0">
         <div class="enter w-full max-w-sm">
           <h1 class="text-[32px] leading-tight font-medium tracking-[-0.01em] text-ui-bright">
             {{ title }}
           </h1>
           <p class="mt-3 text-[15px] text-ui-soft">{{ lead }}</p>
-          <div class="mt-8"><slot /></div>
+          <div class="mt-6"><slot /></div>
         </div>
       </main>
 
-      <img
-        :src="arts[art].src"
-        :alt="arts[art].alt"
-        width="1400"
-        height="1400"
-        class="hidden h-full min-h-0 w-full rounded-2xl border border-ui-line object-cover md:block"
-        :class="arts[art].crop"
-      />
+      <!-- Out of the flow: the square image fills the row but never makes the page taller. -->
+      <div class="relative hidden md:block">
+        <img
+          :src="arts[art].src"
+          :alt="arts[art].alt"
+          width="1400"
+          height="1400"
+          class="absolute inset-0 size-full rounded-2xl border border-ui-line object-cover"
+          :class="arts[art].crop"
+        />
+      </div>
     </div>
     <footer class="px-6 pb-6"><LegalLinks /></footer>
   </div>

@@ -40,7 +40,7 @@ async function submit() {
         Start your station
       </router-link>
     </template>
-    <form class="flex flex-col gap-5" novalidate @submit.prevent="submit">
+    <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <p v-if="authStore.error" class="ui-error">{{ authStore.error }}</p>
       <label class="flex flex-col gap-1.5">
         <span class="text-[13px] text-ui-soft">Email</span>

@@ -30,7 +30,7 @@ async function submit() {
         Log in
       </router-link>
     </template>
-    <form class="flex flex-col gap-5" @submit.prevent="submit">
+    <form class="flex flex-col gap-4" @submit.prevent="submit">
       <label class="flex flex-col gap-1.5">
         <span class="text-[13px] text-ui-soft">Pilot name</span>
         <input
