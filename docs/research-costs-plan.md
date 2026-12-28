@@ -84,8 +84,8 @@ The Warehouse that fits the largest single resource is given in parentheses. The
 - **Long Range Survey** unlocks expeditions. Their number is no longer limited, there is no upgrade for it.
 - **Warp Drive** becomes tier 4 (lab 8). The requirement Ion Propulsion 4 becomes 2.
 - **Research Network** becomes tier 3 (weight 2, Construction Robotics 3, lab 6).
-- **Parallel Shipyards** (Engineering T2, two levels, Shipyard 5 and 10) gives one production slot each. The Shipyard itself no longer gives slots.
-- **Hardened Storage** (Extraction T2, value line, Warehouse 3): +20% storage and protected stock per level.
+- **Parallel Shipyards** (Engineering T2, two levels, Shipyard 5 and 10, Construction Robotics 1 and 2) gives one production slot each. The Shipyard itself no longer gives slots.
+- **Hardened Storage** (Extraction T2, value line, Cargo Compression 1, Warehouse 3): +20% storage and protected stock per level.
 - **Military:** Damage Control (T3, Shields 2) lowers integrity damage by 40%; Fleet Coordination becomes T4; Siege Doctrine (T5, Weapons 4, Damage Control) +10% bomber
   damage per level.
 - **Structural Reinforcement** (Military T4, Damage Control): maximum integrity 125. Siege 5 needs 3 waves again instead of 2, without research 4 instead of 3; Siege 1
