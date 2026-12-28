@@ -42,7 +42,17 @@ curl -fsSk "$base/api/auth/login" -H 'Content-Type: application/json' \
 curl -fsSk "$base/" | grep -q 'wss://localhost' || fail "CSP without socket origin"
 curl -fsSk "$base/" | grep -q 'https://localhost/og.jpg' || fail "link preview without full address"
 curl -fsSkI "$base/og.jpg" | grep -qi '^content-type: image/jpeg' || fail "link preview image"
-curl -fsSkI "$base/some/app/route" | grep -qi '^x-frame-options: DENY' || fail "app fallback headers"
+curl -fsSkI "$base/map" | grep -qi '^x-frame-options: DENY' || fail "app route headers"
+curl -fsSk "$base/login" | grep -q 'content="noindex"' || fail "login page open to search engines"
+curl -fsSk "$base/de" | grep -q '<link rel="canonical" href="https://localhost/de"' ||
+  fail "German front page not prerendered"
+curl -fsSk "$base/sitemap.xml" | grep -q '<loc>https://localhost/guide</loc>' || fail "sitemap"
+missing="$(curl -sSki "$base/no/such/page")"
+echo "$missing" | grep -q '^HTTP/[0-9.]* 404' || fail "unknown page is no 404"
+echo "$missing" | grep -qi '^x-frame-options: DENY' || fail "404 headers"
+echo "$missing" | grep -q '<div id="app">' || fail "404 without the app"
+target="$(curl -sSk -o /dev/null -w '%{redirect_url}' "$base/de/")"
+[ "$target" = "$base/de" ] || fail "trailing slash leads to '$target'"
 curl -fsSkI "$base/" | grep -qi '^strict-transport-security:' || fail "app without HSTS"
 
 # curl times out once the socket stays open; the 101 is what counts.

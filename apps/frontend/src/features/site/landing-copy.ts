@@ -1,0 +1,299 @@
+import { spacecrafts } from '@orions-frontier/game-config';
+import type { SiteLang, SitePageKey } from '../../shared/lib/site-pages.js';
+
+interface Card {
+  title: string;
+  alt: string;
+  text: string;
+  fact: string;
+}
+interface LandingCopy {
+  kind: string;
+  claim: string;
+  lead: string;
+  sceneAlt: string;
+  loop: { title: string; back: string; mine: Card; build: Card; raid: Card; salvage: Card };
+  doom: [string, string, string];
+  frontier: { title: string; lead: string; expand: Card; ally: Card; research: Card };
+  /** The medals keep their English names from the game. */
+  medals?: { title: string; lead: string };
+  schedule: {
+    title: string;
+    lead: string;
+    chart: string;
+    capacity: string;
+    checkIn: string;
+    full: (hours: string) => string;
+    fine: string;
+    chartAlt: (interval: string) => string;
+    rows: { hours: number; when: string; what: string }[];
+  };
+  faq: {
+    title: string;
+    items: { question: string; answer: string; more?: { page: SitePageKey; text: string } }[];
+  };
+}
+
+export const landingCopy: Record<SiteLang, LandingCopy> = {
+  en: {
+    kind: 'Free space strategy browser game',
+    claim: 'Claim asteroids, build stations, burn rival ones down.',
+    lead: "One persistent world, shared by everyone. Your miners keep hauling while you're offline. You decide where they dig, whom to raid and whom to trust.",
+    sceneAlt:
+      'A space station at the edge of an asteroid belt, mining ships flying home to its hangar',
+    loop: {
+      title: 'How a station grows',
+      back: 'salvage pays for the next build',
+      mine: {
+        title: 'Mine',
+        alt: 'A Mole cutting into an asteroid with a ring of lasers',
+        text: 'Send Moles to asteroids near your station. Each round trip hauls 100 of whatever the rock holds.',
+        fact: 'About 15 min per round trip',
+      },
+      build: {
+        title: 'Build',
+        alt: 'A station core',
+        text: 'Spend the haul on the core, the warehouse and the shipyard. A bigger warehouse lets you stay away longer.',
+        fact: 'Core level 3',
+      },
+      raid: {
+        title: 'Raid',
+        alt: 'A Javelin assault fighter',
+        text: "Send fighters and bombers at a neighbor's station. Every won battle wears its integrity down until it falls.",
+        fact: 'New players start with 24 h of protection',
+      },
+      salvage: {
+        title: 'Salvage',
+        alt: 'A Collector salvage ship',
+        text: 'Battles leave debris behind, and old wrecks drift in every sector. Send Collectors to mine them and haul it home.',
+        fact: 'Anyone in scanner range can claim it',
+      },
+    },
+    doom: [
+      "Stations aren't captured.",
+      "They're destroyed.",
+      'Found a second one before your neighbors come for the first.',
+    ],
+    frontier: {
+      title: 'Beyond the first station',
+      lead: 'The map grows where players push into it. Spread out, find allies and out-research your rivals.',
+      expand: {
+        title: 'Expand',
+        alt: 'A Settler colony ship',
+        text: 'Voyager drones chart unknown sectors. A Settler carries your cargo to a free slot and becomes the new station.',
+        fact: 'Up to 10 colonies',
+      },
+      ally: {
+        title: 'Ally',
+        alt: 'A Sentinel fighter',
+        text: "Join forces with up to 20 commanders. Station fighters at an ally's base, share your scanner radar, sign pacts or declare war.",
+        fact: 'Allies cannot attack each other',
+      },
+      research: {
+        title: 'Research',
+        alt: 'A research laboratory',
+        text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Structural Reinforcement holds the line.',
+        fact: 'Counts for every station you own',
+      },
+    },
+    schedule: {
+      title: 'Play on your schedule',
+      lead: 'Orders run on their own, online or not. Your warehouse decides how long you can stay away before cargo goes to waste.',
+      chart: 'A day at your warehouse',
+      capacity: 'capacity',
+      checkIn: 'Check in every',
+      full: (hours) => `Full for ${hours} h, cargo lost`,
+      fine: 'Nothing goes to waste',
+      chartAlt: (interval) => `Warehouse fill over 24 hours when checking in every ${interval}`,
+      rows: [
+        {
+          hours: 0.5,
+          when: 'Every 10–30 min',
+          what: 'Raids, quick rebuilds, rerouting miners',
+        },
+        {
+          hours: 3,
+          when: 'Every 2–4 h',
+          what: 'New targets when an asteroid runs dry, mid-size upgrades',
+        },
+        {
+          hours: 12,
+          when: 'Once or twice a day',
+          what: 'Long upgrades and a warehouse that lasts the night',
+        },
+      ],
+    },
+    faq: {
+      title: 'Before you start',
+      items: [
+        {
+          question: 'Is it free to play?',
+          answer:
+            'Yes, F2P without a catch: you need an account, and there is no shop in the game that could sell an advantage.',
+        },
+        {
+          question: 'Do I have to download anything?',
+          answer:
+            'No. It runs in any current browser. Phones open it too, but the map is made for a larger screen.',
+        },
+        {
+          question: 'Is it an idle game?',
+          answer:
+            'Half of it. Whatever you ordered goes on while you are offline: mining, building, research and flights. Raids on you as well, so do not leave your defense for last.',
+          more: { page: 'guide', text: 'How the game works' },
+        },
+        {
+          question: 'Is it like OGame or Tribal Wars?',
+          answer:
+            'The slow war between neighbors is similar. The economy is not: asteroids run out, and stations are destroyed instead of captured.',
+          more: { page: 'compare', text: 'The full comparison' },
+        },
+        {
+          question: 'Which ships are there?',
+          answer: `${spacecrafts.length} so far, from the small Mole miner to capital ships like the Reaper.`,
+          more: { page: 'ships', text: 'All ships with stats and costs' },
+        },
+        {
+          question: 'Why Orion?',
+          answer:
+            "The game is set in Orion's Belt, the three stars in our logo. It has nothing to do with other games that carry Orion in their name.",
+        },
+      ],
+    },
+  },
+  de: {
+    kind: 'Kostenloses Weltraum-Browsergame',
+    claim: 'Asteroiden sichern, Stationen bauen, Rivalen vernichten.',
+    lead: 'Eine persistente Welt für alle. Deine Miner liefern weiter, während du offline bist. Du entscheidest, wo sie abbauen, wen du überfällst und wem du traust.',
+    sceneAlt:
+      'Eine Raumstation am Rand eines Asteroidengürtels, Abbauschiffe fliegen zurück in den Hangar',
+    loop: {
+      title: 'So wächst eine Station',
+      back: 'Bergung bezahlt den nächsten Ausbau',
+      mine: {
+        title: 'Abbauen',
+        alt: 'Eine Mole schneidet mit einem Ring aus Lasern in einen Asteroiden',
+        text: 'Schick Moles zu Asteroiden in der Nähe. Jede Runde bringt 100 Einheiten von dem, was dort zu holen ist.',
+        fact: 'Etwa 15 min pro Runde',
+      },
+      build: {
+        title: 'Ausbauen',
+        alt: 'Der Kern einer Station',
+        text: 'Investiere in Kern, Lager und Werft. Je größer das Lager, desto länger kannst du wegbleiben.',
+        fact: 'Core Stufe 3',
+      },
+      raid: {
+        title: 'Angreifen',
+        alt: 'Ein Angriffsjäger vom Typ Javelin',
+        text: 'Schick Jäger und Bomber zur Station eines Nachbarn. Bomber senken ihre Integrität mit jedem Sieg, bis sie fällt.',
+        fact: '24 h Schutz für neue Spieler',
+      },
+      salvage: {
+        title: 'Bergen',
+        alt: 'Ein Bergungsschiff vom Typ Collector',
+        text: 'Kämpfe hinterlassen Trümmer, und in jedem Sektor treiben alte Wracks. Collectors holen heraus, was noch zu holen ist.',
+        fact: 'Für jeden in Scannerreichweite',
+      },
+    },
+    doom: [
+      'Stationen werden nicht erobert.',
+      'Sie werden zerstört.',
+      'Gründe eine zweite, bevor die Nachbarn deine erste holen.',
+    ],
+    frontier: {
+      title: 'Mehr als eine Station',
+      lead: 'Die Karte wächst dort, wo Spieler vorstoßen. Breite dich aus, such dir Verbündete und forsche schneller als deine Rivalen.',
+      expand: {
+        title: 'Ausbreiten',
+        alt: 'Ein Kolonieschiff vom Typ Settler',
+        text: 'Voyager-Drohnen erkunden unbekannte Sektoren. Ein Settler bringt deine Fracht zu einem freien Platz und wird zur neuen Station.',
+        fact: 'Bis zu 10 Kolonien',
+      },
+      ally: {
+        title: 'Verbünden',
+        alt: 'Ein Jäger vom Typ Sentinel',
+        text: 'Bis zu 20 Spieler bilden eine Allianz. Schützt euch mit stationierten Jägern, teilt euer Radar, schließt Pakte oder erklärt Krieg.',
+        fact: 'Verbündete greifen sich nicht an',
+      },
+      research: {
+        title: 'Forschen',
+        alt: 'Ein Forschungslabor',
+        text: 'Vier Zweige, fünf Stufen. Der Warp-Antrieb halbiert Flugzeiten, andere Technologien stärken Belagerung oder Verteidigung.',
+        fact: 'Gilt für alle deine Stationen',
+      },
+    },
+    medals: {
+      title: 'Manche Erfolge gehen hoch wie eine Supernova',
+      lead: 'Such dir eine Medaille aus und zünde sie, mit Ton. Die Namen sind Englisch wie im Spiel.',
+    },
+    schedule: {
+      title: 'Auch für zwischendurch',
+      lead: 'Fünf Minuten reichen, um neue Aufträge zu geben. Den Rest erledigt das Spiel, online wie offline. Dein Lager bestimmt, wie lange du wegbleiben kannst, bevor Fracht verloren geht.',
+      chart: 'Ein Tag in deinem Lager',
+      capacity: 'Kapazität',
+      checkIn: 'Reinschauen alle',
+      full: (hours) => `${hours} h voll, Fracht verloren`,
+      fine: 'Nichts geht verloren',
+      chartAlt: (interval) => `Füllstand des Lagers über 24 Stunden, reinschauen alle ${interval}`,
+      rows: [
+        {
+          hours: 0.5,
+          when: 'Alle 10–30 min',
+          what: 'Überfälle, kurze Ausbauten, Miner umleiten',
+        },
+        {
+          hours: 3,
+          when: 'Alle 2–4 h',
+          what: 'Neue Ziele, wenn ein Asteroid leer ist, mittlere Ausbauten',
+        },
+        {
+          hours: 12,
+          when: '1–2× am Tag',
+          what: 'Lange Ausbauten und ein Lager, das die Nacht durchhält',
+        },
+      ],
+    },
+    faq: {
+      title: 'Bevor du loslegst',
+      items: [
+        {
+          question: 'Ist das Spiel kostenlos?',
+          answer:
+            'Ja, es ist free to play (F2P). Du brauchst nur ein Konto. Einen Shop, der Vorteile verkauft, gibt es im Spiel nicht.',
+        },
+        {
+          question: 'Muss ich etwas herunterladen?',
+          answer:
+            'Nein, es läuft in jedem aktuellen Browser. Auf dem Handy öffnet es sich auch, die Karte ist aber für größere Bildschirme gemacht.',
+        },
+        {
+          question: 'Gibt es das Spiel auf Deutsch?',
+          answer:
+            'Noch nicht. Diese Seiten und die Anleitung sind auf Deutsch, die Oberfläche im Spiel ist auf Englisch.',
+        },
+        {
+          question: 'Ist das ein Idle Game?',
+          answer:
+            'Zur Hälfte. Was du beauftragt hast, läuft weiter, während du offline bist: Abbau, Ausbau, Forschung und Flüge. Angriffe auf dich allerdings auch, also vergiss die Verteidigung nicht.',
+          more: { page: 'guide', text: 'So funktioniert das Spiel' },
+        },
+        {
+          question: 'Ist das Die Stämme im All?',
+          answer:
+            'Der lange Krieg unter Nachbarn ist ähnlich. Die Wirtschaft nicht: Asteroiden gehen zur Neige, und Stationen werden zerstört statt erobert.',
+          more: { page: 'compare', text: 'Der ganze Vergleich, auch mit OGame' },
+        },
+        {
+          question: 'Welche Schiffe gibt es?',
+          answer: `Bisher ${spacecrafts.length}, vom kleinen Miner Mole bis zu Großkampfschiffen wie dem Reaper.`,
+          more: { page: 'ships', text: 'Alle Schiffe mit Werten und Kosten' },
+        },
+        {
+          question: 'Warum Orion?',
+          answer:
+            'Das Spiel spielt im Oriongürtel, den drei Sternen in unserem Logo. Mit anderen Spielen, die Orion im Namen tragen, hat es nichts zu tun.',
+        },
+      ],
+    },
+  },
+};

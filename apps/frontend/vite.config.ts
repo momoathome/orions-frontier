@@ -41,37 +41,18 @@ function contentSecurityPolicy(mode: string): Plugin {
   };
 }
 
-/** Link previews need full addresses. The API shares the site's origin in production (Dockerfile). */
-function shareImage(mode: string): Plugin {
-  const site = loadEnv(mode, process.cwd())['VITE_API_URL'];
-  const tag = (property: string, content: string) => ({
-    tag: 'meta',
-    attrs: { property, content },
-    injectTo: 'head' as const,
-  });
-  return {
-    name: 'share-image',
-    apply: 'build',
-    transformIndexHtml: () =>
-      site
-        ? [tag('og:url', new URL('/', site).href), tag('og:image', new URL('/og.jpg', site).href)]
-        : [],
-  };
-}
-
 /** Clickjacking guard for dev and preview; production hosting has to send the same headers. */
 const NO_FRAMING = {
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "frame-ancestors 'none'",
 };
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, isSsrBuild }) => ({
   plugins: [
     // Absolute image paths are files in public/, not modules: importing them breaks Vitest on Windows.
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     tailwindcss(),
     contentSecurityPolicy(mode),
-    shareImage(mode),
   ],
   server: {
     host: '0.0.0.0',
@@ -83,8 +64,8 @@ export default defineConfig(({ mode }) => ({
     },
   },
   preview: { headers: NO_FRAMING },
-  build: {
-    outDir: 'dist',
-    sourcemap: true,
-  },
+  // The second build (`--ssr`) is only the tool that prerenders the public pages into dist.
+  build: isSsrBuild
+    ? { outDir: 'node_modules/.prerender', copyPublicDir: false }
+    : { outDir: 'dist', sourcemap: true, ssrManifest: true },
 }));

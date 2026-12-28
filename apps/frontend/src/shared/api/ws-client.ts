@@ -150,5 +150,5 @@ class WebSocketClient {
 
 const WS_URL =
   import.meta.env.VITE_WS_URL ||
-  `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.hostname}:3000`;
+  `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:3000`;
 export const wsClient = new WebSocketClient(WS_URL);

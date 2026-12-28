@@ -1,4 +1,3 @@
+# Pages that should not show up in search say so themselves (noindex), which only works if they may be read.
 User-agent: *
 Disallow: /api/
-Disallow: /map
-Disallow: /reset-password

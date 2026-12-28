@@ -23,6 +23,7 @@ die Regeln hier.
 | --------------- | ------------------------------------------------------------------------------------------------ |
 | `legal`         | Impressum, Datenschutzerklärung und die Links dorthin                                            |
 | `auth`          | Konto, Sitzung, Seiten für Login, Registrierung und Passwort, Kontoeinstellungen                 |
+| `site`          | Öffentliche Seiten auf Englisch und Deutsch: Startseite, Anleitung, Schiffe, Vergleich           |
 | `research`      | Forschungsstand, Modifikatoren, Forschungsbaum, Anforderungs-Chips                               |
 | `logbook`       | Logbuch, ungelesene Einträge                                                                     |
 | `notifications` | Benachrichtigungen außerhalb des Tabs: Anmeldung, Töne, Einstellungen; Anzeige in `public/sw.js` |
@@ -42,6 +43,14 @@ die Regeln hier.
 `overview` hält den Sync des Spielbildschirms: `start()` lädt Stationen, Reisen, Kämpfe, Logbuch und
 Rangliste und lädt nach Ticks, Abschlüssen und Reconnects nach. `station` hört selbst nur auf
 Ereignisse, die eine Station betreffen.
+
+## Öffentliche Seiten
+
+`shared/lib/site-pages.ts` listet die Seiten für Suchmaschinen mit Titel, Beschreibung und Datum. Der
+Build schreibt sie über `prerender.ts` als fertiges HTML nach `dist`, dazu `sitemap.xml` und eine
+leere Hülle mit `noindex` für alle anderen Routen; Adressen ohne Datei beantwortet Caddy mit 404. Das
+Markup muss auf dem Server und im Browser gleich entstehen (kein `window` im Setup), und die CSP
+verbietet `style`-Attribute darin. Neue Seiten nur für ein eigenes Thema, nicht für Suchwörter.
 
 ## Shared
 

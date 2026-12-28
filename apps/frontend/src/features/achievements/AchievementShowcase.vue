@@ -11,6 +11,9 @@ import Medal from './Medal.vue';
 import { medalPalette } from './medals.js';
 import { definitionOf } from './progress.js';
 
+/** The page around it may be in another language than the medals. */
+defineProps<{ title?: string; lead?: string }>();
+
 /** For visitors without an account: a few real medals, each sets off its real celebration. */
 const Celebration = defineAsyncComponent(() => import('./Celebration.vue'));
 const playing = ref<AchievementUnlock | null>(null);
@@ -35,11 +38,13 @@ const play = ({ key }: AchievementDefinition, tier: number) => (playing.value = 
 <template>
   <div>
     <h2 class="text-[32px] leading-tight font-medium text-ui-bright">
-      Some milestones go off like a supernova
+      {{ title ?? 'Some milestones go off like a supernova' }}
     </h2>
     <p class="mt-4 max-w-[36rem] text-[15px] text-pretty text-ui-soft">
-      {{ ACHIEVEMENTS.length - featCount }} achievements in five tiers, plus {{ featCount }} feats.
-      Pick a medal and set one off, with sound.
+      {{
+        lead ??
+        `${ACHIEVEMENTS.length - featCount} achievements in five tiers, plus ${featCount} feats. Pick a medal and set one off, with sound.`
+      }}
     </p>
 
     <!-- Phones swipe through the tiers, a third one peeks in; the padding leaves room for glow and focus ring. -->

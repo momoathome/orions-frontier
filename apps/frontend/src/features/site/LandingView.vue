@@ -9,8 +9,16 @@ import {
 } from 'vue';
 import CostList from '../../shared/ui/CostList.vue';
 import { formatCountdown } from '../../shared/lib/format';
-import { LegalLinks } from '../legal/index.js';
-import Wordmark from './Wordmark.vue';
+import { sitePage, type SiteLang } from '../../shared/lib/site-pages.js';
+import { Wordmark } from '../auth/index.js';
+import { siteLabels } from './labels.js';
+import { landingCopy } from './landing-copy.js';
+import SiteFooter from './SiteFooter.vue';
+import SiteHeader from './SiteHeader.vue';
+
+const { lang } = defineProps<{ lang: SiteLang }>();
+const copy = computed(() => landingCopy[lang]);
+const label = computed(() => siteLabels[lang]);
 
 // Far down the page and heavy, so it stays out of the bundle every page starts with.
 const AchievementShowcase = defineAsyncComponent(() =>
@@ -19,35 +27,45 @@ const AchievementShowcase = defineAsyncComponent(() =>
 
 // The preview is a static scene; only its countdowns run, looping so it never shows 0:00.
 const elapsed = ref(0);
-const timer = window.setInterval(() => {
-  elapsed.value++;
-}, 1_000);
-// Warehouse bars grow from empty once the preview is on screen.
-const filled = ref(false);
-onMounted(() => requestAnimationFrame(() => (filled.value = true)));
+let timer: number | undefined;
+/**
+ * False in the prerendered page and until it is alive. Its CSP drops style attributes, so bars get
+ * their width only then; the warehouse ones grow from empty.
+ */
+const live = ref(false);
+onMounted(() => {
+  timer = window.setInterval(() => {
+    elapsed.value++;
+  }, 1_000);
+  requestAnimationFrame(() => (live.value = true));
+});
 
 // Sections fade up once when they scroll into view; the value is a stagger delay in ms.
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add('revealed');
-      observer.unobserve(entry.target);
-    }
-  },
-  { threshold: 0.15 }
-);
+let observer: IntersectionObserver | undefined;
+const revealObserver = () =>
+  (observer ??= new IntersectionObserver(
+    (entries, self) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('revealed');
+        self.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.15 }
+  ));
 const vReveal: Directive<HTMLElement, number | undefined> = {
   mounted(el, { value }) {
+    // Prerendered and already on screen: hiding it now would only make it flicker.
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
     el.classList.add('reveal');
     if (value) el.style.transitionDelay = `${value}ms`;
-    observer.observe(el);
+    revealObserver().observe(el);
   },
 };
 
 onBeforeUnmount(() => {
   window.clearInterval(timer);
-  observer.disconnect();
+  observer?.disconnect();
 });
 
 // Stock grows at its real hourly rate, so the numbers tick like they do in the game.
@@ -55,7 +73,8 @@ const amount = (base: number, rate: number) =>
   Math.floor(base + (rate * elapsed.value) / 3_600).toLocaleString('en-US');
 const left = (span: number) => span - (elapsed.value % span);
 const countdown = (span: number) => formatCountdown(left(span) * 1_000, 0);
-const progress = (span: number, total: number) => `${(1 - left(span) / total) * 100}%`;
+const width = (percent: number) => (live.value ? { width: `${percent}%` } : undefined);
+const progress = (span: number, total: number) => width((1 - left(span) / total) * 100);
 
 const stock = [
   { key: 'carbon', name: 'Carbon', amount: 1_284, rate: 412 },
@@ -67,87 +86,29 @@ const coreLevel3Cost = [
   { resourceKey: 'titanium', amount: 225 },
 ];
 
-const steps = [
-  {
-    title: 'Mine',
-    image: '/assets/spacecrafts/mole.webp',
-    alt: 'A Mole cutting into an asteroid with a ring of lasers',
-    crop: 'object-center',
-    text: 'Send Moles to asteroids near your station. Each round trip hauls 100 of whatever the rock holds.',
-    fact: 'About 15 min per round trip',
-  },
-  {
-    title: 'Build',
-    image: '/assets/buildings/core.webp',
-    alt: 'A station core',
-    crop: 'object-center',
-    text: 'Spend the haul on the core, the warehouse and the shipyard. A bigger warehouse lets you stay away longer.',
-    costs: coreLevel3Cost,
-  },
-  {
-    title: 'Raid',
-    image: '/assets/spacecrafts/javelin.webp',
-    alt: 'A Javelin assault fighter',
-    crop: 'object-center',
-    text: "Send fighters and bombers at a neighbor's station. Every won battle wears its integrity down until it falls.",
-    fact: 'New players start with 24 h of protection',
-  },
-  {
-    title: 'Salvage',
-    image: '/assets/spacecrafts/collector.webp',
-    alt: 'A Collector salvage ship',
-    crop: 'object-center',
-    text: 'Battles leave debris behind, and old wrecks drift in every sector. Send Collectors to mine them and haul it home.',
-    fact: 'Anyone in scanner range can claim it',
-  },
-];
+const steps = computed(() => [
+  { ...copy.value.loop.mine, image: '/assets/spacecrafts/mole.webp' },
+  { ...copy.value.loop.build, image: '/assets/buildings/core.webp', costs: coreLevel3Cost },
+  { ...copy.value.loop.raid, image: '/assets/spacecrafts/javelin.webp' },
+  { ...copy.value.loop.salvage, image: '/assets/spacecrafts/collector.webp' },
+]);
 const flowIcons = ['carbon', 'titanium', 'cobalt'];
 
 // What opens up once the first station runs.
-const frontier = [
-  {
-    title: 'Expand',
-    image: '/assets/spacecrafts/settler.webp',
-    alt: 'A Settler colony ship',
-    text: 'Voyager drones chart unknown sectors. A Settler carries your cargo to a free slot and becomes the new station.',
-    fact: 'Up to 10 colonies',
-  },
-  {
-    title: 'Ally',
-    image: '/assets/spacecrafts/sentinel.webp',
-    alt: 'A Sentinel fighter',
-    text: "Join forces with up to 20 commanders. Station fighters at an ally's base, share your scanner radar, sign pacts or declare war.",
-    fact: 'Allies cannot attack each other',
-  },
-  {
-    title: 'Research',
-    image: '/assets/buildings/laboratory.webp',
-    alt: 'A research laboratory',
-    text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Structural Reinforcement holds the line.',
-    fact: 'Counts for every station you own',
-  },
-];
+const frontier = computed(() => [
+  { ...copy.value.frontier.expand, image: '/assets/spacecrafts/settler.webp' },
+  { ...copy.value.frontier.ally, image: '/assets/spacecrafts/sentinel.webp' },
+  { ...copy.value.frontier.research, image: '/assets/buildings/laboratory.webp' },
+]);
 
 // A day at a station whose warehouse is full after 9.1 h, like the preview card above.
 const HOURS_TO_FULL = 9.1;
 // Share left in the warehouse after a check-in spends the rest on builds.
 const AFTER_CHECK_IN = 0.1;
 const checkInHours = ref(3);
-const schedule = [
-  { hours: 0.5, when: 'Every 10–30 min', what: 'Raids, quick rebuilds, rerouting miners' },
-  {
-    hours: 3,
-    when: 'Every 2–4 h',
-    what: 'New targets when an asteroid runs dry, mid-size upgrades',
-  },
-  {
-    hours: 12,
-    when: 'Once or twice a day',
-    what: 'Long upgrades and a warehouse that lasts the night',
-  },
-];
+const decimal = (value: number) => value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US');
 const intervalLabel = computed(() =>
-  checkInHours.value < 1 ? `${checkInHours.value * 60} min` : `${checkInHours.value} h`
+  checkInHours.value < 1 ? `${checkInHours.value * 60} min` : `${decimal(checkInHours.value)} h`
 );
 // Sawtooth of warehouse fill over 24 h in a 480×160 chart; full stretches are cargo lost.
 const day = computed(() => {
@@ -172,6 +133,8 @@ const day = computed(() => {
       checkIns.push(x(end));
     }
   }
+  // One decimal, like the preview card.
+  wastedHours = Math.round(wastedHours * 10) / 10;
   return { line, area: `${line} L480 150 L0 150 Z`, full: full.join(' '), checkIns, wastedHours };
 });
 
@@ -185,49 +148,39 @@ const awayHaul = stock.map((res) => ({
 <template>
   <div class="min-h-screen bg-ui-bg text-left text-ui-text">
     <section class="relative isolate">
-      <header class="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-        <Wordmark class="text-[13px] sm:text-[15px]" />
-        <nav class="flex items-center gap-4 whitespace-nowrap sm:gap-6">
-          <router-link
-            to="/login"
-            class="text-sm text-ui-soft transition-colors hover:text-ui-bright"
-          >
-            Log in
-          </router-link>
-          <router-link to="/register" class="ui-btn ui-btn-cta h-9">Play</router-link>
-        </nav>
-      </header>
+      <SiteHeader page="home" :lang="lang" />
 
       <div class="mx-auto flex max-w-6xl px-6 pt-16 md:pt-24">
         <div class="max-w-xl md:ml-auto md:max-w-[32rem]">
-          <p class="enter text-[13px] font-semibold tracking-[0.3em] text-ui-amber uppercase">
-            Persistent browser strategy
-          </p>
-          <h1
-            class="[animation-delay:80ms] hero-title enter mt-4 text-[48px] leading-[0.95] font-semibold tracking-[0.02em] text-ui-bright uppercase md:text-[80px]"
-          >
-            Orion's Frontier
+          <h1 class="uppercase">
+            <span
+              class="enter block text-[13px] font-semibold tracking-[0.12em] text-ui-amber sm:text-[14px] sm:tracking-[0.2em]"
+              >{{ copy.kind }}</span
+            >
+            <span
+              class="[animation-delay:80ms] hero-title enter mt-4 block text-[48px] leading-[0.95] font-semibold tracking-[0.02em] text-ui-bright md:text-[80px]"
+              >Orion's Frontier</span
+            >
           </h1>
           <p
             class="[animation-delay:160ms] enter mt-6 text-[22px] leading-tight font-medium text-ui-text md:text-[26px]"
           >
-            Claim asteroids, build stations, burn rival ones down.
+            {{ copy.claim }}
           </p>
           <p
             class="[animation-delay:220ms] enter mt-4 max-w-[36rem] text-[17px] leading-7 text-ui-soft"
           >
-            Your miners keep hauling while you're offline. You decide where they dig, whom to raid
-            and whom to trust.
+            {{ copy.lead }}
           </p>
           <div class="[animation-delay:280ms] enter mt-8 flex items-center gap-6">
             <router-link to="/register" class="ui-btn ui-btn-cta h-12 px-6 text-[15px]">
-              Start your station
+              {{ label.start }}
             </router-link>
             <router-link
-              to="/login"
+              :to="sitePage('guide', lang).path"
               class="text-sm text-ui-soft transition-colors hover:text-ui-bright"
             >
-              Log in
+              {{ label.guide }}
             </router-link>
           </div>
         </div>
@@ -240,7 +193,7 @@ const awayHaul = stock.map((res) => ({
       >
         <img
           src="/assets/pages/home-station.webp"
-          alt="A space station at the edge of an asteroid belt, mining ships flying home to its hangar"
+          :alt="copy.sceneAlt"
           width="2400"
           height="1350"
           fetchpriority="high"
@@ -249,8 +202,9 @@ const awayHaul = stock.map((res) => ({
         <div class="core-glow" aria-hidden="true"></div>
       </div>
 
-      <!-- Product preview: rises from the hero's bottom edge into the next section. -->
+      <!-- Product preview: rises from the hero's bottom edge into the next section. In English like the game. -->
       <div
+        lang="en"
         class="enter relative mx-auto [animation-delay:360ms] -mt-16 -mb-32 max-w-5xl px-6 md:mt-32"
       >
         <div
@@ -268,7 +222,7 @@ const awayHaul = stock.map((res) => ({
                   <span class="ui-num text-ui-cyan">{{ countdown(252) }}</span>
                 </div>
                 <div class="ui-bar">
-                  <div class="h-full bg-ui-cyan" :style="{ width: progress(252, 900) }"></div>
+                  <div class="h-full w-0 bg-ui-cyan" :style="progress(252, 900)"></div>
                 </div>
               </div>
               <div class="flex flex-col gap-1.5">
@@ -277,7 +231,7 @@ const awayHaul = stock.map((res) => ({
                   <span class="ui-num text-ui-soft">{{ countdown(698) }}</span>
                 </div>
                 <div class="ui-bar">
-                  <div class="h-full bg-ui-dim" :style="{ width: progress(698, 1_200) }"></div>
+                  <div class="h-full w-0 bg-ui-dim" :style="progress(698, 1_200)"></div>
                 </div>
               </div>
             </div>
@@ -316,8 +270,8 @@ const awayHaul = stock.map((res) => ({
                 </div>
                 <div class="ui-bar">
                   <div
-                    class="h-full bg-ui-soft transition-[width] duration-[1600ms] ease-out"
-                    :style="{ width: filled ? `${(res.amount / capacity) * 100}%` : '0%' }"
+                    class="h-full w-0 bg-ui-soft transition-[width] duration-[1600ms] ease-out"
+                    :style="width((res.amount / capacity) * 100)"
                   ></div>
                 </div>
               </div>
@@ -329,7 +283,7 @@ const awayHaul = stock.map((res) => ({
 
     <section class="mx-auto max-w-6xl px-6 pt-56 pb-24 md:pb-32">
       <h2 v-reveal class="text-[32px] leading-tight font-medium text-ui-bright">
-        How a station grows
+        {{ copy.loop.title }}
       </h2>
 
       <!-- The loop on wide screens: cargo runs through all four steps, salvage feeds the next build. -->
@@ -352,7 +306,7 @@ const awayHaul = stock.map((res) => ({
         <span
           class="absolute top-1 left-[62.5%] -translate-x-1/2 bg-ui-bg px-2 font-mono text-xs text-ui-muted"
         >
-          salvage pays for the next build
+          {{ copy.loop.back }}
         </span>
         <div class="flow absolute top-16 right-[12.5%] left-[12.5%] h-px">
           <img
@@ -361,7 +315,7 @@ const awayHaul = stock.map((res) => ({
             :src="`/assets/resources/${key}.png`"
             alt=""
             class="flow-icon"
-            :style="{ animationDelay: `${i * 2.4}s` }"
+            :class="['[animation-delay:0s]', '[animation-delay:2.4s]', '[animation-delay:4.8s]'][i]"
           />
         </div>
         <div class="absolute inset-x-0 top-16 grid grid-cols-4">
@@ -388,7 +342,6 @@ const awayHaul = stock.map((res) => ({
               :alt="step.alt"
               loading="lazy"
               class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-              :class="step.crop"
             />
             <div
               class="absolute inset-0 bg-gradient-to-t from-ui-card via-transparent to-transparent"
@@ -400,8 +353,8 @@ const awayHaul = stock.map((res) => ({
           <div class="flex flex-1 flex-col gap-3 p-5 pt-2">
             <h3 class="text-lg font-medium text-ui-bright">{{ step.title }}</h3>
             <p class="text-[15px] text-ui-soft">{{ step.text }}</p>
-            <div v-if="step.costs" class="mt-auto flex flex-col gap-1.5 pt-3">
-              <span class="text-[13px] text-ui-muted">Core level 3</span>
+            <div v-if="'costs' in step" class="mt-auto flex flex-col gap-1.5 pt-3">
+              <span class="text-[13px] text-ui-muted">{{ step.fact }}</span>
               <CostList :costs="step.costs" />
             </div>
             <p v-else class="ui-num mt-auto pt-3 text-[13px] text-ui-muted">{{ step.fact }}</p>
@@ -411,10 +364,10 @@ const awayHaul = stock.map((res) => ({
 
       <blockquote v-reveal class="mt-20 border-l-2 border-ui-orange pl-6 md:pl-8">
         <p class="text-[28px] leading-tight font-medium text-ui-bright md:text-[40px]">
-          Stations aren't captured. <span class="text-ui-orange">They're destroyed.</span>
+          {{ copy.doom[0] }} <span class="text-ui-orange">{{ copy.doom[1] }}</span>
         </p>
         <p class="mt-3 max-w-[36rem] text-[17px] text-ui-soft">
-          Found a second one before your neighbors come for the first.
+          {{ copy.doom[2] }}
         </p>
       </blockquote>
     </section>
@@ -422,11 +375,10 @@ const awayHaul = stock.map((res) => ({
     <section class="border-t border-ui-line">
       <div class="mx-auto max-w-6xl px-6 py-24 md:py-32">
         <h2 v-reveal class="text-[32px] leading-tight font-medium text-ui-bright">
-          Beyond the first station
+          {{ copy.frontier.title }}
         </h2>
         <p v-reveal class="mt-4 max-w-[36rem] text-[15px] text-ui-soft">
-          The map grows where players push into it. Spread out, find allies and out-research your
-          rivals.
+          {{ copy.frontier.lead }}
         </p>
         <div class="mt-10 grid gap-4 md:grid-cols-3">
           <article
@@ -458,7 +410,8 @@ const awayHaul = stock.map((res) => ({
 
     <section class="border-t border-ui-line">
       <div v-reveal class="mx-auto max-w-6xl px-6 py-24 md:py-32">
-        <AchievementShowcase />
+        <!-- Heavy and sets inline styles, so it joins once the page is alive. -->
+        <AchievementShowcase v-if="live" v-bind="copy.medals" />
       </div>
     </section>
 
@@ -468,14 +421,13 @@ const awayHaul = stock.map((res) => ({
       >
         <div v-reveal>
           <h2 class="text-[32px] leading-tight font-medium text-ui-bright">
-            Play on your schedule
+            {{ copy.schedule.title }}
           </h2>
           <p class="mt-4 max-w-[32rem] text-[15px] text-ui-soft">
-            Orders run on their own, online or not. Your warehouse decides how long you can stay
-            away before cargo goes to waste.
+            {{ copy.schedule.lead }}
           </p>
 
-          <div class="ui-card mt-8 gap-3 rounded-xl p-5">
+          <div lang="en" class="ui-card mt-8 gap-3 rounded-xl p-5">
             <div class="flex items-baseline justify-between">
               <span class="font-medium text-ui-bright">Welcome back</span>
               <span class="ui-num text-xs text-ui-muted">Away 7 h 40 min</span>
@@ -502,16 +454,14 @@ const awayHaul = stock.map((res) => ({
 
         <div v-reveal="100" class="ui-card gap-4 rounded-2xl p-5 md:p-6">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <span class="font-medium text-ui-bright">A day at your warehouse</span>
+            <span class="font-medium text-ui-bright">{{ copy.schedule.chart }}</span>
             <span
               class="ui-num text-sm"
               :class="day.wastedHours ? 'text-ui-red' : 'text-ui-green'"
               aria-live="polite"
             >
               {{
-                day.wastedHours
-                  ? `Full for ${day.wastedHours.toFixed(1)} h, cargo lost`
-                  : 'Nothing goes to waste'
+                day.wastedHours ? copy.schedule.full(decimal(day.wastedHours)) : copy.schedule.fine
               }}
             </span>
           </div>
@@ -521,7 +471,7 @@ const awayHaul = stock.map((res) => ({
               viewBox="0 0 480 160"
               class="w-full overflow-visible"
               role="img"
-              :aria-label="`Warehouse fill over 24 hours when checking in every ${intervalLabel}`"
+              :aria-label="copy.schedule.chartAlt(intervalLabel)"
             >
               <defs>
                 <linearGradient id="warehouse-fill" x1="0" y1="0" x2="0" y2="1">
@@ -531,7 +481,7 @@ const awayHaul = stock.map((res) => ({
               </defs>
               <line x1="0" x2="480" y1="20" y2="20" stroke="#23344c" stroke-dasharray="4 4" />
               <text x="476" y="14" text-anchor="end" class="fill-ui-muted font-mono text-[11px]">
-                capacity
+                {{ copy.schedule.capacity }}
               </text>
               <path class="day-path" :d="day.area" fill="url(#warehouse-fill)" />
               <path
@@ -553,7 +503,7 @@ const awayHaul = stock.map((res) => ({
 
           <label class="flex flex-col gap-2">
             <span class="flex justify-between text-sm">
-              <span class="text-ui-soft">Check in every</span>
+              <span class="text-ui-soft">{{ copy.schedule.checkIn }}</span>
               <span class="ui-num text-ui-amber">{{ intervalLabel }}</span>
             </span>
             <input
@@ -568,7 +518,7 @@ const awayHaul = stock.map((res) => ({
           </label>
 
           <ul class="flex flex-col border-t border-ui-line">
-            <li v-for="row in schedule" :key="row.when">
+            <li v-for="row in copy.schedule.rows" :key="row.when">
               <button
                 type="button"
                 class="grid w-full gap-1 border-b border-ui-line py-3 text-left transition-colors hover:bg-ui-panel sm:grid-cols-[10rem_1fr] sm:gap-4"
@@ -588,27 +538,42 @@ const awayHaul = stock.map((res) => ({
       </div>
     </section>
 
+    <section class="border-t border-ui-line">
+      <div
+        class="mx-auto grid max-w-6xl gap-10 px-6 py-24 md:grid-cols-[1fr_2fr] md:gap-16 md:py-32"
+      >
+        <h2 class="text-[32px] leading-tight font-medium text-ui-bright">{{ copy.faq.title }}</h2>
+        <dl class="flex flex-col gap-8">
+          <div v-for="item in copy.faq.items" :key="item.question">
+            <dt class="text-lg font-medium text-ui-bright">{{ item.question }}</dt>
+            <dd class="mt-2 max-w-[42rem] text-[17px] leading-7 text-pretty text-ui-soft">
+              {{ item.answer }}
+              <router-link
+                v-if="item.more"
+                :to="sitePage(item.more.page, lang).path"
+                class="text-ui-cyan underline underline-offset-4 hover:text-ui-bright"
+              >
+                {{ item.more.text }}
+              </router-link>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
     <section class="closing relative overflow-hidden border-t border-ui-line">
       <div v-reveal class="mx-auto flex max-w-6xl flex-col items-center px-6 py-24 text-center">
         <Wordmark class="text-[28px] md:text-[44px]" />
         <p class="mt-5 max-w-[32rem] text-[17px] text-ui-soft">
-          The Belt is already being mined. Claim your first rock before your neighbors do.
+          {{ label.closing }}
         </p>
         <router-link to="/register" class="ui-btn ui-btn-cta mt-8 h-12 px-6 text-[15px]">
-          Start your station
+          {{ label.start }}
         </router-link>
       </div>
     </section>
 
-    <footer class="border-t border-ui-line">
-      <div
-        class="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3 text-sm text-ui-muted"
-      >
-        <Wordmark class="text-[12px] text-ui-muted" />
-        <LegalLinks />
-        <router-link to="/login" class="transition-colors hover:text-ui-text">Log in</router-link>
-      </div>
-    </footer>
+    <SiteFooter page="home" :lang="lang" />
   </div>
 </template>
 

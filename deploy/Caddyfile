@@ -1,3 +1,13 @@
+(app_headers) {
+	# A meta tag cannot set frame-ancestors, see vite.config.ts.
+	header X-Frame-Options DENY
+	header Content-Security-Policy "frame-ancestors 'none'"
+	# The API sends these itself.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+}
+
 {$DOMAIN} {
 	handle /api/* {
 		reverse_proxy api:3000
@@ -9,16 +19,24 @@
 	}
 
 	handle {
-		# A meta tag cannot set frame-ancestors, see vite.config.ts.
-		header X-Frame-Options DENY
-		header Content-Security-Policy "frame-ancestors 'none'"
-		# The API sends these itself.
-		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		header X-Content-Type-Options nosniff
-		header Referrer-Policy no-referrer
+		import app_headers
 		encode zstd gzip
 		root * /srv
-		try_files {path} /index.html
+
+		# One address per page. The second character keeps "//host/" from becoming a redirect elsewhere.
+		@trailing_slash path_regexp page ^(/[^/\\].*?)/+$
+		redir @trailing_slash {re.page.1} permanent
+
+		# The build writes a file for every route (src/prerender.ts), so what is left is a real 404.
+		try_files {path} {path}.html
+		file_server
+	}
+
+	handle_errors 404 {
+		import app_headers
+		encode zstd gzip
+		root * /srv
+		rewrite * /404.html
 		file_server
 	}
 }
