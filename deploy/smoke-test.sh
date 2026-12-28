@@ -50,6 +50,8 @@ curl -fsSk "$base/de" | grep -q '<link rel="canonical" href="https://localhost/d
 curl -fsSk "$base/sitemap.xml" | grep -q '<loc>https://localhost/guide</loc>' || fail "sitemap"
 missing="$(curl -sSki "$base/no/such/page")"
 echo "$missing" | grep -q '^HTTP/[0-9.]* 404' || fail "unknown page is no 404"
+admin="$(curl -sSk -o /dev/null -w '%{http_code}' "$base/admin")"
+[ "$admin" = 404 ] || fail "/admin answers $admin instead of 404"
 echo "$missing" | grep -qi '^x-frame-options: DENY' || fail "404 headers"
 echo "$missing" | grep -q '<div id="app">' || fail "404 without the app"
 target="$(curl -sSk -o /dev/null -w '%{redirect_url}' "$base/de/")"

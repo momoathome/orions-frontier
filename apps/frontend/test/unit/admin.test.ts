@@ -1,0 +1,113 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
+import type { AuthenticatedUser } from '@orions-frontier/shared';
+import { useAuthStore } from '../../src/features/auth/store';
+import { formatShare } from '../../src/features/admin/format';
+import { useLoader } from '../../src/features/admin/loader';
+import { parsePlayerQuery, toPlayerQuery } from '../../src/features/admin/players-query';
+import { positionFromQuery } from '../../src/features/map/position-query';
+import { router } from '../../src/router/index';
+
+// Runs without a browser: only what the router and the stores touch while they load.
+vi.hoisted(() => {
+  vi.stubGlobal('location', new URL('http://localhost'));
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('document', { querySelector: () => null, createElement: () => ({}) });
+  vi.stubGlobal('history', {
+    state: null,
+    pushState: () => undefined,
+    replaceState: () => undefined,
+  });
+  vi.stubGlobal('localStorage', {
+    getItem: () => null,
+    setItem: () => undefined,
+    removeItem: () => undefined,
+  });
+});
+
+const auth = useAuthStore();
+
+/** Logs in through the store, with an API that answers with this role. */
+async function logIn(role: AuthenticatedUser['role']) {
+  const user = { id: '1', username: 'someone', email: 'a@b.test', role };
+  vi.stubGlobal('fetch', async () => Response.json({ token: 'token', user }));
+  await auth.login({ email: 'a@b.test', password: 'irrelevant' });
+}
+
+afterEach(async () => {
+  auth.logout();
+  await router.push('/imprint');
+});
+
+test('a rate shows its counts below 50 players', () => {
+  expect(formatShare(0, 0)).toBe('–');
+  expect(formatShare(3, 8)).toBe('38% (3 of 8)');
+  expect(formatShare(20, 49)).toBe('41% (20 of 49)');
+  expect(formatShare(20, 50)).toBe('40%');
+});
+
+test('guests and players find nothing at an admin address, which stays as it is', async () => {
+  const address = '/admin/players?sort=name';
+  await router.push(address);
+  expect(router.currentRoute.value).toMatchObject({ name: 'NotFound', fullPath: address });
+
+  await logIn('player');
+  await router.push('/imprint');
+  await router.push(address);
+  expect(router.currentRoute.value).toMatchObject({ name: 'NotFound', fullPath: address });
+  expect(router.currentRoute.value.meta.title).toBe('Page not found');
+});
+
+test('an admin gets the panel', async () => {
+  await logIn('admin');
+  await router.push('/admin/players');
+  expect(router.currentRoute.value).toMatchObject({
+    fullPath: '/admin/players',
+    meta: { requiresAuth: true, adminOnly: true },
+  });
+  await router.push('/admin/nothing-here');
+  expect(router.currentRoute.value.name).toBe('NotFound');
+});
+
+test('the address keeps filters and sorting, and what does not fit is left out', () => {
+  const list = {
+    sort: 'influence',
+    descending: false,
+    filters: { signedUpWithin: 30, mission: 'assign_miner' },
+    page: 3,
+  } as const;
+  const { query } = router.resolve({ path: '/admin/players', query: toPlayerQuery(list) });
+  expect(parsePlayerQuery(query)).toEqual(list);
+  expect(parsePlayerQuery({ sort: 'email', signup: '5', page: '-1' })).toEqual({
+    sort: 'lastVisitAt',
+    descending: true,
+    filters: {},
+    page: 1,
+  });
+});
+
+test('a late answer never replaces a newer one', async () => {
+  const answers = new Map<string, (text: string) => void>();
+  const key = ref('old');
+  const { state } = useLoader(
+    () => key.value,
+    (name) => new Promise<string>((resolve) => answers.set(name, resolve))
+  );
+  key.value = 'new';
+  await nextTick();
+  answers.get('new')?.('new answer');
+  await vi.waitFor(() => {
+    expect(state.loading).toBe(false);
+  });
+  answers.get('old')?.('old answer');
+  await nextTick();
+  expect(state).toEqual({ data: 'new answer', loading: false, error: null });
+});
+
+test('the map opens at the position in its address', () => {
+  const { href } = router.resolve({ path: '/map', query: { x: -1200.5, y: 0 } });
+  expect(positionFromQuery(href.slice(href.indexOf('?')))).toEqual({ x: -1200.5, y: 0 });
+  expect(positionFromQuery('')).toBeNull();
+  expect(positionFromQuery('?x=1&y=far')).toBeNull();
+  expect(positionFromQuery('?x=&y=')).toBeNull();
+});

@@ -34,6 +34,7 @@ import AdminMenu from './AdminMenu.vue';
 import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
+import { positionFromQuery } from './position-query.js';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
   asteroidName,
@@ -541,10 +542,13 @@ onMounted(async () => {
   renderer.setIncomingAttacks(incomingAttacks.value);
   drawAssignments();
   const target = targetFromQuery(window.location.search);
-  if (target) {
+  const position = positionFromQuery(window.location.search);
+  // Read once: a reload starts at the own station again.
+  if (target || position) {
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    openTarget(target);
   }
+  if (target) openTarget(target);
+  if (position) focusMap(position.x, position.y);
   await loadSectorMap();
   if (isDisposed()) return;
   await loadTrips();

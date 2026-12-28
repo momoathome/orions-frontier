@@ -39,6 +39,7 @@ rules here.
 | `onboarding`    | Beginner missions: briefing card, claiming, chapter overview                                       |
 | `overview`      | Situation overview across all features: trips, warnings, running work, HUD, station panel          |
 | `map`           | Map page (`MapView`) and Pixi renderer (`world/`); puts all features together                      |
+| `admin`         | Admin panel: overview of all players and the page of one player, as a chunk of its own             |
 
 `overview` holds the sync of the game screen: `start()` loads stations, trips, combats, logbook and
 ranking, and reloads after ticks, completions and reconnects. `station` itself only listens to events
@@ -48,9 +49,17 @@ that concern a station.
 
 `shared/lib/site-pages.ts` lists the pages for search engines with title, description and date. The
 build writes them through `prerender.ts` as finished HTML to `dist`, plus `sitemap.xml` and an empty
-shell with `noindex` for all other routes; Caddy answers addresses without a file with 404. The markup
+shell with `noindex` for all other routes except those of the admin panel; Caddy answers addresses without a file with 404. The markup
 must come out the same on the server and in the browser (no `window` in setup), and the CSP forbids
 `style` attributes in it. Add new pages only for a topic of their own, not for search terms.
+
+## Admin panel
+
+Everything below `/admin` exists only for the role `admin`: the router shows everybody else the
+normal not-found page at the same address, without loading the chunk, and nothing outside the panel
+links to it. The build writes no file for these routes, so Caddy answers with the 404 page, which
+starts the app for an admin too. A new area needs an entry in `features/admin/areas.ts` and a route
+among the children of `/admin`.
 
 ## Shared
 

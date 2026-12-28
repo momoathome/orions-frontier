@@ -108,7 +108,8 @@ export async function prerender(): Promise<PrerenderedPage[]> {
   // One after another: they share the router.
   for (const page of sitePages) pages.push(await renderSitePage(page));
   for (const { path, meta: route } of router.getRoutes()) {
-    if (route.page) continue;
+    // Without a file the server answers like for any unknown address; the error page starts the app.
+    if (route.page || path.startsWith('/admin')) continue;
     pages.push({
       // The catch-all route becomes the error page.
       path: path.includes(':') ? '/404' : path,
