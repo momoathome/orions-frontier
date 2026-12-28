@@ -128,8 +128,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       items: [
         {
           question: 'Is it free to play?',
-          answer:
-            'Yes, F2P without a catch: you need an account, and there is no shop in the game that could sell an advantage.',
+          answer: 'Yes, the game is F2P. All you need is an account.',
         },
         {
           question: 'Do I have to download anything?',
@@ -258,8 +257,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       items: [
         {
           question: 'Ist das Spiel kostenlos?',
-          answer:
-            'Ja, es ist free to play (F2P). Du brauchst nur ein Konto. Einen Shop, der Vorteile verkauft, gibt es im Spiel nicht.',
+          answer: 'Ja, es ist free to play (F2P). Du brauchst nur ein Konto.',
         },
         {
           question: 'Muss ich etwas herunterladen?',
