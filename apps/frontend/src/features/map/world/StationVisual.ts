@@ -74,19 +74,19 @@ const LINE_ALPHA = {
 } as const;
 
 /**
- * Formen-Legende für alle folgenden Zeichenfunktionen:
+ * Legend of the shapes for all drawing functions below:
  *
- * - Der Stationsmittelpunkt liegt bei (0, 0); +x zeigt nach rechts, +y nach unten.
- * - `circle` erzeugt Scheiben, Ringe, Leuchten oder Knoten; erst `fill` bzw. `stroke` macht
- *   den zuvor beschriebenen Kreis sichtbar.
- * - `arc` zeichnet nur einen Kreisbogen und wird für Panzersegmente, Funkwellen und Glanzkanten
- *   verwendet.
- * - `rect`/`roundRect` erzeugen technische Körper wie Buchten, Pads, Container und Pods.
- * - `moveTo` + `lineTo` erzeugt Streben, Masten, Rohre, Speichen oder feine Details.
- * - Mehrere Formen im selben `Graphics`-Objekt bilden gemeinsam eine Baugruppe. Später zum
- *   `Container` hinzugefügte Baugruppen liegen visuell vor den früher hinzugefügten.
- * - Dunkle, leicht versetzte Formen sind Schlagschatten; helle Linien oben oder links simulieren
- *   einfallendes Licht. Besitzer- und Akzentfarben markieren Zugehörigkeit bzw. Aktivität.
+ * - The center of the station is at (0, 0); +x points right, +y points down.
+ * - `circle` creates discs, rings, lights or nodes; only `fill` or `stroke` makes the circle
+ *   described before visible.
+ * - `arc` draws only part of a circle and is used for armor segments, radio waves and glossy
+ *   edges.
+ * - `rect`/`roundRect` create technical bodies such as bays, pads, containers and pods.
+ * - `moveTo` + `lineTo` creates struts, masts, pipes, spokes or fine details.
+ * - Several shapes in the same `Graphics` object form one assembly. Assemblies added to the
+ *   `Container` later lie visually in front of those added earlier.
+ * - Dark, slightly offset shapes are drop shadows; bright lines at the top or left simulate
+ *   incoming light. Owner and accent colors mark ownership and activity.
  */
 
 const ownerColor = (model: StationVisualModel) =>
@@ -121,11 +121,11 @@ export const stationVisualRadius = (profile: StationVisualProfile): number => {
 };
 
 /**
- * Setzt die komplette Station schichtweise zusammen: Schatten und Außenringe bilden den
- * Hintergrund, angebundene Module liegen dahinter, der runde Kern und seine Aufbauten davor.
- * Scannerwellen, Minen und Drohnen werden zuletzt gezeichnet, weil sie die Station umgeben.
- * Der aus der Stations-ID erzeugte `variation`-Wert variiert Seiten, Winkel und Details
- * deterministisch, ohne die dargestellten Ausbaustufen zu verändern.
+ * Assembles the complete station layer by layer: shadow and outer rings form the background,
+ * attached modules lie behind the round core, its superstructures in front of it. Scanner waves,
+ * mines and drones are drawn last because they surround the station. The `variation` value derived
+ * from the station ID varies sides, angles and details deterministically without changing the
+ * upgrade tiers shown.
  */
 export function createStationVisual(model: StationVisualModel): StationVisual {
   const profile = model.visualProfile;
@@ -178,8 +178,8 @@ export function createStationVisual(model: StationVisualModel): StationVisual {
     container,
     radius,
     animate(timeMs) {
-      // Bewegt nur Aktivitätsmerkmale: Geschütz schwenkt, Statuslichter pulsieren,
-      // Scannerbögen wachsen und verblassen, Drohnen folgen unregelmäßigen elliptischen Bahnen.
+      // Moves only signs of activity: the turret swivels, status lights pulse, scanner arcs grow and
+      // fade, drones follow irregular elliptical paths.
       if (guardian) {
         guardian.turret.rotation =
           guardian.baseAngle + Math.sin(timeMs / 4200 + guardian.phase) * 0.16;
@@ -223,7 +223,6 @@ export function createStationVisual(model: StationVisualModel): StationVisual {
   };
 }
 
-/** Erzeugt eine versetzte schwarze Kreisscheibe als weichen Gesamtschatten der Station. */
 /** Own stations are the brightest calm spot on the map, so the eye finds home first. */
 function addOwnGlow(container: Container, radius: number): void {
   const glow = new Sprite(glowTexture());
@@ -234,6 +233,7 @@ function addOwnGlow(container: Container, radius: number): void {
   container.addChild(glow);
 }
 
+/** Creates an offset black disc as a soft shadow of the whole station. */
 function addOuterShadow(container: Container, coreRadius: number): void {
   const g = new Graphics();
   g.circle(3, 5, coreRadius + 13);
@@ -242,8 +242,8 @@ function addOuterShadow(container: Container, coreRadius: number): void {
 }
 
 /**
- * Erzeugt zwei konzentrische Außenringe: einen breiten hellen Strukturkranz direkt um den Kern
- * und eine feine, halbtransparente Besitzer-Markierung etwas weiter außen.
+ * Creates two concentric outer rings: a wide, bright structural ring directly around the core
+ * and a fine, semi-transparent owner marking a little further out.
  */
 function addStructureRing(container: Container, coreRadius: number, owner: number): void {
   const g = new Graphics();
@@ -255,9 +255,9 @@ function addStructureRing(container: Container, coreRadius: number, owner: numbe
 }
 
 /**
- * Erzeugt je nach Stufe 1, 3 oder 6 dicke Panzerbögen außerhalb des Kerns. Kürzere, dünne Bögen
- * darüber wirken wie Materialkanten; jedes dritte Segment trägt die Besitzerfarbe. Die ID-Variation
- * dreht das gesamte Segmentmuster, damit gleich ausgebaute Stationen nicht identisch aussehen.
+ * Creates 1, 3 or 6 thick armor arcs outside the core, depending on the tier. Shorter, thin arcs
+ * above them look like material edges; every third segment carries the owner color. The ID variation
+ * rotates the whole segment pattern so that equally upgraded stations do not look identical.
  */
 function addArmorPlating(
   container: Container,
@@ -290,8 +290,8 @@ function addArmorPlating(
 }
 
 /**
- * Verteilt zwei bis vier kleine Lichtpunkte auf dem äußeren Ring. Der erste Punkt ist größer und
- * kann als gelbes Warnlicht erscheinen, alle übrigen sind dezente Positionslichter in Besitzerfarbe.
+ * Spreads two to four small points of light over the outer ring. The first is larger and can appear
+ * as a yellow warning light, all others are subtle position lights in the owner color.
  */
 function addRingLights(
   container: Container,
@@ -319,8 +319,8 @@ function addRingLights(
 }
 
 /**
- * Legt ein bis drei kleine abgerundete Rechtecke auf die Kernhülle. Diese wechselnd hellen
- * Wartungsplatten brechen die große Kreisfläche rein optisch auf und stellen kein eigenes Modul dar.
+ * Places one to three small rounded rectangles on the core hull. These maintenance plates of
+ * varying brightness only break up the large round surface visually and are not a module of their own.
  */
 function addHullPanelVariation(container: Container, coreRadius: number, variation: number): void {
   const g = new Graphics();
@@ -343,9 +343,9 @@ function addHullPanelVariation(container: Container, coreRadius: number, variati
 }
 
 /**
- * Zeichnet die tragenden Verbindungen vom Kern zu allen vorhandenen Außenmodulen: waagerecht zu
- * Hangars, nach oben zum Scanner, nach unten zur Werft und diagonal zum Lager. Jede Verbindung
- * besteht aus einem breiten dunklen Balken mit einer dünnen hellen Mittellinie.
+ * Draws the supporting connections from the core to all existing outer modules: horizontally to the
+ * hangars, up to the scanner, down to the shipyard and diagonally to the warehouse. Every connection
+ * consists of a wide dark beam with a thin bright center line.
  */
 function addConnectors(
   container: Container,
@@ -389,15 +389,15 @@ function addConnector(g: Graphics, x1: number, y1: number, x2: number, y2: numbe
 }
 
 /**
- * Erzeugt den zentralen runden Stationskörper von außen nach innen:
+ * Creates the central round station body from the outside in:
  *
- * - große Hüllenscheibe mit Kontur und, ab Kernstufe 2, außenliegenden Panzerbögen,
- * - dunkler Innenring mit Besitzerkontur,
- * - leuchtende Reaktorscheibe in der Mitte und sechs radiale Speichen,
- * - ab Stufe 2 einen Reaktorring und drei bzw. sechs leuchtende Energieknoten,
- * - auf Stufe 3 sechs kräftige Käfigsegmente um den Reaktor.
+ * - large hull disc with an outline and, from core tier 2, armor arcs on the outside,
+ * - dark inner ring with an owner outline,
+ * - glowing reactor disc in the middle and six radial spokes,
+ * - from tier 2 a reactor ring and three or six glowing energy nodes,
+ * - at tier 3 six strong cage segments around the reactor.
  *
- * Ein dunkler unterer Bogen und ein heller oberer Bogen geben der flachen Kreisgrafik Tiefe.
+ * A dark lower arc and a bright upper arc give depth to the flat circle graphic.
  */
 function addCore(
   container: Container,
@@ -476,9 +476,9 @@ function addCore(
 }
 
 /**
- * Erzeugt seitlich am Kern einen oder zwei längliche Hangarblöcke. Jeder Block ist ein abgerundetes
- * Rechteck mit versetztem Schatten und enthält pro Stufe eine dunkle rechteckige Flugbucht. Ein
- * schmaler gelber Streifen an der Außenkante zeigt den Aktivitätszustand jeder Bucht.
+ * Creates one or two elongated hangar blocks at the side of the core. Every block is a rounded
+ * rectangle with an offset shadow and contains one dark rectangular flight bay per tier. A narrow
+ * yellow strip at the outer edge shows the activity state of each bay.
  */
 function addHangars(
   container: Container,
@@ -524,8 +524,8 @@ function addHangars(
 }
 
 /**
- * Erzeugt oberhalb des Kerns den Scanner: einen schmalen, abgerundeten Mast, einen runden Sensorkopf
- * und eine horizontale Antennenstrebe. Mastlänge, Kopfgröße und Strebenbreite wachsen mit der Stufe.
+ * Creates the scanner above the core: a narrow, rounded mast, a round sensor head and a horizontal
+ * antenna strut. Mast length, head size and strut width grow with the tier.
  */
 function addScannerBase(container: Container, tier: StationVisualTier, coreRadius: number): void {
   if (tier === 0) return;
@@ -547,8 +547,8 @@ function addScannerBase(container: Container, tier: StationVisualTier, coreRadiu
 }
 
 /**
- * Legt am Scannerkopf mehrere offene Kreisbögen als Funkwellen an. Die Animation skaliert jeden
- * Bogen vom Kopf weg und blendet ihn aus; zeitlich versetzt entsteht ein kontinuierliches Signal.
+ * Creates several open arcs at the scanner head as radio waves. The animation scales every arc away
+ * from the head and fades it out; staggered in time, this results in a continuous signal.
  */
 function addScannerSignals(
   container: Container,
@@ -571,9 +571,9 @@ function addScannerSignals(
 }
 
 /**
- * Erzeugt im rechten oberen Bereich des Kerns eine runde Laborkuppel aus Schatten-, Gehäuse- und
- * Innenkreisen. Pro Stufe kommt darin ein kleiner türkisfarbener Messknoten hinzu, dessen Helligkeit
- * in der Animation kurz pulsiert.
+ * Creates a round laboratory dome of shadow, casing and inner circles in the upper right area of the
+ * core. Every tier adds a small turquoise measuring node inside, whose brightness pulses briefly in
+ * the animation.
  */
 function addLaboratory(
   container: Container,
@@ -612,9 +612,9 @@ function addLaboratory(
 }
 
 /**
- * Erzeugt unterhalb des Kerns ein oder zwei rechteckige Werft-Pads. Rahmen, Innenkontur, Mittellinie
- * und Lichtleiste lesen sich als technische Bauplattform; auf Stufe 3 markieren zwei pulsierende
- * gelbe Rundlichter die äußeren Ecken.
+ * Creates one or two rectangular shipyard pads below the core. Frame, inner outline, center line and
+ * light strip read as a technical construction platform; at tier 3 two pulsing round yellow lights
+ * mark the outer corners.
  */
 function addShipyard(
   container: Container,
@@ -667,9 +667,9 @@ function addShipyard(
 }
 
 /**
- * Erzeugt schräg oben am Kern ein schwenkbares Verteidigungsgeschütz: eine dicke Stützstrebe, einen
- * runden Turmkopf und je nach Stufe ein oder zwei lange Läufe. Dunkle breite Linien sind die Läufe,
- * schmalere orange Linien darüber deren erhitzte bzw. aktive Innenflächen.
+ * Creates a swiveling defense turret diagonally above the core: a thick support strut, a round turret
+ * head and one or two long barrels depending on the tier. Wide dark lines are the barrels, narrower
+ * orange lines above them are their heated or active inner surfaces.
  */
 function addGuardianCannon(
   container: Container,
@@ -723,9 +723,9 @@ function addGuardianCannon(
 }
 
 /**
- * Stapelt diagonal oberhalb des Kerns zwei Reihen quadratischer Frachtcontainer auf einen dunklen
- * Sockel. Mit jeder Stufe wächst das Lager um eine Spalte; wechselnde Grautöne trennen die einzelnen
- * Boxen, ein gelber schmaler Balken dient als Statuslicht.
+ * Stacks two rows of square cargo containers on a dark base diagonally above the core. The warehouse
+ * grows by one column with every tier; alternating shades of gray separate the individual boxes, a
+ * narrow yellow bar serves as a status light.
  */
 function addWarehouse(
   container: Container,
@@ -764,8 +764,8 @@ function addWarehouse(
 }
 
 /**
- * Erzeugt als zufälliges Oberflächendetail einen dünnen diagonalen Antennenstab mit einem kleinen
- * türkisfarbenen Endpunkt. Die Antenne liegt auf der dem Lager gegenüberliegenden Seite.
+ * Creates a thin diagonal antenna rod with a small turquoise end point as a random surface detail. The
+ * antenna lies on the side opposite the warehouse.
  */
 function addServiceAntenna(
   container: Container,
@@ -789,8 +789,8 @@ function addServiceAntenna(
 }
 
 /**
- * Erzeugt als zufälliges Oberflächendetail zwei kleine versetzte, abgerundete Wartungskapseln.
- * Jede Kapsel besitzt eine Kontur und ein schwaches gelbes Kontrolllicht.
+ * Creates two small offset, rounded maintenance capsules as a random surface detail. Every capsule has
+ * an outline and a faint yellow control light.
  */
 function addMaintenancePods(
   container: Container,
@@ -816,8 +816,8 @@ function addMaintenancePods(
 }
 
 /**
- * Erzeugt als zufälliges Oberflächendetail einen kurzen Haltearm mit einer offenen, gebogenen
- * Sensorschüssel und einem Punkt im Brennpunkt. Die Schüssel sitzt unterhalb des Kerns.
+ * Creates a short bracket with an open, curved sensor dish and a point in its focus as a random surface
+ * detail. The dish sits below the core.
  */
 function addAuxSensorDish(
   container: Container,
@@ -842,9 +842,9 @@ function addAuxSensorDish(
 }
 
 /**
- * Verteilt je nach Stufe 6, 9 oder 12 kleine runde Minen auf einem abgeflachten Ring weit außerhalb
- * der Station. Leicht unterschiedliche Radien vermeiden einen perfekten Kreis; einzelne Minen
- * erhalten zusätzlich einen sehr schwachen äußeren Warnring.
+ * Spreads 6, 9 or 12 small round mines, depending on the tier, over a flattened ring far outside the
+ * station. Slightly different radii avoid a perfect circle; some mines also get a very faint outer
+ * warning ring.
  */
 function addMinefield(
   container: Container,
@@ -876,9 +876,9 @@ function addMinefield(
 }
 
 /**
- * Erzeugt pro Stufe zwei Verteidigungsdrohnen auf unterschiedlich großen Flugbahnen. Der gemeinsame
- * Container hält sie über der Station; Form und individuelle Bahnparameter entstehen in
- * `addDefenseDrone`, die eigentliche Bewegung übernimmt `animate`.
+ * Creates two defense drones per tier on flight paths of different sizes. The shared container keeps
+ * them above the station; shape and individual path parameters are created in `addDefenseDrone`, the
+ * movement itself is done by `animate`.
  */
 function addDefenseDrones(
   container: Container,
@@ -908,9 +908,9 @@ function addDefenseDrones(
 }
 
 /**
- * Erzeugt eine kleine rautenförmige Drohnensilhouette aus vier Liniensegmenten. Geschwindigkeit,
- * Flugrichtung, Ellipsenstauchung und Wellenfrequenzen werden deterministisch variiert, sodass die
- * Drohnen in der Animation organisch wirkende, aber reproduzierbare Schleifen fliegen.
+ * Creates a small diamond-shaped drone silhouette from four line segments. Speed, flight direction,
+ * flattening of the ellipse and wave frequencies vary deterministically, so in the animation the
+ * drones fly loops that look organic but are reproducible.
  */
 function addDefenseDrone(
   container: Container,
@@ -943,14 +943,14 @@ function addDefenseDrone(
   };
 }
 
-/** Zeichnet eine feine weiße Linie an die Oberkante rechteckiger Module als Lichtreflex. */
+/** Draws a fine white line at the top edge of rectangular modules as a light reflection. */
 function addTopHighlight(g: Graphics, x: number, y: number, width: number): void {
   g.moveTo(x, y);
   g.lineTo(x + width, y);
   g.stroke({ color: 0xffffff, alpha: 0.12, width: 1 });
 }
 
-/** Zeichnet einen kurzen weißen Bogen links oben auf runden Modulen als Lichtreflex. */
+/** Draws a short white arc at the top left of round modules as a light reflection. */
 function addArcHighlight(g: Graphics, x: number, y: number, radius: number): void {
   g.arc(x, y, radius, Math.PI * 1.08, Math.PI * 1.52);
   g.stroke({ color: 0xffffff, alpha: 0.11, width: 1 });

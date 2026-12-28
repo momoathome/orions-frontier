@@ -1,4 +1,4 @@
-import type { BattleContact, CombatReport } from '@orions-frontier/shared';
+import type { CombatContact, CombatReport } from '@orions-frontier/shared';
 import { describe, expect, test } from 'vitest';
 import {
   battleFrame,
@@ -132,7 +132,7 @@ describe('battle scene', () => {
   });
 
   test('a foreign battle shows no ship types', () => {
-    const contact: BattleContact = {
+    const contact: CombatContact = {
       kind: 'contact',
       stationId: 'station',
       bearing: 0,

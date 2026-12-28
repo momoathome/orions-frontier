@@ -9,7 +9,7 @@ export const StationSchema = z
     name: z.string(),
     x: z.number(),
     y: z.number(),
-    scannerRange: z.number(),
+    scannerRange: z.number().describe('World units, with Sensor Arrays.'),
     visualProfile: StationVisualProfileSchema,
     integrity: z
       .number()

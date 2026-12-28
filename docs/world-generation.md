@@ -1,196 +1,194 @@
-# Weltgenerierung und persistente Frontier
+# World generation and the persistent Frontier
 
-Stand: ein Sektortyp mit Stationsplätzen, Startplatzwahl auf der Karte, Voyager-Drohne und
-Kolonieschiff mit Fracht sind umgesetzt ([Spec](./sector-expansion.md)). Weitere Wertänderungen
-benötigen reale Spielverläufe.
+Status: one sector type with station slots, choice of the starting slot on the map, Voyager drone and
+colony ship with cargo are implemented ([spec](./sector-expansion.md)). Further value changes need
+real play histories.
 
-Die Welt ist deterministisch, persistent und gemeinsam. Asteroiden besitzen endliche Vorräte und
-werden nicht automatisch ersetzt. Neue Ressourcen entstehen zunächst durch Exploration und weitere
-Stationen, nicht durch Respawn oder persönliche Parallelwelten.
+The world is deterministic, persistent and shared. Asteroids have finite reserves and are not
+replaced automatically. New resources come from exploration and further stations for now, not from
+respawn or personal parallel worlds.
 
-Sektoren sind Container für Generierung, Objektzuordnung, Stationsplätze und die globale Frontier.
-Ihre Existenz und ihre Plätze sind öffentliche Weltmetadaten. Inhalte wie Asteroiden, fremde Stationen,
-Trümmerfelder und Flotten werden unabhängig davon nur innerhalb stationseigener Scannerkreise
-ausgeliefert.
+Sectors are containers for generation, object assignment, station slots and the global Frontier.
+Their existence and their slots are public world metadata. Contents such as asteroid reserves, debris
+fields and fleets are delivered, independently of that, only inside the scanner circles of own
+stations ([visibility by object type](./scanner-visibility.md#visibility-by-object-type)).
 
-## Startwelt
+## Starting world
 
-Eine frische Welt verwendet standardmäßig `INITIAL_SECTOR_RADIUS: 1` und erzeugt damit einen
-zusammenhängenden Bereich von `3 x 3` Sektoren. Ein Sektor ist `8.000 x 8.000` Welteinheiten groß.
-Seltene Rohstoffe liegen dort wie überall an den Sektor-Ecken.
+A fresh world uses `INITIAL_SECTOR_RADIUS: 1` by default and so creates a connected area of `3 x 3`
+sectors. A sector is `8,000 x 8,000` world units in size. Rare resources lie at the sector corners
+there, as everywhere.
 
-## Sektoren und Plätze
+## Sectors and slots
 
-Es gibt einen Sektortyp. Zuerst entstehen 6–8 Stationsplätze ohne Typ (meist 6–7) an zufälligen
-Punkten, mindestens 2.200 voneinander und 1.100 vom Sektorrand entfernt, damit auch Plätze
-benachbarter Sektoren den Abstand halten. Passen weniger als 6, würfelt der Sektor seine Plätze
-neu (bis zu achtmal); ein dichteres Packen sähe wie ein Raster aus.
+There is one sector type. First, 6–8 station slots without a type (usually 6–7) are created at random
+points, at least 2,200 from each other and 1,100 from the sector edge, so that slots of neighboring
+sectors also keep the distance. If fewer than 6 fit, the sector rolls its slots again (up to eight
+times); packing them more densely would look like a grid.
 
-Danach erhält jeder Sektor aus seinem Seed 6, 7 oder 8 Felder mit je 22 Asteroiden; der
-Hintergrund hängt an der Feldzahl (6 → 54, 7 → 45, 8 → 34; dünn, damit die Felder als Felder erkennbar sind). Jedes Feldzentrum ist der beste von
-24 Kandidaten: möglichst weit von allen Plätzen und anderen Feldern. Felder liegen so zwischen den
-Plätzen. Wolken haben einen Radius von 800–1.300, Gürtel sind 1.600–2.600 lang und 350–650 breit;
-Asteroiden halten 200 Abstand zueinander.
+Then each sector gets 6, 7 or 8 fields of 22 asteroids each from its seed; the background depends on
+the number of fields (6 → 54, 7 → 45, 8 → 34; thin, so that the fields are recognizable as fields).
+Each field center is the best of 24 candidates: as far as possible from all slots and other fields.
+Fields therefore lie between the slots. Clouds have a radius of 800–1,300, belts are 1,600–2,600 long
+and 350–650 wide; asteroids keep a distance of 200 from each other.
 
-Die Größe eines Feld-Asteroiden hängt am Abstand zum nächsten Platz (`FIELD_SIZE_BY_DISTANCE`):
+The size of a field asteroid depends on the distance to the nearest slot (`FIELD_SIZE_BY_DISTANCE`):
 
-| Abstand     | klein | mittel | groß |
-| ----------- | ----- | ------ | ---- |
-| unter 1.600 | 45 %  | 55 %   | –    |
-| 1.600–2.400 | 5 %   | 30 %   | 65 % |
-| ab 2.400    | –     | 15 %   | 85 % |
+| Distance    | small | medium | large |
+| ----------- | ----- | ------ | ----- |
+| under 1,600 | 45%   | 55%    | –     |
+| 1,600–2,400 | 5%    | 30%    | 65%   |
+| from 2,400  | –     | 15%    | 85%   |
 
-Im Startkreis liegen also nur kleine und mittlere Asteroiden; große sieht man ab Scanner 3
-(2.000). Massive Asteroiden stehen für sich (`MASSIVE`): 3–4 Versuche pro Sektor, jeder
-mindestens 1.800 von allen Plätzen, 2.400 von jedem anderen massiven (auch über die Sektorgrenze)
-und mit 600 Freiraum, in den kein anderes Objekt kommt. Meist entstehen 1–2 pro Sektor. Auf der
-Karte sind große doppelt so groß wie mittlere, massive viermal und mit eigenem Schein.
+So the starting circle contains only small and medium asteroids; large ones become visible from
+scanner 3 (2,000). Massive asteroids stand on their own (`MASSIVE`): 3–4 attempts per sector, each at
+least 1,800 from all slots, 2,400 from every other massive one (also across the sector border) and
+with 600 of clearance that no other object enters. Usually 1–2 per sector are created. On the map,
+large asteroids are twice the size of medium ones, massive ones four times and with a glow of their
+own.
 
-Die Größen bilden eine Leiter: klein 2.700–4.800, mittel 12.000–21.000, groß 200.000–300.000,
-massiv 500.000–800.000 (nur der Titan baut sie ab). Ein großer Asteroid hält 5 Moles etwa zwei
-Wochen, 10 Titans zwei Tage beschäftigt. Ein Sektor hat so rund 240 Asteroiden und etwa 9 Mio.
-Vorrat, Ziel siehe [Rohstoffplan](./resource-supply-plan.md). Um jeden Platz bleibt Raum für eine
-Startertasche (650); Felder, Hintergrund und Wracks halten 800 Abstand (`CLEARANCE_RADIUS`).
+The sizes form a ladder: small 2,700–4,800, medium 12,000–21,000, large 200,000–300,000, massive
+500,000–800,000 (only the Titan mines them). A large asteroid keeps 5 Moles busy for about two weeks,
+10 Titans for two days. A sector thus has around 240 asteroids and about 9 million in reserves; for
+the target see the [resource plan](./resource-supply-plan.md). Around every slot there is room for a
+starter pocket (650); fields, background and wrecks keep a distance of 800 (`CLEARANCE_RADIUS`).
 
-Ein Platz ist frei, reserviert (ein Kolonieschiff ist unterwegs) oder belegt. Plätze und ihr Zustand
-sind öffentlich; eine Reservierung verrät weder Mission noch Besitzer. Die Startplatzwahl zeigt alle
-Plätze, die Karte (`GET /world/sectors`) freie und reservierte erst mit Colony Logistics. Eine
-vernichtete Station gibt ihren Platz frei.
+A slot is free, reserved (a colony ship is on its way) or occupied. Slots and their state are public;
+a reservation reveals neither mission nor owner. The choice of the starting slot shows all slots, the
+map (`GET /world/sectors`) shows free and reserved ones only with Colony Logistics. A destroyed
+station frees its slot.
 
-Die Startertasche entsteht erst bei der Gründung durch einen Neuspieler und enthält zwei Carbon-,
-zwei Titanium- und einen kleineren Hydrogenium-Asteroiden. Danach sind diese Asteroiden öffentlich
-und folgen den normalen Mining-Regeln. Kolonien erhalten keine Startertasche.
+The starter pocket is created only when a new player founds a station and contains two Carbon, two
+Titanium and one smaller Hydrogenium asteroid. After that these asteroids are public and follow the
+normal mining rules. Colonies get no starter pocket.
 
-Neuspieler wählen ihren Platz auf der Karte; vorausgewählt ist der freie Platz nächst dem Zentrum.
-Ist keiner frei, öffnet das System transaktional einen Sektor neben einem bekannten, möglichst nah
-am Zentrum. Gleichzeitige Gründungen dürfen weder denselben Platz noch denselben neuen Sektor doppelt
-beanspruchen.
+New players choose their slot on the map; the free slot nearest to the center is preselected. If none
+is free, the system transactionally opens a sector next to a known one, as close to the center as
+possible. Simultaneous foundings must claim neither the same slot nor the same new sector twice.
 
-Mit jedem Neuspieler entstehen 1–2 Bots (aus seinem Seed), nur auf freien Plätzen seines Sektors.
-Neue Bots öffnen keinen Sektor; bestehende Bots erkunden und kolonisieren wie Spieler.
+With every new player, 1–2 bots are created (from the player's seed), only on free slots of their
+sector. New bots open no sector; existing bots explore and colonize like players.
 
 ## Generator
 
-Der aktive Generator besitzt genau einen Pfad:
+The active generator has exactly one path:
 
-1. Sektorgrenzen und reservierte Stationsbereiche bestimmen;
-2. wenige ressourcenspezifische Wolken und Gürtel erzeugen;
-3. einen dünnen Hintergrund verteilen;
-4. Mindestabstände über ein räumliches Raster sichern;
-5. Asteroiden mit endlichen, größenabhängigen Vorräten und Adern erzeugen;
-6. Kulisse aus eigenen Seed-Strängen setzen: ein Stern pro Block aus 2×2 Sektoren (Farbe und
-   Größe gewichtet, rote Zwerge häufig, blaue Riesen selten). Er reicht in keine Startertasche.
-   Die Kulisse liegt öffentlich in `sectors.features` und hat keine Spielwirkung.
-7. Wracks aus eigenen Strängen setzen (`WRECKS` in `world-config.ts`): 0–4 Frachter pro Sektor
-   (klein/mittel/groß, 5.000–100.000, Inhalt normal/rare/very rare etwa 70/25/5, auch in der
-   Startwelt). Außerhalb der Startwelt höchstens ein Wahrzeichen: eine Stationsruine (~9 %,
-   ~100.000, 50 % selten), die ihren Umkreis von 1.200 räumt, oder ein Altes Tor (Megastruktur,
-   ~2 %, ~400.000),
-   dessen Sektor nur 2–3 Felder und halben Hintergrund hat. Wracks sind Asteroiden mit eigener
-   `kind`; nur Salvager bergen sie, und sie zeigen und liefern alle Ressourcen auch ohne Forschung.
-   Astatin wiegt in Wracks nur 0,4 seines Platzes (`ASTATINE_WEIGHT`), liegt also nie über dem
-   Kyber daneben; die größte Ader ist immer die primäre.
+1. determine sector borders and reserved station areas;
+2. create a few resource-specific clouds and belts;
+3. distribute a thin background;
+4. ensure minimum distances with a spatial grid;
+5. create asteroids with finite, size-dependent reserves and veins;
+6. place scenery from its own seed streams: one star per block of 2×2 sectors (color and size
+   weighted, red dwarfs common, blue giants rare). It reaches into no starter pocket. The scenery is
+   public in `sectors.features` and has no gameplay effect.
+7. place wrecks from their own streams (`WRECKS` in `world-config.ts`): 0–4 freighters per sector
+   (small/medium/large, 5,000–100,000, contents normal/rare/very rare about 70/25/5, also in the
+   starting world). Outside the starting world at most one landmark: a station ruin (~9%, ~100,000,
+   50% rare), which clears its surroundings of 1,200, or an Ancient Gate (megastructure, ~2%,
+   ~400,000), whose sector has only 2–3 fields and half the background. Wrecks are asteroids with
+   their own `kind`; only Salvagers recover them, and they show and deliver all resources even
+   without research. Astatine weighs only 0.4 of its share in wrecks (`ASTATINE_WEIGHT`), so it is
+   never above the Kyber next to it; the largest vein is always the primary one.
 
-Seed und Koordinaten bestimmen das Ergebnis vollständig. Persönlichkeiten, alternative
-Generatorvarianten, Feature Flags, Legacy-Fallbacks und persistierte Field-Objekte existieren
-nicht.
+Seed and coordinates determine the result completely. Personalities, alternative generator variants,
+feature flags, legacy fallbacks and persisted field objects do not exist.
 
 ## Exploration
 
-Die Kamera erzeugt keine Welt. Neue Sektoren entstehen nur durch die Voyager-Drohne oder, wenn kein
-Platz mehr frei ist, durch die Gründung eines Neuspielers:
+The camera creates no world. New sectors come only from the Voyager drone or, when no slot is free
+any more, from the founding by a new player:
 
-1. Die Karte zeigt die unbekannten orthogonalen Nachbarn bekannter Sektoren als Nebel-Kachel.
-2. Ein Klick startet eine Drohne gegen Ressourcen (400 Hydrogenium, 150 Carbon, 150 Titanium). Sie
-   bindet kein Schiff. Das setzt Long-Range Survey voraus; gleichzeitig fliegen höchstens
-   1 + Frontier Charter Drohnen pro Account.
-3. Bei Ankunft wird der Zielsektor idempotent erzeugt und gemeinsam entdeckt. Die Drohne kehrt nicht
-   zurück.
+1. The map shows the unknown orthogonal neighbors of known sectors as a nebula tile.
+2. A click launches a drone for resources (400 Hydrogenium, 150 Carbon, 150 Titanium). It ties up no
+   ship. This requires Long-Range Survey; the number of simultaneous drones is not limited.
+3. On arrival the target sector is created idempotently and discovered for everyone. The drone does
+   not return.
 
-Die Eindeutigkeit von `(sectorX, sectorY)` verhindert, dass parallele Expeditionen denselben Sektor
-mehrfach anlegen.
+The uniqueness of `(sectorX, sectorY)` prevents parallel expeditions from creating the same sector
+several times.
 
-## Kolonisation
+## Colonization
 
-Ein Settler (Werft, Colony Logistics 1, Shipyard 4) fliegt zu einem freien Platz eines bekannten
-Sektors und reserviert ihn beim Start. Die Fracht wählt der Spieler im Lade-Modal: mindestens der
-Startbestand einer neuen Station (250 Carbon, 300 Titanium, 275 Hydrogenium), höchstens der
-Frachtraum (2.000). Sie wird in derselben Transaktion vom Lager abgebucht. Geprüft werden außerdem
-Eigentum, das Stationslimit aus der Forschung (Kolonisierungen im Flug zählen mit) und dass der
-Account im Zielsektor noch keine Station hat.
+A Settler (Shipyard, Colony Logistics 1, Shipyard 4) flies to a free slot in a known sector and
+reserves it at launch. The player chooses the cargo in the loading modal: at least the starting stock
+of a new station (250 Carbon, 300 Titanium, 275 Hydrogenium), at most the cargo hold (2,000). It is
+deducted from storage in the same transaction. The checks also cover ownership, the station limit
+from research (colonizations in flight count) and that the account has no station in the target
+sector yet.
 
-Bei Ankunft entsteht die Station auf dem Platz; ihr Startbestand ist genau die Fracht. Der Settler
-ist verbraucht, die Kolonie erhält keine Schiffe und keine Startertasche. Wird die Ursprungsstation
-während des Flugs vernichtet, fliegt der Settler weiter und gründet die Kolonie.
+On arrival the station is created on the slot; its starting stock is exactly the cargo. The Settler is
+used up, the colony gets no ships and no starter pocket. If the origin station is destroyed during
+the flight, the Settler flies on and founds the colony.
 
-## Seltene Ressourcen
+## Rare resources
 
-Jeder Punkt, an dem sich vier Sektoren treffen, trägt ein Rare-Feld (`CORNER_FIELD`: Radius 1.100,
-10–14 Asteroiden aus dem Ecken-Seed). Ecke `(cx, cy)` ist die linke obere Ecke von Sektor `(cx, cy)`; ihre Sorte folgt einem
-Schachbrett:
+Every point where four sectors meet carries a rare field (`CORNER_FIELD`: radius 1,100, 10–14
+asteroids from the corner seed). Corner `(cx, cy)` is the upper left corner of sector `(cx, cy)`; its
+kind follows a checkerboard:
 
 ```text
-abs(cx + cy) gerade   -> Kyber
-abs(cx + cy) ungerade -> Astatine
+abs(cx + cy) even -> Kyber
+abs(cx + cy) odd  -> Astatine
 ```
 
-Damit berührt jeder Sektor, auch in der Startwelt, genau zwei Kyber- und zwei Astatine-Ecken. Das
-Feld entsteht aus einem eigenen Ecken-Seed, jedes Viertel liegt in genau einem Sektor und erhält
-bis auf einen gleich viele Asteroiden; jeder Sektor übernimmt beim Erzeugen nur sein Viertel. Stationsplätze halten
-`RADIUS + SAFE_SPAWN_RADIUS` Abstand zu den Ecken, damit kein Viertel verloren geht. Die andere
-seltene Ressource entsteht in einem Ecken-Feld nicht; der Hintergrund besteht nur aus
-Grundrohstoffen.
+Every sector, also in the starting world, therefore touches exactly two Kyber and two Astatine
+corners. The field is created from its own corner seed; each quarter lies in exactly one sector and
+gets the same number of asteroids give or take one; each sector takes over only its quarter when it is
+created. Station slots keep a distance of `RADIUS + SAFE_SPAWN_RADIUS` from the corners so that no
+quarter is lost. The other rare resource does not occur in a corner field; the background consists
+only of basic resources.
 
-Außerhalb der Ecken liegt Seltenes als Neben- oder Spurenader in Feld-Asteroiden
-(`FIELD_SECONDARY_RESOURCES`: Kyber Gewicht 6, Astatine 2 neben je 20 für die Grundrohstoffe); die
-Hauptader eines Feldes ist immer ein Grundrohstoff.
+Outside the corners, rare resources occur as secondary or trace veins in field asteroids
+(`FIELD_SECONDARY_RESOURCES`: Kyber weight 6, Astatine 2, next to 20 each for the basic resources);
+the main vein of a field is always a basic resource.
 
-Liegen im eigenen Sektor weniger als 30.000 Kyber oder 15.000 Astatine im Umkreis von 3.000
-(`SLOT_RARE_MIN`, `SLOT_RARE_RADIUS`, Scanner Stufe 5) eines Platzes, streut der Generator zuletzt
-mittlere Asteroiden dieser Sorte dorthin, bis die Menge erreicht ist, außerhalb aller
-Startertaschen und Ecken-Felder. Weil die Felder zwischen den Plätzen liegen, bekäme der schwächste
-Platz sonst kaum Seltenes. So findet jeder Spieler nach Spectral Analysis genug davon.
+If the own sector has less than 30,000 Kyber or 15,000 Astatine within 3,000 (`SLOT_RARE_MIN`,
+`SLOT_RARE_RADIUS`, scanner level 5) of a slot, the generator finally scatters medium asteroids of
+this kind there until the amount is reached, outside all starter pockets and corner fields. Because
+the fields lie between the slots, the weakest slot would otherwise get hardly any rare resources.
+This way every player finds enough of them after Spectral Analysis.
 
-Die Resource-Definition markiert Astatine und Kyber als `rare`. Massive Asteroiden dürfen `rare`
-Ressourcen nicht als Primär- oder Sekundärader enthalten; als Trace-Ader bleiben sie erlaubt.
+The resource definition marks Astatine and Kyber as `rare`. Massive asteroids must not contain `rare`
+resources as a primary or secondary vein; as a trace vein they remain allowed.
 
-Ecken-Felder verwenden eine eigene Größenverteilung (40 % klein, 50 % mittel, 10 % groß) ohne
-massive Asteroiden.
+Corner fields use their own size distribution (40% small, 50% medium, 10% large) without massive
+asteroids.
 
-## Erschöpfung und Balance
+## Depletion and balance
 
-Ein erschöpfter Sektor bleibt bestehen. Stationen und Reisen werden nicht gelöscht. Automatischer
-Asteroiden-Nachschub, private Vorkommen und unendliche Reserven sind nicht vorgesehen.
+A depleted sector stays. Stations and trips are not deleted. Automatic asteroid replenishment,
+private deposits and infinite reserves are not planned.
 
-Die aktuelle Baseline schützt folgende Größenordnungen:
+The current baseline protects the following orders of magnitude:
 
-- Starterziele liegen ungefähr zwei bis vier Flugminuten entfernt.
-- Ein erster voller Mole-Rundlauf dauert ungefähr 12 bis 19 Minuten.
-- Drei Mole benötigen für einen kleinen Starterasteroiden ungefähr 2 bis 4,5 Stunden.
-- Ein voll belegter Sektor besitzt bei drei Mole je Station ungefähr 80 Tage Referenzvorrat.
-- Ziel A: Der faire Anteil pro Platz (jeder Asteroid geteilt durch alle Plätze im Umkreis von
-  6.000) trägt jede Station bis Gebäude und Verteidigung 12 und Forschung Tier 1–3, etwa 1,33 Mio.,
-  davon 41.000 Kyber. Messen mit `npm run world:report -- --supply`.
+- Starter targets are about two to four minutes of flight away.
+- A first full Mole round trip takes about 12 to 19 minutes.
+- Three Moles need about 2 to 4.5 hours for a small starter asteroid.
+- A fully occupied sector has about 80 days of reference reserves with three Moles per station.
+- Target A: The fair share per slot (each asteroid divided by all slots within 6,000) carries every
+  station to buildings and defenses 12 and research tiers 1–3, about 1.33 million, of which 41,000
+  Kyber. Measure with `npm run world:report -- --supply`.
 
-Nachschub wird erst geplant, wenn reale Spielstände zeigen, dass Exploration und Kolonisation alte
-Standorte nicht ausreichend tragfähig halten. Die kleinste mögliche Rückfalloption wären seltene
-neue kleine Basisasteroiden mit erneut endlichem Vorrat.
+Replenishment is planned only when real game states show that exploration and colonization do not keep
+old locations sufficiently viable. The smallest possible fallback would be rare new small basic
+asteroids, again with finite reserves.
 
-## Verbindliche Prüfungen
+## Required checks
 
-- Derselbe Seed und dieselben Koordinaten erzeugen denselben Sektor.
-- Es existiert nur ein aktiver Generatorpfad und ein Sektortyp.
-- Eine frische Welt enthält genau die konfigurierte zusammenhängende Sektormenge.
-- Jeder Sektor hat 6–8 Plätze mit Raum für eine Startertasche, mindestens 2.200 auseinander.
-- Jeder Platz hat mindestens 30.000 Kyber und 15.000 Astatine im Umkreis von 3.000.
-- Die Startwelt des Dev-Seeds erreicht Ziel A im Median, Seltenes macht über 6 % des Vorrats aus.
-- Jeder 2×2-Sektorblock hat genau einen Stern; er verdeckt keinen Platz.
-- Ruine und Tor liegen nie im selben Sektor und nie in der Startwelt; im Räumradius einer Ruine
-  liegt kein Gestein und kein Platz.
-- Ein Platz wird nie doppelt belegt oder reserviert, auch bei gleichzeitigen Gründungen.
-- Drohnen erzeugen nur angrenzende unbekannte Sektoren, jeden genau einmal, und kehren nicht zurück.
-- Sektorexistenz macht enthaltene Weltobjekte nicht ohne Scannerabdeckung sichtbar.
-- Eine Kolonie erhält genau ihre Fracht und keine kostenlose Ausstattung.
-- Spieler und Bots verwenden bei gemeinsamen Aktionen dieselben Kosten und Zeiten.
-- Erschöpfte Asteroiden und Sektoren regenerieren nicht automatisch.
-- Orthogonale Nachbarsektoren besitzen unterschiedliche seltene Schwerpunkte.
+- The same seed and the same coordinates create the same sector.
+- There is only one active generator path and one sector type.
+- A fresh world contains exactly the configured connected set of sectors.
+- Every sector has 6–8 slots with room for a starter pocket, at least 2,200 apart.
+- Every slot has at least 30,000 Kyber and 15,000 Astatine within 3,000.
+- The starting world of the dev seed reaches target A in the median; rare resources make up more than
+  6% of the reserves.
+- Every 2×2 sector block has exactly one star; it covers no slot.
+- Ruin and gate never lie in the same sector and never in the starting world; there is no rock and no
+  slot within the clearing radius of a ruin.
+- A slot is never occupied or reserved twice, also with simultaneous foundings.
+- Drones create only adjacent unknown sectors, each exactly once, and do not return.
+- The existence of a sector does not make contained world objects visible without scanner coverage.
+- A colony gets exactly its cargo and no free equipment.
+- Players and bots use the same costs and times for shared actions.
+- Depleted asteroids and sectors do not regenerate automatically.
+- Every sector touches two Kyber and two Astatine corners.

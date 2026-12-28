@@ -57,7 +57,7 @@ const BOT_CALLSIGNS = [
   'Tinker',
 ] as const;
 
-/** Short pilot callsign such as "Kestrel-42", fixed by world seed, player, bot and attempt. */
+/** Short commander callsign such as "Kestrel-42", fixed by world seed, player, bot and attempt. */
 export function botUsername(worldSeed: string, userId: string, index: number, attempt: number) {
   const rng = new SeededRng(`${worldSeed}:bot-name:${userId}:${index}:${attempt}`);
   return `${rng.pick(BOT_CALLSIGNS)}-${rng.nextInt(10, 99)}`;

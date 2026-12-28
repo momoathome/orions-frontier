@@ -1,5 +1,5 @@
 import { WorldChunkResponseSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import {
   getUserRevealedAsteroidIds,
   type VisibilityProjectionStats,
@@ -20,7 +20,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get world chunks',
         description:

@@ -1,11 +1,8 @@
 import type { ResourceMap } from '@orions-frontier/shared';
-import { getSpacecraft } from '@orions-frontier/game-config';
+import { COMBAT, getSpacecraft } from '@orions-frontier/game-config';
 import type { Tx } from '../../lib/db/index.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { insertDebrisAsteroid } from '../map/index.js';
-
-/** Share of a lost ship's build cost left in its debris. */
-const DEBRIS_RECOVERY = 0.3;
 
 /** Leaves the fight's remains next to the station as a debris asteroid for salvagers. */
 export async function createDebrisFromLosses(
@@ -20,7 +17,7 @@ export async function createDebrisFromLosses(
   const resources: ResourceMap = { ...extra };
   for (const [spacecraftKey, amount] of losses) {
     for (const cost of getSpacecraft(spacecraftKey)?.costs ?? []) {
-      const recovered = Math.floor(cost.amount * amount * DEBRIS_RECOVERY);
+      const recovered = Math.floor(cost.amount * amount * COMBAT.SHIP_DEBRIS_SHARE);
       if (recovered > 0) {
         resources[cost.resourceKey] = (resources[cost.resourceKey] ?? 0) + recovered;
       }

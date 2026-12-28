@@ -1,6 +1,6 @@
 import { AsteroidDetailSchema } from '@orions-frontier/shared';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getAsteroidById } from '../../../services/world/index.js';
 import { defineRoute, idParams, scannerBypassQuery, errorResponses } from '../../../lib/route.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get an asteroid',
         description:

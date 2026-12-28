@@ -4,6 +4,8 @@ import { spacecrafts, type SpacecraftSeedDefinition } from '@orions-frontier/gam
 import { formatBuildTime } from '../../shared/lib/format.js';
 import { sitePage, type SiteLang } from '../../shared/lib/site-pages.js';
 import CostList from '../../shared/ui/CostList.vue';
+import { numberFormat, requirementText } from './data-tables.js';
+import { siteLabels } from './labels.js';
 import SiteLayout from './SiteLayout.vue';
 import { germanShipTexts, shipGroups } from './ship-texts.js';
 
@@ -37,7 +39,7 @@ const texts = {
 };
 const copy = computed(() => texts[lang]);
 
-const number = (value: number) => value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US');
+const number = (value: number) => numberFormat(lang)(value);
 const stats = (ship: SpacecraftSeedDefinition) => [
   [copy.value.attack, number(ship.attack)],
   [copy.value.defense, number(ship.defense)],
@@ -77,6 +79,9 @@ const groups = shipGroups.map((group) => ({
                 {{ lang === 'de' ? germanShipTexts[ship.key] : ship.description }}
               </p>
             </div>
+            <p class="text-sm text-ui-muted">
+              {{ siteLabels[lang].requires }}: {{ requirementText(ship.requirements) }}
+            </p>
             <dl class="mt-auto grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
               <div v-for="[name, value] in stats(ship)" :key="name" class="flex justify-between">
                 <dt class="text-ui-muted">{{ name }}</dt>

@@ -4,148 +4,149 @@
 
 [![CI](https://github.com/momoathome/orions-frontier/actions/workflows/ci.yml/badge.svg)](https://github.com/momoathome/orions-frontier/actions/workflows/ci.yml)
 
-**Mein persönliches Space-Game-Projekt**
+**My personal space game project**
 
-Seit vielen Jahren wollte ich ein eigenes Browsergame erschaffen – inspiriert von den großen
-Klassikern, aber mit meiner eigenen Vision. Nach zahllosen Anläufen und verworfenen Versionen ist
-daraus ein persistentes Idle-Browsergame entstanden: eine gemeinsame, lebende Galaxie voller
-Raumstationen, Schiffe und endlicher Asteroiden.
+For many years I wanted to create a browser game of my own, inspired by the great classics but with
+my own vision. After countless attempts and discarded versions it became a persistent idle browser
+game: one shared, living galaxy full of space stations, ships and finite asteroids.
 
-Im Zentrum steht der Orion-Gürtel. Du triffst die wirtschaftlichen und strategischen
-Entscheidungen, das Spiel führt sie aus – auch während du offline bist. Spieler und Bots erschließen
-Asteroiden, schicken Miner auf sichtbare Rundläufe, gründen weitere Stationen und kämpfen um ihren
-Platz im Herzen des Orion. Alle nutzen dieselben persistenten Reise-, Kosten- und Zeitregeln.
+At its center lies the Orion Belt. You make the economic and strategic decisions and the game
+carries them out, even while you are offline. Players and bots open up asteroids, send miners on
+visible round trips, found more stations and fight for their place in the heart of Orion. All of
+them follow the same persistent rules for travel, costs and time.
 
 ---
 
 ## Features
 
-- **Live-Karte:** Eine persistente Sektorwelt mit Pixi-Darstellung. Miner, Flotten und Missionen
-  sind als Rundläufe auf der Karte zu sehen und werden per WebSocket live aktualisiert. Unbekannter
-  Raum liegt unter Nebel; Sterne, Wracks und Superstrukturen wie das Ancient Gate prägen die
-  Sektoren.
-- **Ressourcenabbau:** Endliche Asteroiden mit Carbon, Titanium und Hydrogenium. Kyber und
-  Astatine liegen in seltenen Feldern dort, wo vier Sektoren aufeinandertreffen; massive Asteroiden
-  kann nur der Titan abbauen. Mehrere Spieler können denselben Asteroiden leeren, und eine
-  Ressourcensuche findet passende Asteroiden in Scannerreichweite.
-- **Raumstationen:** Gebäude, Lager und Bauplätze ausbauen. Die Lagerkapazität bestimmt, wie lange
-  du ohne Verlust offline sein kannst.
-- **Echte Bauschleifen:** Schiffe, Verteidigung und Forschung laufen in Warteschlangen, lassen sich
-  abbrechen und werden nach Neustarts genau einmal abgeschlossen.
-- **Forschung:** Account-weite Technologien in vier Zweigen und fünf Tiers. Sie verbessern Abbau,
-  Lager, Antrieb, Scanner, Bau und Kampf, schalten Schiffe und Verteidigung frei und öffnen neue
-  Möglichkeiten wie den Warp-Antrieb, der Flugzeiten gegen Hydrogenium halbiert.
-- **Exploration und Kolonisation:** Scanner begrenzen die Sicht. Voyager-Drohnen erkunden
-  unbekannte Sektoren, Settler tragen eine gewählte Ladung zu einem freien Stationsplatz und werden
-  dort zur neuen Station. Bis zu zehn Kolonien sind über Forschung möglich.
-- **Transporte:** Frachter bringen Ressourcen einmalig oder auf festen Routen von einer eigenen
-  Station zur anderen. Was am Ziel nicht ins Lager passt, fliegt zurück.
-- **PvP und Vernichtung:** Stationen angreifen, Verteidigung brechen und mit Bombern die Integrität
-  senken, bis die Station vernichtet ist. Forschung verstärkt Belagerung und Gegenwehr. Neue
-  Spieler sind 24 Stunden geschützt.
-- **Bergung:** Kämpfe hinterlassen Trümmer-Asteroiden, Wracks liegen in jedem Sektor. Bergungsschiffe
-  bauen sie auf demselben Weg ab wie Miner Asteroiden.
-- **Allianzen:** Bis zu 20 Mitglieder mit Rängen, gemeinsamem Lagebild, Board und Allianz-Ranking.
-  Verbündete schützen einander mit stationierten Flotten, teilen per Forschung ihr Scanner-Radar
-  und schließen Pakte, Nichtangriffspakte oder erklären Kriege.
-- **Bots:** Wirtschaftliche und kriegerische Bots mit eigenen Profilen spielen nach denselben Regeln
-  wie Spieler.
-- **Einfluss und Ranking:** Dein Ausbau bestimmt deinen Einfluss und deinen Rang im Universum, für
-  Spieler wie für Allianzen.
-- **Logbuch:** Protokolliert Abbau, Bauaufträge, Forschung, Kämpfe, Allianz-Ereignisse und mehr.
+- **Live map:** A persistent world of sectors, rendered with Pixi. Miners, fleets and missions show
+  up as round trips on the map and update live over WebSocket. Unknown space lies under fog; stars,
+  wrecks and superstructures such as the Ancient Gate shape the sectors.
+- **Mining:** Finite asteroids with Carbon, Titanium and Hydrogenium. Kyber and Astatine lie in rare
+  fields where four sectors meet; only the Titan can mine massive asteroids. Several players can
+  drain the same asteroid, and a resource search finds matching asteroids in scanner range.
+- **Space stations:** Upgrade buildings, storage and build slots. Storage capacity decides how long
+  you can stay offline without losing income.
+- **Real build queues:** Ships, defense and research run in queues, can be cancelled and complete
+  exactly once, also after a restart.
+- **Research:** Account-wide technologies in four lanes and five tiers. They improve mining,
+  storage, propulsion, scanners, construction and combat, unlock ships and defenses, and open new
+  options such as the Warp Drive, which halves flight times for Hydrogenium.
+- **Exploration and colonization:** Scanners limit what you see. Voyager drones explore unknown
+  sectors, Settlers carry a cargo of your choice to a free station slot and become the new station
+  there. Research allows up to ten colonies.
+- **Transports:** Freighters move resources from one of your stations to another, once or on fixed
+  routes. Whatever does not fit into the target's storage flies back.
+- **PvP and destruction:** Attack stations, break their defense and wear down their integrity with
+  bombers until the station is destroyed. Research strengthens both siege and defense. New players
+  are protected for 24 hours.
+- **Salvage:** Battles leave debris asteroids behind, and wrecks drift in most sectors. Salvagers
+  work them the same way miners work asteroids.
+- **Alliances:** Up to 20 members with ranks, a shared situation overview, a board and an alliance
+  ranking. Allies protect each other with stationed fleets, share their scanner radar through
+  research, and make alliance pacts, non-aggression pacts or declare war.
+- **Bots:** Economic and warlike bots with their own profiles play by the same rules as players.
+- **Influence and ranking:** What you build determines your Influence and your rank in the universe,
+  for players and alliances alike.
+- **Logbook:** Records mining, build orders, research, combat, alliance events and more.
 
 ## Roadmap
 
-- [ ] **Balancing:** Forschungskosten, Kolonisation, Bot-Ziele und Angriffsverhalten nach der
-      Playtest-Baseline nachschärfen.
-- [ ] **Radar:** Tarnung und Radarlog.
+- [ ] **Balancing:** Tune research costs, colonization, bot goals and attack behavior against the
+      playtest baseline.
+- [ ] **Radar:** Stealth and a radar log.
 
-## Tech Stack
+## Tech stack
 
 - **Frontend:** Vue 3, Vue Router, Pixi.js, Tailwind CSS, Vite
 - **Backend:** Node.js, Fastify, WebSocket (`ws`), Zod
-- **Datenbank:** PostgreSQL mit Drizzle ORM
-- **Sprache und Werkzeuge:** TypeScript, npm Workspaces, ESLint, Prettier, dependency-cruiser,
-  Node Test Runner
-- **Infrastruktur:** Docker Compose
+- **Database:** PostgreSQL with Drizzle ORM
+- **Language and tooling:** TypeScript, npm workspaces, ESLint, Prettier, dependency-cruiser,
+  Node test runner
+- **Infrastructure:** Docker Compose
 
-## Architektur
+## Architecture
 
-Die API ist ein modularer Monolith. Die Fachlogik liegt in Service-Ordnern unter
-`apps/api/src/services`, die in festen Schichten aufeinander aufbauen:
+The API is a modular monolith. The domain logic lives in service folders under
+`apps/api/src/services`, which build on each other in fixed layers:
 
 ```text
-auth, research, map, logbook, fleet
-  → alliance → station → missions → world, mining, combat, ranking → transport → bot → simulation
+auth, research, map, logbook, fleet, notifications, achievements
+  → alliance, messages → station → missions → world, mining, combat, ranking, onboarding
+  → transport, account → bot → simulation
 ```
 
-Ein Ordner importiert nur Ordner tieferer Schichten und nur über deren `index.ts`; `lib` ist die
-Basis und kennt keine Services. dependency-cruiser erzwingt diese Regeln bei jedem `npm run check`,
-im Frontend ebenso die Grenzen zwischen den Feature-Ordnern unter `apps/frontend/src/features`.
-Details: [services/README.md](apps/api/src/services/README.md).
+A folder imports only folders of lower layers, and only through their `index.ts`; `lib` is the base
+and knows no services. dependency-cruiser enforces these rules on every `npm run check`, and in the
+frontend it does the same for the boundaries between the feature folders under
+`apps/frontend/src/features`. Details: [services/README.md](apps/api/src/services/README.md).
 
-### Invarianten
+### Invariants
 
-- PostgreSQL ist die einzige Quelle der Wahrheit; Zustandswechsel laufen atomar, auch unter
-  Konkurrenz.
-- Zeitgesteuerte Vorgänge überstehen Neustarts und werden höchstens einmal abgeschlossen.
-- Bots nutzen dieselben Services, Kosten, Besitz- und Sichtregeln wie Spieler.
-- Private und scannerbegrenzte Daten filtert der Server, nie der Client.
-- Weltgenerierung und Regelberechnungen sind deterministisch.
+- PostgreSQL is the single source of truth; state transitions are atomic, also under concurrency.
+- Timed work survives restarts and completes at most once.
+- Bots use the same services, costs, ownership and visibility rules as players.
+- Private and scanner-limited data is filtered by the server, never by the client.
+- World generation and rule calculations are deterministic.
 
-### API-Vertrag
+### API contract
 
-Jede Route beschreibt ihre Antwort mit einem Zod-Schema aus `packages/shared`; der Server kodiert
-jede Antwort damit, und das Frontend nutzt die daraus abgeleiteten Typen statt eigener Kopien. Aus
-denselben Schemas entsteht die OpenAPI-Spezifikation unter `/api/docs` (JSON: `/api/docs/json`).
+Every route describes its answer with a Zod schema from `packages/shared`. The server encodes every
+answer with it, and the frontend uses the types derived from it instead of its own copies. The same
+schemas produce the OpenAPI specification at `/api/docs` (JSON: `/api/docs/json`).
 
-### Sicherheit
+### Security
 
-Die Anmeldung nutzt ein JWT mit sieben Tagen Laufzeit im `localStorage`. Bewusst so gewählt: Rolle
-und Kontostatus liest die API bei jeder Anfrage aus der Datenbank, das Token allein gewährt also
-keine Rechte, die der Account nicht mehr hat. Das Frontend rendert kein `v-html`, und eine strikte
-Content Security Policy (Build-Zeit im Frontend, `default-src 'none'` in der API) begrenzt die
-Folgen einer XSS-Lücke.
+Signing in uses a JWT in `localStorage` that is valid for seven days. This is a deliberate choice:
+the API reads role and account status from the database on every request, so the token alone grants
+no rights the account no longer has. The frontend renders no `v-html`, and a strict Content Security
+Policy (sent as a header by Caddy in the frontend, see `deploy/Caddyfile`, and `default-src 'none'`
+in the API) limits the damage of an XSS hole.
 
-## Getting Started
+API tokens for tools only read, and only on routes that run `authenticateRead`. The database keeps
+their hash, and like sessions they end with a new password or the account.
 
-Voraussetzungen: Docker mit Docker Compose.
+## Getting started
 
-### Schritt 1: Repository klonen
+You need Docker with Docker Compose.
+
+### Step 1: Clone the repository
 
 ```bash
 git clone https://github.com/momoathome/orions-frontier.git
 cd orions-frontier
 ```
 
-### Schritt 2: Umgebungsvariablen anlegen
+### Step 2: Create the environment file
 
 ```bash
 cp .env.example .env
 ```
 
-### Schritt 3: Starten
+### Step 3: Start
 
 ```bash
-npm run dev
+docker compose up --build
 ```
 
-Beim ersten Start werden Dependencies, Packages und Container gebaut. Die API führt ausstehende
-Datenbankmigrationen selbstständig aus.
+With npm installed, `npm run dev` does the same.
+
+The first start builds dependencies, packages and containers. The API runs pending database
+migrations on its own.
 
 - Frontend: <http://localhost:5173>
 - API: <http://localhost:3000/api>
-- Healthcheck: <http://localhost:3000/api/health>
-- API-Doku: <http://localhost:3000/api/docs>
+- Health check: <http://localhost:3000/api/health>
+- API docs: <http://localhost:3000/api/docs>
 - WebSocket: `ws://localhost:3000`
 
-Beenden:
+To stop:
 
 ```bash
 docker compose down
 ```
 
-Für einen vollständigen lokalen Reset:
+For a full local reset:
 
 ```bash
 docker compose down -v
@@ -155,19 +156,19 @@ docker compose down -v
 
 ```text
 apps/
-  api/           Fastify API, Simulation und PostgreSQL-Zugriff
-  frontend/      Vue-Frontend und Pixi-Welt
+  api/           Fastify API, simulation and PostgreSQL access
+  frontend/      Vue frontend and Pixi world
 packages/
-  game-config/   Aktuelle Spieldefinitionen und Balancingwerte
-  shared/        Gemeinsame Domain- und Transporttypen
+  game-config/   Current game definitions and balancing values
+  shared/        Shared domain and transport types
 ```
 
-`package.json` im Root ist der einzige Einstiegspunkt für Installation und übergreifende
-Kommandos. Interne Pakete werden über npm Workspaces verknüpft.
+The root `package.json` is the only entry point for installation and cross-workspace commands.
+Internal packages are linked through npm workspaces.
 
-## Lokale Werkzeuge
+## Local tooling
 
-Voraussetzungen: Node.js 24.11 oder neuer und npm 10 oder neuer.
+You need Node.js 24.11 or newer and npm 10 or newer.
 
 ```bash
 npm install
@@ -177,7 +178,7 @@ npm run test:unit
 npm run test:integration
 ```
 
-Häufige Kommandos:
+Common commands:
 
 ```bash
 npm run typecheck
@@ -187,72 +188,71 @@ npm run db:migrate
 npm run world:report
 ```
 
-Die API führt Migrationen beim Start automatisch aus. `npm run db:migrate` ist nur für eine
-manuelle Wiederholung nötig und lädt dabei die lokale `.env`-Datei.
-`npm run world:report` erzeugt die konfigurierte Startwelt rein im Speicher und gibt Asteroidenzahl
-sowie Ressourcenmenge je Sektor aus.
+The API runs migrations automatically on start. `npm run db:migrate` is only needed to repeat them
+by hand and loads the local `.env` file for that. `npm run world:report` generates the configured
+starting world purely in memory and prints the number of asteroids and the amount of resources per
+sector.
 
-Migrationen liegen unter `apps/api/src/lib/db/migrations`, beginnend mit `0000_initial.sql`; die API
-spielt fehlende beim Start ein.
+Migrations live under `apps/api/src/lib/db/migrations`, starting with `0000_initial.sql`; the API
+applies missing ones on start.
 
-`npm run test:unit` prüft die reine Spiellogik ohne externe Infrastruktur. Die Tests liegen unter
-`apps/api/test/unit`. `npm run test:integration` startet eine eigene, flüchtige PostgreSQL-Instanz
-(`compose.test.yaml`, die Dev-Welt bleibt unberührt) und prüft unter
-`apps/api/test/integration` unter anderem API-Routen, konkurrierende Ressourcenausgaben und
-Mining-Zugriffe, vollständige Mining-Rundläufe, Bots, Exploration, Kolonisation, Kampf, Bergung,
-Forschung, Allianzen sowie WebSocket-Authentifizierung. Mit `npm run verify` laufen statische Checks, ein Audit der Laufzeit-Abhängigkeiten
-(`npm run audit`), Build, beide Testgruppen und der Playtest-E2E (`npm run test:playtest-e2e`)
-gemeinsam.
+`npm run test:unit` checks the pure game logic without external infrastructure. The tests live under
+`apps/api/test/unit`. `npm run test:integration` starts its own throwaway PostgreSQL instance
+(`compose.test.yaml`, the dev world stays untouched). The tests under `apps/api/test/integration`
+cover, among other things, API routes, concurrent spending and mining, complete mining round trips,
+bots, exploration, colonization, combat, salvage, research, alliances and WebSocket authentication.
+`npm run verify` runs the static checks, an audit of the runtime dependencies (`npm run audit`), the
+build, both test groups and the playtest E2E (`npm run test:playtest-e2e`) together.
 
-Einzelne Workspaces lassen sich direkt ansprechen:
+Single workspaces can be addressed directly:
 
 ```bash
 npm run dev --workspace @orions-frontier/frontend
 npm run dev --workspace @orions-frontier/api
 ```
 
-Die API benötigt dabei die Werte aus `.env` sowie laufendes PostgreSQL. Für die normale
-Entwicklung ist deshalb Docker Compose der vorgesehene Einstieg. WebSocket und Simulation laufen
-direkt im API-Prozess; fällige Vorgänge werden aus PostgreSQL nachgeholt.
+The API then needs the values from `.env` and a running PostgreSQL, so Docker Compose is the
+intended entry point for normal development. WebSocket and simulation run inside the API process;
+work that is due is caught up from PostgreSQL.
 
-## Teststrategie
+## Test strategy
 
-- **Unit (API):** reine Spiellogik ohne Infrastruktur, `apps/api/test/unit`, Node Test Runner.
-- **Integration (API):** gegen eine echte, flüchtige PostgreSQL-Instanz; prüft Routen, Konkurrenz,
-  Besitz, Sichtbarkeit und zeitgesteuerte Abschlüsse.
-- **Playtest:** beschleunigte Simulation ganzer Welten mit Bots, bricht bei Invariantenverletzungen
-  ab (siehe unten).
-- **Unit (Frontend):** Vitest für Stores und Hilfslogik, `apps/frontend/test/unit`.
-- **E2E (Frontend):** Playwright-Smoke-Test über Registrierung, Stationsgründung und Karte.
-  Braucht den laufenden Dev-Stack (`npm run dev`) und legt dort Test-Accounts an:
+- **Unit (API):** pure game logic without infrastructure, `apps/api/test/unit`, Node test runner.
+- **Integration (API):** against a real, throwaway PostgreSQL instance; checks routes, concurrency,
+  ownership, visibility and time-based completion.
+- **Playtest:** accelerated simulation of whole worlds with bots; stops when an invariant is
+  violated (see below).
+- **Unit (frontend):** Vitest for stores and helpers, `apps/frontend/test/unit`.
+- **E2E (frontend):** Playwright smoke test through registration, founding a station and the map.
+  It needs the running dev stack (`npm run dev`) and creates test accounts there:
 
   ```bash
   npm run test:e2e
   ```
 
-GitHub Actions führt bei jedem Push und Pull Request Checks, Audit, Unit-Tests, Build und die
-Integrationstests aus.
+GitHub Actions runs checks, audit, unit tests, build and the integration tests on every push and
+pull request.
 
-## KI-gestützte Entwicklung
+## AI-assisted development
 
-Das Projekt entsteht weitgehend mit KI-Agenten (Claude Code, Codex). Damit das tragfähig bleibt,
-sind die Leitplanken maschinell geprüft statt nur dokumentiert:
+Most of this project is built with AI agents (Claude Code, Codex). To keep that sustainable, the
+guard rails are checked by machines instead of only being written down:
 
-- [AGENTS.md](AGENTS.md) hält Produktziel, Invarianten und Arbeitsregeln für Agenten fest.
-- Ein Pre-commit-Hook führt `npm run check` aus: Typecheck, strenges ESLint (u. a. keine
-  `as`-Casts, keine Modul-Mocks), Modulgrenzen und Prettier.
-- `npm run verify` ist das Gate für neue oder geänderte Mechaniken: alle Checks, beide
-  Testgruppen und der Playtest-E2E.
-- Bewusst akzeptierte Grenzen stehen als `known-limit:`-Kommentar direkt im Code.
+- [AGENTS.md](AGENTS.md) records the product goal, invariants and working rules for agents.
+- A pre-commit hook runs `npm run check`: type check, strict ESLint (among other things no `as`
+  casts and no module mocks), module boundaries and Prettier.
+- `npm run verify` is the gate for new or changed mechanics: all checks, both test groups and the
+  playtest E2E.
+- Limits we accept on purpose are marked with a `known-limit:` comment right in the code.
 
-## Beschleunigter Spieltest
+## Accelerated playtest
 
-Der Playtest läuft ohne HTTP-Server und ohne Echtzeitwarten gegen eine eigene, wegwerfbare
-PostgreSQL-Instanz. Er akzeptiert weder die Entwicklungs- noch die normale Testdatenbank.
+The playtest runs without an HTTP server and without waiting in real time, against its own
+disposable PostgreSQL instance. It accepts neither the development nor the normal test database.
 
 ```bash
 npm run playtest -- \
-  --seed lokaler-versuch \
+  --seed local-trial \
   --duration-hours 24 \
   --step-seconds 60 \
   --join-interval-minutes 15 \
@@ -260,79 +260,101 @@ npm run playtest -- \
   --snapshot-interval-minutes 15
 ```
 
-Ohne Flags gelten genau diese Werte sowie der virtuelle Start
-`2030-01-01T00:00:00.000Z`. Mit `--config <datei.json>` kann eine Konfiguration geladen werden;
-einzelne CLI-Flags überschreiben die Datei. Profilgewichte lassen sich beispielsweise über
-`--profile-technocrat 4` und die entsprechenden Flags für `industrialist`, `pioneer` und `warlord`
-setzen.
+Without flags the same values apply, apart from the seed, and the virtual start is
+`2030-01-01T00:00:00.000Z`. `--config <file.json>` loads a configuration; single CLI flags override
+the file. Profile weights can be set with `--profile-technocrat 4`, for example, and the matching
+flags for `industrialist`, `pioneer` and `warlord`.
 
-Der versionierte JSON-Bericht landet standardmäßig unter `artifacts/playtests/`. Harte
-Invariantenverletzungen beenden den Lauf mit Fehlerstatus und erzeugen einen gültigen Teilbericht.
-Softlock- und Balancehinweise sind dagegen Warnungen: Sie erscheinen mit Belegen im Bericht,
-verändern den Exit-Code in Version 1 aber nicht.
+The versioned JSON report is written to `artifacts/playtests/` by default. Hard invariant violations
+end the run with an error status and produce a valid partial report. Softlock and balance findings
+are only warnings: they appear in the report with evidence but do not change the exit code in
+version 1.
 
-Kurze technische Prüfungen:
+Quick technical check:
 
 ```bash
 npm run test:playtest-e2e
 ```
 
-Reproduzierbare Presets liegen unter `configs/playtest/`. Die technische Entwicklungsbaseline
-über drei frische Welten läuft je 72 virtuelle Stunden, damit Kolonisation und Angriffe nach dem
-24-Stunden-Schutz mitgemessen werden:
+Reproducible presets live under `configs/playtest/`. The technical development baseline covers three
+fresh worlds and runs 72 virtual hours for each, so that it also measures colonization and attacks
+after the 24-hour protection:
 
 ```bash
 npm run playtest:baseline
 ```
 
-### Zeitraffer zum Zuschauen
+### Time-lapse to watch
 
 ```bash
 npm run time-lapse
 ```
 
-Startet neben dem Dev-Stack eine eigene, wegwerfbare Welt, deren Spielzeit 60-mal schneller läuft:
-72 Spielstunden dauern 72 Minuten. Die Map läuft unter `http://localhost:5174/map`
-(`ADMIN_EMAIL` / `ADMIN_PASSWORD` aus `.env`). Bots spielen über dieselben Services, alle 6 Spielstunden tritt
-einer von 12 synthetischen Spielern bei, und die Welt wächst um neue Sektoren. Der Dev-Nutzer ist
-ein Jahr Spielzeit vor Angriffen geschützt, solange er selbst nicht angreift. `Ctrl+C` löscht die
-Welt; `TIME_LAPSE_SCALE=120 npm run time-lapse` ändert das Tempo.
+Starts a separate, disposable world next to the dev stack, with game time running 60 times faster:
+72 game hours take 72 minutes. The map is at `http://localhost:5174/map` (`ADMIN_EMAIL` /
+`ADMIN_PASSWORD` from `.env`). Bots play through the same services, one of 12 synthetic players
+joins every 6 game hours, and the world grows by new sectors. The dev user is protected from attacks
+for one year of game time as long as they do not attack anyone. `Ctrl+C` deletes the world;
+`TIME_LAPSE_SCALE=120 npm run time-lapse` changes the speed.
 
-## Entwicklungsprinzip
+## Development principle
 
-Wir erweitern den vorhandenen technischen Vorsprung nicht um weitere klassische
-Browsergame-Kataloge. Neue Arbeit stärkt den spielergesteuerten Idle-Kern: endliche Asteroiden,
-sichtbare Mining-Rundläufe, verständliche Leistungswerte und bewusste Investitionsentscheidungen.
+We do not extend the technical head start we have with more of the classic browser game catalogs. New
+work strengthens the player-driven idle core: finite asteroids, visible mining round trips,
+understandable performance numbers and deliberate investment decisions.
 
-Richtung, Entscheidungen, Zahlenziele und offene Arbeit stehen im
-[Design-Kompass](docs/design-compass.md). Die fachlichen Verträge der Systeme:
+Direction, decisions, target numbers and open work are in the
+[design compass](docs/design-compass.md). The contracts of the individual systems:
 
-- [Mining-Rundlauf](docs/mining-loop.md)
-- [Stationskapazitäten](docs/station-capacities.md)
-- [Weltgenerierung](docs/world-generation.md)
-- [Scanner und Sichtbarkeit](docs/scanner-visibility.md)
-- [Bot-System](docs/bot-system.md)
-- [Forschung](docs/research.md)
-- [Sektoren, Expedition und Kolonie](docs/sector-expansion.md)
-- [Bomber und Vernichtung](docs/station-destruction.md)
+- [Mining loop](docs/mining-loop.md)
+- [Station capacities](docs/station-capacities.md)
+- [World generation](docs/world-generation.md)
+- [Scanner and visibility](docs/scanner-visibility.md)
+- [Bot system](docs/bot-system.md)
+- [Research](docs/research.md)
+- [Sectors, expeditions and colonies](docs/sector-expansion.md)
+- [Bombers and destruction](docs/station-destruction.md)
 
-Abgeschlossene Pläne und Tickets stehen in der Git-Historie, nicht in `docs/`.
+Implementation plans (`docs/*-plan.md`) carry their state in the status line and describe the moment
+they were implemented. What applies today is in the contracts above and in the code.
 
-## Lizenz
+## Wikis, tools and API
 
-Copyright © 2024–2026 Maurice Knoll. Alle Rechte vorbehalten.
+The game runs at <https://orionsfrontier.com>. Fan content is welcome:
 
-Orion's Frontier ist ein persönliches Herzensprojekt und **keine Open-Source-Software**. Der
-Quellcode, die Grafiken und alle übrigen Inhalte dürfen ausschließlich angesehen und zu privaten
-Lernzwecken lokal ausgeführt werden. Veröffentlichung, Weiterverbreitung, das Betreiben eigener
-Server, das Re-Releasen, kommerzielle Nutzung und die Verwendung zum Training von KI-Modellen sind
-ohne vorherige schriftliche Zustimmung ausdrücklich untersagt. Verbindlich ist der vollständige Text
-in [LICENSE](LICENSE).
+- **Game data:** Values, costs, requirements and formulas are at
+  [orionsfrontier.com/data](https://orionsfrontier.com/data) and
+  [/ships](https://orionsfrontier.com/ships), straight from `packages/game-config`. The same data as
+  JSON is at [/api/game-data](https://orionsfrontier.com/api/game-data), without a login and for web
+  pages on any domain. You may use it in wikis, guides and calculators, along with the game's
+  artwork.
+- **API:** Your own tools may use the API with the player's account. For that, players create an API
+  token under Settings › Account. It only reads, never messages or the email address, is valid for a
+  year and can be revoked at any time, so no tool needs the password. The
+  [API docs](https://orionsfrontier.com/api/docs) describe routes, units, error codes and live
+  events.
+- **Limits:** non-commercial, not presented as official, within the request limits (120 per minute
+  and account with API tokens), no automated playing; password and token stay on the player's
+  device.
+
+The API has no versions yet and can change. The rules are in section 2a of the license
+([English translation](LICENSE.en)); the German [LICENSE](LICENSE) is binding.
+
+## License
+
+Copyright © 2024–2026 Maurice Knoll. All rights reserved.
+
+Orion's Frontier is a personal passion project and **not open-source software**. You may view the
+source code, the artwork and all other content and run them locally for private learning;
+[wikis and tools](#wikis-tools-and-api) may do more. Publishing, redistributing, running your own
+servers, re-releasing, commercial use and training AI models are expressly prohibited without prior
+written consent. The full text in [LICENSE](LICENSE) (German) is binding;
+[LICENSE.en](LICENSE.en) is a translation.
 
 ## Feedback
 
-Feedback gerne über [GitHub Issues](https://github.com/momoathome/orions-frontier/issues).
+Feedback is welcome through [GitHub Issues](https://github.com/momoathome/orions-frontier/issues).
 
-**Viel Spaß beim Erkunden des Universums!**
+**Have fun exploring the universe!**
 
 - [@momoathome](https://github.com/momoathome) - Maurice

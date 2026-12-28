@@ -1,13 +1,13 @@
 import { AchievementStateSchema } from '@orions-frontier/shared';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getAchievements } from '../../../services/achievements/index.js';
 
 export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Own progress towards achievements and the unlocked ones',
         response: { 200: AchievementStateSchema, ...errorResponses },

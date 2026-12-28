@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { apiErrorMessage } from '../../shared/api/api-client.js';
 import SettingRow from '../../shared/ui/SettingRow.vue';
 import UiModal from '../../shared/ui/UiModal.vue';
+import ApiTokenSetting from './ApiTokenSetting.vue';
 import { useAuthStore } from './store.js';
 
 const auth = useAuthStore();
@@ -82,6 +83,8 @@ async function remove() {
             </button>
           </span>
         </SettingRow>
+        <!-- A new password ends every API token, so the list starts over with the session. -->
+        <ApiTokenSetting :key="auth.token ?? ''" />
         <SettingRow title="Delete account" hint="Stations, ships and messages are gone for good.">
           <button
             type="button"
@@ -130,7 +133,9 @@ async function remove() {
           />
         </label>
         <p v-if="changeError" class="ui-error" role="alert">{{ changeError }}</p>
-        <p class="text-[13px] text-ui-muted">Every other device is logged out.</p>
+        <p class="text-[13px] text-ui-muted">
+          Every other device is logged out and every API token ends.
+        </p>
       </form>
       <template #footer>
         <button type="button" class="ui-btn" @click="closeChange">Cancel</button>
@@ -153,7 +158,7 @@ async function remove() {
           role passes on.
         </p>
         <p class="text-ui-soft">
-          Combat reports of other players stay, with “Deleted pilot” instead of your name.
+          Combat reports of other players stay, with “Deleted commander” instead of your name.
         </p>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Your password</span>

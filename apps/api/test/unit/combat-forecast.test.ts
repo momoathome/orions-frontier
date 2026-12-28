@@ -10,7 +10,7 @@ import {
 // Armor and Guardian at tier 1 count as level 4 each: 37 + 74 = 111 estimated defense.
 const target: StationVisualProfile = {
   scaleTier: 1,
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Fixture: die Prognose liest keine Module.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Fixture: the forecast reads no modules.
   modules: {} as StationVisualProfile['modules'],
   defense: { armor_plating: 1, guardian_cannon: 1, defense_drones: 0, minefield: 0 },
   traffic: { civilian: 0, military: 0 },

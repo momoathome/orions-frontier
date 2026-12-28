@@ -65,7 +65,7 @@ compose.override.yml
 .turbo/
 .vercel/
 
-# Lokales Gedächtnis der Audit-Schleife (.claude/workflows/audit-loop.js), nicht öffentlich
+# Local memory of the audit loop (.claude/workflows/audit-loop.js), not public
 docs/audit-ledger.md
 
 # Playwright

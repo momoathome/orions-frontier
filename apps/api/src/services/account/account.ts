@@ -11,7 +11,12 @@ import {
 } from '../../lib/game-execution-context.js';
 import { deleteAchievementsOfUser } from '../achievements/index.js';
 import { removeDeletedPlayer } from '../alliance/index.js';
-import { confirmPassword, findUserForUpdate, updateUser } from '../auth/index.js';
+import {
+  confirmPassword,
+  deleteApiTokensOfUser,
+  findUserForUpdate,
+  updateUser,
+} from '../auth/index.js';
 import { destroyStation } from '../combat/index.js';
 import { deleteLogbookOfUser } from '../logbook/index.js';
 import { deleteMessagesOfUser } from '../messages/index.js';
@@ -65,6 +70,7 @@ export async function deleteAccount(
     await deleteMessagesOfUser(tx, userId);
     await deleteLogbookOfUser(tx, userId);
     await deleteSubscriptionsOfUser(tx, userId);
+    await deleteApiTokensOfUser(tx, userId);
     await deleteAchievementsOfUser(tx, userId);
     await updateUser(tx, userId, {
       username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,

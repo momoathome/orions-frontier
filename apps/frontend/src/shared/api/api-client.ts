@@ -1,4 +1,4 @@
-import { ErrorResponseSchema } from '@orions-frontier/shared';
+import { ErrorCode, ErrorResponseSchema } from '@orions-frontier/shared';
 
 export const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`;
 
@@ -21,6 +21,9 @@ export const expireSession = () => {
 };
 
 export class ApiError extends Error {
+  /** Null when the answer did not come from the API, e.g. from the proxy. */
+  readonly code: ErrorCode | null;
+
   constructor(
     public readonly status: number,
     public readonly data: unknown,
@@ -28,6 +31,7 @@ export class ApiError extends Error {
   ) {
     const body = ErrorResponseSchema.safeParse(data);
     super((body.success && body.data.error.message) || statusText);
+    this.code = body.success ? body.data.error.code : null;
     this.name = 'ApiError';
   }
 }
@@ -54,11 +58,13 @@ async function request<T>(method: string, path: string, body?: object, params?: 
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 401) expireSession();
-    throw new ApiError(response.status, data, response.statusText);
+    const error = new ApiError(response.status, data, response.statusText);
+    // A wrong password is a 401 as well, but the session it was typed in stays valid.
+    if (response.status === 401 && error.code !== ErrorCode.INVALID_CREDENTIALS) expireSession();
+    throw error;
   }
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- T ist der shared-Typ aus dem Antwort-Schema der Route; der Server kodiert jede Antwort damit.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- T is the shared type from the response schema of the route; the server encodes every response with it.
   return data as T;
 }
 

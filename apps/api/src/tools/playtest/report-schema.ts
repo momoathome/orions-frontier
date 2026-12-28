@@ -27,7 +27,7 @@ const warningSchema = z.object({
 });
 
 function validatePublicValue(
-  // eslint-disable-next-line no-restricted-syntax -- durchläuft beliebige JSON-Werte rekursiv.
+  // eslint-disable-next-line no-restricted-syntax -- walks any JSON values recursively.
   value: unknown,
   context: z.RefinementCtx,
   path: PropertyKey[] = []

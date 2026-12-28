@@ -102,7 +102,7 @@ export function formatBuildingEffect(
     case 'hangar_capacity':
       return { label: 'Crew slots', display: `${value}` };
     case 'spacecraft_production_bonus':
-      return { label: 'Ship build speed', display: `+${value}%` };
+      return { label: 'Ship build time', display: value > 0 ? `-${value}%` : '0%' };
     case 'storage_capacity':
       return { label: 'Capacity', display: value.toLocaleString('en-US') };
     case 'protected_storage':

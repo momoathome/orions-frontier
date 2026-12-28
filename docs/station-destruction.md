@@ -1,219 +1,205 @@
-# Spec: Bomber, Vernichtung und Mehrstationen-Pfad
+# Spec: bombers, destruction and the multi-station path
 
-Status: umgesetzt, Werte im Playtest. Nach dem Playtest geht diese Spec in einen kurzen
-Systemvertrag auf; die Spec selbst wird gelöscht.
+Status: implemented, values in playtest. After the playtest this spec becomes a short system
+contract; the spec itself is deleted.
 
-Grundlage: [Design-Kompass](./design-compass.md), Abschnitt „Entscheidungen“.
+Basis: [design compass](./design-compass.md), section “Decisions”.
 
-## Ziel
+## Goal
 
-Stationen können vernichtet werden. Damit wird PvP zum Kern, und eine zweite Station wird zur
-Überlebensstrategie. Der Spielerablauf:
+Stations can be destroyed. This makes PvP the core, and a second station becomes a survival strategy.
+The player flow:
 
-1. Ein Angreifer schlägt die Verteidigung mit Jägern und bringt Bomber durch.
-2. Überlebende Bomber senken die Integrität der Station. Eine Welle reicht nie.
-3. Der Verteidiger sieht den Angriff kommen und kann reagieren: Flotte bauen, Defense ausbauen,
-   Lager leeren oder zurückschlagen.
-4. Bei Integrität 0 ist die Station vernichtet. Ein Trümmerfeld bleibt.
-5. Wer seine letzte Station verliert, startet neu mit einer Starterstation.
+1. An attacker beats the defense with fighters and gets bombers through.
+2. Surviving bombers lower the integrity of the station. One wave is never enough.
+3. The defender sees the attack coming and can react: build a fleet, upgrade defenses, empty the
+   storage or strike back.
+4. At integrity 0 the station is destroyed. A debris field remains.
+5. Whoever loses their last station starts over with a starter station.
 
-## Nicht Teil dieser Spec
+## Not part of this spec
 
-- Stationsübernahme (bleibt ausgeschlossen);
-- Allianzen, gemeinsame Angriffe mehrerer Spieler, Unterstützungsflotten bei Verbündeten;
-- Reparatur gegen Ressourcen, Schilde oder andere neue Defense-Systeme;
-- Logistik zwischen eigenen Stationen.
+- taking over stations (remains ruled out);
+- alliances, joint attacks by several players, support fleets at allies;
+- repair for resources, shields or other new defense systems;
+- logistics between own stations.
 
-## 1. Bomber
+## 1. Bombers
 
-Neue Schiffsrolle `bomber`. Ein Schiff zum Start:
+New ship role `bomber`. One ship to start with:
 
-| Wert       | Startwert                                            |
+| Value      | Starting value                                       |
 | ---------- | ---------------------------------------------------- |
-| Key, Name  | `hammer`, Hammer                                     |
-| Rolle      | `bomber`                                             |
-| Angriff    | 10                                                   |
-| Verteidig. | 60                                                   |
-| Fracht     | 0                                                    |
-| Tempo      | 50 (langsamstes Kampfschiff)                         |
+| Key, name  | `hammer`, Hammer                                     |
+| Role       | `bomber`                                             |
+| Attack     | 10                                                   |
+| Defense    | 60                                                   |
+| Cargo      | 0                                                    |
+| Speed      | 50 (slowest combat ship)                             |
 | Crew       | 12                                                   |
-| Bauzeit    | 600                                                  |
-| Kosten     | 800 Carbon, 900 Titanium, 500 Hydrogenium, 150 Kyber |
-| Freischalt | Shipyard 7, Weapons 4, Armor 5                       |
+| Build time | 600                                                  |
+| Cost       | 800 Carbon, 900 Titanium, 500 Hydrogenium, 150 Kyber |
+| Unlock     | Shipyard 7, Weapons 2, Armor 3                       |
 
-- Bomber kämpfen kaum. Sie wirken nur über die Integrität.
-- Durch ihr Tempo bestimmen sie die Ankunftszeit einer gemischten Flotte. Das ist für den
-  Verteidiger ein lesbares Signal.
-- Bomber dürfen nicht zu Asteroiden fliegen und keine Bergung ausführen.
-- Die Werte sind Startwerte für den Playtest, nicht festgeschrieben.
+- Bombers hardly fight. They only act on integrity.
+- Their speed determines the arrival time of a mixed fleet. For the defender this is a readable
+  signal.
+- Bombers may not fly to asteroids and do not salvage.
+- The values are starting values for the playtest, not fixed.
 
-## 2. Gemischte Angriffsflotten
+## 2. Mixed attack fleets
 
-Heute schickt ein Angriff genau einen Schiffstyp (`spacecraftKey`, `amount`). Bomber brauchen
-Begleitschutz, deshalb wird der Angriff auf eine Zusammensetzung umgestellt:
+Today an attack sends exactly one ship type (`spacecraftKey`, `amount`). Bombers need an escort, so
+the attack is changed to a composition:
 
 ```text
 POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
 ```
 
-- Erlaubt sind die Rollen `fighter` und `bomber`. Alle Gruppen werden in einer Transaktion
-  gesperrt; die Flotte reist gemeinsam mit dem Tempo des langsamsten Schiffs.
-- Speicherung: `combat_missions` erhält statt `attacker_station_spacecraft_id` und
-  `attacker_amount` eine Spalte `attacker_fleet jsonb` (`{ key: amount }`). Die Hin- und
-  Rückreise bleibt eine einzige `spacecraft_trip`. Deren `station_spacecraft_id` zeigt auf die
-  langsamste Gruppe, `group_size` ist die Gesamtzahl.
-- Angriffskraft = Summe(Anzahl × effektiver Angriff) aller Gruppen. Verteidigungskraft =
-  Stationsverteidigung + angedockte Schiffe × Verteidigung, jeweils mit Forschung. Die
-  Verteidigung eines Schiffs zählt nur zu Hause.
-- Die stärkere Seite gewinnt, bei Gleichstand der Verteidiger. Der Verlierer verliert alle
-  beteiligten Schiffe (beim Verteidiger die angedockten). Der Sieger verliert je Gruppe den Anteil
-  `(Verlierer-Kraft / Sieger-Kraft)^1,5`, abgerundet: bei doppelter Übermacht etwa 35 %, bei
-  vierfacher etwa 12 %. Die Stationsverteidigung wird nie zerstört.
-- Beute: 30 % jeder ungeschützten Ressource, bis der Frachtraum der Überlebenden voll ist.
-  Trümmer bleiben wie bisher.
-- Bots verwenden dieselbe Route und denselben Service.
+- The roles `fighter` and `bomber` are allowed. All groups are locked in one transaction; the fleet
+  travels together at the speed of the slowest ship.
+- Storage: `combat_missions` gets a column `attacker_fleet jsonb` (`{ key: amount }`) instead of
+  `attacker_station_spacecraft_id` and `attacker_amount`. The outbound and return trip remains a
+  single `spacecraft_trip`. Its `station_spacecraft_id` points to the slowest group, `group_size` is
+  the total number.
+- Attack power = sum(number × effective attack) of all groups. Defense power = station defense +
+  docked ships × defense, each with research. The defense of a ship counts only at home.
+- The stronger side wins, the defender on a tie. The loser loses all ships involved (for the defender
+  the docked ones). The winner loses the share `(loser power / winner power)^1.5` of each group,
+  rounded down: about 35% at double superiority, about 12% at fourfold. The station defense is never
+  destroyed.
+- Loot: 30% of each unprotected resource until the cargo hold of the survivors is full. Debris stays
+  as before.
+- Bots use the same route and the same service.
 
-## 3. Integrität
+## 3. Integrity
 
-- Neue Spalten in `stations`: `integrity integer not null default 100` und
+- New columns in `stations`: `integrity integer not null default 100` and
   `integrity_updated_at timestamptz not null`.
-- **Regeneration** wird beim Lesen berechnet, nicht per Tick:
-  `aktuell = min(max, gespeichert + floor((jetzt − integrity_updated_at) / 1 h))`; `max` ist 100,
-  mit Structural Reinforcement 125.
-  Jede Änderung schreibt den aktuellen Wert und setzt `integrity_updated_at = jetzt`.
-- **Schaden** entsteht nur, wenn der Angreifer den Kampf gewinnt und mindestens ein Bomber
-  überlebt:
+- **Regeneration** is calculated on read, not per tick:
+  `current = min(max, stored + floor((now − integrity_updated_at) / 1 h))`; `max` is 100, with
+  Structural Reinforcement 125. Every change writes the current value and sets
+  `integrity_updated_at = now`.
+- **Damage** occurs only if the attacker wins the combat and at least one bomber survives:
 
   ```text
-  Wellenschaden = min(35, 15 + 5 × überlebende Bomber)
+  wave damage = min(35, 15 + 5 × surviving bombers)
   ```
 
-  Ein Bomber macht 20 Schaden, ab vier Bombern ist die Welle bei 35 gedeckelt. Eine Vernichtung
-  braucht also mindestens drei erfolgreiche Wellen in kurzem Abstand.
+  One bomber deals 20 damage; from four bombers the wave is capped at 35. A destruction therefore
+  needs at least three successful waves in short succession. Siege Doctrine raises the damage by 10%
+  per level, also above the cap: at level 5 it is up to 53, then two waves are enough.
 
-- Der Kompass schlug einen Zufallswert von 20–35 vor. Diese Spec nimmt eine feste Formel, weil
-  Regeln deterministisch und erklärbar sein müssen (AGENTS.md). Wer mehr Bomber durchbringt, macht
-  mehr Schaden.
-- Integrität ist für den Besitzer sichtbar, für andere nur innerhalb der Scannerabdeckung, und dann
-  grob in Stufen (100–76, 75–51, 50–26, 25–1).
-- Der Kampfbericht nennt den Wellenschaden und die neue Integrität: dem Verteidiger genau, dem
-  Angreifer nur nach Schaden und dann in Stufen; ohne Schaden erfährt er sie nicht.
+- The compass suggested a random value of 20–35. This spec takes a fixed formula because rules must be
+  deterministic and explainable (AGENTS.md). Whoever gets more bombers through deals more damage.
+- Integrity is visible to the owner, to others only inside the scanner coverage and then roughly in
+  steps (100–76, 75–51, 50–26, 25–1).
+- The combat report names the wave damage and the new integrity: to the defender exactly, to the
+  attacker only after damage and then in steps; without damage the attacker does not learn it.
 
-## 4. Vernichtung
+## 4. Destruction
 
-Fällt die Integrität auf 0, wird die Station in derselben Transaktion wie der Kampf vernichtet:
+If integrity falls to 0, the station is destroyed in the same transaction as the combat:
 
-1. **Trümmerfeld** an der Stationsposition:
-   - der gesamte verbleibende Lagerbestand nach der Beute;
-   - 20 % der in Gebäude und Defense investierten Ressourcen (`investedUpgradeCosts`, dieselbe
-     Kostenrechnung wie `calculateInfluence`);
-   - angedockte Schiffe nach der bestehenden 30-%-Regel (`createDebrisFromLosses`).
-2. **Schiffe:** Alle angedockten Schiffe sind verloren. Reisen, die von dieser Station ausgehen
-   oder zu ihr zurückkehren, werden abgebrochen. Ihre Schiffe fliegen mit ihrer Fracht von der
-   aktuellen Position zur nächsten eigenen Station (Reisezweck `relocate`) und zählen dort bis zur
-   Ankunft als unterwegs. Laufende Kampf- und Bergungsmissionen enden ohne Ergebnis;
-   Weltmissionen wechseln ihre Heimatstation. Ohne weitere eigene Station sind die Schiffe
-   verloren.
-3. **Laufende Arbeit:** Bau- und Schiffsaufträge, Mining-Zuweisungen und Weltmissionen der Station
-   werden beendet, ohne Erstattung. Forschung gehört dem Account und bleibt erhalten.
-4. **Datensätze:** Gebäude, Ressourcen, Bauaufträge und Zuweisungen werden gelöscht,
-   Flottenzeilen auf 0 gesetzt (Reisen verweisen weiter darauf). Die Zeile in `stations` bleibt mit `destroyed_at timestamptz` erhalten, damit
-   Kampfberichte, Trümmerfelder und Logbuch ihre Referenz behalten.
-5. **Spawn-Slot:** Ein belegter Slot wird wieder frei.
-6. Alle Stationsabfragen filtern `destroyed_at is null`: Karte, Scannerabdeckung, Rangliste,
-   eigene Stationen, Angriffsziele, Bot-Snapshot, Ticks.
-7. Beide Spieler erhalten einen Logbucheintrag.
+1. **Debris field** at the station position:
+   - the entire stock remaining after the loot;
+   - 20% of the resources invested in buildings and defenses (`investedUpgradeCosts`, the same cost
+     calculation as `calculateInfluence`);
+   - docked ships by the existing 30% rule (`createDebrisFromLosses`).
+2. **Ships:** All docked ships are lost. Trips that start from this station or return to it are
+   aborted. Their ships fly with their cargo from the current position to the nearest own station
+   (trip purpose `relocate`) and count there as under way until arrival. Running combat and salvage
+   missions end without a result; world missions change their home station. Without another own
+   station the ships are lost.
+3. **Running work:** Construction and ship orders, mining assignments and world missions of the
+   station are ended without a refund. Research belongs to the account and is kept.
+4. **Records:** Buildings, resources, build orders and assignments are deleted, fleet rows set to 0
+   (trips still refer to them). The row in `stations` is kept with `destroyed_at timestamptz` so that
+   combat reports, debris fields and logbook keep their reference.
+5. **Spawn slot:** An occupied slot becomes free again.
+6. All station queries filter `destroyed_at is null`: map, scanner coverage, ranking, own stations,
+   attack targets, bot snapshot, ticks.
+7. Both players get a logbook entry.
 
-Die Vernichtung läuft genau einmal: Die Kampftransaktion sperrt die Zielstation mit
-`for update`. Eine zweite gleichzeitige Welle findet `destroyed_at` gesetzt vor und
-endet ohne Kampf; ihre Flotte kehrt um.
+The destruction runs exactly once: the combat transaction locks the target station with `for update`.
+A second simultaneous wave finds `destroyed_at` set and ends without combat; its fleet turns back.
 
-## 5. Eingehende Angriffe sichtbar machen
+## 5. Making incoming attacks visible
 
-Der Vorteil aktiver Spieler kommt allein vom Reagieren. Dafür muss der Verteidiger den Angriff
-früh sehen:
+The advantage of active players comes only from reacting. For that the defender must see the attack
+early:
 
-- Beim Start eines Angriffs erhält der Verteidiger sofort einen **eingehenden Angriff**, unabhängig
-  von seinem Scanner: angreifende Station, Ziel und Ankunftszeit. Die Zusammensetzung bleibt
-  verborgen.
-- Sobald die Flotte in seine Scannerabdeckung eintritt, sieht er sie zusätzlich als Radarkontakt
-  wie bisher.
-- Die Station zeigt eine Liste eingehender Angriffe mit Countdown. Die Karte markiert die Zielstation.
-- Realtime-Ereignis an den Verteidiger beim Start, damit kein Reload nötig ist.
+- At the launch of an attack the defender immediately gets an **incoming attack**, regardless of their
+  scanner: attacking station, target and arrival time. The composition stays hidden.
+- As soon as the fleet enters their scanner coverage, they additionally see it as a radar contact as
+  before.
+- The station shows a list of incoming attacks with a countdown. The map marks the target station.
+- Realtime event to the defender at the launch so that no reload is needed.
 
-Das widerspricht dem Scannervertrag nicht: Der Angriff betrifft eine eigene Station. Er verrät nur
-die öffentlich bekannte Position der angreifenden Station.
+This does not contradict the scanner contract: the attack concerns an own station. It reveals only the
+publicly known position of the attacking station.
 
-## 6. Mehrstationen-Pfad
+## 6. Multi-station path
 
-Eine zweite Station ist die Versicherung gegen Vernichtung. Das Zahlenziel aus dem Kompass: die
-zweite Station nach 1–2 Tagen für einen gelegentlichen Spieler.
+A second station is the insurance against destruction. The numeric target from the compass: the second
+station after 1–2 days for a casual player.
 
-- **Kolonisationskosten steigen mit der Stationszahl:**
+- **The colonization costs are part of the Settler's price:** 8,000 Carbon, 8,000 Titanium, 3,000
+  Hydrogenium, which fits into storage from Warehouse level 3 (10,500). They do not rise with the
+  number of stations; the limit is the station limit from research
+  ([sectors and colony](./sector-expansion.md#6-colony-ship)).
 
-  ```text
-  Kosten(n) = Basis × 1,5^(n − 1)     n = Anzahl eigener Stationen vor der Gründung
-  Basis     = 8.000 Carbon, 8.000 Titanium, 3.000 Hydrogenium
-  ```
+- The values are starting values; the playtest measures the actual time to the second station.
 
-  Die Basis passt ab Warehouse Stufe 5 (14.300) ins Lager. Sie ersetzt `COLONIZATION_COST`, die
-  mit 1.500/1.500/750 nach dem Rebalancing in wenigen Stunden erreichbar ist.
+## 7. Restart after the last station
 
-- Die Werte sind Startwerte; der Playtest misst die tatsächliche Zeit bis zur zweiten Station.
-- Startpaket und Ablauf der Kolonisation bleiben unverändert.
+- A player without a station sees a restart dialog instead of the map.
+- A restart founds a starter station as at registration (`seedAdminUser` or the registration path:
+  spawn slot in a settlement sector, one Mole, starting buildings).
+- The attack protection of 24 hours then applies again. For this, the protection check moves from
+  `users.created_at` to a new column `users.protected_until`.
+- Ranking and influence follow automatically from the remaining values.
 
-## 7. Neustart nach der letzten Station
+## Implementation
 
-- Ein Spieler ohne Station sieht statt der Karte einen Neustart-Dialog.
-- Neustart gründet eine Starterstation wie bei der Registrierung (`seedAdminUser` bzw. der
-  Registrierungspfad: Spawn-Slot in einem Ansiedlungssektor, eine Mole, Startgebäude).
-- Der Angriffsschutz von 24 Stunden gilt danach erneut. Dafür wird die Schutzprüfung von
-  `users.created_at` auf eine neue Spalte `users.protected_until` umgestellt.
-- Rangliste und Influence ergeben sich automatisch aus den verbliebenen Werten.
+Order, each with `npm run verify`:
 
-## Umsetzung
+1. **Mixed fleets** (section 2) without bombers: schema, service, route, frontend form, bots.
+2. **Bombers and integrity** (sections 1, 3): configuration, columns, damage, report, display.
+3. **Incoming attacks** (section 5).
+4. **Destruction and restart** (sections 4, 7).
+5. **Multi-station path** (section 6) and playtest measurement.
 
-Reihenfolge, jeweils mit `npm run verify`:
+Affected places (selection): `combat/combat.ts`, `combat/salvage.ts`, `missions/world-mission.ts`,
+`world/world.ts` (projection, `MILITARY_TRIP_PURPOSES`), `map/scanner-visibility.ts`,
+`ranking/ranking.ts`, `bot/goal-*`, `game-config` (`spacecrafts.ts`, `buildings.ts`, `resources.ts`),
+`shared` (role, reports, payloads), `DefenseTab.vue`, `TargetStationPanel.vue`, `StationPanel.vue`,
+one migration with schema export.
 
-1. **Gemischte Flotten** (Abschnitt 2) ohne Bomber: Schema, Service, Route, Frontend-Formular, Bots.
-2. **Bomber und Integrität** (Abschnitte 1, 3): Konfiguration, Spalten, Schaden, Bericht, Anzeige.
-3. **Eingehende Angriffe** (Abschnitt 5).
-4. **Vernichtung und Neustart** (Abschnitte 4, 7).
-5. **Kolonisationskosten** (Abschnitt 6) und Playtest-Messung.
+## Acceptance criteria and tests
 
-Betroffene Stellen (Auswahl): `combat/combat.ts`, `combat/salvage.ts`,
-`missions/world-mission.ts`, `world/world.ts` (Projektion, `MILITARY_TRIP_PURPOSES`),
-`map/scanner-visibility.ts`, `ranking/ranking.ts`, `bot/goal-*`, `game-config`
-(`spacecrafts.ts`, `buildings.ts`, `resources.ts`), `shared` (Rolle, Berichte, Payloads),
-`DefenseTab.vue`, `TargetStationPanel.vue`, `StationPanel.vue`, eine Migration mit Schema-Export.
+One focused test each:
 
-## Akzeptanzkriterien und Tests
+- Mixed fleet: proportional losses, the slowest speed determines the arrival, atomic locks.
+- Bombers without a victory or without survivors deal no damage.
+- Wave damage follows the formula (1, 4 and 10 bombers).
+- Regeneration: +1 per full hour, never above 100, without a tick.
+- Two simultaneous waves on a station with integrity 30: exactly one destruction, exactly one debris
+  field.
+- After the destruction: the station is neither on the map nor a target nor in the ranking; trips and
+  assignments ended; combat reports still readable.
+- An incoming attack is visible to the defender without scanner coverage, without composition.
+- Restart: new station, new protection, no restart as long as a station exists.
+- A bot carries out a mixed attack through the same service.
 
-Je ein fokussierter Test:
+## Decisions
 
-- Gemischte Flotte: Verluste anteilig, langsamstes Tempo bestimmt die Ankunft, Sperren atomar.
-- Bomber ohne Sieg oder ohne Überlebende machen keinen Schaden.
-- Wellenschaden folgt der Formel (1, 4 und 10 Bomber).
-- Regeneration: +1 pro volle Stunde, nie über 100, ohne Tick.
-- Zwei gleichzeitige Wellen auf eine Station mit Integrität 30: genau eine Vernichtung, genau ein
-  Trümmerfeld.
-- Nach der Vernichtung: Station weder auf der Karte noch als Ziel noch in der Rangliste; Reisen und
-  Zuweisungen beendet; Kampfberichte weiterhin lesbar.
-- Eingehender Angriff ist für den Verteidiger ohne Scannerabdeckung sichtbar, ohne Zusammensetzung.
-- Kolonisationskosten für die zweite und dritte Station.
-- Neustart: neue Station, neuer Schutz, kein Neustart solange eine Station existiert.
-- Ein Bot führt einen gemischten Angriff über denselben Service aus.
+1. **Ships under way at a destruction** fly to the nearest own station (section 4).
+2. **Integrity for others** is visible only inside the scanner coverage, in four steps; the API
+   returns the upper limit of the step (25, 50, 75, 100).
+3. **Regeneration** stays at +1/h for now.
+4. **The main station** gets no special protection.
 
-## Entscheidungen
+## Open after the first cut
 
-1. **Schiffe unterwegs bei Vernichtung** fliegen zur nächsten eigenen Station (Abschnitt 4).
-2. **Integrität für Fremde** ist nur in der Scannerabdeckung sichtbar, in vier Stufen; die API
-   liefert die Obergrenze der Stufe (25, 50, 75, 100).
-3. **Regeneration** bleibt vorerst bei +1/h.
-4. **Hauptstation** bekommt keinen Sonderschutz.
-
-## Offen nach dem ersten Schnitt
-
-- Bots bauen noch keine Bomber; sie nehmen nur vorhandene Bomber in Raids mit.
-- Die Karte markiert die Zielstation eines eingehenden Angriffs nicht gesondert; die Liste steht im
-  Defense-Tab.
+- Bots do not build bombers yet; they only take existing bombers along in raids.

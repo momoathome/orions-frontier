@@ -1,178 +1,153 @@
-# Umsetzungsplan: Ressourcen-Transporte zwischen eigenen Stationen
+# Implementation plan: resource transports between own stations
 
-Status: Phase 1 und 2 umgesetzt am 2026-12-07, Phase 3 nur Plan (siehe
-[Entscheidungen](#entscheidungen) und [Abweichungen](#abweichungen-vom-plan)).
+Status: phases 1 and 2 implemented on 2026-12-07, phase 3 only a plan (see [Decisions](#decisions) and
+[Deviations](#deviations-from-the-plan)).
 
-## Ziel
+## Goal
 
-Wer mehrere Stationen hat, schiebt Rohstoffe von einer zur anderen: Überschuss der Hauptstation in
-eine junge Kolonie, seltene Eckressourcen dorthin, wo gebaut wird. Ein Transport ist eine weitere
-Reise in `spacecraft_trips` mit gefülltem `cargoManifest`; Abfahrt, Ankunft und Abrechnung folgen
-dem Muster von Unterstützung (`combat/support.ts`) und Umsiedlung (`combat/destruction.ts`).
+Whoever has several stations moves resources from one to another: surplus of the main station into a young colony, rare corner resources to where
+something is being built. A transport is another trip in `spacecraft_trips` with a filled `cargoManifest`; departure, arrival and settlement follow the
+pattern of support (`combat/support.ts`) and relocation (`combat/destruction.ts`).
 
-## Entscheidungen
+## Decisions
 
-1. **Nur eigene Stationen.** Keine Verbündeten, kein Allianz-Transport.
-2. **Nicht abfangbar.** Transporte sind keine Kampfziele (`known-limit:` am Handler).
-3. **Kostenlos wie alle Flüge.** Nur optionaler Warp kostet Hydrogenium, wie überall.
-4. **Ein Schiffstyp pro Transport.** Eine Reise hat genau eine `stationSpacecraftId`; gemischte
-   Frachtflotten bräuchten eine eigene Tabelle wie `station_garrisons`. Wer Courier und Hauler
-   schicken will, startet zwei Transporte.
-5. **Handel zwischen Spielern (Phase 3) bleibt Plan.** Er braucht einen Markt mit Treuhand und wird
-   erst nach Phase 1 und 2 angegangen.
+1. **Only own stations.** No allies, no alliance transport.
+2. **Cannot be intercepted.** Transports are not combat targets (`known-limit:` at the handler).
+3. **Free like all flights.** Only optional warp costs Hydrogenium, as everywhere.
+4. **One ship type per transport.** A trip has exactly one `stationSpacecraftId`; mixed cargo fleets would need a table of their own like
+   `station_garrisons`. Whoever wants to send Courier and Hauler starts two transports.
+5. **Trade between players (phase 3) remains a plan.** It needs a market with escrow and is tackled only after phases 1 and 2.
 
-## Phasen
+## Phases
 
-| Phase | Inhalt                                                           | Status    |
-| ----- | ---------------------------------------------------------------- | --------- |
-| 1     | Einmaliger Transport zwischen zwei eigenen Stationen             | umgesetzt |
-| 2     | Handelsrouten: wiederkehrende Transporte, eigene Stationen       | umgesetzt |
-| 3     | Markt zwischen Spielern: Angebot gegen Gegenangebot mit Treuhand | nur Plan  |
+| Phase | Content                                                       | Status      |
+| ----- | ------------------------------------------------------------- | ----------- |
+| 1     | One-time transport between two own stations                   | implemented |
+| 2     | Trade routes: recurring transports, own stations              | implemented |
+| 3     | Market between players: offer against counter-offer in escrow | plan only   |
 
-## Abweichungen vom Plan
+## Deviations from the plan
 
-- **Routen-Tabelle liegt in `fleet`**, nicht in `transport`: Die Stationsvernichtung (`combat`,
-  Schicht 5) beendet die Routen der zerstörten Station und darf `transport` (Schicht 6) nicht
-  importieren. `spacecraft_trips.route_id` zeigt auf die Route (`ON DELETE SET NULL`).
-- **Keine Warte-Zustände bei Routen.** Ist zu Hause nichts über der Reserve, fliegt der Frachter die
-  Runde leer und lädt beim nächsten Start, was inzwischen da ist. Das braucht keinen eigenen Takt
-  und bleibt deterministisch.
-- **Kein `recallRequestedAmount`.** Eine Route endet sofort; ihre Frachter beenden die laufende
-  Runde und bleiben dann zu Hause.
-- **Routen fliegen ohne Warp** (wie Bot-Flüge); nur der einmalige Transport kann warpen.
-- **Ein Logbuch-Eintrag** (`transport_delivered`, mit dem zurückfliegenden Rest), kein eigener
-  `transport_returned`.
-- **Abschnitt „Transport" im Logistik-Tab**, sichtbar ab Colony Logistics: Routen mit „End route",
-  Transporte unterwegs (ein- und ausgehend) mit Fortschritt; „Send cargo" öffnet ein Modal (einmalig
-  oder als Route), das nur sichtbare Rohstoffe anbietet.
-- **Bots** (`bot/goals/logistics.ts`, aufgerufen aus `checkUrgentMaintenance`): ab zwei Stationen
-  ein Courier, dann Überschuss (über 70 % Lager) an eine Station unter 30 %, bis beide bei der Hälfte
-  sind. Kein eigenes Ziel nötig.
+- **The route table lives in `fleet`**, not in `transport`: The station destruction (`combat`, layer 5) ends the routes of the destroyed station and
+  must not import `transport` (layer 6). `spacecraft_trips.route_id` points to the route (`ON DELETE SET NULL`).
+- **No waiting states for routes.** If there is nothing above the reserve at home, the freighter flies the round empty and loads whatever is there by
+  the next launch. This needs no tick of its own and stays deterministic.
+- **No `recallRequestedAmount`.** A route ends immediately; its freighters finish the current round and then stay at home.
+- **Routes fly without warp** (like bot flights); only the one-time transport can warp.
+- **One logbook entry** (`transport_delivered`, with the remainder flying back), no separate `transport_returned`.
+- **Section “Transport” in the Logistics tab**, visible from Colony Logistics: routes with “End route”, transports under way (incoming and outgoing) with
+  progress; “Send cargo” opens a modal (one-time or as a route) that offers only visible resources.
+- **Bots** (`bot/goals/logistics.ts`, called from `checkUrgentMaintenance`): one Courier from two stations, then surplus (above 70% storage) to a station
+  below 30% until both are at half. No goal of its own needed.
 
 ## Phase 1
 
-### Schiffe (`packages/game-config/src/spacecrafts.ts`)
+### Ships (`packages/game-config/src/spacecrafts.ts`)
 
-Neue Rolle `transport` in `SpacecraftRoleSchema` (`packages/shared/src/station-spacecraft.ts`).
-Nicht `freighter`: Das Wort steht für Wrack-Klassen (`FreighterClass`, `wreck-gen.ts`).
+New role `transport` in `SpacecraftRoleSchema` (`packages/shared/src/station-spacecraft.ts`). Not `freighter`: the word stands for wreck classes
+(`FreighterClass`, `wreck-gen.ts`).
 
-Transporte lohnen sich erst ab der zweiten Station, also ab `colony_logistics` 1 und Werft 4 (wie
-der Settler). Werte eingeordnet zwischen Minern (Mole 100, Titan 400 Fracht) und Settler (2000):
+Transports are worthwhile only from the second station, that is, from `colony_logistics` 1 and Shipyard 4 (like the Settler). Values placed between miners
+(Mole 100, Titan 400 cargo) and Settler (2000):
 
-| Schiff  | Fracht | Tempo | Crew | Bauzeit | Voraussetzung                                        | Kosten (C / Ti / H / Kyber) |
-| ------- | ------ | ----- | ---- | ------- | ---------------------------------------------------- | --------------------------- |
-| Courier | 500    | 100   | 2    | 120     | `colony_logistics` 1, Werft 4                        | 200 / 150 / 80 / –          |
-| Hauler  | 2000   | 60    | 6    | 480     | `colony_logistics` 1, `cargo_compression` 2, Werft 7 | 900 / 800 / 400 / 80        |
+| Ship    | Cargo | Speed | Crew | Build time | Requirement                                             | Cost (C / Ti / H / Kyber) |
+| ------- | ----- | ----- | ---- | ---------- | ------------------------------------------------------- | ------------------------- |
+| Courier | 500   | 100   | 2    | 120        | `colony_logistics` 1, Shipyard 4                        | 200 / 150 / 80 / –        |
+| Hauler  | 2000  | 60    | 6    | 480        | `colony_logistics` 1, `cargo_compression` 2, Shipyard 7 | 900 / 800 / 400 / 80      |
 
-Angriff 0, Verteidigung gering (5 / 15). Die Forschung `cargo_compression` erhöht die Ladung über
-`modifiers.cargo` automatisch. Ein Lager auf Stufe 1 fasst 5000 pro Ressource; ein Hauler füllt also
-40 %. Werte sind Startpunkt für einen Balance-Durchlauf, nicht final.
+Attack 0, defense low (5 / 15). The research `cargo_compression` raises the cargo automatically through `modifiers.cargo`. A level 1 storage holds 5000 per
+resource; so one Hauler fills 40%. The values are a starting point for a balance pass, not final.
 
-### Schema und Migration
+### Schema and migration
 
-- `trip_purpose` bekommt `transport` und `transport_return`: `0042_transport_trips.sql` mit
-  `ALTER TYPE trip_purpose ADD VALUE …` und `--> statement-breakpoint` dazwischen, genau wie
-  `0035_station_garrisons.sql`. Geprüft: Der Drizzle-Migrator (`postgres-js/migrator`) führt das so
-  schon zweimal aus. Die neuen Werte dürfen in derselben Migration nicht benutzt werden.
-- `_journal.json` und `lib/db/schema/spacecraft-trips.ts` (Enum) anpassen; keine neue Tabelle.
-- `0041` ist die laufende Bot-Arbeit; die Nummer passt sich an, falls sich das ändert.
+- `trip_purpose` gets `transport` and `transport_return`: `0042_transport_trips.sql` with `ALTER TYPE trip_purpose ADD VALUE …` and
+  `--> statement-breakpoint` in between, exactly like `0035_station_garrisons.sql`. Checked: the Drizzle migrator (`postgres-js/migrator`) already runs
+  this twice in this form. The new values must not be used in the same migration.
+- Adjust `_journal.json` and `lib/db/schema/spacecraft-trips.ts` (enum); no new table.
+- `0041` is the ongoing bot work; the number adapts if that changes.
 
-### Spiellogik (`apps/api/src/services/transport/shipments.ts`)
+### Game logic (`apps/api/src/services/transport/shipments.ts`)
 
-`startTransport({ userId, stationId, targetStationId, spacecraftKey, amount, cargo, warp, context })`
-in einer Transaktion, Sperr-Reihenfolge wie bei `startSupport`:
+`startTransport({ userId, stationId, targetStationId, spacecraftKey, amount, cargo, warp, context })` in one transaction, lock order as with
+`startSupport`:
 
-1. Ausgangsstation sperren: `findOwnedStationForUpdate` (station).
-2. Ziel: `findActiveStation`, muss `userId` gehören und ≠ Ausgangsstation sein.
-3. Schiffstyp muss Rolle `transport` haben; Schiffe reservieren (`reserveSpacecraft`, station).
-4. Fracht ≤ `amount × cargo × modifiers.cargo` (`getStationResearchModifiers`), nur bekannte
-   Ressourcen, Mengen > 0, ganzzahlig.
-5. Fracht abbuchen: `payStationCosts` (atomar; reicht der Bestand nicht → `AppError`, alles zurück).
-6. Optional Warp: `payRequestedWarp(tx, home.id, warpCost(distance, crew, 2))` (beide Wege, da die
-   Rückkehr fest ist; wie Abbau).
-7. `insertTrip` mit `purpose: 'transport'`, `cargoManifest: cargo`, Ankunft über
-   `applyTravelSpeed`.
+1. Lock the origin station: `findOwnedStationForUpdate` (station).
+2. Target: `findActiveStation`, must belong to `userId` and be ≠ the origin station.
+3. The ship type must have the role `transport`; reserve ships (`reserveSpacecraft`, station).
+4. Cargo ≤ `amount × cargo × modifiers.cargo` (`getStationResearchModifiers`), only known resources, amounts > 0, integer.
+5. Deduct the cargo: `payStationCosts` (atomic; if the stock is not enough → `AppError`, everything back).
+6. Optional warp: `payRequestedWarp(tx, home.id, warpCost(distance, crew, 2))` (both ways, because the return is fixed; as with mining).
+7. `insertTrip` with `purpose: 'transport'`, `cargoManifest: cargo`, arrival through `applyTravelSpeed`.
 
-Ankunft, eingehängt in `transport/trip-arrivals.ts`:
+Arrival, hooked into `transport/trip-arrivals.ts`:
 
-- `handleTransportArrival`: Zielstation sperren (`findStationForUpdate`).
-  - Ziel zerstört oder nicht mehr dem Besitzer → ganze Fracht fliegt zurück.
-  - Sonst `creditStationResources` (begrenzt durchs Lager) und `updateTripCargo(tx, id, credited)`.
-  - Immer eine `transport_return`-Reise zur Ausgangsstation; sie trägt den Rest, der nicht ins Lager
-    passte (oder `null`). Nichts geht verloren.
-- `handleTransportReturnArrival`: Rest gutschreiben (`creditStationResources`; was dann noch zu viel
-  ist, verfällt: `known-limit:`), Schiffe freigeben (`releaseSpacecraftClamped`).
-- Einmaligkeit regelt schon `claimTripArrival`.
-- Ausgangsstation zerstört: `relocateTrips` (`destruction.ts`) bringt Schiffe samt Fracht schon zur
-  nächsten Zuflucht; der Zweig in `tripGroups` fällt korrekt auf `{ key: groupSize }` zurück.
+- `handleTransportArrival`: lock the target station (`findStationForUpdate`).
+  - Target destroyed or no longer the owner's → the whole cargo flies back.
+  - Otherwise `creditStationResources` (limited by the storage) and `updateTripCargo(tx, id, credited)`.
+  - Always a `transport_return` trip to the origin station; it carries the remainder that did not fit into storage (or `null`). Nothing is lost.
+- `handleTransportReturnArrival`: credit the remainder (`creditStationResources`; what is still too much then is lost: `known-limit:`), release ships
+  (`releaseSpacecraftClamped`).
+- `claimTripArrival` already takes care of exactly-once.
+- Origin station destroyed: `relocateTrips` (`destruction.ts`) already brings ships including cargo to the nearest refuge; the branch in `tripGroups`
+  correctly falls back to `{ key: groupSize }`.
 
-### API und Typen
+### API and types
 
-- `POST /stations/:stationId/transports`, Vorlage
-  `routes/stations/_stationId/support/post-support.ts`; Zod-Schema in `packages/shared`.
-- `WorldTripPurposeSchema` (`packages/shared/src/world.ts`) um beide Werte ergänzen.
-- `getActiveUserTrips` (`transport/trips.ts`) liefert Transporte samt `cargoManifest` schon mit,
-  weil beide Stationen dem Spieler gehören. Keine neue Lese-Route nötig.
+- `POST /stations/:stationId/transports`, template `routes/stations/_stationId/support/post-support.ts`; Zod schema in `packages/shared`.
+- Add both values to `WorldTripPurposeSchema` (`packages/shared/src/world.ts`).
+- `getActiveUserTrips` (`transport/trips.ts`) already returns transports including `cargoManifest`, because both stations belong to the player. No new
+  read route needed.
 
-### Sichtbarkeit (`services/world/world.ts`)
+### Visibility (`services/world/world.ts`)
 
-- `projectTrip`: Fremde sehen im Scanner Schiffstyp und Anzahl, außerhalb nur einen Punkt (gilt
-  schon für alle Reisen). Die Fracht geht nur an den Besitzer; `world.ts` gibt `cargoManifest` heute
-  nicht an Fremde weiter. Beim Umsetzen mit einem Test absichern.
+- `projectTrip`: Inside the scanner, others see ship type and number, outside only a point (already applies to all trips). The cargo goes only to the
+  owner; `world.ts` does not pass `cargoManifest` on to others today. Secure this with a test during the implementation.
 
-### Logbuch, Ereignisse, Playtest
+### Logbook, events, playtest
 
-- Logbuch: `transport_delivered` (geliefert, zurückgeschickt) und `transport_returned` (Rest
-  zurück, ggf. verfallen).
-- `completion-events.ts`: `transport_delivered` für Playtest-Statistik.
-- `tools/playtest/invariant-queries.ts`: Reisen `transport` und `transport_return` als
-  Sperr-Halter aufnehmen, wie `relocate` (`stationSpacecraftId`, `groupSize`). Sonst meldet die
-  Invariante gesperrte Schiffe ohne Halter.
+- Logbook: `transport_delivered` (delivered, sent back) and `transport_returned` (remainder back, possibly lost).
+- `completion-events.ts`: `transport_delivered` for playtest statistics.
+- `tools/playtest/invariant-queries.ts`: include the trips `transport` and `transport_return` as lock holders, like `relocate` (`stationSpacecraftId`,
+  `groupSize`). Otherwise the invariant reports locked ships without a holder.
 
 ### Frontend
 
-- `features/fleet` (Werft, Flotte): neue Schiffe erscheinen über die Config; der Rollen-Filter
-  zeigt `transport` automatisch. Bilder für Courier und Hauler fehlen noch (Platzhalter nutzen).
-- Neues Feature `features/transport` (in `apps/frontend/src/README.md` eintragen):
-  `SendTransportModal.vue`: Zielstation aus `stationStore.state.stations` (ohne aktuelle),
-  Schiffstyp und Anzahl (`ShipAmountRow`), Fracht je Ressource mit Ladungsbalken, `WarpOption`,
-  Flugzeit wie in `LaunchFleetModal.vue`.
-- Einstieg: Knopf „Send cargo" im `LogisticsTab` (`features/mining`) der Ausgangsstation; nur
-  sichtbar ab zwei Stationen und mit bereitem Transportschiff.
-- `LogisticsTab` → „Arriving": kennt heute nur Abbau-Rückflüge (`shared/mining-income.ts`).
-  Ankommende Transporte aus den Reisen des Overview-Stores dazunehmen.
-- `features/map/world/TripLayer.ts` → `PURPOSE_COLOR` (der Typ erzwingt neue Einträge) und
-  `features/overview/store.ts` → Beschriftung („Cargo en route", „Freighter returning").
+- `features/fleet` (shipyard, fleet): new ships appear through the config; the role filter shows `transport` automatically. Images for Courier and Hauler
+  are still missing (use placeholders).
+- New feature `features/transport` (enter it in `apps/frontend/src/README.md`): `SendTransportModal.vue`: target station from
+  `stationStore.state.stations` (without the current one), ship type and number (`ShipAmountRow`), cargo per resource with a load bar, `WarpOption`,
+  flight time as in `LaunchFleetModal.vue`.
+- Entry: button “Send cargo” in the `LogisticsTab` (`features/mining`) of the origin station; only visible from two stations and with a transport ship
+  ready.
+- `LogisticsTab` → “Arriving”: today it knows only mining return flights (`shared/mining-income.ts`). Add arriving transports from the trips of the
+  overview store.
+- `features/map/world/TripLayer.ts` → `PURPOSE_COLOR` (the type enforces new entries) and `features/overview/store.ts` → label (“Cargo en route”,
+  “Freighter returning”).
 
 ### Bots (`services/bot/goals/economy.ts`)
 
-Bots mit mehreren Stationen schicken Überschuss (über 70 % Lager) an die Station, der für ihr
-nächstes Ziel Rohstoffe fehlen. Gleicher `startTransport`, gleiche Regeln. Kleinster Schritt: erst
-nach den Spieler-Tests, als eigenes Ziel mit einem Verhaltenstest.
+Bots with several stations send surplus (above 70% storage) to the station that lacks resources for its next goal. Same `startTransport`, same rules.
+Smallest step: only after the player tests, as a goal of its own with a behavior test.
 
 ### Tests (`apps/api/test/integration/transport.behavior.test.ts`)
 
-- Zwei gleichzeitige Transporte über dem Bestand → genau einer gelingt, Bestand nie negativ.
-- Ziel gehört einem anderen Spieler (auch Verbündetem) → abgelehnt.
-- Volles Ziellager → Rest fliegt zurück, Summe aus Gutschrift und Rest = Fracht.
-- Ziel zerstört während des Flugs → volle Fracht kehrt um.
-- Ankunft wird zweimal abgerechnet → nur eine Gutschrift.
-- Danach `npm run check`, der Test selbst, dann `npm run verify`.
+- Two simultaneous transports above the stock → exactly one succeeds, the stock is never negative.
+- The target belongs to another player (also an ally) → rejected.
+- Full target storage → the remainder flies back, the sum of credit and remainder = cargo.
+- Target destroyed during the flight → the full cargo turns back.
+- Arrival is settled twice → only one credit.
+- Then `npm run check`, the test itself, then `npm run verify`.
 
-## Phase 2: Handelsrouten
+## Phase 2: trade routes
 
-- Tabelle `transport_routes` (Modul `fleet`): Ausgangsstation, Zielstation, Ressource, Reserve
-  (`keep_amount`), Schiffstyp, Anzahl.
-- Bei `transport_return` startet der nächste Flug, solange die Route besteht; er lädt den Bestand
-  über der Reserve, höchstens die Ladung der Frachter.
-- `POST /stations/:stationId/transport-routes`, `GET /me/transport-routes`,
-  `DELETE /transport-routes/:id`.
-- Nur eigene Stationen, wie Phase 1.
+- Table `transport_routes` (module `fleet`): origin station, target station, resource, reserve (`keep_amount`), ship type, number.
+- On `transport_return` the next flight starts as long as the route exists; it loads the stock above the reserve, at most the cargo of the freighters.
+- `POST /stations/:stationId/transport-routes`, `GET /me/transport-routes`, `DELETE /transport-routes/:id`.
+- Only own stations, as in phase 1.
 
-## Phase 3: Markt zwischen Spielern (nur Plan)
+## Phase 3: market between players (plan only)
 
-- Tabelle `trade_offers`: Anbieter, Station, gibt A, will B, Ablauf.
-- Treuhand: Beim Erstellen wird A abgebucht; wer annimmt, zahlt B sofort. Beide Waren reisen als
-  Transport, sodass die Entfernung zählt.
-- Offen: Schutz gegen Rohstoff-Schieberei über Zweitkonten (Kursgrenzen, Gebühr, Mindest-Kontoalter),
-  Sichtbarkeit der Angebote (Scanner-Reichweite oder weltweit), ob Verbündete einen Rabatt bekommen.
+- Table `trade_offers`: provider, station, gives A, wants B, expiry.
+- Escrow: A is deducted when the offer is created; whoever accepts pays B immediately. Both goods travel as a transport so that the distance counts.
+- Open: protection against moving resources through second accounts (rate limits for the exchange price, a fee, a minimum account age), visibility of the
+  offers (scanner range or worldwide), whether allies get a discount.

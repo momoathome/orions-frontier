@@ -1,4 +1,4 @@
-import type { BattleContact, CombatReport } from '@orions-frontier/shared';
+import type { CombatContact, CombatReport } from '@orions-frontier/shared';
 import { expect, test } from 'vitest';
 import { battleFrame } from '../../src/features/map/world/battle-scene';
 import { BattlePlayer } from '../../src/features/map/world/battle-player';
@@ -6,7 +6,7 @@ import { BattlePlayer } from '../../src/features/map/world/battle-player';
 const NOW = Date.parse('2026-12-24T12:00:00.000Z');
 
 /** Two single ships, so the scene lasts 30 seconds; it began `ago` seconds before NOW. */
-const battle = (id: string, ago = 1, x = 0): BattleContact => ({
+const battle = (id: string, ago = 1, x = 0): CombatContact => ({
   kind: 'contact',
   stationId: 'station',
   bearing: 0,

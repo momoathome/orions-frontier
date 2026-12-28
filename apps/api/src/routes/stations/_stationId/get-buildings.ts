@@ -1,5 +1,5 @@
 import { StationBuildingsResponseSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getBuildSlots, getStationBuildings, ownStation } from '../../../services/station/index.js';
 import { defineRoute, stationParams, errorResponses } from '../../../lib/route.js';
 import { gameNow } from '../../../lib/game-execution-context.js';
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/buildings',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List station buildings',
         description:

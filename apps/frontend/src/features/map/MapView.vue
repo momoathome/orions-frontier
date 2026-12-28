@@ -52,7 +52,7 @@ import type { ReplayState } from './world/battle-player.js';
 import type {
   SectorMapResponse,
   Station,
-  VisibleBattle,
+  VisibleCombat,
   VisibleStation,
   VisibleWorldMovement,
 } from '@orions-frontier/shared';
@@ -187,7 +187,7 @@ async function loadTrips(): Promise<void> {
   };
   // The renderer plays each battle once, so a late or missing answer does no harm.
   void apiClient
-    .get<VisibleBattle[]>('/world/battles', { params })
+    .get<VisibleCombat[]>('/world/combats', { params })
     .then((battles) => renderer?.setBattles(battles))
     .catch(() => undefined);
   try {

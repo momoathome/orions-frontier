@@ -232,7 +232,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
     })),
     ...LENSES.map((l) => ({ key: l.key, prompt: l.focus })),
   ];
-  log(`Runde ${round}: ${finders.length} Prüfer (${finders.map((f) => f.key).join(', ')})`);
+  log(`Round ${round}: ${finders.length} finders (${finders.map((f) => f.key).join(', ')})`);
 
   phase('Audit');
   const raw = (
@@ -248,7 +248,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
   )
     .filter(Boolean)
     .flat();
-  log(`Runde ${round}: ${raw.length} Rohbefunde`);
+  log(`Round ${round}: ${raw.length} raw findings`);
   if (!raw.length) {
     history.push({ round, confirmed: 0 });
     break;
@@ -259,7 +259,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
     `${BASE}\n\nTriage these raw audit findings from several independent auditors:\n${JSON.stringify(raw, null, 1)}\n\nMerge duplicates and findings with the same root cause into one (keep every location in "locations"). Drop findings that are below the ledger threshold or already covered by the ledger, with a one-line reason each. Assign ids R${round}-1, R${round}-2, ... Open code only where needed to judge a duplicate.`,
     { label: 'triage', phase: 'Triage', schema: TRIAGE }
   );
-  log(`Runde ${round}: ${triage.findings.length} nach Triage, ${triage.dropped.length} verworfen`);
+  log(`Round ${round}: ${triage.findings.length} after triage, ${triage.dropped.length} dropped`);
 
   phase('Verify');
   const verdicts = await parallel(
@@ -274,7 +274,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
   const judged = verdicts.filter(Boolean);
   const confirmed = judged.filter((f) => f.verdict && f.verdict.confirmed);
   const refuted = judged.filter((f) => !f.verdict || !f.verdict.confirmed);
-  log(`Runde ${round}: ${confirmed.length} bestätigt, ${refuted.length} widerlegt`);
+  log(`Round ${round}: ${confirmed.length} confirmed, ${refuted.length} refuted`);
 
   let fixes = [];
   let plan = { batches: [] };
@@ -334,7 +334,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
   });
   if (!confirmed.length) break;
   if (!gate || !gate.verify_passed) {
-    log(`Runde ${round}: npm run verify nicht grün, Schleife stoppt`);
+    log(`Round ${round}: npm run verify not green, loop stops`);
     break;
   }
   changedLastRound = [
@@ -346,7 +346,7 @@ for (let round = START_ROUND; round < START_ROUND + MAX_ROUNDS; round++) {
   ];
   if (round === START_ROUND + MAX_ROUNDS - 1)
     log(
-      `Höchstzahl von ${MAX_ROUNDS} Runden erreicht, letzte Runde hatte noch ${confirmed.length} bestätigte Befunde`
+      `Maximum of ${MAX_ROUNDS} rounds reached, the last round still had ${confirmed.length} confirmed findings`
     );
 }
 

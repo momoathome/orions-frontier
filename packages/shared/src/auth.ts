@@ -34,7 +34,7 @@ export type AuthenticatedUser = z.infer<typeof AuthenticatedUserSchema>;
 const NewPasswordSchema = z.string().min(12).max(128);
 /** Emails and names of deleted accounts; nobody can register them. */
 export const DELETED_EMAIL_DOMAIN = '@deleted.invalid';
-export const DELETED_NAME_PREFIX = 'Deleted pilot';
+export const DELETED_NAME_PREFIX = 'Deleted commander';
 
 export const RegisterRequestSchema = z.object({
   // Legacy bot names; a bot is identified by its @system.invalid email, not its name.
@@ -94,3 +94,31 @@ export const AuthResponseSchema = z
   })
   .meta({ id: 'AuthResponse' });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+// API tokens
+
+/** Tells an API token from a login token, also for secret scanners. */
+export const API_TOKEN_PREFIX = 'orion_';
+export const API_TOKEN_LIMIT = 5;
+export const API_TOKEN_DAYS = 365;
+
+export const CreateApiTokenRequestSchema = z.object({
+  name: z.string().trim().min(1).max(50).describe('For the player, to tell the tokens apart.'),
+  password: z.string().min(1).max(128),
+});
+export type CreateApiTokenRequest = z.infer<typeof CreateApiTokenRequestSchema>;
+
+export const ApiTokenSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    createdAt: z.iso.datetime(),
+    expiresAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ApiToken', description: 'Read-only access a player gave to a tool.' });
+export type ApiToken = z.infer<typeof ApiTokenSchema>;
+
+export const CreatedApiTokenSchema = ApiTokenSchema.extend({
+  token: z.string().describe('For the Authorization header; it is never shown again.'),
+}).meta({ id: 'CreatedApiToken' });
+export type CreatedApiToken = z.infer<typeof CreatedApiTokenSchema>;

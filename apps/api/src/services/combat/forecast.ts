@@ -35,7 +35,7 @@ function tierMaxLevel(tier: number, upgradeKey: DefenseUpgradeKey): number {
  * Estimate a target station's defense score from its public visual profile.
  *
  * Uses upper-bound tier estimates so neither bots nor players underestimate an opponent's
- * strength (GB-16: "bekannten Obergrenzen der visuellen Tiers").
+ * strength (GB-16: "known upper limits of the visual tiers").
  */
 export function estimateDefenseScore(profile: StationVisualProfile): number {
   let total = 0;

@@ -47,7 +47,7 @@ export interface VisibleStationCombatDiagnostics {
   protectedOwnerIds: Set<string>;
 }
 
-/** Rohe Query-Werte; leere oder fehlende Werte sind ungültig. */
+/** Raw query values; empty or missing values are invalid. */
 export type ChunkRangeQuery = Partial<Record<keyof WorldChunkRange, string>>;
 
 export function parseChunkRange(values: ChunkRangeQuery, maxSpan: number): WorldChunkRange {

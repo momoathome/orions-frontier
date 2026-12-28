@@ -1,148 +1,148 @@
-# Konzept: Meteoritenschauer
+# Concept: meteor shower
 
-Status: Konzept vom 2026-12-24, nichts davon ist gebaut. Backlog-Punkt 7 im
-[Design-Kompass](./design-compass.md#backlog).
+Status: concept from 2026-12-24, none of it is built. Backlog item 7 in the
+[design compass](./design-compass.md#backlog).
 
-## Ziel
+## Goal
 
-Ein angekündigtes Ereignis im Sektor: Ein Meteoritenstrom zieht durch und lässt neue Asteroiden
-zurück. Er bringt Nachschub in alte Sektoren und gibt allen Nachbarn gleichzeitig einen Grund,
-umzuplanen.
+An announced event in the sector: a meteor stream passes through and leaves new asteroids behind. It
+brings replenishment to old sectors and gives all neighbors a reason to change their plans at the same
+time.
 
-## Braucht das Spiel den Nachschub?
+## Does the game need the replenishment?
 
-Noch nicht sofort. Ein Sektor hält rund 9 Mio. Rohstoffe für meist 6–7 Stationen. In den Playtests
-fördert ein Bot im Schnitt 26.000–55.000 pro Tag. Mit 40.000 pro Station reicht ein voller Sektor
-rechnerisch **etwa 35 Tage**, bei größeren Flotten kürzer. Gut erreichbare Asteroiden sind früher leer.
+Not right away. A sector holds around 9 million resources for usually 6–7 stations. In the playtests a
+bot mines 26,000–55,000 per day on average. At 40,000 per station a full sector lasts **about 35 days**
+on paper, less with larger fleets. Asteroids that are easy to reach run empty earlier.
 
-Daraus folgt:
+It follows that:
 
-- In den ersten Wochen ist der Schauer ein **Ereignis**, danach wird er **Versorgung**.
-- Er darf den Verbrauch **nicht ganz ersetzen**. Kolonien und neue Sektoren sollen der eigentliche
-  Weg zu mehr Rohstoffen bleiben.
-- Er hebt bewusst den Satz aus der [Weltgenerierung](./world-generation.md) auf, dass Asteroiden
-  nicht ersetzt werden. Bei der Umsetzung wird der Satz angepasst.
+- In the first weeks the shower is an **event**, after that it becomes **supply**.
+- It must **not completely replace** consumption. Colonies and new sectors should remain the real way to
+  more resources.
+- It deliberately lifts the sentence from [world generation](./world-generation.md) that asteroids are
+  not replaced. The sentence is adjusted with the implementation.
 
-## Ablauf
+## Flow
 
-1. **Ankündigung, 12 Stunden vorher.** Auf der Karte erscheint die Bahn: ein breiter, schwach
-   leuchtender Streifen quer durch den Sektor mit Countdown. Zwölf Stunden, damit auch jemand davon
-   erfährt, der morgens und abends hineinschaut.
-2. **Einschlag, etwa 10 Minuten.** Feuerspuren ziehen über die Bahn. Die Asteroiden entstehen alle
-   auf einmal zum angekündigten Zeitpunkt, die Karte blendet sie nacheinander ein.
-3. **Ernte.** Ab jetzt sind es normale Asteroiden: abbaubar von jedem Miner, sichtbar nach den
-   normalen Scannerregeln, da bis sie leer sind.
-4. **Nachglühen.** Einen Tag lang glimmen die neuen Brocken, damit man sie erkennt.
+1. **Announcement, 12 hours ahead.** The path appears on the map: a wide, faintly glowing strip across
+   the sector with a countdown. Twelve hours so that someone who looks in every morning and evening also
+   learns about it.
+2. **Impact, about 10 minutes.** Trails of fire move along the path. The asteroids are created all at
+   once at the announced time, the map fades them in one after another.
+3. **Harvest.** From now on they are normal asteroids: minable by every miner, visible by the normal
+   scanner rules, there until they are empty.
+4. **Afterglow.** The new chunks glow for one day so that they can be recognized.
 
-**Kein Schaden.** Der Schauer trifft keine Stationen, keine Schiffe und keine bestehenden
-Asteroiden. Verluste, gegen die man nichts tun kann, bestrafen vor allem Spieler, die gerade nicht da
-sind.
+**No damage.** The shower hits no stations, no ships and no existing asteroids. Losses that nobody can do
+anything about mostly punish players who are not there at the moment.
 
-## Welche Entscheidung entsteht
+## Which decision arises
 
-Nach dem Kompass braucht jede Aktion eine Entscheidung. Hier sind es drei:
+According to the compass every action needs a decision. Here there are three:
 
-- **Umplanen oder bleiben:** Miner vom sicheren, nahen Asteroiden abziehen oder nicht.
-- **Vorbereiten:** In den zwölf Stunden Miner bauen, Lager leeren oder den Scanner ausbauen, um die
-  Bahn abzudecken.
-- **Teilen oder drängeln:** Die Bahn liegt zwischen mehreren Stationen. Wer mehr Miner schickt,
-  bekommt mehr. Wer seine Flotte dafür entblößt oder das Lager füllt, wird ein lohnendes Raid-Ziel.
+- **Change plans or stay:** pull miners off the safe, close asteroid or not.
+- **Prepare:** use the twelve hours to build miners, empty the storage or upgrade the scanner to cover
+  the path.
+- **Share or crowd:** The path lies between several stations. Whoever sends more miners gets more.
+  Whoever strips their fleet for it or fills their storage becomes a worthwhile raid target.
 
-Der Wettbewerb ist wie bisher das gemeinsame Leeren. Asteroiden gehören niemandem, und Kampfschiffe
-fliegen weiter nicht dorthin.
+The competition is emptying them together, as before. Asteroids belong to nobody, and combat ships still
+do not fly there.
 
-## Inhalt
+## Contents
 
-Ein Schauer bringt etwa **800.000 Rohstoffe**, knapp ein Zehntel eines frischen Sektors.
+A shower brings about **800,000 resources**, just under a tenth of a fresh sector.
 
-| Teil              | Anzahl | Größe  | je Stück        | Zweck                                       |
-| ----------------- | ------ | ------ | --------------- | ------------------------------------------- |
-| Streubrocken      | 10–14  | klein  | 2.700–4.800     | schnelle Beute für kleine Flotten           |
-| Brocken           | 6–8    | mittel | 12.000–21.000   | lohnt sich für jeden                        |
-| **Kernfragmente** | 2–3    | groß   | 200.000–300.000 | der Hauptgewinn, reicht für mehrere Spieler |
+| Part               | Number | Size   | each            | Purpose                                    |
+| ------------------ | ------ | ------ | --------------- | ------------------------------------------ |
+| Scattered chunks   | 10–14  | small  | 2,700–4,800     | quick loot for small fleets                |
+| Chunks             | 6–8    | medium | 12,000–21,000   | worthwhile for everyone                    |
+| **Core fragments** | 2–3    | large  | 200,000–300,000 | the main prize, enough for several players |
 
-- **Grundrohstoffe** überall, je Schauer einer im Schwerpunkt. Die Ankündigung nennt ihn.
-- **Seltenes:** Eines der Kernfragmente trägt eine Nebenader aus Kyber oder Astatine. Sie bleibt wie
-  überall ohne die passende Forschung unsichtbar.
-- **Nur Miner,** keine Salvager. Trümmerfelder, wie im Backlog erwähnt, bleiben Folge von Kämpfen.
+- **Basic resources** everywhere, one of them as the focus of each shower. The announcement names it.
+- **Rare resources:** One of the core fragments carries a secondary vein of Kyber or Astatine. As
+  everywhere, it stays invisible without the matching research.
+- **Only miners,** no Salvagers. Debris fields, as mentioned in the backlog, remain the result of combat.
 
-## Wo und wie oft
+## Where and how often
 
-- **Takt:** Jeder bewohnte Sektor bekommt etwa alle 6 Tage einen Schauer. Das sind rund 130.000 am
-  Tag, also **die Hälfte** dessen, was ein voller Sektor nach der Rechnung oben verbraucht.
-- **Versetzt:** Sektoren haben verschiedene Zeitpunkte, auch zu verschiedenen Tageszeiten. In einer
-  Startwelt mit neun bewohnten Sektoren fällt im Schnitt mehr als ein Schauer pro Tag.
-- **Erster Schauer** frühestens 3 Tage nach der ersten Station im Sektor. Vorher ist genug da.
-- **Unbewohnte Sektoren** bekommen keinen, sonst wächst die Welt ohne Nutzen.
-- **Voller Sektor:** Liegt der Vorrat noch über 90 % des ursprünglichen, fällt der Schauer kleiner
-  aus, nur Streubrocken und Brocken. So bleibt das Ereignis, ohne den Sektor zu überfüllen.
-- **Bahn:** Aus mehreren Kandidaten gewinnt die, die von möglichst vielen Stationen ähnlich weit
-  entfernt ist. Kein Brocken liegt näher als 800 an einem Stationsplatz, Kernfragmente nie näher als
-  1.600, wie bei der normalen Erzeugung.
+- **Rhythm:** Every inhabited sector gets a shower about every 6 days. That is around 130,000 a day,
+  **half** of what a full sector consumes by the calculation above.
+- **Staggered:** Sectors have different times, also at different times of day. In a starting world with
+  nine inhabited sectors, more than one shower falls per day on average.
+- **First shower** 3 days after the first station in the sector at the earliest. Before that there is
+  enough.
+- **Uninhabited sectors** get none, otherwise the world grows without benefit.
+- **Full sector:** If the reserves are still above 90% of the original, the shower is smaller, only
+  scattered chunks and chunks. This keeps the event without overfilling the sector.
+- **Path:** Of several candidates, the one wins that is a similar distance from as many stations as
+  possible. No chunk lies closer than 800 to a station slot, core fragments never closer than 1,600, as
+  with normal generation.
 
-## Für jeden Spielstil
+## For every play style
 
-| Spielstil       | Was er davon hat                                                                  |
-| --------------- | --------------------------------------------------------------------------------- |
-| Aktiv           | sofort am Einschlag, nimmt sich die kleinen und nahen Brocken                     |
-| Gelegentlich    | sieht die Ankündigung rechtzeitig, plant bei einem Besuch um                      |
-| Abends/Morgens  | Kernfragmente halten Tage; wer zwölf Stunden später kommt, findet noch das meiste |
-| Anfänger        | kleine Brocken, die eine Mole schafft                                             |
-| Viele Stationen | mehr Chancen auf Schauer, aber jeder nur im eigenen Sektor                        |
+| Play style      | What they get out of it                                                               |
+| --------------- | ------------------------------------------------------------------------------------- |
+| Active          | at the impact immediately, takes the small and close chunks                           |
+| Casual          | sees the announcement in time, changes plans during a visit                           |
+| Evening/morning | core fragments last for days; whoever comes twelve hours later still finds most of it |
+| Beginner        | small chunks that one Mole can handle                                                 |
+| Many stations   | more chances for showers, but each only in its own sector                             |
 
-## Sichtbarkeit
+## Visibility
 
-- **Bahn, Zeitpunkt und Schwerpunkt** sind öffentlich für alle, die den Sektor kennen, wie die
-  Stationsplätze.
-- **Die Brocken** folgen den Asteroidenregeln: Position überall sichtbar, Inhalt nur im Scannerkreis.
-- **Meldung:** Wer eine Station im Sektor hat, bekommt einen Logbuch-Eintrag bei Ankündigung und
-  Einschlag und einen Eintrag im Lagebild. Kein Fenster, das aufspringt.
+- **Path, time and focus** are public for everyone who knows the sector, like the station slots.
+- **The chunks** follow the asteroid rules: position visible everywhere, contents only inside the scanner
+  circle.
+- **Message:** Whoever has a station in the sector gets a logbook entry at the announcement and at the
+  impact and an entry in the situation overview. No window that pops up.
 
-## Grenzfälle
+## Edge cases
 
-| Fall                                          | Verhalten                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Server beim Einschlag offline                 | Die Asteroiden entstehen beim nächsten Tick, genau einmal                      |
-| Station wird während der 12 Stunden gegründet | Die Bahn hält ohnehin Abstand zu allen Plätzen, auch zu freien                 |
-| Letzte Station im Sektor vernichtet           | Der angekündigte Schauer findet statt, der nächste nicht                       |
-| Bahn trifft vorhandenen Asteroiden            | Der Brocken weicht aus oder entfällt, Abstand 200                              |
-| Automatisches Umleiten von Minern             | Findet neue Brocken wie jeden anderen Asteroiden                               |
-| Bots                                          | Sehen neue Asteroiden wie Spieler, brauchen im ersten Schnitt keine neue Logik |
+| Case                                     | Behavior                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------ |
+| Server offline at the impact             | The asteroids are created at the next tick, exactly once           |
+| A station is founded during the 12 hours | The path keeps its distance from all slots anyway, also free ones  |
+| Last station in the sector destroyed     | The announced shower takes place, the next one does not            |
+| The path hits an existing asteroid       | The chunk moves aside or is dropped, distance 200                  |
+| Automatic rerouting of miners            | Finds new chunks like any other asteroid                           |
+| Bots                                     | See new asteroids like players, need no new logic in the first cut |
 
-## Technik
+## Technology
 
-- **Tabelle** `meteor_showers` mit Sektor, laufender Nummer, Schwerpunkt, Bahn, Ankündigung,
-  Einschlag und Abschluss. Eindeutig je Sektor und Nummer, damit derselbe Schauer nie doppelt
-  geplant wird. Besitzer ist das Modul `map`. Migration und Schema-Export gehören dazu.
-- **Planung** im Welt-Tick: Hat ein bewohnter Sektor keinen offenen Schauer, wird der nächste
-  angelegt. Zeitpunkt, Bahn und Inhalt folgen aus Weltseed, Sektor und Nummer. Was vom Zustand
-  abhängt, also kleiner oder normaler Schauer, wird bei der Ankündigung festgeschrieben.
-- **Einschlag** in einer Transaktion: Zeile sperren, Asteroiden mit dem vorhandenen Generator
-  einfügen, abschließen. Zeit immer aus dem Ausführungskontext, damit Zeitraffer und Playtest stimmen.
-- **Anzeige:** Bahn und Countdown im `SectorLayer`, Feuerspuren als eigener kleiner Layer.
-- **Admin:** „Schauer hier auslösen“ nur in der Entwicklung, neben dem vorhandenen Wrack-Menü.
-- **Tests:** gleicher Seed, gleicher Schauer; gleichzeitige Ticks erzeugen ihn einmal; Neustart
-  zwischen Ankündigung und Einschlag; Abstände zu Plätzen; unbewohnte Sektoren bleiben leer.
-- **Playtest über 14 Tage** mit und ohne Schauer: Vorrat je Sektor, Förderung je Station, Zeitpunkt
-  der ersten Kolonie. Sie darf durch die Schauer nicht später kommen.
+- **Table** `meteor_showers` with sector, running number, focus, path, announcement, impact and
+  completion. Unique per sector and number so that the same shower is never planned twice. The owner is
+  the module `map`. Migration and schema export are part of it.
+- **Planning** in the world tick: if an inhabited sector has no open shower, the next one is created.
+  Time, path and contents follow from world seed, sector and number. What depends on the state, that is,
+  a smaller or normal shower, is fixed at the announcement.
+- **Impact** in one transaction: lock the row, insert asteroids with the existing generator, complete.
+  Time always from the execution context so that time-lapse and playtest are correct.
+- **Display:** path and countdown in the `SectorLayer`, trails of fire as a small layer of their own.
+- **Admin:** “Trigger shower here” only in development, next to the existing wreck menu.
+- **Tests:** same seed, same shower; simultaneous ticks create it once; restart between announcement and
+  impact; distances to slots; uninhabited sectors stay empty.
+- **Playtest over 14 days** with and without showers: reserves per sector, mining per station, time of the
+  first colony. The showers must not delay it.
 
-## Umsetzung in Scheiben
+## Implementation in slices
 
-1. **Regeln und Generator:** Bahn und Inhalt als reine Funktion, dazu ein Bericht über viele Seeds.
-2. **Tabelle, Planung, Einschlag** mit Integrationstests und Admin-Auslöser.
-3. **Karte und Meldungen:** Bahn, Countdown, Feuerspuren, Nachglühen, Logbuch.
-4. **Playtest** und Zahlen nachziehen.
+1. **Rules and generator:** path and contents as a pure function, plus a report over many seeds.
+2. **Table, planning, impact** with integration tests and an admin trigger.
+3. **Map and messages:** path, countdown, trails of fire, afterglow, logbook.
+4. **Playtest** and adjusting the numbers.
 
-Später möglich: ein seltener großer Schauer über mehrere Sektoren mit einem massiven Kernfragment,
-oder ein gemeinsames Allianzziel.
+Possible later: a rare large shower across several sectors with a massive core fragment, or a shared
+alliance goal.
 
-## Entscheidungen
+## Decisions
 
-Bestätigt am 2026-12-24: Der Schauer richtet **keinen Schaden** an.
+Confirmed on 2026-12-24: the shower causes **no damage**.
 
-## Offene Fragen
+## Open questions
 
-1. **Dauerhaft oder flüchtig?** Vorschlag: Die Brocken bleiben, bis sie leer sind. Alternativ
-   verglühen Reste nach drei Tagen; das wäre mehr Wettrennen und weniger Nachschub.
-2. **Menge:** Ist die Hälfte des Verbrauchs richtig? Weniger drängt stärker zu Kolonien, mehr macht
-   alte Sektoren dauerhaft bequem.
+1. **Permanent or fleeting?** Proposal: the chunks stay until they are empty. Alternatively, remains burn
+   up after three days; that would be more of a race and less replenishment.
+2. **Amount:** Is half of the consumption right? Less pushes harder towards colonies, more makes old
+   sectors permanently comfortable.

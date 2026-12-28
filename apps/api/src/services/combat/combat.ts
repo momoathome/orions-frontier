@@ -251,7 +251,7 @@ export async function startAttack(params: {
   const allies = (await getSharingScope(getDb(), defender.userId))?.memberIds ?? [];
   for (const recipient of new Set([defender.userId, ...allies])) {
     publishUserEvent(recipient, 'incoming_attack', {
-      missionId: mission.mission.id,
+      combatId: mission.mission.id,
       defenderStationId: mission.mission.defenderStationId,
       arrivesAt: mission.arrivesAt.toISOString(),
     });

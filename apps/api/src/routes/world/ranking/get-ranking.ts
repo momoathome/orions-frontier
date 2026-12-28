@@ -1,6 +1,6 @@
 import { RankingSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 import { getRanking } from '../../../services/ranking/index.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get the ranking',
         description:

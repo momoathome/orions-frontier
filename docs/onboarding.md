@@ -1,107 +1,100 @@
-# Spec: Anfängermissionen
+# Spec: beginner missions
 
-Status: Entwurf, Entscheidungen vom 2026-12-01. Backlog-Punkt 4 im
-[Design-Kompass](./design-compass.md#backlog).
+Status: first cut implemented ([implementation plan](./onboarding-plan.md)), decisions from
+2026-12-01.
 
-## Ziel
+## Goal
 
-Eine freiwillige, geführte Kette bis zur zweiten Station. Sie erklärt jeden Schritt am echten
-Spiel, zeigt auf das richtige Panel und bezahlt mit ihrer Belohnung den nächsten Schritt. Sie
-blockiert nie und lässt sich ausblenden.
+A voluntary, guided chain up to the second station. It explains every step in the real game, points
+to the right panel and pays for the next step with its reward. It never blocks and can be hidden.
 
-## Entscheidungen
+## Decisions
 
-- **Auch für Bots.** Neue Stationen starten mit einer Mole; die Belohnungen gehören zum Start.
-  Bots holen erledigte Missionen in ihrem Entscheidungs-Tick über denselben Service ab.
-- **Eine Mole als Belohnung** am Ende von Kapitel 1 ist in Ordnung.
-- **Verteilen statt stapeln kommt früh:** Schon mit der zweiten Mole (Mission 4) lernt der
-  Spieler, dass je ein Miner auf Carbon, Titanium und Hydrogenium mehr bringt als drei Miner auf
-  demselben Asteroiden.
-- **Kein Kern-Schritt:** Der Kern beschleunigt nur den Bau; das Lager ist der wichtigere erste
-  Ausbau.
-- **Die zweite Station ist freiwillig:** Die Kette endet mit Colony Logistics. Ob und wo der Spieler
-  gründet, entscheidet er selbst.
-- **Angriffe und Bergung** sind nicht Teil der Kette. Kapitel 1 legt mit Weapons, Merlin und dem
-  Defense-Reiter die Grundlage; der Rest erklärt sich, wenn es passiert.
+- **For bots too.** New stations start with one Mole; the rewards are part of the start. Bots claim
+  completed missions in their decision tick through the same service.
+- **One Mole as a reward** at the end of chapter 1 is fine.
+- **Spreading instead of stacking comes early:** With the second Mole (mission 4) the player already
+  learns that one miner each on Carbon, Titanium and Hydrogenium brings more than three miners on the
+  same asteroid.
+- **No Core step:** The Core only speeds up construction; storage is the more important first upgrade.
+- **The second station is optional:** The chain ends with Colony Logistics. Whether and where to found
+  a station is the player's own decision.
+- **Attacks and salvage** are not part of the chain. Chapter 1 lays the groundwork with Weapons,
+  Merlin and the Defense tab; the rest explains itself when it happens.
 
-## Missionen
+## Missions
 
-Zwei Kapitel, dreizehn Missionen, ungefähr die ersten 1–2 Tage.
+Two chapters, thirteen missions, roughly the first 1–2 days.
 
-**Kapitel 1: Inbetriebnahme** (erste Stunden, vor dem Ende des 24-Stunden-Schutzes)
+**Chapter 1: Commissioning** (first hours, before the 24-hour protection ends)
 
-1. Eine Mole einem Asteroiden zuweisen.
-2. Die erste Lieferung kommt an. Erklärt den Rundlauf auf der Karte.
-3. Lager auf Stufe 2. Erklärt: Das Lager bestimmt, wie lange man weg sein kann, und schützt einen
-   Teil der Ressourcen vor Plünderung.
-4. Eine zweite Mole bauen und auf einen Asteroiden mit **anderer** Primärressource schicken als
-   die erste. Erfüllt, wenn zwei Miner Asteroiden mit verschiedenen Primärressourcen abbauen.
-   Belohnung: eine Mole, mit dem Hinweis, sie auf die dritte Ressource zu schicken. Bis hier etwa
-   30–60 Minuten.
-5. Die erste Forschung starten: Extraction Algorithms (Tier 1, braucht nur Labor 1).
-6. Werft auf Stufe 2. Erklärt: Höhere Werftstufen schalten neue Schiffsklassen frei. Auf Stufe 2
-   kommen der Merlin (braucht zusätzlich Weapons Technology 1) und der Collector (braucht zusätzlich Cargo
-   Compression 1) dazu.
-7. Scanner auf Stufe 3. Erklärt: Mehr Reichweite zeigt mehr Asteroiden und Wracks und sieht
-   Angreifer früher.
-8. Verteidigung: Weapons Technology 1 erforschen und den ersten Merlin bauen. Daneben steht der Countdown bis
-   zum Ende des Schutzes und ein Verweis auf den Defense-Reiter.
+1. Assign a Mole to an asteroid.
+2. The first delivery arrives. Explains the round trip on the map.
+3. Warehouse to level 2. Explains: storage decides how long you can be away, and protects part of the
+   resources from looting.
+4. Build a second Mole and send it to an asteroid with a **different** primary resource than the
+   first. Fulfilled when two miners work asteroids with different primary resources. Reward: a Mole,
+   with the hint to send it to the third resource. About 30–60 minutes up to here.
+5. Start the first research: Extraction Algorithms (tier 1, needs only Laboratory 1).
+6. Shipyard to level 2. Explains: higher Shipyard levels unlock new ship classes. Level 2 adds the
+   Merlin (also needs Weapons Technology 1) and the Collector (also needs Cargo Compression 1).
+7. Scanner to level 3. Explains: more range shows more asteroids and wrecks and spots attackers
+   earlier.
+8. Defense: research Weapons Technology 1 and build the first Merlin. Next to it is the countdown to
+   the end of the protection and a pointer to the Defense tab.
 
-**Kapitel 2: Ausbreiten** (Tag 1–2)
+**Chapter 2: Spreading out** (day 1–2)
 
-9. Einer Allianz beitreten oder eine gründen. Freiwillig und ohne Belohnung, sonst ließe sie sich
-   durch Gründen und Auflösen abgreifen. **Überspringen** schließt sie ab; Bots überspringen sie so,
-   solange sie keiner Allianz angehören.
-10. Spectral Analysis erforschen (braucht Sensor Arrays 1, Scanner 5, Labor 3). Öffnet Tier 3 der
-    Forschung.
-11. Long-Range Survey erforschen (braucht Ion Propulsion 1, Sensor Arrays 1, Labor 3).
-12. Eine Voyager-Drohne in einen unbekannten Sektor schicken.
-13. Colony Logistics erforschen (braucht Long-Range Survey, Ion Propulsion 2, Spectral Analysis,
-    Labor 5, Kern 5). Danach zeigt die Karte freie Plätze; gründen ist freiwillig.
+9. Join or found an alliance. Voluntary and without a reward, otherwise it could be milked by founding
+   and disbanding. **Skip** completes it; bots skip it this way as long as they belong to no alliance.
+10. Research Spectral Analysis (needs Sensor Arrays 1, Scanner 5, Laboratory 3). Opens tier 3 of
+    research.
+11. Research Long-Range Survey (needs Ion Propulsion 1, Sensor Arrays 1, Laboratory 3).
+12. Send a Voyager drone into an unknown sector.
+13. Research Colony Logistics (needs Long-Range Survey, Ion Propulsion 2, Spectral Analysis,
+    Laboratory 5, Core 5). After that the map shows free slots; founding is optional.
 
-Die Voraussetzungen, die keine eigene Mission sind (Sensor Arrays, Ion Propulsion, Labor 3 und 5,
-Kern 5, Scanner 5), zeigt die Briefing-Karte als Unterpunkte mit Häkchen. **Zeigen** öffnet den
-ersten offenen davon.
+The briefing card shows the requirements that are no mission of their own (Sensor Arrays, Ion
+Propulsion, Laboratory 3 and 5, Core 5, Scanner 5) as sub-items with check marks. **Show** opens the
+first open one.
 
-**Bonus, nur wenn passend:** Trümmer mit einem Collector bergen, sobald Trümmer in Reichweite
-liegen. Nicht Teil der festen Kette.
+**Bonus, only when it fits:** salvage debris with a Collector as soon as debris is in range. Not part
+of the fixed chain.
 
-## Belohnungen
+## Rewards
 
-- Ressourcen im Mix des nächsten Schritts, grob 50–100 % seiner Kosten: Kapitel 1 je etwa
-  150–1k, Kapitel 2 je etwa 2–10k. Werte sind Platzhalter
-  bis zum Playtest.
-- Am Ende jedes Kapitels ein größerer Batzen und ein Logbuch-Eintrag, nach Kapitel 2 ein Titel
-  (Brücke zu „Ruhm und Individualität“).
-- Keine Premiumwährung, keine Speedups.
-- Leitplanke: Die zweite Station darf dadurch nicht unter etwa einen Tag rutschen.
+- Resources in the mix of the next step, roughly 50–100% of its cost: chapter 1 about 150–1k each,
+  chapter 2 about 2–10k each. The values are placeholders until the playtest.
+- At the end of each chapter a larger chunk and a logbook entry, after chapter 2 a title (a bridge to
+  "Fame and individuality").
+- No premium currency, no speed-ups.
+- Guard rail: the second station must not come earlier than after about one day because of this.
 
 ## UI
 
-- **Briefing-Karte** in der Übersicht: aktuelle Mission in ein bis zwei Sätzen mit dem Warum,
-  Fortschritt, Belohnung als `CostList` und ein Knopf **Zeigen**, der das passende Panel öffnet
-  oder die Karte auf das Ziel zentriert.
-- **Abholen**, sobald erfüllt. Die Ressourcen fliegen sichtbar in die Ressourcenleiste, kein
-  Toast. Bei vollem Lager warnt der Knopf, statt die Belohnung zu kappen.
-- **Kapitelübersicht** als kleines Modal mit Häkchen.
-- **Ausblenden** für Veteranen; nichts wird erzwungen.
+- **Briefing card** in the overview: the current mission in one or two sentences with the reason why,
+  progress, the reward as a `CostList` and a **Show** button that opens the right panel or centers the
+  map on the target.
+- **Claim** as soon as it is fulfilled. The resources visibly fly into the resource bar, no toast. If
+  storage is full, the button warns instead of cutting the reward.
+- **Chapter overview** as a small modal with check marks.
+- **Hide** for veterans; nothing is forced.
 
-## Technik
+## Technology
 
-- Missionen als Daten in `game-config`: key, Kapitel, Bedingung, Belohnung. Die Bedingung ist eine
-  reine Funktion über den Spielzustand (Gebäude, Forschung, Schiffe, Aufträge, Stationen).
-- Fortschritt wird beim Lesen aus dem Zustand abgeleitet, nicht über Ereignisse in jedem Service.
-  Nur „erste Lieferung“ braucht Historie; dafür reichen die vorhandenen Lieferungen.
-- Tabelle `user_onboarding(user_id, mission_key, claimed_at)` mit Primärschlüssel (user, key).
-  Abholen prüft in einer Transaktion die Bedingung, schreibt die Zeile und bucht die Belohnung; so
-  wird jede Mission höchstens einmal ausgezahlt.
-- Bots holen im Entscheidungs-Tick ab, ohne Entscheidungsslot zu verbrauchen.
-- Neuer Service-Ordner `onboarding` (`missions` sind die Weltmissionen), über `station` und
-  `missions` eingeordnet.
-- Tests: Unit-Tests für die Bedingungen, ein Integrationstest für gleichzeitiges Abholen.
+- Missions as data in `game-config`: key, chapter, condition, reward. The condition is a pure function
+  of the game state (buildings, research, ships, assignments, stations).
+- Progress is derived from the state when reading, not through events in every service. Only "first
+  delivery" needs history; the existing deliveries are enough for that.
+- Table `user_onboarding(user_id, mission_key, claimed_at)` with the primary key (user, key). Claiming
+  checks the condition in one transaction, writes the row and books the reward, so every mission is
+  paid out at most once.
+- Bots claim in their decision tick without using up a decision slot.
+- New service folder `onboarding` (`missions` are the world missions), placed above `station` and
+  `missions`.
+- Tests: unit tests for the conditions, one integration test for concurrent claiming.
 
-## Erster Schnitt
+## First cut
 
-Kapitel 1 und 2 mit Ressourcen und Mole, Briefing-Karte mit Zeigen und Abholen. Titel und eine
-Funkstimme der Station folgen danach. Die Abhol-Mechanik kann später die täglichen
-Aufträge tragen.
+Chapters 1 and 2 with resources and a Mole, briefing card with Show and Claim. Titles and a radio
+voice of the station follow later. The claiming mechanism can later carry the daily contracts.

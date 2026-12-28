@@ -47,7 +47,7 @@ export const roleThemes: Record<SpacecraftRole, RoleTheme> = {
   },
 };
 
-/** `@error`-Handler für Bilder: blendet ein nicht ladbares Bild aus. */
+/** `@error` handler for images: hides an image that cannot be loaded. */
 export function hideBrokenImage(event: Event): void {
   if (event.target instanceof HTMLImageElement) event.target.style.display = 'none';
 }

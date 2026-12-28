@@ -59,13 +59,13 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       raid: {
         title: 'Raid',
         alt: 'A Javelin assault fighter',
-        text: "Send fighters and bombers at a neighbor's station. Every won battle wears its integrity down until it falls.",
+        text: "Send fighters and bombers at a neighbor's station. Bombers that survive a won battle wear its integrity down until it falls.",
         fact: 'New players start with 24 h of protection',
       },
       salvage: {
         title: 'Salvage',
         alt: 'A Collector salvage ship',
-        text: 'Battles leave debris behind, and old wrecks drift in every sector. Send Collectors to mine them and haul it home.',
+        text: 'Battles leave debris behind, and old wrecks drift in most sectors. Send Collectors to mine them and haul it home.',
         fact: 'Anyone in scanner range can claim it',
       },
     },
@@ -190,7 +190,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       salvage: {
         title: 'Bergen',
         alt: 'Ein Bergungsschiff vom Typ Collector',
-        text: 'Kämpfe hinterlassen Trümmer, und in jedem Sektor treiben alte Wracks. Collectors holen heraus, was noch zu holen ist.',
+        text: 'Kämpfe hinterlassen Trümmer, und in den meisten Sektoren treiben alte Wracks. Collectors holen heraus, was noch zu holen ist.',
         fact: 'Für jeden in Scannerreichweite',
       },
     },

@@ -1,5 +1,5 @@
 import { AllianceProfileSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { defineRoute, errorResponses, idParams } from '../../../lib/route.js';
 import { getAlliance } from '../../../services/alliance/index.js';
 
@@ -7,7 +7,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get an alliance profile',
         description: 'Public profile with members by rank.',

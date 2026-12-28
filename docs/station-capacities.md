@@ -1,41 +1,38 @@
-# Stationskapazitäten
+# Station capacities
 
-## Lager
+## Storage
 
-Die `storage_capacity` des Warehouse gilt separat für jede Ressource einer Station. Mining-,
-Bergungs- und Beuterückkehr lagern höchstens den noch freien Platz ein. Überschüssige Fracht
-verfällt und zählt nicht zur angezeigten Lieferrate.
+The Warehouse's `storage_capacity` applies separately to each resource of a station. Returns from
+mining, salvage and raids store at most the space that is still free. Excess cargo is lost and does
+not count towards the displayed delivery rate.
 
-Ein laufendes Warehouse-Upgrade erhöht die Kapazität erst bei seiner Fertigstellung. Bereits
-vorhandene Bestände oberhalb des Limits bleiben erhalten, erhalten aber keinen weiteren Zugang,
-bis Ausgaben wieder Platz schaffen.
+A running Warehouse upgrade raises the capacity only when it completes. Existing stock above the limit
+is kept but receives nothing more until spending makes room again.
 
-Die Kapazität wächst exponentiell wie die Upgrade-Kosten: `5000 × 1,3^(Stufe − 1)`, auf 100
-gerundet (Stufe 1: 5.000, Stufe 5: 14.300, Stufe 10: 53.000, Stufe 20: 731.000). Daraus folgen
-zwei Regeln:
+The capacity grows exponentially like the upgrade costs: `5000 × 1.45^(level − 1)`, rounded to 100
+(level 1: 5,000, level 5: 22,100, level 10: 141,700, level 20: 5,820,500). Two rules follow from this:
 
-- Das nächste Upgrade jedes Gebäudes auf derselben Stufe passt immer ins Lager. Kern Stufe 20
-  braucht 332.530 Carbon, das Warehouse auf Stufe 19 fasst 562.300. Ein Unit-Test sichert das ab.
-- Eine Station, deren Warehouse auf Höhe von Kern und Hangar ausgebaut ist, kann über Nacht weg
-  sein. Mit drei Moles (Stand nach Mission 4) auf zwei Ressourcen (je etwa 570/h) reicht Stufe 1 knapp 9 Stunden.
-  Wer das Warehouse hinter der Flotte zurücklässt, muss öfter reinschauen.
+- The next upgrade of every building at the same level always fits into storage. Core level 20 needs
+  1,680,550 Carbon, the Warehouse at level 19 holds 4,014,200. A unit test guards this.
+- A station whose Warehouse keeps up with Core and Hangar can be left alone overnight. With three
+  Moles (the state after mission 4) on two resources (about 570/h each), level 1 lasts just under 9
+  hours. Players who let the Warehouse fall behind the fleet have to look in more often.
 
-`protected_storage` ist `Stufe × 300` und bewusst klein: Ein volles Lager ist ein lohnendes
-Raid-Ziel, eine Welle nimmt 30 % vom ungeschützten Rest.
+`protected_storage` is `level × 300` and small on purpose: a full storage is a worthwhile raid target,
+and one wave takes 30% of the unprotected rest.
 
-## Hangar und Crew
+## Hangar and crew
 
-Die `hangar_capacity` bezeichnet Crewplätze:
-`⌊(10 + 10 × Stufe + (Stufe − 1)²) × 1,25 × (1 + 0,1 × (Stufe − 1))⌋` (Stufe 1: 25, Stufe 5: 133,
-Stufe 10: 453, Stufe 20: 2069). Jedes Schiff belegt die in seiner Definition
-angegebene Crewzahl. Zur Belegung zählen alle vorhandenen Schiffe einschließlich reisender und
-gesperrter Schiffe sowie alle Schiffe in der Bauqueue.
+`hangar_capacity` means crew places:
+`⌊(10 + 10 × level + (level − 1)²) × 1.25 × (1 + 0.1 × (level − 1))⌋` (level 1: 25, level 5: 133,
+level 10: 453, level 20: 2069). Every ship takes the number of crew given in its definition. All
+existing ships count, including traveling and locked ones, and so do all ships in the build queue.
 
-Der Bau reserviert die benötigte Kapazität atomar beim Einstellen des Auftrags. Seine Fertigstellung
-verschiebt nur die bereits reservierte Belegung von der Queue in die Flotte. Zerstörte Schiffe geben
-ihre Crewplätze unmittelbar frei. Crew ist kein gespeicherter oder verbrauchbarer Ressourcenbestand.
+Building reserves the needed capacity atomically when the order is placed. Its completion only moves
+the already reserved places from the queue to the fleet. Destroyed ships free their crew places
+immediately. Crew is not a stored or consumable resource.
 
-Kampfschiffe folgen einer Regel: Kleine Schiffe holen mehr aus den Rohstoffen (Merlin, Comet,
-Javelin: 75–85 Angriff je 1.000), Großkampfschiffe mehr aus der Crew (Ares 22,5, Horus 27, Reaper
-33 Angriff je Crewplatz gegen 11–15 der kleinen). Früh, solange Rohstoffe knapp sind, lohnen kleine
-Schiffe; ist der Hangar voll, lohnen große. Großkampfschiffe brauchen Capital Hulls.
+Warships follow one rule: small ships get more out of the resources (Merlin, Comet, Javelin: 75–85
+attack per 1,000), capital ships more out of the crew (Ares 22.5, Horus 27, Reaper 33 attack per crew
+place compared with 11–15 for the small ones). Early on, while resources are scarce, small ships pay
+off; once the Hangar is full, large ones do. Capital ships need Capital Hulls.

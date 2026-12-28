@@ -1,5 +1,5 @@
 import { BATTLE_SCENE, battleSeconds, requireSpacecraft } from '@orions-frontier/game-config';
-import type { BattleContact, CombatReport, FleetSizeClass } from '@orions-frontier/shared';
+import type { CombatContact, CombatReport, FleetSizeClass } from '@orions-frontier/shared';
 import type { SilhouetteKey } from '../../../shared/lib/ship-silhouettes.js';
 import { FLEET_CLASS_SHIPS } from './constants.js';
 import {
@@ -144,7 +144,7 @@ const classGroup = (before: FleetSizeClass | null, after: FleetSizeClass | null)
 };
 
 /** A foreign battle: nameless swarms by size class, from the rough direction the scanner saw. */
-export const contactBattle = (contact: BattleContact): Battle => ({
+export const contactBattle = (contact: CombatContact): Battle => ({
   id: contact.id,
   stationId: contact.stationId,
   x: contact.x,

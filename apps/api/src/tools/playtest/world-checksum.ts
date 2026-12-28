@@ -88,7 +88,7 @@ export async function calculatePlaytestWorldChecksum(): Promise<PlaytestWorldSum
       .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex)),
     db
       .select({
-        // postgres-js liefert bigint als String.
+        // postgres-js returns bigint as a string.
         amount: sql<string>`coalesce(sum(${asteroidVeins.remainingAmount}), 0)::bigint`,
       })
       .from(asteroidVeins),

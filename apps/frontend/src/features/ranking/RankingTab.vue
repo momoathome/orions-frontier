@@ -104,7 +104,7 @@ const breakdownRows = (influence: InfluenceBreakdown) => [
               <button
                 type="button"
                 class="hover:text-cyan-200 hover:underline"
-                :title="`${entry.username} auf der Karte zeigen`"
+                :title="`Show ${entry.username} on the map`"
                 @click="$emit('focus', { x: entry.x, y: entry.y })"
               >
                 <span v-if="entry.allianceTag" class="text-violet-300"

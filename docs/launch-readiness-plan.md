@@ -1,167 +1,168 @@
-# Umsetzungsplan: Startklar
+# Implementation plan: Ready for launch
 
-Status: Alle sechs Scheiben sind umgesetzt (2026-12-25). Offen sind nur die Angaben und die Prüfung der
-Rechtstexte unter [Offene Punkte](#offene-punkte). Vorarbeit für den ersten Deploy, Backlog-Punkt 2 im
-[Design-Kompass](./design-compass.md#backlog).
+Status: all six slices are implemented (2026-12-25). Only the operator details and the review of the
+legal texts under [Open points](#open-points) are open. Preparation for the first deploy, backlog
+item 2 in the [design compass](./design-compass.md#backlog).
 
-## Ziel
+## Goal
 
-Fremde können sich anmelden, ohne dass etwas Grundlegendes fehlt: Ein vergessenes Passwort kostet nicht
-den Account, das Konto lässt sich löschen, die Pflichtseiten sind da, ein geteilter Link sieht gut aus,
-und wir erfahren von Fehlern, die nur bei Spielern auftreten.
+Strangers can sign up without anything fundamental missing: a forgotten password does not cost the
+account, the account can be deleted, the mandatory pages are there, a shared link looks good, and we
+learn about errors that only occur for players.
 
-## Ausgangslage vor der Umsetzung
+## Starting point before the implementation
 
-- **Konto:** Es gibt nur Registrieren, Login und `GET /auth/me`. Das Spiel verschickt keine E-Mails.
-- **Sitzungen:** Ein JWT gilt sieben Tage und lässt sich nicht einzeln widerrufen. Ein neues Passwort
-  würde einen Angreifer also nicht aussperren.
-- **Löschen:** Eine Nutzerzeile lässt sich nicht einfach entfernen. `stations.user_id` blockiert es, und
-  `combat_missions` hängt per Cascade am Angreifer: Mit ihm verschwänden auch die Kampfberichte seiner
-  Gegner und die Daten der [Hall of Fame](./hall-of-fame-plan.md).
-- **Rechtliches:** Keine Seite vorhanden. Schriften liegen schon auf dem eigenen Server, Tracking gibt es
-  nicht.
-- **Auftritt:** `index.html` hat nur einen Titel. Unbekannte Adressen zeigen eine leere Seite.
-- **Fehler:** Die API loggt unerwartete Fehler. Fehler im Browser sieht niemand.
+- **Account:** There is only registration, login and `GET /auth/me`. The game sends no emails.
+- **Sessions:** A JWT is valid for seven days and cannot be revoked individually. A new password would
+  therefore not lock out an attacker.
+- **Deleting:** A user row cannot simply be removed. `stations.user_id` blocks it, and
+  `combat_missions` hangs on the attacker by cascade: with them, the combat reports of their opponents
+  and the data of the [Hall of Fame](./hall-of-fame-plan.md) would disappear too.
+- **Legal:** No page exists. Fonts are already served from our own server, there is no tracking.
+- **Appearance:** `index.html` has only a title. Unknown addresses show an empty page.
+- **Errors:** The API logs unexpected errors. Nobody sees errors in the browser.
 
-## Entscheidungen
+## Decisions
 
-| Frage                           | Vorschlag                                                                         |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| Wie kommen E-Mails raus?        | SMTP über `nodemailer`, der Anbieter bleibt austauschbar.                         |
-| Muss man die E-Mail bestätigen? | Nein, vorerst nicht. Sie dient nur zum Zurücksetzen.                              |
-| Was passiert beim Löschen?      | Sofort und endgültig. Stationen verschwinden ohne Trümmer, das Konto wird anonym. |
-| Was bleibt übrig?               | Kampfberichte der Gegner, mit „Deleted pilot“ statt des Namens.                   |
-| Sprache der Pflichtseiten?      | Deutsch, mit kurzem englischem Hinweis. Das Spiel bleibt englisch.                |
-| Wo steht deine Anschrift?       | In Build-Variablen, nicht im Repository. Es ist öffentlich.                       |
-| Wohin gehen Browserfehler?      | An die eigene API und in deren Log. Kein Drittanbieter.                           |
+| Question                            | Proposal                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| How do emails get out?              | SMTP through `nodemailer`, the provider stays replaceable.                          |
+| Must the email be confirmed?        | No, not for now. It is used only for resetting.                                     |
+| What happens on deletion?           | Immediate and final. Stations vanish without debris, the account becomes anonymous. |
+| What remains?                       | Combat reports of the opponents, with “Deleted commander” instead of the name.      |
+| Language of the mandatory pages?    | German, with a short English note. The game stays English.                          |
+| Where does the operator address go? | In build variables, not in the repository. It is public.                            |
+| Where do browser errors go?         | To our own API and into its log. No third party.                                    |
 
-## Scheiben
+## Slices
 
-Jede ist für sich fertig und einzeln auslieferbar.
+Each is complete on its own and can be shipped individually.
 
-### 1. Passwort ändern und Sitzungen beenden
+### 1. Change password and end sessions
 
-- Migration `0043`: `users.token_version`, Ganzzahl, Standard 0. Das JWT trägt die Version; fehlt sie,
-  gilt 0, damit bestehende Logins weiterlaufen.
-- `authenticate` und die Prüfung der WebSocket-Verbindung lehnen eine alte Version ab. Beide lesen den
-  Nutzer ohnehin aus der Datenbank. Schon offene Verbindungen fallen beim nächsten Ping, also nach
-  höchstens 30 Sekunden.
-- `POST /api/me/password` mit altem und neuem Passwort, gleiches Rate-Limit wie der Login. Erhöht die
-  Version und gibt ein neues Token zurück: Dieses Gerät bleibt angemeldet, alle anderen nicht.
-- Neuer Abschnitt „Account“ in den Einstellungen.
-- Das Admin-Konto bekommt sein Passwort bei jedem API-Start aus der Umgebung. Für Admins ist die Funktion
-  deshalb gesperrt, mit Hinweis auf `ADMIN_PASSWORD`.
+- Migration `0043`: `users.token_version`, integer, default 0. The JWT carries the version; if it is
+  missing, 0 applies so that existing logins keep working.
+- `authenticate` and the check of the WebSocket connection reject an old version. Both read the user
+  from the database anyway. Connections that are already open drop at the next ping, that is, after 30
+  seconds at most.
+- `POST /api/me/password` with the old and new password, same rate limit as the login. Raises the
+  version and returns a new token: this device stays logged in, all others do not.
+- New section “Account” in the settings.
+- The admin account gets its password from the environment at every API start. The function is therefore
+  locked for admins, with a pointer to `ADMIN_PASSWORD`.
 
-### 2. Passwort vergessen
+### 2. Forgotten password
 
-- `lib/mail.ts` mit einer Funktion zum Senden, dazu `SMTP_URL` und `MAIL_FROM` in `env.ts`,
-  `.env.example` und `compose.prod.yaml`. In Produktion Pflicht; lokal landet die Mail im API-Log.
-- `POST /api/auth/forgot-password`: antwortet immer gleich und wartet nicht auf den Versand. So verrät
-  weder Text noch Dauer, ob es ein Konto gibt. Bots und gesperrte Konten bekommen keine Mail. Höchstens
-  drei Mails je Konto und Stunde.
-- Der Link enthält ein signiertes Token mit Nutzer und `token_version`, 30 Minuten gültig. Das
-  Zurücksetzen erhöht die Version mit einer Bedingung auf die alte, also gilt jeder Link genau einmal,
-  ohne eigene Tabelle.
-- Dieses Token bekommt einen eigenen, vom `JWT_SECRET` abgeleiteten Schlüssel. Sonst ließe es sich als
-  Login-Token benutzen.
-- Es steht hinter `#` in der Adresse, damit es in keinem Server-Log auftaucht.
-- Seiten `/forgot-password` und `/reset-password` auf Basis von `AuthShell`.
-- `known-limit`: Wer sich bei der E-Mail vertippt hat, kann nichts zurücksetzen. Ändern lässt sie sich
-  vorerst nur über den Kontakt im Impressum.
+- `lib/mail.ts` with one function for sending, plus `SMTP_URL` and `MAIL_FROM` in `env.ts`,
+  `.env.example` and `compose.prod.yaml`. Required in production; locally the mail ends up in the API
+  log.
+- `POST /api/auth/forgot-password`: always answers the same and does not wait for the sending. So
+  neither text nor duration reveals whether an account exists. Bots and locked accounts get no mail. At
+  most three mails per account and hour.
+- The link contains a signed token with user and `token_version`, valid for 30 minutes. The reset raises
+  the version with a condition on the old one, so every link works exactly once, without a table of its
+  own.
+- This token gets its own key derived from `JWT_SECRET`. Otherwise it could be used as a login token.
+- It stands behind `#` in the address so that it appears in no server log.
+- Pages `/forgot-password` and `/reset-password` based on `AuthShell`.
+- `known-limit`: Whoever mistyped their email cannot reset anything. For now it can only be changed
+  through the contact in the imprint.
 
-### 3. Konto löschen
+### 3. Delete account
 
-- `POST /api/me/delete-account` mit Passwort, in einer Transaktion. Zugänglich im Abschnitt „Account“; der Dialog
-  nennt, was verloren geht, und verlangt das Passwort.
-- **Allianz:** Mitglied raus, eigene Beiträge und Anfragen weg. Ein Gründer übergibt an den dienstältesten
-  Offizier, sonst an das dienstälteste Mitglied; ein letztes Mitglied löst die Allianz auf.
-- **Stationen:** `destroyStation` für jede, ohne Trümmerfeld. Fremde Flotten, die dort zur Verteidigung
-  stehen, schickt der vorhandene Takt in `combat/support.ts` von selbst heim.
-- **Reisen:** Angriffe und Transporte im Flug laufen über die vorhandenen Wege aus. Siedler im
-  Flug werden gelöscht, sonst gründeten sie eine Station für das gelöschte Konto.
-- **Daten:** Nachrichten, Blockierungen, Logbuch, Forschung, Missionen und Warteschlangen werden gelöscht.
-  Der Name wird zu „Deleted pilot“ mit Kürzel, die E-Mail zu `<id>@deleted.invalid`, der Passwort-Hash
-  unbrauchbar, der Status `inactive`. Nicht `@system.invalid` nehmen, das kennzeichnet Bots;
-  `@deleted.invalid` bei der Registrierung sperren.
-- **Namen in fremden Logbüchern** stehen dort als fertiger Text und bleiben stehen. Die
-  Datenschutzerklärung sagt das und bietet Entfernen auf Anfrage an.
-- Der Ablauf braucht Allianz, Nachrichten und Kampf. Er kommt in einen neuen Ordner `account` auf
-  Schicht 6, eingetragen in `LAYERS` und `services/README.md`.
-- Admin- und Bot-Konten lassen sich so nicht löschen.
-- `known-limit`: Wer angegriffen wird, kann dem Gegner durch Löschen die Beute nehmen. Eine Wartefrist
-  kommt erst, wenn das jemand ausnutzt.
+- `POST /api/me/delete-account` with password, in one transaction. Accessible in the “Account” section;
+  the dialog names what is lost and requires the password.
+- **Alliance:** The member leaves, their own posts and requests are removed. A founder hands over to the
+  longest-serving officer, otherwise to the longest-serving member; a last member dissolves the alliance.
+- **Stations:** `destroyStation` for each, without a debris field. Foreign fleets stationed there for
+  defense are sent home by the existing tick in `combat/support.ts` on its own.
+- **Trips:** Attacks and transports in flight run out through the existing paths. Settlers in flight are
+  deleted, otherwise they would found a station for the deleted account.
+- **Data:** Messages, blocks, logbook, research, missions and queues are deleted. The name becomes
+  “Deleted commander” with a short code, the email `<id>@deleted.invalid`, the password hash unusable,
+  the status `inactive`. Do not use `@system.invalid`, which marks bots; block `@deleted.invalid` at
+  registration.
+- **Names in other players' logbooks** are stored there as finished text and stay. The privacy policy
+  says so and offers removal on request.
+- The flow needs alliance, messages and combat. It goes into a new folder `account` on layer 6, entered
+  in `LAYERS` and `services/README.md`.
+- Admin and bot accounts cannot be deleted this way.
+- `known-limit`: Whoever is being attacked can take the loot away from the opponent by deleting. A
+  waiting period comes only when somebody exploits this.
 
-### 4. Impressum und Datenschutz
+### 4. Imprint and privacy
 
-- Seiten `/imprint` und `/privacy`, öffentlich, auch für Angemeldete erreichbar. Verlinkt auf der
-  Startseite, unter Login und Registrierung und im Account-Menü. Bei der Registrierung steht ein Hinweis
-  auf die Datenschutzerklärung.
-- Name, Anschrift, Kontakt-E-Mail, Hoster und E-Mail-Anbieter kommen als Build-Variablen über denselben Weg wie `PUBLIC_DOMAIN`.
-  Fehlt eine davon, bricht der Produktions-Build ab.
-- Die Datenschutzerklärung nennt, was das Spiel wirklich tut:
-  - Konto (Name, E-Mail, Passwort-Hash), Spieldaten, Nachrichten, letzter Besuch;
-  - Server-Logs mit IP-Adresse und die Fehlerberichte aus Scheibe 6;
-  - Login-Token und Einstellungen im `localStorage`, nur technisch nötig. Ein Cookie-Banner ist nach
-    meinem Stand deshalb nicht erforderlich;
-  - Hoster und E-Mail-Anbieter als Auftragsverarbeiter;
-  - Speicherdauer: Backups 14 Tage. Ein gelöschtes Konto steckt so lange noch in den Backups;
-  - Rechte der Spieler und die Kontaktadresse, auch für Auskunft und Meldungen von Inhalten.
-- **Logs:** Heute begrenzt nur die Größe ihre Dauer (3 × 10 MB). Für eine klare Aussage kürzt der Logger
-  die IP-Adresse.
-- Ich kann die Texte entwerfen, aber keine Rechtsberatung geben. Vor dem Start sollte sie jemand mit
-  Fachwissen prüfen, auch wegen Nachrichten und Allianz-Board (Meldeweg für Inhalte).
+- Pages `/imprint` and `/privacy`, public, also reachable while logged in. Linked on the landing page,
+  below login and registration and in the account menu. The registration shows a note about the privacy
+  policy.
+- Name, address, contact email, hoster and email provider come as build variables by the same path as
+  `PUBLIC_DOMAIN`. If one is missing, the production build aborts.
+- The privacy policy names what the game really does:
+  - account (name, email, password hash), game data, messages, last visit;
+  - server logs with IP address and the error reports from slice 6;
+  - login token and settings in `localStorage`, only what is technically necessary. As far as I know, a
+    cookie banner is therefore not required;
+  - hoster and email provider as processors;
+  - retention: backups 14 days. A deleted account remains in the backups for that long;
+  - rights of the players and the contact address, also for access requests and reports of content.
+- **Logs:** Today only their size limits their duration (3 × 10 MB). For a clear statement the logger
+  shortens the IP address.
+- I can draft the texts but cannot give legal advice. Before the launch, someone with expertise should
+  review them, also because of messages and the alliance board (reporting channel for content).
 
-### 5. Auftritt
+### 5. Appearance
 
-- **Icons:** `favicon.svg` aus der Wortmarke, dazu ein Apple-Touch-Icon mit 180 px.
-- **Teilen:** Beschreibung, Open-Graph- und Twitter-Angaben und ein Vorschaubild mit 1.200 × 630 px, aus
-  dem vorhandenen Mole-Motiv geschnitten. Die Bildadresse braucht die volle Domain aus dem Build.
-- **Titel je Seite** über die Routen, z. B. „Log in · Orion's Frontier“.
-- **Tab-Titel im Spiel:** Bei einem Angriff „⚠ 04:12 Incoming attack“, sonst der normale Titel. Die Daten
-  liefert `attentionItems` schon. Andere Hinweise bleiben draußen, sonst blinkt der Tab ständig.
-- **404-Seite** statt leerer Seite, mit Weg zurück ins Spiel.
-- `robots.txt`: heute würde Caddy dafür die App ausliefern.
+- **Icons:** `favicon.svg` from the wordmark, plus an Apple touch icon with 180 px.
+- **Sharing:** Description, Open Graph and Twitter details and a preview image with 1,200 × 630 px, cut
+  from the existing Mole motif. The image address needs the full domain from the build.
+- **Title per page** through the routes, e.g. “Log in · Orion's Frontier”.
+- **Tab title in the game:** During an attack “⚠ 04:12 Incoming attack”, otherwise the normal title.
+  `attentionItems` already provides the data. Other hints stay out, otherwise the tab blinks constantly.
+- **404 page** instead of an empty page, with a way back into the game.
+- `robots.txt`: today Caddy would serve the app for it.
 
-### 6. Fehlererfassung
+### 6. Error collection
 
-- **Browser:** Ein kleines Modul fängt Vue-Fehler, `error` und `unhandledrejection` und schickt Meldung,
-  Stack, Route, Version und Browser an `POST /api/client-errors`. Gleiche Fehler nur einmal je Sitzung,
-  höchstens zehn. Keine Eingaben, keine Tokens, keine Nutzer-Id; Adressen ohne Query und Hash.
-- **API:** Der Endpunkt ist offen, weil auch die Startseite Fehler haben kann. Darum strenge Längen im
-  Schema und ein Rate-Limit je IP. Er schreibt eine Log-Zeile mit `clientError: true`.
-- **Ansehen:** Ein Befehl in `deploy/README.md` filtert Client- und Serverfehler aus dem Log.
-- **Version:** Die Commit-SHA kommt in den Build und ins Log, sonst ist ein Stack nicht zuzuordnen.
-- **Nach einem Deploy** fehlen einem offenen Tab die alten Dateien, z. B. die der Karte. Auf
-  `vite:preloadError` lädt die Seite einmal neu.
-- `known-limit`: Niemand wird aktiv benachrichtigt, und das Log rotiert nach 30 MB. Eine eigene Tabelle
-  oder GlitchTip lohnt sich erst, wenn das nicht mehr reicht.
+- **Browser:** A small module catches Vue errors, `error` and `unhandledrejection` and sends message,
+  stack, route, version and browser to `POST /api/client-errors`. The same error only once per session,
+  at most ten. No inputs, no tokens, no user ID; addresses without query and hash.
+- **API:** The endpoint is open because the landing page can have errors too. Hence strict lengths in the
+  schema and a rate limit per IP. It writes one log line with `clientError: true`.
+- **Viewing:** A command in `deploy/README.md` filters client and server errors from the log.
+- **Version:** The commit SHA goes into the build and the log, otherwise a stack cannot be attributed.
+- **After a deploy** an open tab lacks the old files, e.g. those of the map. On `vite:preloadError` the
+  page reloads once.
+- `known-limit`: Nobody is notified actively, and the log rotates after 30 MB. A table of its own or
+  GlitchTip is worthwhile only when this is no longer enough.
 
-## Reihenfolge
+## Order
 
-1 → 2 → 3, weil 2 und 3 die Token-Version nutzen. 5 und 6 hängen von nichts ab. 4 kommt zuletzt, weil die
-Datenschutzerklärung beschreibt, was 2, 3 und 6 tatsächlich tun.
+1 → 2 → 3, because 2 and 3 use the token version. 5 and 6 depend on nothing. 4 comes last because the
+privacy policy describes what 2, 3 and 6 actually do.
 
 ## Tests
 
-- Integration: altes Token nach Passwortwechsel ungültig, auch am WebSocket; Reset-Link nur einmal
-  nutzbar, auch bei zwei gleichzeitigen Anfragen, und nicht als Login-Token; gleiche Antwort für bekannte
-  und unbekannte E-Mail.
-- Integration Löschen: Berichte des Gegners bleiben, Name und E-Mail sind weg, Gründer wird ersetzt, eine
-  verbündete Flotte kommt heim, ein Angriff im Flug wird sauber abgerechnet, zweimal Löschen schadet nicht.
-- Unit: Tab-Titel, Begrenzung und Bereinigung der Fehlerberichte.
-- Löschen greift in die Spielmechanik ein: dafür `npm run verify`, sonst `npm run check`.
+- Integration: old token invalid after a password change, also on the WebSocket; reset link usable only
+  once, also with two simultaneous requests, and not as a login token; same answer for known and unknown
+  email.
+- Integration for deleting: the opponent's reports remain, name and email are gone, the founder is
+  replaced, an allied fleet comes home, an attack in flight is settled cleanly, deleting twice does no
+  harm.
+- Unit: tab title, limiting and cleaning of the error reports.
+- Deleting intervenes in the game mechanics: `npm run verify` for that, otherwise `npm run check`.
 
-## Offene Punkte
+## Open points
 
-Nur der Betreiber kann sie erledigen. Wo die Werte hingehören, steht in `deploy/README.md`.
+Only the operator can take care of them. `deploy/README.md` says where the values belong.
 
-1. **E-Mail-Anbieter** und Absenderadresse, samt SPF- und DKIM-Eintrag für die Domain. Ein echter Versand
-   ist noch nicht getestet.
-2. **Angaben für Impressum und Datenschutz.** Die Anschrift: privat oder über einen Dienst mit
-   ladungsfähiger Adresse.
-3. **Rechtstexte prüfen lassen**, auch die Namen in fremden Logbüchern und den Meldeweg für Inhalte.
+1. **Email provider** and sender address, including SPF and DKIM records for the domain. Real sending is
+   not tested yet.
+2. **Details for imprint and privacy.** The address: private or through a service with an address that is
+   valid for legal service.
+3. **Have the legal texts reviewed**, also the names in other players' logbooks and the reporting channel
+   for content.
 
-## Nicht enthalten
+## Not included
 
-E-Mail bestätigen oder ändern, Zwei-Faktor, Login über Dritte, Nutzungsbedingungen, Push-Nachrichten,
-Statistiken über Spieler und die Installation als App.
+Confirming or changing the email, two-factor, login through third parties, terms of use, push messages,
+statistics about players and installation as an app.

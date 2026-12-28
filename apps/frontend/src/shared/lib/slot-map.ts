@@ -31,7 +31,7 @@ export function mapBounds(map: Pick<SlotMapResponse, 'sectors' | 'sectorSize'>):
   };
 }
 
-/** The pilot's earlier choice while it is still free, else the server's preselection. */
+/** The player's earlier choice while it is still free, else the server's preselection. */
 export function pickInitialSlot(map: SlotMapResponse, previousId?: string | null): string | null {
   const previous = map.slots.find((slot) => slot.id === previousId);
   return previous?.state === 'free' ? previous.id : map.preselectedSlotId;

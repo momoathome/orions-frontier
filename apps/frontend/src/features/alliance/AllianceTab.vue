@@ -303,7 +303,7 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
                     v-if="m.ranking"
                     type="button"
                     class="max-w-full truncate align-bottom hover:text-cyan-200 hover:underline"
-                    :title="`${m.username} auf der Karte zeigen`"
+                    :title="`Show ${m.username} on the map`"
                     @click="$emit('focus', { x: m.ranking.x, y: m.ranking.y })"
                   >
                     {{ m.username }}

@@ -398,7 +398,7 @@ export const VOYAGER_DRONE = {
 export const getSpacecraft = (key: string) =>
   spacecrafts.find((spacecraft) => spacecraft.key === key);
 
-/** Für Schlüssel aus der Datenbank, die immer auf eine Definition zeigen. */
+/** For keys from the database, which always point to a definition. */
 export const requireSpacecraft = (key: string) => required(getSpacecraft(key), `spacecraft ${key}`);
 
 /** Name, image, role and speed of what flies a world mission: the drone or a ship. */

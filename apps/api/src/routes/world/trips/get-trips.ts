@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { VisibleWorldMovementSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getVisibleWorldMovements, parseChunkRange } from '../../../services/world/index.js';
 import { defineRoute, chunkRangeQuery, errorResponses } from '../../../lib/route.js';
 import { gameNow } from '../../../lib/game-execution-context.js';
@@ -14,7 +14,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get visible movements',
         description:

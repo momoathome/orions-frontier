@@ -6,7 +6,7 @@ import fastifyJwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import Fastify from 'fastify';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -21,7 +21,7 @@ import { describeRoute, swaggerOptions, swaggerUiOptions } from './lib/openapi.j
 import { strictSerializerCompiler } from './lib/response-serializer.js';
 import { attachRealtimeServer } from './lib/realtime.js';
 import { errorHandler } from './plugins/error-handler.js';
-import { authenticate } from './middleware/auth.js';
+import { authenticate, authenticateRead, decorateApiTokens } from './middleware/auth.js';
 import { findSessionUser } from './services/auth/index.js';
 
 export async function buildApp(
@@ -36,8 +36,11 @@ export async function buildApp(
   const jwtSecret = options.jwtSecret ?? process.env['JWT_SECRET'];
   if (!jwtSecret) throw new Error('JWT_SECRET is not defined');
 
+  // Fastify's own type, so helpers can take the app as a plain FastifyInstance.
+  const loggerInstance: FastifyBaseLogger =
+    options.logger === false ? logger.child({}, { level: 'silent' }) : logger;
   const app = Fastify({
-    loggerInstance: options.logger === false ? logger.child({}, { level: 'silent' }) : logger,
+    loggerInstance,
     // Behind a proxy, rate limits key on the client's address instead of the proxy's.
     trustProxy: trustProxySchema.parse(process.env['TRUST_PROXY']),
   }).withTypeProvider<ZodTypeProvider>();
@@ -59,11 +62,12 @@ export async function buildApp(
     threshold: 1_024,
     brotliOptions: { params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } },
   });
-  // Per IP and route, so a script cannot keep the server busy; far above what the map needs. Routes
-  // that cost more or can be abused set their own `config.rateLimit`. Requests without a valid token
-  // are turned away before they count.
+  // Per IP over all routes, so a script cannot keep the server busy; far above what the map needs.
+  // Routes that cost more or can be abused set their own `config.rateLimit`. Requests without a valid
+  // login are turned away before they count; API tokens have their own limits (middleware/auth.ts).
   // known-limit: counted in memory per process; move it to a shared store with a second instance.
   await app.register(rateLimit, { max: 1_000, timeWindow: '1 minute' });
+  decorateApiTokens(app);
   await app.register(cors, {
     // parseEnv requires CORS_ORIGIN in production; reflecting any origin is for local use only.
     // Bearer tokens, no cookies: credentials stay off.
@@ -77,7 +81,7 @@ export async function buildApp(
   });
   app.decorate('resetTokenKey', resetTokenKey(jwtSecret));
   app.addHook('onRoute', (route) => {
-    describeRoute(route, authenticate);
+    describeRoute(route, { login: authenticate, read: authenticateRead });
   });
   await app.register(swagger, swaggerOptions);
   await app.register(swaggerUi, swaggerUiOptions);

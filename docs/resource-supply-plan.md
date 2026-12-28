@@ -1,225 +1,211 @@
-# Umsetzungsplan: Rohstoffvorrat im Sektor
+# Implementation plan: resource reserves in the sector
 
-Status: umgesetzt am 2026-12-04 mit den Entscheidungen A–C, siehe
-[Entscheidungen](#entscheidungen). Arbeitsweise, Testbefehle und Commit-Regeln wie im
-[Sektor-Plan](./sector-expansion-plan.md#arbeitsweise-red--green--refactor).
+Status: implemented on 2026-12-04 with decisions A–C, see [Decisions](#decisions). Way of working, test commands and
+commit rules as in the [sector plan](./sector-expansion-plan.md#way-of-working-red--green--refactor).
 
 ## Problem
 
-Ein Sektor hält im Schnitt 1,9 Mio. Rohstoffe für 6–8 Stationen. Teilt man jeden Asteroiden auf
-alle Plätze auf, die ihn im Umkreis von 6.000 erreichen, bleiben pro Platz im Median 267.000
-(mindestens 137.000), davon 4.000 Kyber und 3.000 Astatine. Schon alle Gebäude auf Stufe 10
-kosten 379.000, davon 18.000 Kyber.
+A sector holds 1.9 million resources on average for 6–8 stations. If each asteroid is divided among all slots that reach
+it within 6,000, a median of 267,000 remains per slot (at least 137,000), of which 4,000 Kyber and 3,000 Astatine. All
+buildings at level 10 alone cost 379,000, of which 18,000 Kyber.
 
-Seltene Rohstoffe sind zusätzlich dreimal knapper als Grundrohstoffe: Die Kosten verlangen 7–9 %
-Kyber und Astatine, die Karte liefert 2,8 %.
+Rare resources are additionally three times scarcer than basic resources: the costs demand 7–9% Kyber and Astatine, the
+map supplies 2.8%.
 
-Die Kyber-Regel vom 03.12. (ein kleiner Kyber-Asteroid im Umkreis von 3.000 um jeden Platz) gilt
-nur für danach erzeugte Sektoren und bringt etwa 3.000 Kyber. Sie löst das Problem nicht.
+The Kyber rule of 3 December (one small Kyber asteroid within 3,000 of every slot) applies only to sectors created after
+it and brings about 3,000 Kyber. It does not solve the problem.
 
-## Ziel A
+## Target A
 
-**Der Heimatsektor trägt jede Station eines voll belegten Sektors bis:** alle Gebäude und die
-Verteidigung auf Stufe 12, Forschung Tier 1–3 komplett und Tier 4 zur Hälfte. Alles darüber kommt
-aus Kolonien, neuen Sektoren und später dem Meteoritenschauer (Backlog 7).
+**The home sector carries every station of a fully occupied sector to:** all buildings and the defense at level 12,
+research tiers 1–3 complete and half of tier 4. Everything beyond comes from colonies, new sectors and later the meteor
+shower (backlog 7).
 
-| Bedarf pro Station | Gesamt     | Kyber                           | Astatine |
-| ------------------ | ---------- | ------------------------------- | -------- |
-| Gebäude 12         | 930.000    | 52k                             | 13k      |
-| Verteidigung 12    | 123.000    | 4k                              | 2k       |
-| Forschung Tier 1–3 | 521.000    | –                               | –        |
-| Forschung Tier 4/2 | 978.000    | 89k                             | –        |
-| **Ziel A**         | **2,55 M** | **145k** (nach Scheibe 2: 131k) | **15k**  |
+| Need per station     | Total      | Kyber                          | Astatine |
+| -------------------- | ---------- | ------------------------------ | -------- |
+| Buildings 12         | 930,000    | 52k                            | 13k      |
+| Defense 12           | 123,000    | 4k                             | 2k       |
+| Research tiers 1–3   | 521,000    | –                              | –        |
+| Research half tier 4 | 978,000    | 89k                            | –        |
+| **Target A**         | **2.55 M** | **145k** (after slice 2: 131k) | **15k**  |
 
-Das ist etwa das Neunfache von heute.
+That is about nine times today's amount.
 
-## Ergebnis der Simulation
+## Result of the simulation
 
-Sechs Seeds (`orions-frontier-v8`, `alpha` … `echo`), Plätze der 3×3-Startwelt, Asteroiden aus
-5×5 Sektoren, jeder Asteroid geteilt durch alle Plätze, die ihn im Umkreis von 6.000 erreichen.
+Six seeds (`orions-frontier-v8`, `alpha` … `echo`), slots of the 3×3 starting world, asteroids from 5×5 sectors, each
+asteroid divided by all slots that reach it within 6,000.
 
-|                           | Heute       | Neu             |
-| ------------------------- | ----------- | --------------- |
-| Vorrat pro Sektor         | 1,92 M      | 17,7 M          |
-| Asteroiden pro Sektor     | 93          | 91              |
-| Anteil Kyber und Astatine | 2,8 %       | 8,5 %           |
-| Pro Platz, Median (Min.)  | 267k (137k) | 2,54 M (1,53 M) |
-| Kyber pro Platz           | 4k (2k)     | 134k (66k)      |
-| Astatine pro Platz        | 3k (1k)     | 76k (21k)       |
-| Vorrat in large / massive | 30 % / 39 % | 67 % / 30 %     |
+|                             | Today       | New             |
+| --------------------------- | ----------- | --------------- |
+| Reserves per sector         | 1.92 M      | 17.7 M          |
+| Asteroids per sector        | 93          | 91              |
+| Share of Kyber and Astatine | 2.8%        | 8.5%            |
+| Per slot, median (min.)     | 267k (137k) | 2.54 M (1.53 M) |
+| Kyber per slot              | 4k (2k)     | 134k (66k)      |
+| Astatine per slot           | 3k (1k)     | 76k (21k)       |
+| Reserves in large / massive | 30% / 39%   | 67% / 30%       |
 
-Der Median trifft Ziel A, der schwächste Platz erreicht 60 %. Die Zahl der Asteroiden bleibt
-gleich; der Zuwachs kommt aus größeren Asteroiden.
+The median hits target A, the weakest slot reaches 60%. The number of asteroids stays the same; the growth comes from
+larger asteroids.
 
-## Scheibe 1: Generator (Option 4)
+## Slice 1: generator (option 4)
 
-Alle Werte in `apps/api/src/lib/world-config.ts`:
+All values in `apps/api/src/lib/world-config.ts`:
 
-| Wert                               | Heute            | Neu                                                         |
+| Value                              | Today            | New                                                         |
 | ---------------------------------- | ---------------- | ----------------------------------------------------------- |
 | `FIELD_SIZE_WEIGHTS`               | 40 / 35 / 20 / 5 | 15 / 25 / 50 / 10                                           |
-| `ASTEROID_RESOURCE_AMOUNT.large`   | 45.000–84.000    | 400.000–600.000                                             |
-| `ASTEROID_RESOURCE_AMOUNT.massive` | 240.000–420.000  | 1.000.000–1.600.000                                         |
+| `ASTEROID_RESOURCE_AMOUNT.large`   | 45,000–84,000    | 400,000–600,000                                             |
+| `ASTEROID_RESOURCE_AMOUNT.massive` | 240,000–420,000  | 1,000,000–1,600,000                                         |
 | `BACKGROUND_SIZE_WEIGHTS`          | 80 / 20 / 0 / 0  | 60 / 40 / 0 / 0                                             |
 | `RARE_FIELD_SIZE_WEIGHTS`          | 70 / 30 / 0 / 0  | 30 / 40 / 30 / 0                                            |
 | `SLOT_KYBER_SIZE_WEIGHTS`          | small            | medium                                                      |
-| neu `FIELD_SECONDARY_RESOURCES`    | –                | Carbon 20, Titanium 20, Hydrogenium 20, Kyber 6, Astatine 2 |
+| new `FIELD_SECONDARY_RESOURCES`    | –                | Carbon 20, Titanium 20, Hydrogenium 20, Kyber 6, Astatine 2 |
 
-(Größengewichte in der Reihenfolge small / medium / large / massive.)
+(Size weights in the order small / medium / large / massive.)
 
-- **Small und medium bleiben unverändert.** Die Startertasche besteht aus ihnen, der frühe
-  Spielverlauf ändert sich also nicht.
-- **Seltenes als Nebenader:** Felder wählen ihre Hauptader weiter nur aus Grundrohstoffen; Neben-
-  und Spurenadern kommen aus `FIELD_SECONDARY_RESOURCES`. Massive Asteroiden tragen Seltenes
-  weiterhin nur als Spurenader (bestehende Regel `majorPoolForSize`). Der Generator braucht dafür
-  einen zweiten Pool beim Aufruf von `addAsteroid` für Felder; Hintergrund und Ecken bleiben, wie
-  sie sind.
-- **Massive nur mit Titan:** 30 % des Vorrats liegen in massiven Asteroiden, die nur der Titan
-  abbaut. Ziel A ist ohne sie zu 70 % erreichbar; für die zweite Hälfte von Ziel A wird der Titan
-  zum Werkzeug.
-- `world:report` bekommt `--supply`: die Tabelle oben (Vorrat pro Sektor und fairer Anteil pro
-  Platz, auch für Kyber und Astatine) über mehrere Seeds. Damit wurden die Werte gefunden, und
-  damit werden spätere Änderungen geprüft.
-- `docs/world-generation.md`: Abschnitte „Seltene Ressourcen“ und „Erschöpfung und Balance“ mit den
-  neuen Werten; die Baseline „3 bis 9 Tage Referenzvorrat“ neu messen.
-- Red (Unit): In der Startwelt von `DEV_WORLD_SEED` liegt der faire Anteil pro Platz im Median bei
-  mindestens 2,3 Mio. und der Anteil seltener Rohstoffe über 6 %. Bestehende Tests in
-  `sector-gen.test.ts` und `asteroid-gen.test.ts` laufen weiter (Starter-Pocket, keine seltene
-  Haupt- oder Nebenader in massiven Asteroiden, Kyber an jedem Platz).
+- **Small and medium stay unchanged.** The starter pocket consists of them, so the early game does not change.
+- **Rare resources as a secondary vein:** Fields still choose their main vein only from basic resources; secondary and
+  trace veins come from `FIELD_SECONDARY_RESOURCES`. Massive asteroids still carry rare resources only as a trace vein
+  (existing rule `majorPoolForSize`). The generator needs a second pool for this when calling `addAsteroid` for fields;
+  background and corners stay as they are.
+- **Massive only with Titan:** 30% of the reserves lie in massive asteroids that only the Titan mines. Without them
+  target A can be reached to 70%; for the second half of target A the Titan becomes the tool.
+- `world:report` gets `--supply`: the table above (reserves per sector and fair share per slot, also for Kyber and
+  Astatine) over several seeds. The values were found with it, and later changes are checked with it.
+- `docs/world-generation.md`: sections “Rare resources” and “Depletion and balance” with the new values; measure the
+  baseline “3 to 9 days of reference reserves” anew.
+- Red (unit): In the starting world of `DEV_WORLD_SEED` the fair share per slot is at least 2.3 million in the median and
+  the share of rare resources above 6%. Existing tests in `sector-gen.test.ts` and `asteroid-gen.test.ts` keep running
+  (starter pocket, no rare main or secondary vein in massive asteroids, Kyber at every slot).
 
-## Scheibe 2: Kosten seltener Rohstoffe (Option 5)
+## Slice 2: cost of rare resources (option 5)
 
-Der seltene Anteil der Gebäudekosten wächst ab seiner Freischaltstufe nur um ×1,4 pro Stufe statt
-mit dem Faktor des Gebäudes (1,45–1,6). Die Menge auf der Freischaltstufe bleibt gleich, die
-Grundrohstoffe bleiben gleich.
+From its unlock level, the rare share of the building costs grows only by ×1.4 per level instead of by the factor of the
+building (1.45–1.6). The amount at the unlock level stays the same, the basic resources stay the same.
 
-| Alle Gebäude bis | Kyber heute | Kyber neu | Astatine heute | Astatine neu |
+| All buildings to | Kyber today | Kyber new | Astatine today | Astatine new |
 | ---------------- | ----------- | --------- | -------------- | ------------ |
-| Stufe 12         | 52k         | 38k       | 13k            | 12k          |
-| Stufe 15         | 205k        | 117k      | 85k            | 66k          |
-| Stufe 20         | 1.873k      | 663k      | 867k           | 435k         |
+| Level 12         | 52k         | 38k       | 13k            | 12k          |
+| Level 15         | 205k        | 117k      | 85k            | 66k          |
+| Level 20         | 1,873k      | 663k      | 867k           | 435k         |
 
-- Umsetzung in `scaledUpgradeCosts` (`packages/game-config/src/upgrade-cost.ts`): optionaler
-  `rareFactor` in `UpgradeCostConfig`, den nur Gebäude setzen. Verteidigung (zusammen 6k Kyber bis
-  Stufe 15) und Forschung bleiben unverändert.
-- Ziel A kostet damit 131k Kyber; der Median-Platz hat 134k.
-- Red (Unit): Kyber-Kosten des Core auf Stufe 8 unverändert, auf Stufe 12 gleich
-  `40 × 1,6^7 × 1,4^4`, gerundet; der Unit-Test „das nächste Upgrade passt ins Lager“ bleibt grün.
-- `docs/station-capacities.md` und `docs/research.md` nur, wo sie Kyber-Mengen nennen.
+- Implementation in `scaledUpgradeCosts` (`packages/game-config/src/upgrade-cost.ts`): optional `rareFactor` in
+  `UpgradeCostConfig`, which only buildings set. Defense (6k Kyber in total up to level 15) and research stay unchanged.
+- Target A then costs 131k Kyber; the median slot has 134k.
+- Red (unit): Kyber cost of the Core at level 8 unchanged, at level 12 equal to `40 × 1.6^7 × 1.4^4`, rounded; the unit
+  test “the next upgrade fits into storage” stays green.
+- `docs/station-capacities.md` and `docs/research.md` only where they name Kyber amounts.
 
-## Scheibe 3: Wracks (Option 2)
+## Slice 3: wrecks (option 2)
 
-Neben Asteroiden mit 400.000+ werden Frachter mit 1.000–20.000 bedeutungslos. Wracks bleiben ein
-Bonus, aber einer, der sich lohnt:
+Next to asteroids with 400,000+, freighters with 1,000–20,000 become meaningless. Wrecks remain a bonus, but one that is
+worthwhile:
 
-- Frachtermengen ×5 (small 5.000–15.000, medium 15.000–40.000, large 40.000–100.000).
-- Ruine 100.000 statt 20.000, Megastruktur 400.000 statt 80.000; Seltenes-Anteil unverändert 50 %.
-- Häufigkeiten bleiben gleich. In der Startwelt siehe Entscheidung B.
-- Red: bestehende Wrack-Tests mit den neuen Spannen; `world:report --seeds` zeigt die Verteilung.
+- Freighter amounts ×5 (small 5,000–15,000, medium 15,000–40,000, large 40,000–100,000).
+- Ruin 100,000 instead of 20,000, megastructure 400,000 instead of 80,000; share of rare resources unchanged at 50%.
+- Frequencies stay the same. For the starting world see decision B.
+- Red: existing wreck tests with the new ranges; `world:report --seeds` shows the distribution.
 
-## Scheibe 4: Abschluss
+## Slice 4: completion
 
-- `npm run verify`, dazu ein Playtest-Lauf (`compose.playtest.yaml`) mit Vergleich: Erreichen Bots
-  Gebäude 12 im Heimatsektor, ohne dass er leerläuft?
-- Bestehende Welt nach Entscheidung A behandeln.
-- Status dieses Plans auf „umgesetzt“.
+- `npm run verify`, plus a playtest run (`compose.playtest.yaml`) with a comparison: do bots reach buildings 12 in the
+  home sector without it running empty?
+- Treat the existing world according to decision A.
+- Status of this plan to “implemented”.
 
-## Entscheidungen
+## Decisions
 
-Bestätigt am 2026-12-04.
+Confirmed on 2026-12-04.
 
-- **A. Bestehende Welt:** Neue Werte gelten nur für neu erzeugte Sektoren. Die Dev-Welt wird neu
-  aufgesetzt wie bei den Forschungskosten, keine Datenmigration. Eine Migration, die unberührte
-  Sektoren neu würfelt, lohnt erst mit echten Spielern.
-- **B. Seltene Frachter in der Startwelt:** Bis jetzt dort nur `normal`. Jetzt auch `rare`
-  und `very rare`, weil die Startwelt sonst die schlechteste Kyber-Lage hat.
-- **C. Grundrohstoff-Gewichte in Feldern:** Ziel A verlangt etwa doppelt so viel Carbon und
-  Titanium wie Hydrogenium, die Felder liefern alle drei gleich. Bleibt zunächst so und wird
-  im Playtest beobachtet; Hydrogenium braucht auch der Warp-Antrieb.
+- **A. Existing world:** New values apply only to newly created sectors. The dev world is set up anew as with the
+  research costs, no data migration. A migration that rerolls untouched sectors is worthwhile only with real players.
+- **B. Rare freighters in the starting world:** Until now only `normal` there. Now also `rare` and `very rare`, because
+  otherwise the starting world has the worst Kyber situation.
+- **C. Basic resource weights in fields:** Target A demands about twice as much Carbon and Titanium as Hydrogenium, the
+  fields supply all three equally. This stays for now and is observed in the playtest; the warp drive needs Hydrogenium
+  too.
 
-## Nachjustierung nach der Sichtprüfung
+## Readjustment after the visual check
 
-Am 2026-12-04 auf der Karte: zu dicht, zu nah an den Stationen, zu viele große Asteroiden.
+On 2026-12-04 on the map: too dense, too close to the stations, too many large asteroids.
 
-| Wert                             | Erster Schnitt                    | Nachjustiert                      |
-| -------------------------------- | --------------------------------- | --------------------------------- |
-| `FIELD_SIZE_WEIGHTS`             | 15 / 25 / 50 / 10                 | 15 / 40 / 35 / 10                 |
-| `ASTEROIDS_PER_FIELD`            | 12                                | 15                                |
-| `BACKGROUND_BY_FIELD_COUNT`      | 48 / 40 / 30                      | 60 / 50 / 38                      |
-| `ASTEROID_MIN_DISTANCE`          | 140                               | 200                               |
-| Wolken / Gürtel                  | 600–1.100 / 1.250–2.250 × 250–500 | 800–1.300 / 1.600–2.600 × 350–650 |
-| neu `CLEARANCE_RADIUS` um Plätze | 650                               | 800                               |
-| Platz vor dem Feldrand           | 100–400                           | 300–650                           |
-| neu `SLOT_KYBER_MIN`             | eine Kyber-Ader                   | 10.000 Kyber                      |
+| Value                               | First cut                         | Readjusted                        |
+| ----------------------------------- | --------------------------------- | --------------------------------- |
+| `FIELD_SIZE_WEIGHTS`                | 15 / 25 / 50 / 10                 | 15 / 40 / 35 / 10                 |
+| `ASTEROIDS_PER_FIELD`               | 12                                | 15                                |
+| `BACKGROUND_BY_FIELD_COUNT`         | 48 / 40 / 30                      | 60 / 50 / 38                      |
+| `ASTEROID_MIN_DISTANCE`             | 140                               | 200                               |
+| Clouds / belts                      | 600–1,100 / 1,250–2,250 × 250–500 | 800–1,300 / 1,600–2,600 × 350–650 |
+| new `CLEARANCE_RADIUS` around slots | 650                               | 800                               |
+| Slot in front of the field edge     | 100–400                           | 300–650                           |
+| new `SLOT_KYBER_MIN`                | one Kyber vein                    | 10,000 Kyber                      |
 
-Ergebnis über sechs Seeds: rund 100 Asteroiden pro Sektor (vorher 91), davon 40 % mittel und 17 %
-groß; der nächste Asteroid liegt mindestens 800 vom Platz entfernt. Der faire Anteil pro Platz
-liegt im Median bei 1,9–2,5 Mio. Über 50 Seeds hat `orions-frontier-v9-15` die beste Verteilung
-(Median 2,49 Mio., schwächster Platz 1,96 Mio. und 113k Kyber)
+Result over six seeds: around 100 asteroids per sector (91 before), of which 40% medium and 17% large; the nearest
+asteroid lies at least 800 from the slot. The fair share per slot is 1.9–2.5 million in the median. Over 50 seeds
+`orions-frontier-v9-15` has the best distribution (median 2.49 million, weakest slot 1.96 million and 113k Kyber)
 (`compose.yaml`).
 
-## Layout V11: Felder zwischen den Plätzen
+## Layout V11: fields between the slots
 
-Am 2026-12-04 nach der zweiten Sichtprüfung: Große Asteroiden lagen direkt im Scanner-Kreis, Bots
-zu nah. Aus 14 simulierten Layouts gewählt (Sektor 6k, 8k, 10k; Large ab Scanner 3, 5 oder 7):
+On 2026-12-04 after the second visual check: large asteroids lay directly in the scanner circle, bots too close. Chosen
+from 14 simulated layouts (sector 6k, 8k, 10k; large from scanner 3, 5 or 7):
 
-| Wert                       | Vorher                      | V11                                    |
-| -------------------------- | --------------------------- | -------------------------------------- |
-| Sektor                     | 6.000                       | 8.000                                  |
-| Plätze                     | 6–8, nah an Feldern         | 6–9 (meist 7–8), zuerst gesetzt        |
-| Abstand der Plätze         | 1.300                       | 2.200, auch über die Sektorgrenze      |
-| Felder × Asteroiden        | 3–5 × 15                    | 6–8 × 18, zwischen den Plätzen         |
-| Hintergrund                | 60 / 50 / 38                | 107 / 89 / 68                          |
-| Feldgröße nach Abstand     | überall 15 / 40 / 35 / 10   | unter 1.600 ohne groß, ab 2.400 massiv |
-| Large / Massive            | 400–600k / 1,0–1,6 M        | 0,9–1,3 M / 2,2–3,5 M                  |
-| Ecken-Felder               | Radius 800, 6–10, 30 % groß | Radius 1.100, 10–14, 10 % groß         |
-| Seltenes pro Platz (3.000) | 10k Kyber                   | 30k Kyber und 15k Astatine             |
+| Value                  | Before                      | V11                                      |
+| ---------------------- | --------------------------- | ---------------------------------------- |
+| Sector                 | 6,000                       | 8,000                                    |
+| Slots                  | 6–8, close to fields        | 6–9 (usually 7–8), placed first          |
+| Distance between slots | 1,300                       | 2,200, also across the sector border     |
+| Fields × asteroids     | 3–5 × 15                    | 6–8 × 18, between the slots              |
+| Background             | 60 / 50 / 38                | 107 / 89 / 68                            |
+| Field size by distance | 15 / 40 / 35 / 10 anywhere  | no large under 1,600, massive from 2,400 |
+| Large / massive        | 400–600k / 1.0–1.6 M        | 0.9–1.3 M / 2.2–3.5 M                    |
+| Corner fields          | radius 800, 6–10, 30% large | radius 1,100, 10–14, 10% large           |
+| Rare per slot (3,000)  | 10k Kyber                   | 30k Kyber and 15k Astatine               |
 
-Ergebnis über sechs Seeds: kein großer Asteroid im Umkreis von 1.500, etwa 2 bis 2.000 und 5–6
-bis 3.000; nächster Nachbar mindestens 2.200 (vorher 1.300). Fairer Anteil pro Platz im Median
-2,3–3,0 Mio., schwächster Platz 0,9–1,4 Mio.; Seltenes 8–11 % des Vorrats. Large ab Scanner 5
-und Massive ab 7 wurden verworfen: Die Plätze müssten über 5.000 auseinander liegen, sonst bekommt
-der schwächste Platz fast nichts.
+Result over six seeds: no large asteroid within 1,500, about 2 within 2,000 and 5–6 within 3,000; nearest neighbor at
+least 2,200 (1,300 before). Fair share per slot 2.3–3.0 million in the median, weakest slot 0.9–1.4 million; rare
+resources 8–11% of the reserves. Large from scanner 5 and massive from 7 were rejected: the slots would have to be more
+than 5,000 apart, otherwise the weakest slot gets almost nothing.
 
-Über 50 Seeds hat `orions-frontier-v10-20` den stärksten schwächsten Platz (Median 4,3 Mio.,
-schwächster Platz 2,47 Mio. und 103k Kyber).
+Over 50 seeds `orions-frontier-v10-20` has the strongest weakest slot (median 4.3 million, weakest slot 2.47 million and
+103k Kyber).
 
-## Größenleiter, Ziel A neu und Kosten
+## Size ladder, new target A and costs
 
-Am 2026-12-04: Large mit über 1 Mio. neben Medium mit 16.000 war ein Sprung von ×67; Miner blieben
-wochenlang an einem Asteroiden, und auf der Karte waren Large und Massive kaum zu erkennen.
+On 2026-12-04: large with more than 1 million next to medium with 16,000 was a jump of ×67; miners stayed at one asteroid
+for weeks, and on the map large and massive were hardly recognizable.
 
-- **Ziel A neu:** Gebäude und Verteidigung 12, Forschung Tier 1–3, ohne die halbe Tier 4. Tier 4
-  und mehr kommen aus Kolonien und neuen Sektoren.
-- **Kosten:** Wachstum der Gebäude −0,025 pro Stufe (Core 1,575, Shipyard, Scanner und Labor
-  1,475, Hangar 1,525, Warehouse 1,425), Verteidigung −0,02 (1,34–1,38), Werte-Forschung in Tier
-  1–3 ×1,8 statt ×2 pro Stufe. Stufe 1–8 bleibt fast gleich (−9 %), Bauzeiten und seltene
-  Rohstoffe bleiben unverändert.
+- **New target A:** buildings and defense 12, research tiers 1–3, without half of tier 4. Tier 4 and more come from
+  colonies and new sectors.
+- **Costs:** growth of the buildings −0.025 per level (Core 1.575, Shipyard, Scanner and Laboratory 1.475, Hangar 1.525,
+  Warehouse 1.425), defense −0.02 (1.34–1.38), value research in tiers 1–3 ×1.8 instead of ×2 per level. Levels 1–8 stay
+  almost the same (−9%), build times and rare resources stay unchanged.
 
-  |         | Gebäude 12 | Verteidigung 12 | Forschung T1–3 | Ziel A     | Kyber |
-  | ------- | ---------- | --------------- | -------------- | ---------- | ----- |
-  | vorher  | 916k       | 124k            | 521k           | 1,56 M     | 41k   |
-  | **neu** | 795k       | 110k            | 423k           | **1,33 M** | 41k   |
+  |         | Buildings 12 | Defense 12 | Research T1–3 | Target A   | Kyber |
+  | ------- | ------------ | ---------- | ------------- | ---------- | ----- |
+  | before  | 916k         | 124k       | 521k          | 1.56 M     | 41k   |
+  | **new** | 795k         | 110k       | 423k          | **1.33 M** | 41k   |
 
-- **Größenleiter:** Large 200.000–300.000, Massive 500.000–800.000 (vorher 0,9–1,3 M und
-  2,2–3,5 M). 22 statt 18 Asteroiden pro Feld, in den äußeren Ringen mehr Large (65 % bzw. 85 %).
-- **Massive stehen allein:** nicht mehr in Feldern, sondern 3–4 Versuche pro Sektor mit 1.800
-  Abstand zu Plätzen, 2.400 zu anderen Massiven und 600 Freiraum; meist 1–2 pro Sektor.
-- **Karte:** Radius Large 48 statt 36, Massive 96 statt 56 mit eigenem Schein, im Überblick heller.
+- **Size ladder:** large 200,000–300,000, massive 500,000–800,000 (before 0.9–1.3 M and 2.2–3.5 M). 22 instead of 18
+  asteroids per field, more large ones in the outer rings (65% and 85%).
+- **Massive ones stand alone:** no longer in fields but 3–4 attempts per sector with a distance of 1,800 from slots, 2,400
+  from other massive ones and 600 clearance; usually 1–2 per sector.
+- **Map:** radius of large 48 instead of 36, massive 96 instead of 56 with a glow of its own, brighter in the overview.
 
-Ergebnis über 50 Seeds: etwa 24 Large und 1–2 Massive pro Sektor; fairer Anteil pro Platz im
-Median 1,26 Mio. (95 % von Ziel A), Kyber 50–75k.
+Result over 50 seeds: about 24 large and 1–2 massive per sector; fair share per slot 1.26 million in the median (95% of
+target A), Kyber 50–75k.
 
-**Nach der Sichtprüfung mit Testkonto:** Hintergrund halbiert (54 / 45 / 34), damit die Felder
-zwischen den Plätzen als Felder lesbar sind; Plätze an zufälligen Punkten statt dicht gepackt (sah
-wie ein Raster aus), dafür 6–8 statt 6–9 pro Sektor, meist 6–7; die Startplatzwahl zeigt Large und
-Massive größer. Über 50 Seeds liegt der faire Anteil pro Platz jetzt im Median bei 1,33 Mio.
-(Ziel A). `orions-frontier-v12-43` hat den stärksten schwächsten Platz mit genug Seltenem (Median
-1,64 Mio., schwächster Platz 1,05 Mio. und 41k Kyber); Dev läuft auf diesem Seed (`compose.yaml`).
+**After the visual check with the test account:** background halved (54 / 45 / 34) so that the fields between the slots
+are readable as fields; slots at random points instead of densely packed (looked like a grid), in return 6–8 instead of
+6–9 per sector, usually 6–7; the choice of the starting slot shows large and massive bigger. Over 50 seeds the fair share
+per slot is now 1.33 million in the median (target A). `orions-frontier-v12-43` has the strongest weakest slot with enough
+rare resources (median 1.64 million, weakest slot 1.05 million and 41k Kyber); dev runs on this seed (`compose.yaml`).
 
-## Nicht in diesem Plan
+## Not in this plan
 
-- **Transport zwischen eigenen Stationen (Option 3):** eigener Plan direkt danach. Kolonien sind
-  die Außenposten; es fehlt nur der Frachtflug, der ihren Bestand zur Hauptstation bringt.
-- Kosten von Forschung Tier 5 und Großkampfschiffen: liegen jenseits von Ziel A.
-- Nachschub durch Meteoritenschauer: Backlog 7.
+- **Transport between own stations (option 3):** a plan of its own directly afterwards. Colonies are the outposts; only
+  the cargo flight that brings their stock to the main station is missing.
+- Costs of research tier 5 and capital ships: lie beyond target A.
+- Replenishment by meteor showers: backlog 7.

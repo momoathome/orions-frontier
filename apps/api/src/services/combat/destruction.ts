@@ -1,4 +1,4 @@
-import { investedUpgradeCosts, requireSpacecraft } from '@orions-frontier/game-config';
+import { COMBAT, investedUpgradeCosts, requireSpacecraft } from '@orions-frontier/game-config';
 import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
 import type { Tx } from '../../lib/db/index.js';
 import { deleteStationAssignments, releaseSpawnSlots } from '../map/index.js';
@@ -44,9 +44,6 @@ import {
 } from '../station/index.js';
 
 type Trip = TripRow;
-
-/** Share of the resources invested in buildings and defense that a destroyed station leaves behind. */
-const INVESTMENT_DEBRIS_SHARE = 0.2;
 
 const addResources = (target: ResourceMap, source: ResourceMap, factor = 1) => {
   for (const [key, amount] of entriesOf(source)) {
@@ -135,7 +132,7 @@ async function stationRemains(tx: Tx, stationId: string): Promise<ResourceMap> {
   }
   for (const { buildingKey, level } of await listBuildingLevels(tx, stationId)) {
     for (const cost of investedUpgradeCosts(buildingKey, level)) {
-      addResources(resources, { [cost.resourceKey]: cost.amount }, INVESTMENT_DEBRIS_SHARE);
+      addResources(resources, { [cost.resourceKey]: cost.amount }, COMBAT.STATION_DEBRIS_SHARE);
     }
   }
   return resources;

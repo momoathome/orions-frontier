@@ -116,7 +116,7 @@ export function createSeededExecutionContext(
 export function resolveGameExecutionContext(
   contextOrNow?: GameExecutionContext | Date
 ): GameExecutionContext {
-  // `typeof` fängt auch Callback-Indizes ab, wenn eine Funktion direkt an `.map()` übergeben wird.
+  // `typeof` also catches callback indexes when a function is passed directly to `.map()`.
   if (typeof contextOrNow !== 'object' || contextOrNow instanceof Date) {
     return createRealtimeExecutionContext(contextOrNow instanceof Date ? contextOrNow : undefined);
   }

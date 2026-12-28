@@ -2,18 +2,20 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { realtimeEventSchemas, type ErrorResponse } from '@orions-frontier/shared';
 import { buildApp } from '../../src/app.js';
 
 interface Operation {
   operationId?: string;
   summary?: string;
-  security?: object[];
+  security?: Record<string, string[]>[];
   responses: Record<string, { content?: object }>;
 }
 interface Spec {
   openapi: string;
+  info: { description: string };
   paths: Record<string, Record<string, Operation>>;
-  components: { schemas: Record<string, { type?: string }> };
+  components: { schemas: Record<string, { type?: string; oneOf?: { title?: string }[] }> };
 }
 
 const app = await buildApp({ jwtSecret: 'docs-test-secret', logger: false, realtime: false });
@@ -66,6 +68,63 @@ test('every $ref points at a component, and only authenticated routes require a 
   assert.equal(secured('/api/auth/me', 'get'), true);
   assert.equal(secured('/api/auth/login', 'post'), false);
   assert.equal(secured('/api/health', 'get'), false);
+});
+
+test('API tokens read the game, and every GET route left out is left out on purpose', () => {
+  const opens = (scheme: string) => (operation: Operation) =>
+    operation.security?.some((option) => scheme in option) ?? false;
+  const open = operations.filter(opens('apiToken'));
+  assert.ok(open.length > 0);
+  assert.deepEqual(
+    open.filter(({ method }) => method !== 'get').map(({ operationId }) => operationId),
+    []
+  );
+  // A new GET route fails here: open it with `authenticateRead`, or list it if it is private.
+  assert.deepEqual(
+    operations
+      .filter((operation) => operation.method === 'get' && opens('bearerAuth')(operation))
+      .filter((operation) => !opens('apiToken')(operation))
+      .map(({ path }) => path)
+      .sort(),
+    [
+      '/api/admin/wrecks/',
+      '/api/alliances/{id}/posts',
+      '/api/alliances/{id}/relations',
+      '/api/auth/me',
+      '/api/me/alliance',
+      '/api/me/api-tokens/',
+      '/api/me/blocks/',
+      '/api/me/conversations/',
+      '/api/me/conversations/{userId}',
+      '/api/me/notifications/',
+      '/api/me/onboarding/',
+    ]
+  );
+});
+
+test('the docs describe every live event', () => {
+  const types = Object.keys(realtimeEventSchemas);
+  const { oneOf = [] } = spec.components.schemas['RealtimeMessage'] ?? {};
+  assert.deepEqual(
+    oneOf.map(({ title }) => title),
+    types
+  );
+  const undescribed = types.filter((type) => !spec.info.description.includes(`\`${type}\`: `));
+  assert.deepEqual(undescribed, []);
+});
+
+test('a client over the request limit gets its own error code', async () => {
+  const limited = await buildApp({ jwtSecret: 'docs-test-secret', logger: false, realtime: false });
+  try {
+    const attempt = () =>
+      limited.inject({ method: 'POST', url: '/api/client-errors', payload: {} });
+    let response = await attempt();
+    for (let i = 0; i < 20; i += 1) response = await attempt();
+    assert.equal(response.statusCode, 429);
+    assert.equal(response.json<ErrorResponse>().error.code, 'RATE_LIMITED');
+  } finally {
+    await limited.close();
+  }
 });
 
 test('the docs page loads with its own CSP while the API keeps the strict one', async () => {

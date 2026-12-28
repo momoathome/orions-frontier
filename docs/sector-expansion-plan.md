@@ -1,304 +1,289 @@
-# Umsetzungsplan: Sektoren, Stationsplätze, Expedition und Kolonie
+# Implementation plan: sectors, station slots, expedition and colony
 
-Status: umgesetzt nach der [Spec](./sector-expansion.md).
+Status: implemented following the [spec](./sector-expansion.md).
 
-## Arbeitsweise: Red → Green → Refactor
+## Way of working: Red → Green → Refactor
 
-Jeder Schritt ist ein Zyklus:
+Every step is a cycle:
 
-1. **Red:** genau einen fokussierten Test schreiben und laufen lassen. Er muss aus dem erwarteten
-   Grund scheitern (falscher Wert, fehlende Funktion), nicht an Tippfehlern oder Setup.
-2. **Green:** die kleinste Änderung, die den Test grün macht. Nichts für spätere Schritte.
-3. **Refactor:** bei grünen Tests aufräumen. Vor allem alten Code löschen, den die Spec abschafft.
-   Danach müssen alle Tests des Bereichs grün bleiben.
+1. **Red:** write exactly one focused test and run it. It must fail for the expected reason (wrong value,
+   missing function), not because of typos or setup.
+2. **Green:** the smallest change that makes the test green. Nothing for later steps.
+3. **Refactor:** clean up while the tests are green. Above all delete old code that the spec abolishes.
+   Afterwards all tests of the area must stay green.
 
-Regeln:
+Rules:
 
-- Ein Test, der sofort grün ist, sichert bestehendes Verhalten ab. Er bleibt als Regressionstest.
-  Damit er nicht falsch grün ist, einmal kurz die Implementierung brechen und Rot sehen.
-- Ein bestehender Test, der eine abgeschaffte Regel prüft, wird im Red-Schritt umgeschrieben, nicht
-  erst im Refactor gelöscht.
-- Committet wird nach jedem grünen Zyklus inklusive Refactor, nie ein roter Stand.
-- Am Ende jeder Scheibe: `npm run check`, die Tests der Scheibe, dann `npm run verify`
-  (AGENTS.md: neue Mechanik).
+- A test that is green immediately secures existing behavior. It stays as a regression test. So that it is
+  not falsely green, break the implementation briefly once and see red.
+- An existing test that checks an abolished rule is rewritten in the red step, not deleted only in the
+  refactor.
+- Commit after every green cycle including the refactor, never a red state.
+- At the end of every slice: `npm run check`, the tests of the slice, then `npm run verify` (AGENTS.md: new
+  mechanic).
 
-Testbefehle:
+Test commands:
 
-| Ebene       | Befehl                                                             |
+| Level       | Command                                                            |
 | ----------- | ------------------------------------------------------------------ |
-| API Unit    | `npm run test:unit --workspace @orions-frontier/api`               |
-| API Integr. | `npm run test:integration` (Docker, PostgreSQL)                    |
+| API unit    | `npm run test:unit --workspace @orions-frontier/api`               |
+| API integr. | `npm run test:integration` (Docker, PostgreSQL)                    |
 | Frontend    | `npm run test:unit --workspace @orions-frontier/frontend` (Vitest) |
 | E2E         | `npm run test:e2e`                                                 |
-| Einzeldatei | `node --import tsx --test apps/api/test/unit/sector-gen.test.ts`   |
+| Single file | `node --import tsx --test apps/api/test/unit/sector-gen.test.ts`   |
 
-## Scheibe 1: Ein Sektortyp und Stationsplätze
+## Slice 1: one sector type and station slots
 
-Spec §1, §2, §8. Neue Unit-Datei `apps/api/test/unit/sector-gen.test.ts`.
+Spec §1, §2, §8. New unit file `apps/api/test/unit/sector-gen.test.ts`.
 
-**1.1 Feldzahl aus dem Seed**
+**1.1 Number of fields from the seed**
 
-- Red: Für viele Koordinaten liefert `generateSector` 3, 4 oder 5 Felder mit je 12 Asteroiden und
-  48, 40 oder 30 Hintergrund-Asteroiden. Derselbe Seed liefert dasselbe Ergebnis. Alle drei
-  Feldzahlen kommen vor.
-- Green: Feldzahl aus dem Sektor-RNG, `DISTRIBUTION` in `world-config.ts` als Tabelle nach Feldzahl
-  statt nach Rolle.
-- Refactor: Parameter `role` aus `generateSector` entfernen.
+- Red: For many coordinates `generateSector` returns 3, 4 or 5 fields with 12 asteroids each and 48, 40 or
+  30 background asteroids. The same seed returns the same result. All three field counts occur.
+- Green: number of fields from the sector RNG, `DISTRIBUTION` in `world-config.ts` as a table by number of
+  fields instead of by role.
+- Refactor: remove the parameter `role` from `generateSector`.
 
-**1.2 Seltener Schwerpunkt**
+**1.2 Rare focus**
 
-- Red: Über ein festes Koordinatenraster haben 20–30 % der Sektoren einen Schwerpunkt, Sorte nach
-  `rareResourceForSector`. Kein Sektor mit `|x|, |y| <= INITIAL_SECTOR_RADIUS` hat einen.
-- Green: Wurf aus dem Sektor-RNG, Ausnahme für die Startwelt.
-- Refactor: keiner erwartet.
+- Red: Over a fixed grid of coordinates 20–30% of the sectors have a focus, kind by
+  `rareResourceForSector`. No sector with `|x|, |y| <= INITIAL_SECTOR_RADIUS` has one.
+- Green: roll from the sector RNG, exception for the starting world.
+- Refactor: none expected.
 
-**1.3 6–8 Plätze mit Raum für die Startertasche**
+**1.3 6–8 slots with room for the starter pocket**
 
-- Red: Jeder Sektor hat 6–8 Plätze innerhalb der Sektorgrenze, deterministisch. Kein Feld- oder
-  Hintergrund-Asteroid liegt näher als `STARTER_POCKET.MAX_DIST + ASTEROID_MIN_DISTANCE` an einem
-  Platz. Plätze halten Abstand zueinander. Zweiter Test: `generateStarterPocket` findet an jedem
-  Platz seine 5 Asteroiden.
-- Green: `generateSpawnSlots` neu. Plätze zuerst setzen (Kandidaten nah an Feldzentren, Freiraum
-  prüfen), danach Hintergrund und Felder mit dem bestehenden `isOutsideSpawnZones` darum herum.
-- Refactor: Raster für Settlement und `return []` für Frontier entfernen.
+- Red: Every sector has 6–8 slots inside the sector border, deterministically. No field or background
+  asteroid lies closer than `STARTER_POCKET.MAX_DIST + ASTEROID_MIN_DISTANCE` to a slot. Slots keep a
+  distance from each other. Second test: `generateStarterPocket` finds its 5 asteroids at every slot.
+- Green: `generateSpawnSlots` rewritten. Place slots first (candidates close to field centers, check
+  clearance), then background and fields around them with the existing `isOutsideSpawnZones`.
+- Refactor: remove the grid for settlement and `return []` for Frontier.
 
-**1.4 Schema und Welt**
+**1.4 Schema and world**
 
-- Red (Integration, `world-generation.behavior.test.ts`): `ensureSector` legt für jeden Sektor 6–8
-  freie Plätze an. Die beiden alten Tests zu Settlement-Slots und Frontier-Umwandlung werden durch
-  diesen ersetzt.
-- Green: Migration `0026_sector_slots.sql` mit Journal-Eintrag und Schema-Export in
+- Red (integration, `world-generation.behavior.test.ts`): `ensureSector` creates 6–8 free slots for every
+  sector. The two old tests on settlement slots and Frontier conversion are replaced by this one.
+- Green: migration `0026_sector_slots.sql` with journal entry and schema export in
   `lib/db/schema/index.ts`:
-  - `sectors.role` und `sectors_role_idx` entfernen;
-  - `spawn_slots.slot_type` entfernen;
-  - `spawn_slots.reserved_by_mission_id` (uuid, nullable, Referenz auf `world_missions`) für §2
-    und Scheibe 4 hinzufügen;
-  - die Migration verwirft bestehende Welt- und Spielerdaten (Spec §8).
-- Refactor: `settleFrontierSector`, `settleFrontier` im Sektor-Repository, `SectorRole`,
-  `KnownSector.role`, Rollen in `world-checksum.ts` und `world-report.ts` löschen.
-  `openNextSettlementSector` wird zu `openSectorNearCenter`. `STATION_CAPACITY` und
-  `BOTS_PER_SETTLEMENT` bleiben bis Scheibe 2.
+  - remove `sectors.role` and `sectors_role_idx`;
+  - remove `spawn_slots.slot_type`;
+  - add `spawn_slots.reserved_by_mission_id` (uuid, nullable, reference to `world_missions`) for §2 and
+    slice 4;
+  - the migration discards existing world and player data (spec §8).
+- Refactor: delete `settleFrontierSector`, `settleFrontier` in the sector repository, `SectorRole`,
+  `KnownSector.role`, roles in `world-checksum.ts` and `world-report.ts`. `openNextSettlementSector` becomes
+  `openSectorNearCenter`. `STATION_CAPACITY` and `BOTS_PER_SETTLEMENT` stay until slice 2.
 
-Prüfen: `npm run world:report` auf frischer Welt, Augenschein auf der Karte.
+Check: `npm run world:report` on a fresh world, visual inspection on the map.
 
-## Scheibe 2: Startplatzwahl und Bots
+## Slice 2: starting slot choice and bots
 
 Spec §3, §4.
 
-**2.1 Freie Plätze mit Vorauswahl**
+**2.1 Free slots with preselection**
 
-- Red (API-Test): `GET /world/spawn-slots` liefert für einen Spieler ohne Station alle freien Plätze
-  und markiert als Vorauswahl den Platz nächst am Zentrum. Belegte und reservierte Plätze sind nicht
-  frei.
-- Green: Route, Service in `services/map`, Repository-Abfrage, Payload in `packages/shared`.
+- Red (API test): `GET /world/spawn-slots` returns all free slots for a player without a station and marks the
+  slot nearest to the center as the preselection. Occupied and reserved slots are not free.
+- Green: route, service in `services/map`, repository query, payload in `packages/shared`.
 
-**2.2 Gründung auf gewähltem Platz**
+**2.2 Founding on the chosen slot**
 
-- Red (Integration, `write-concurrency.behavior.test.ts`): Zwei Neuspieler gründen gleichzeitig auf
-  demselben Platz. Genau einer gelingt, der andere bekommt `CONFLICT`, und es entsteht genau eine
-  Startertasche.
-- Green: `POST /stations` nimmt optional `slotId`. `createStation` sperrt diesen Platz mit
-  `FOR UPDATE`, wenn er frei und nicht reserviert ist. Ohne `slotId` gilt die Vorauswahl, damit
-  Playtest und Fixtures weiterlaufen.
-- Refactor: `findFreeSpawnSlotForUpdate` nutzt dieselbe Abfrage wie 2.1.
+- Red (integration, `write-concurrency.behavior.test.ts`): Two new players found on the same slot at the same
+  time. Exactly one succeeds, the other gets `CONFLICT`, and exactly one starter pocket is created.
+- Green: `POST /stations` optionally takes `slotId`. `createStation` locks this slot with `FOR UPDATE` if it
+  is free and not reserved. Without `slotId` the preselection applies so that playtest and fixtures keep
+  working.
+- Refactor: `findFreeSpawnSlotForUpdate` uses the same query as 2.1.
 
-**2.3 Kein freier Platz**
+**2.3 No free slot**
 
-- Red: Sind alle Plätze belegt, öffnet die Gründung einen neuen Sektor neben einem bekannten,
-  möglichst nah am Zentrum, und der Spieler landet dort.
-- Green: `openSectorNearCenter` aus 1.4 im Fallback aufrufen.
+- Red: If all slots are occupied, the founding opens a new sector next to a known one, as close to the center
+  as possible, and the player lands there.
+- Green: call `openSectorNearCenter` from 1.4 in the fallback.
 
-**2.4 Kein Vorteil in der Startansicht**
+**2.4 No advantage in the starting view**
 
-- Red (Integration, `scanner-visibility.behavior.test.ts`): Ein Spieler ohne Station bekommt aus
-  `GET /world/chunks` und `GET /world/trips` keine Asteroidendetails, keine Trümmer und keine
-  Flotten.
-- Erwartung: Das ist wahrscheinlich schon grün (keine Station ergibt keine Abdeckung). Der Test
-  bleibt als Absicherung und wird einmal durch Brechen der Implementierung rot geprüft.
+- Red (integration, `scanner-visibility.behavior.test.ts`): A player without a station gets no asteroid
+  details, no debris and no fleets from `GET /world/chunks` and `GET /world/trips`.
+- Expectation: This is probably green already (no station means no coverage). The test stays as a safeguard and
+  is checked red once by breaking the implementation.
 
-**2.5 Bots pro Neuspieler**
+**2.5 Bots per new player**
 
-- Red (Integration, `world-generation.behavior.test.ts`):
-  - Ein Neuspieler in einem Sektor mit genügend freien Plätzen erzeugt 1–2 Bots im selben Sektor,
-    die Zahl deterministisch aus Welt-Seed und Benutzer-ID.
-  - Mit einem freien Restplatz entsteht höchstens 1 Bot, ohne freien Platz keiner, und es öffnet
-    sich kein Sektor.
-  - Gründung durch Kolonie oder Neustart nach Verlust erzeugt keinen Bot.
-- Green: `seedBotsForSector` in `services/bot/provision.ts` auf freie Plätze des Sektors umstellen.
-  Aufruf bleibt in `post-station.ts`, nur bei Erstgründung.
-- Refactor: `BOTS_PER_SETTLEMENT`, `STATION_CAPACITY`, Bot-Slot-Abfragen im Sektor-Repository und
-  `seedBotsForOccupiedSectors` löschen, falls ungenutzt. Playtest-Population prüfen
-  (`playtest-population.test.ts`).
+- Red (integration, `world-generation.behavior.test.ts`):
+  - A new player in a sector with enough free slots creates 1–2 bots in the same sector, the number
+    deterministic from world seed and user ID.
+  - With one free slot left, at most 1 bot is created, without a free slot none, and no sector opens.
+  - Founding by colony or restart after a loss creates no bot.
+- Green: change `seedBotsForSector` in `services/bot/provision.ts` to free slots of the sector. The call stays
+  in `post-station.ts`, only for a first founding.
+- Refactor: delete `BOTS_PER_SETTLEMENT`, `STATION_CAPACITY`, bot slot queries in the sector repository and
+  `seedBotsForOccupiedSectors` if unused. Check the playtest population (`playtest-population.test.ts`).
 
-**2.6 Frontend: Startplatz wählen**
+**2.6 Frontend: choose the starting slot**
 
-- Red (Vitest): reine Funktion für die Startansicht, etwa `pickInitialSlot(slots)`, liefert die
-  Vorauswahl und fällt nach einem `CONFLICT` auf die neue Vorauswahl zurück.
-- Green: `FoundStationForm.vue` zeigt die Karte mit Platzmarkern (gemeinsame Ebene, siehe 5.2), Name
-  und „Hier starten“.
-- E2E: `smoke.e2e.ts` registriert, wählt den vorausgewählten Platz und sieht die Station.
+- Red (Vitest): a pure function for the starting view, such as `pickInitialSlot(slots)`, returns the
+  preselection and falls back to the new preselection after a `CONFLICT`.
+- Green: `FoundStationForm.vue` shows the map with slot markers (shared layer, see 5.2), name and “Start here”.
+- E2E: `smoke.e2e.ts` registers, chooses the preselected slot and sees the station.
 
-## Scheibe 3: Voyager-Drohne
+## Slice 3: Voyager drone
 
 Spec §5.
 
-**3.1 Start kostet Ressourcen und bindet kein Schiff**
+**3.1 The launch costs resources and ties up no ship**
 
-- Red (Integration, `world-mission.behavior.test.ts`): Eine Expedition bucht 400 H, 150 C und 150 T
-  ab, die Schiffe der Station bleiben unverändert. Mit zu wenig Ressourcen wird sie abgelehnt und
-  nichts ändert sich.
-- Green: `VOYAGER_DRONE` (Kosten, Tempo 150) in `game-config`. `startExpedition` bucht die Kosten
-  in der Transaktion ab, statt `lockAvailableShip` aufzurufen. Migration `0027_one_way_missions.sql`:
-  `world_missions.station_spacecraft_id` entfernen, beide Missionen sind einweg.
+- Red (integration, `world-mission.behavior.test.ts`): An expedition deducts 400 H, 150 C and 150 T, the ships
+  of the station stay unchanged. With too few resources it is rejected and nothing changes.
+- Green: `VOYAGER_DRONE` (cost, speed 150) in `game-config`. `startExpedition` deducts the cost in the
+  transaction instead of calling `lockAvailableShip`. Migration `0027_one_way_missions.sql`: remove
+  `world_missions.station_spacecraft_id`, both missions are one-way.
 
-**3.2 Einweg und idempotent**
+**3.2 One-way and idempotent**
 
-- Red: Bei Ankunft entsteht der Sektor genau einmal, die Mission endet mit `arrived` und hat keinen
-  Rückflug. Den bestehenden Test „simultaneous expeditions“ auf Drohnen umstellen.
-- Green: `reachExpeditionTarget` setzt `arrived`.
-- Refactor: Status `returning` und der Rückflugpfad entfallen, wenn sonst niemand sie nutzt.
+- Red: On arrival the sector is created exactly once, the mission ends with `arrived` and has no return flight.
+  Change the existing test “simultaneous expeditions” to drones.
+- Green: `reachExpeditionTarget` sets `arrived`.
+- Refactor: the status `returning` and the return flight path are dropped if nobody else uses them.
 
 **3.3 Limit**
 
-- Red: Mit Frontier Charter 0 wird die zweite gleichzeitige Drohne abgelehnt. Nach Ankunft der
-  ersten ist wieder eine erlaubt.
-- Green: `worldMissionLimits` zählt fliegende Expeditionen, vermutlich schon so. Sonst anpassen.
+- Red: With Frontier Charter 0 the second simultaneous drone is rejected. After the arrival of the first one,
+  one is allowed again.
+- Green: `worldMissionLimits` counts flying expeditions, presumably already. Otherwise adjust.
 
 **3.4 Bots**
 
-- Red (`goal-driven.test.ts` und `world-mission.behavior.test.ts`): Das Erkundungsziel des Bots
-  braucht kein freies Schiff mehr, sondern die Drohnenkosten.
-- Green: `generateExploreSectorCandidate` und `stepExploreSector` in `bot/goals/expansion.ts`.
-- Refactor: `hasAvailableMissionShip` und `prepareMobileSupportShip` löschen, falls nur noch die
-  Kolonie sie braucht.
+- Red (`goal-driven.test.ts` and `world-mission.behavior.test.ts`): The exploration goal of the bot no longer
+  needs a free ship but the cost of the drone.
+- Green: `generateExploreSectorCandidate` and `stepExploreSector` in `bot/goals/expansion.ts`.
+- Refactor: delete `hasAvailableMissionShip` and `prepareMobileSupportShip` if only the colony still needs
+  them.
 
-## Scheibe 4: Kolonieschiff
+## Slice 4: colony ship
 
 Spec §6.
 
-**4.1 Schiff und Freischaltung**
+**4.1 Ship and unlock**
 
-- Red (Integration, `building-effects.behavior.test.ts` oder `research-effects`): `settler` ist ohne
-  Colony Logistics 1 oder ohne Shipyard 4 nicht baubar, mit beidem schon.
-- Green: `settler` mit Rolle `colony` und den Werten aus der Spec in `spacecrafts.ts`. Rolle `colony`
-  in den Shared-Typen. Kampf, Mining und Bergung ignorieren die Rolle (Tests der Bereiche laufen
-  lassen).
+- Red (integration, `building-effects.behavior.test.ts` or `research-effects`): `settler` cannot be built
+  without Colony Logistics 1 or without Shipyard 4, with both it can.
+- Green: `settler` with role `colony` and the values from the spec in `spacecrafts.ts`. Role `colony` in the
+  shared types. Combat, mining and salvage ignore the role (run the tests of these areas).
 
-**4.2 Start: Platz, Fracht, Reservierung**
+**4.2 Launch: slot, cargo, reservation**
 
-- Red, je ein Test:
-  - Fracht wird atomar abgebucht, ein `settler` wird verbraucht, der Platz ist reserviert.
-  - Weniger als die Mindestfracht (250 C, 300 T, 275 H) wird abgelehnt.
-  - Mehr als 2.000 Fracht oder mehr als der Lagerbestand wird abgelehnt. In beiden Fällen ändert
-    sich nichts.
-  - Ohne freien `settler` wird abgelehnt.
-- Green: `startColonization` nimmt `slotId` und `cargo`. Platz `FOR UPDATE` sperren und
-  `reserved_by_mission_id` setzen. Migration `0028_colony_cargo.sql`: `world_missions.target_slot_id`
-  und Fracht-Spalten (eine pro Ressource, wie `station_resources`). `MIN_COLONY_CARGO` in
-  `game-config` aus `INITIAL_RESOURCES` ableiten, damit beide nicht auseinanderlaufen.
-- Refactor: `findColonyPosition`, `hasColonyPosition`, die Zufallsposition und `targetX/targetY` für
-  Kolonien löschen.
+- Red, one test each:
+  - Cargo is deducted atomically, one `settler` is used up, the slot is reserved.
+  - Less than the minimum cargo (250 C, 300 T, 275 H) is rejected.
+  - More than 2,000 cargo or more than the stock is rejected. In both cases nothing changes.
+  - Without a free `settler` it is rejected.
+- Green: `startColonization` takes `slotId` and `cargo`. Lock the slot with `FOR UPDATE` and set
+  `reserved_by_mission_id`. Migration `0028_colony_cargo.sql`: `world_missions.target_slot_id` and cargo
+  columns (one per resource, like `station_resources`). Derive `MIN_COLONY_CARGO` in `game-config` from
+  `INITIAL_RESOURCES` so that the two do not drift apart.
+- Refactor: delete `findColonyPosition`, `hasColonyPosition`, the random position and `targetX/targetY` for
+  colonies.
 
-**4.3 Wettlauf um denselben Platz**
+**4.3 Race for the same slot**
 
-- Red (`write-concurrency.behavior.test.ts`): Zwei Kolonieschiffe starten gleichzeitig auf denselben
-  Platz. Genau eines startet, beim anderen bleiben Fracht und Schiff zu Hause. Den bestehenden Test
-  „active colonization missions reserve their target position“ ersetzen.
-- Green: ergibt sich aus 4.2. Sonst die Sperrreihenfolge korrigieren.
+- Red (`write-concurrency.behavior.test.ts`): Two colony ships launch to the same slot at the same time. Exactly
+  one launches, for the other cargo and ship stay at home. Replace the existing test “active colonization
+  missions reserve their target position”.
+- Green: follows from 4.2. Otherwise correct the lock order.
 
-**4.4 Ankunft**
+**4.4 Arrival**
 
-- Red: Die Station entsteht auf dem Platz mit genau der Fracht als Bestand (gedeckelt durch das
-  Lager), ohne Schiffe. Der Platz ist belegt, die Reservierung gelöscht. Der bestehende Test
-  „colonization transfers a miner“ wird umgeschrieben.
-- Green: `foundColony` mit Fracht statt leerem Bestand und ohne Miner-Transfer.
+- Red: The station is created on the slot with exactly the cargo as its stock (capped by the storage), without
+  ships. The slot is occupied, the reservation deleted. The existing test “colonization transfers a miner” is
+  rewritten.
+- Green: `foundColony` with cargo instead of an empty stock and without a miner transfer.
 
-**4.5 Ursprung vernichtet**
+**4.5 Origin destroyed**
 
-- Red: Wird die Ursprungsstation während des Flugs vernichtet (`destroyedAt` gesetzt), entsteht die
-  Kolonie trotzdem.
-- Erwartung: Wahrscheinlich grün, weil Vernichtung nur `destroyedAt` setzt und kein Löschen auslöst
-  (der Cascade auf `origin_station_id` greift nicht). Einmal rot prüfen.
+- Red: If the origin station is destroyed during the flight (`destroyedAt` set), the colony is created anyway.
+- Expectation: Probably green, because a destruction only sets `destroyedAt` and triggers no deletion (the
+  cascade on `origin_station_id` does not apply). Check red once.
 
-**4.6 Keine steigenden Kosten**
+**4.6 No rising costs**
 
-- Red: Den Test „a colony in flight raises the price of the next one“ umdrehen. Die zweite Kolonie
-  kostet nur ein weiteres Schiff, das Stationslimit greift weiterhin.
-- Green und Refactor: `COLONIZATION_COST`, `calculateColonizationCost` und
-  `FrontierResponse.colonization.cost` löschen, dazu die Aufrufer in Bot-Zielen und Frontend.
+- Red: Turn the test “a colony in flight raises the price of the next one” around. The second colony costs only
+  one more ship, the station limit still applies.
+- Green and refactor: delete `COLONIZATION_COST`, `calculateColonizationCost` and
+  `FrontierResponse.colonization.cost`, and with them the callers in bot goals and frontend.
 
-**4.7 Bots kolonisieren**
+**4.7 Bots colonize**
 
-- Red (`goal-driven.test.ts`, dann „bot expedition and colonization use the same travel and resource
-  rules“): Der Bot baut einen `settler`, wählt einen freien Platz nah an einem Feld und sendet die
-  Mindestfracht über denselben Service.
-- Green: `colonizationCost` und `canAffordColony` in `expansion.ts` rechnen Schiffspreis plus
-  Mindestfracht. `stepEstablishColony` baut zuerst das Schiff und gibt dann `slotId` und Fracht mit.
-- Refactor: `prepareMobileSupportShip` und Miner-Vorbereitung für Kolonien löschen.
+- Red (`goal-driven.test.ts`, then “bot expedition and colonization use the same travel and resource rules”):
+  The bot builds a `settler`, chooses a free slot close to a field and sends the minimum cargo through the same
+  service.
+- Green: `colonizationCost` and `canAffordColony` in `expansion.ts` calculate ship price plus minimum cargo.
+  `stepEstablishColony` first builds the ship and then passes `slotId` and cargo.
+- Refactor: delete `prepareMobileSupportShip` and miner preparation for colonies.
 
-## Scheibe 5: Karte
+## Slice 5: map
 
 Spec §7.
 
-**5.1 Sektoren und Plätze in der Welt-API**
+**5.1 Sectors and slots in the world API**
 
-- Red (API-Test): `GET /world/sectors` liefert alle bekannten Sektoren mit Grenzen, ihre Plätze mit
-  Zustand (frei, reserviert, belegt) und den Ring unbekannter Nachbarn. Es gibt keine Mission-IDs
-  oder Besitzer reservierter Plätze.
-- Green: Payload in `shared`, Service in `services/map`. `GET /world/frontier` liefert danach nur
-  noch die Limits.
+- Red (API test): `GET /world/sectors` returns all known sectors with borders, their slots with state (free,
+  reserved, occupied) and the ring of unknown neighbors. There are no mission IDs or owners of reserved slots.
+- Green: payload in `shared`, service in `services/map`. Afterwards `GET /world/frontier` returns only the
+  limits.
 
-**5.2 Ebenen auf der Karte**
+**5.2 Layers on the map**
 
-- Red (Vitest): reine Helfer, etwa `sectorBounds(sector)` und `slotMarkerState(slot)`, und die
-  Vorbelegung des Lade-Modals: `defaultColonyCargo()` ergibt die Mindestfracht,
-  `validateColonyCargo` meldet zu wenig, zu viel Fracht und fehlenden Bestand.
-- Green: `SectorLayer` (Grenzen, Nebel-Kachel mit Drohnen-Klick) und `SlotLayer` in
-  `features/map/world`, im `WorldRenderer` registriert wie die übrigen Ebenen. Modal „Kolonie
-  gründen“ mit Flugzeit, Fracht und Fehlern vom Server.
-- Refactor: Listen in `FrontierTab.vue` entfernen, nur laufende Missionen bleiben.
-- E2E: `smoke.e2e.ts` um Drohne starten und Kolonie-Modal öffnen erweitern, soweit ohne lange
-  Wartezeit möglich.
+- Red (Vitest): pure helpers, such as `sectorBounds(sector)` and `slotMarkerState(slot)`, and the prefilling of
+  the loading modal: `defaultColonyCargo()` yields the minimum cargo, `validateColonyCargo` reports too little,
+  too much cargo and missing stock.
+- Green: `SectorLayer` (borders, nebula tile with drone click) and `SlotLayer` in `features/map/world`,
+  registered in the `WorldRenderer` like the other layers. Modal “Found colony” with flight time, cargo and
+  errors from the server.
+- Refactor: remove the lists in `FrontierTab.vue`, only running missions stay.
+- E2E: extend `smoke.e2e.ts` by launching a drone and opening the colony modal, as far as possible without long
+  waiting.
 
-Optional, ohne Mehraufwand: die Zielstation eines eingehenden Angriffs über `SlotLayer` oder
-`StationLayer` markieren (Backlog-Punkt 1).
+Optional, without extra effort: mark the target station of an incoming attack through `SlotLayer` or
+`StationLayer` (backlog item 1).
 
-## Abschluss
+## Completion
 
-- `docs/world-generation.md`, `docs/scanner-visibility.md` (Abschnitt Frontier) und
-  `docs/research.md` auf den neuen Stand bringen. Die Spec auf „umgesetzt“ setzen.
+- Bring `docs/world-generation.md`, `docs/scanner-visibility.md` (section Frontier) and `docs/research.md` up to
+  date. Set the spec to “implemented”.
 - `npm run verify`.
-- Danach `npm run playtest:baseline` (72 h) als Backlog-Punkt 3. Messen: Zeit bis zur zweiten und
-  dritten Station, Drohnen pro Bot, Anteil der Kolonien mit Mindestfracht und neu geöffnete Sektoren.
+- Then `npm run playtest:baseline` (72 h) as backlog item 3. Measure: time to the second and third station,
+  drones per bot, share of colonies with the minimum cargo and newly opened sectors.
 
-## Abweichungen
+## Deviations
 
-Stand nach der Umsetzung, gegenüber Spec und Plan:
+State after the implementation, compared with spec and plan:
 
-- Scheibe 3 und 4 teilen sich eine Migration (`0027`) und einen Commit, damit die Bots zwischen den
-  Scheiben nicht ohne Expansionspfad bleiben.
-- Die Fracht liegt als `jsonb` an `world_missions`. Die Reservierung ist `target_slot_id` mit
-  partiellem Unique-Index, keine Spalte am Platz.
-- Die Drohne ist kein Raumschiff, sondern ein Missionsfahrzeug (`missionCraft`, Rolle `drone`).
-  Drohne und Settler haben eigene Bilder (`voyager.webp`, `settler.webp`).
-- Die Regel „eine Station pro Account und Sektor“ bleibt bestehen; die Spec nennt sie nicht.
-- Die Bot-Miner-Reserve für die Expansion und das Umleiten von Missionen bei Stationsverlust
-  entfallen, weil Kolonien keinen Miner mehr brauchen und Missionen weiterfliegen.
-- Die Balance-Prüfung der Startwelt erlaubt bis zu 25 Tage Referenzvorrat (vorher enger).
-- Die Startplatzwahl ist eine SVG-Minikarte, nicht die Pixi-Karte. `GET /world/spawn-slots` öffnet
-  einen Sektor, wenn kein Platz frei ist (Lesen mit Schreibwirkung). Der Admin-Seed legt Bots an.
-- Karte: Das Kolonie-Modal hat keine Schiffswahl, weil es nur den Settler gibt. Der Angriffsmarker
-  (Backlog-Punkt 1) ist nicht umgesetzt. `/world/frontier` liefert weiter Ziele, der Frontier-Tab
-  nutzt nur die Limits. `getKnownSectors` bleibt für die Bots.
-- Der Smoke-E2E-Test ist nicht erweitert: Klickziele auf dem Canvas hängen von der Weltlage ab. Die
-  Modale wurden im Browser geprüft.
-- Red → Green lief nicht durchgehend test-first; einige Tests entstanden mit dem Code.
+- Slices 3 and 4 share one migration (`0027`) and one commit so that the bots are not left without an expansion
+  path between the slices.
+- The cargo is stored as `jsonb` on `world_missions`. The reservation is `target_slot_id` with a partial unique
+  index, not a column on the slot.
+- The drone is not a spacecraft but a mission vehicle (`missionCraft`, role `drone`). Drone and Settler have their
+  own images (`voyager.webp`, `settler.webp`).
+- The rule “one station per account and sector” remains; the spec does not name it.
+- The bot miner reserve for expansion and the redirecting of missions on the loss of a station are dropped because
+  colonies no longer need a miner and missions fly on.
+- The balance check of the starting world allows up to 25 days of reference reserves (tighter before).
+- The choice of the starting slot is an SVG minimap, not the Pixi map. `GET /world/spawn-slots` opens a sector if
+  no slot is free (a read with a write effect). The admin seed creates bots.
+- Map: The colony modal has no ship choice because there is only the Settler. The attack marker (backlog item 1)
+  was added only later. `/world/frontier` still returns targets, the Frontier tab uses only the limits.
+  `getKnownSectors` stays for the bots.
+- The smoke E2E test is not extended: click targets on the canvas depend on the world layout. The modals were
+  checked in the browser.
+- Red → Green was not test-first throughout; some tests were written along with the code.
 
-## Risiken
+## Risks
 
-- Scheibe 1 bricht viele Fixtures in `test/helpers/fixtures.ts`, die Rollen oder Slot-Typen setzen.
-  Diese gleich im selben Zyklus anpassen.
-- Wenn Plätze mit Raum für die Startertasche bei 5 Feldern nicht zuverlässig passen, entscheidet
-  der Test in 1.3. Dann zuerst Plätze setzen und Felder ausweichen lassen, nicht die Feldzahl senken.
-- Die Bots verlieren in Scheibe 3 und 4 ihren Expansionspfad, bis 3.4 und 4.7 fertig sind. Innerhalb
-  der Scheibe nicht committen, bevor der Bot-Test wieder grün ist.
+- Slice 1 breaks many fixtures in `test/helpers/fixtures.ts` that set roles or slot types. Adjust them in the same
+  cycle.
+- If slots with room for the starter pocket do not fit reliably with 5 fields, the test in 1.3 decides. Then place
+  slots first and let the fields move aside, do not lower the number of fields.
+- In slices 3 and 4 the bots lose their expansion path until 3.4 and 4.7 are finished. Within the slice, do not
+  commit before the bot test is green again.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
@@ -389,7 +389,7 @@
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs id="defs"></defs>
     </svg>
-    <div id="stage" aria-label="Spielbildschirm mit Freischalt-Effekt">
+    <div id="stage" aria-label="Game screen with unlock effect">
       <canvas id="scene"></canvas>
       <div id="hud">
         <span><b>Kestrel</b></span
@@ -424,27 +424,25 @@
     </div>
     <main>
       <div class="wrap">
-        <h1>Fünf Effekte für ein neues Achievement</h1>
+        <h1>Five effects for a new achievement</h1>
         <p class="lead">
-          Wähle eine Variante und eine Stufe. Höhere Stufen bekommen mehr Teilchen, mehr Licht und
-          einen volleren Klang. Am besten wirkt es im Vollbild mit Ton.
+          Choose a variant and a tier. Higher tiers get more particles, more light and a fuller
+          sound. It works best in fullscreen with sound.
         </p>
         <div id="fx"></div>
         <div class="row">
-          <div class="seg" id="tiers" role="group" aria-label="Stufe"><span>Stufe</span></div>
-          <button class="pill" id="snd" type="button" aria-pressed="true">Ton an</button>
-          <button class="pill" id="slow" type="button" aria-pressed="false">Zeitlupe</button>
-          <button class="pill" id="full" type="button">Vollbild</button>
-          <span class="hint"
-            >Tasten 1–5 starten die Varianten, ein Klick ins Bild überspringt.</span
-          >
+          <div class="seg" id="tiers" role="group" aria-label="Tier"><span>Tier</span></div>
+          <button class="pill" id="snd" type="button" aria-pressed="true">Sound on</button>
+          <button class="pill" id="slow" type="button" aria-pressed="false">Slow motion</button>
+          <button class="pill" id="full" type="button">Fullscreen</button>
+          <span class="hint">Keys 1–5 start the variants, a click into the picture skips.</span>
         </div>
       </div>
       <div class="wrap">
-        <h1>Die Übersicht im Spiel</h1>
+        <h1>The overview in the game</h1>
         <p class="lead">
-          Alles zählt für das ganze Konto, über alle Stationen. Ein Klick auf ein erreichtes
-          Abzeichen spielt seinen Effekt noch einmal. Der Spielstand hier ist ein Beispiel.
+          Everything counts for the whole account, across all stations. A click on a badge that has
+          been reached plays its effect once more. The progress shown here is an example.
         </p>
         <div id="win">
           <header>
@@ -453,7 +451,7 @@
           </header>
           <h4>Almost there</h4>
           <div id="near"></div>
-          <div class="seg" id="tabs" role="group" aria-label="Kategorie"></div>
+          <div class="seg" id="tabs" role="group" aria-label="Category"></div>
           <h4 id="gt">All lines</h4>
           <div id="grid"></div>
           <h4>Feats, earned once</h4>
@@ -1117,8 +1115,8 @@
 
         const FX = [
           {
-            name: 'Warp-Sprung',
-            text: 'Sterne werden zu Lichtstreifen, das Abzeichen fällt aus dem Hyperraum.',
+            name: 'Warp jump',
+            text: 'Stars turn into streaks of light, the badge drops out of hyperspace.',
             end: 1.95,
             init(R) {
               R.s = Array.from({ length: 170 + 70 * R.i }, () => ({
@@ -1181,7 +1179,7 @@
           },
           {
             name: 'Supernova',
-            text: 'Licht stürzt in einen Punkt, kurze Stille, dann die Explosion.',
+            text: 'Light collapses into a point, a short silence, then the explosion.',
             end: 2.5,
             init(R) {
               R.s = Array.from({ length: 150 + 60 * R.i }, () => ({
@@ -1251,8 +1249,8 @@
             },
           },
           {
-            name: 'Sternenschmiede',
-            text: 'Ein Laser zieht die Form, das Metall glüht aus und knallt dir entgegen.',
+            name: 'Star forge',
+            text: 'A laser traces the shape, the metal glows out and slams towards you.',
             end: 2.75,
             init(R) {
               R.h = poly(D * REST * 0.38, 6, -90, cx, cy)
@@ -1349,8 +1347,8 @@
             },
           },
           {
-            name: 'Kristallbruch',
-            text: 'Ein dunkler Kristall kommt näher, bekommt Risse und zerspringt vor dir.',
+            name: 'Crystal break',
+            text: 'A dark crystal comes closer, cracks and shatters in front of you.',
             end: 2.65,
             init(R) {
               const q = D * REST * 0.47,
@@ -1482,7 +1480,7 @@
           },
           {
             name: 'Ancient Gate',
-            text: 'Ein uraltes Tor zündet, das Abzeichen schwebt majestätisch hindurch.',
+            text: 'An ancient gate ignites, the badge floats through it majestically.',
             end: 3.35,
             init() {},
             draw(R, t, dt) {
@@ -1774,7 +1772,7 @@
         });
         $('#snd').addEventListener('click', (e) => {
           sound = !sound;
-          e.target.textContent = sound ? 'Ton an' : 'Ton aus';
+          e.target.textContent = sound ? 'Sound on' : 'Sound off';
           e.target.setAttribute('aria-pressed', sound);
           if (bus) bus.gain.value = sound ? 0.5 : 0;
         });

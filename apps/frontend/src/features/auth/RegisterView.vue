@@ -23,7 +23,7 @@ async function submit() {
 <template>
   <AuthShell
     title="Start your station"
-    lead="Pick a pilot name. New players start with 24 h of protection from attacks."
+    lead="Pick a commander name. New players start with 24 h of protection from attacks."
   >
     <template #switch>
       <router-link to="/login" class="text-sm text-ui-soft transition-colors hover:text-ui-bright">
@@ -32,7 +32,7 @@ async function submit() {
     </template>
     <form class="flex flex-col gap-4" @submit.prevent="submit">
       <label class="flex flex-col gap-1.5">
-        <span class="text-[13px] text-ui-soft">Pilot name</span>
+        <span class="text-[13px] text-ui-soft">Commander name</span>
         <input
           v-model.trim="form.username"
           class="ui-input h-11"

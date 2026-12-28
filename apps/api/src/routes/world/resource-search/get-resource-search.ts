@@ -1,6 +1,6 @@
 import { ResourceKeySchema, ResourceSearchResponseSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { searchVisibleResource } from '../../../services/world/index.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 
@@ -14,7 +14,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Search a resource or wrecks in scanner coverage',
         description:

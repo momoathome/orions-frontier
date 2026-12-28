@@ -1,134 +1,106 @@
-# Umsetzungsplan: Private Nachrichten
+# Implementation plan: private messages
 
-Status: umgesetzt am 2026-12-03, Entscheidungen siehe [Entscheidungen](#entscheidungen). War Backlog-Punkt 4 im [Design-Kompass](./design-compass.md#backlog). Arbeitsweise, Testbefehle und Commit-Regeln
-wie im [Sektor-Plan](./sector-expansion-plan.md#arbeitsweise-red--green--refactor).
+Status: implemented on 2026-12-03, for the decisions see [Decisions](#decisions). Was backlog item 4 in the
+[design compass](./design-compass.md#backlog). Way of working, test commands and commit rules as in the
+[sector plan](./sector-expansion-plan.md#way-of-working-red--green--refactor).
 
-## Ziel
+## Goal
 
-Zwei Spieler schreiben einander direkt: absprechen, drohen, verhandeln, sich nach einem Angriff
-beschweren. Wer belästigt wird, blockiert den anderen und hört nichts mehr von ihm. Mehr nicht:
-keine Gruppen, keine Anhänge, kein Chat in Echtzeit-Optik. Die Allianz hat schon ihre Pinnwand.
+Two players write to each other directly: make arrangements, threaten, negotiate, complain after an attack. Whoever is harassed blocks the other and hears
+nothing more from them. No more than that: no groups, no attachments, no real-time chat look. The alliance already has its board.
 
-## Invarianten
+## Invariants
 
-- **Nur die eigenen Gespräche:** Jede Abfrage filtert serverseitig auf
-  `sender = ich oder empfänger = ich`. Eine Gesprächsroute nimmt nur das Gegenüber als Parameter,
-  eine fremde Unterhaltung lässt sich damit gar nicht adressieren.
-- **Blockieren wirkt sofort und vollständig:** Solange A den Spieler B blockiert, sieht A keine
-  Nachricht von B (auch keine alten), B im Gesprächsverzeichnis nicht und keinen Ungelesen-Zähler
-  dafür. B kann A nicht schreiben. Der Lesefilter macht ein Wettrennen zwischen Senden und
-  Blockieren harmlos.
-- **Nur Text:** Der Inhalt wird als Text gerendert (Vue-Interpolation), nie als HTML oder Markdown.
-- **Kein Spielvorteil:** Nachrichten bewegen keine Ressourcen und erzeugen keine Logbucheinträge.
+- **Only one's own conversations:** Every query filters on the server by `sender = me or recipient = me`. A conversation route takes only the counterpart as
+  a parameter, so a conversation between others cannot even be addressed.
+- **Blocking works immediately and completely:** As long as A blocks the player B, A sees no message from B (not even old ones), does not see B in the
+  conversation list and has no unread counter for it. B cannot write to A. The read filter makes a race between sending and blocking harmless.
+- **Text only:** The content is rendered as text (Vue interpolation), never as HTML or Markdown.
+- **No gameplay advantage:** Messages move no resources and create no logbook entries.
 
-## Datenmodell
+## Data model
 
-Neues Modul `messages` in Schicht 2 neben `alliance`; es braucht nur `auth` (Namen, Status) und
-`lib` (Realtime). Eintrag in `LAYERS` in `.dependency-cruiser.cjs` und in die Tabellen in
-`apps/api/src/services/README.md`.
+New module `messages` on layer 2 next to `alliance`; it needs only `auth` (names, status) and `lib` (realtime). Entry in `LAYERS` in
+`.dependency-cruiser.cjs` and in the tables in `apps/api/src/services/README.md`.
 
-- `direct_messages`: `id`, `sender_id`, `recipient_id` (beide `users`, `on delete cascade`),
-  `body` (`varchar(2000)`), `created_at`, `read_at` (null = ungelesen).
-  Indizes: `(recipient_id, read_at)` für den Zähler,
-  `(least(sender_id, recipient_id), greatest(sender_id, recipient_id), created_at)` für Gespräch
-  und Verzeichnis.
-- `user_blocks`: `blocker_id`, `blocked_id`, `created_at`, Primärschlüssel aus beiden.
+- `direct_messages`: `id`, `sender_id`, `recipient_id` (both `users`, `on delete cascade`), `body` (`varchar(2000)`), `created_at`, `read_at` (null =
+  unread). Indexes: `(recipient_id, read_at)` for the counter,
+  `(least(sender_id, recipient_id), greatest(sender_id, recipient_id), created_at)` for conversation and list.
+- `user_blocks`: `blocker_id`, `blocked_id`, `created_at`, primary key of both.
 
-Ein Gespräch ist das Paar zweier Spieler, keine eigene Zeile. Das Verzeichnis ist
-`DISTINCT ON (least, greatest)` über die neueste Nachricht je Paar. Werte in
-`packages/game-config/src/messages.ts` (`MESSAGES.BODY_MAX`, `MESSAGES.KEPT_PER_PAIR`,
-`MESSAGES.PAGE`), Typen in `packages/shared/src/messages.ts`. Migration und Schema-Export gehören in
-Scheibe 1.
+A conversation is the pair of two players, not a row of its own. The list is `DISTINCT ON (least, greatest)` over the newest message per pair. Values in
+`packages/game-config/src/messages.ts` (`MESSAGES.BODY_MAX`, `MESSAGES.KEPT_PER_PAIR`, `MESSAGES.PAGE`), types in `packages/shared/src/messages.ts`.
+Migration and schema export belong in slice 1.
 
-## Scheibe 1: Schreiben und Lesen
+## Slice 1: writing and reading
 
-Ziel: Ein Spieler schreibt einem anderen, der sieht es im Verzeichnis mit Ungelesen-Zähler und liest
-das Gespräch.
+Goal: A player writes to another, who sees it in the list with an unread counter and reads the conversation.
 
-- Routen:
-  - `GET /me/conversations`: je Gegenüber Name, Vorschau (120 Zeichen), Zeitpunkt, ungelesene
-    Anzahl; dazu die Gesamtzahl ungelesener Nachrichten für das Abzeichen.
-  - `GET /me/conversations/:userId?before=<iso>`: Nachrichten des Paars, neueste zuerst,
-    `MESSAGES.PAGE` pro Seite.
-  - `POST /me/conversations/:userId/messages` (`{ body }`): legt eine Nachricht an und liefert sie
-    zurück.
-  - `POST /me/conversations/:userId/read`: setzt `read_at` für alle ungelesenen Nachrichten des
-    Gegenübers an mich. Ein eigener Aufruf, weil ein GET nichts verändern soll.
-- Regeln im Service: Text getrimmt, 1 bis `BODY_MAX` Zeichen; nicht an sich selbst; Empfänger muss
-  existieren und aktiv sein, sonst `NOT_FOUND`; Bots siehe Entscheidung A.
-- Senden in einer Transaktion: Nachricht einfügen, danach ältere Nachrichten des Paars über
-  `KEPT_PER_PAIR` löschen (wie `prunePosts` der Pinnwand).
-- Realtime: neues Ereignis `message_received` (`{ messageId, fromUserId, fromUsername }`) an den
-  Empfänger, nach dem Commit.
-- Spam-Schutz: `config.rateLimit` auf der Senderoute mit `keyGenerator` nach Benutzer-ID, Startwert
-  20 Nachrichten pro Minute.
-- Red (Integration):
-  - A schreibt B: B sieht das Gespräch mit 1 ungelesen, nach `read` 0; A sieht 0.
-  - C liest `/me/conversations/A` und bekommt ein leeres Gespräch, nie die Nachrichten zwischen A und
-    B.
-  - An sich selbst, an eine unbekannte ID oder an einen gesperrten Spieler: abgewiesen.
-  - Nach `KEPT_PER_PAIR + 1` Nachrichten bleiben `KEPT_PER_PAIR`; die älteste fehlt.
+- Routes:
+  - `GET /me/conversations`: per counterpart name, preview (120 characters), time, number of unread; plus the total number of unread messages for the badge.
+  - `GET /me/conversations/:userId?before=<iso>`: messages of the pair, newest first, `MESSAGES.PAGE` per page.
+  - `POST /me/conversations/:userId/messages` (`{ body }`): creates a message and returns it.
+  - `POST /me/conversations/:userId/read`: sets `read_at` for all unread messages from the counterpart to me. A call of its own, because a GET should change
+    nothing.
+- Rules in the service: text trimmed, 1 to `BODY_MAX` characters; not to oneself; the recipient must exist and be active, otherwise `NOT_FOUND`; for bots see
+  decision A.
+- Sending in one transaction: insert the message, then delete older messages of the pair beyond `KEPT_PER_PAIR` (like `prunePosts` of the board).
+- Realtime: new event `message_received` (`{ messageId, fromUserId, fromUsername }`) to the recipient, after the commit.
+- Spam protection: `config.rateLimit` on the send route with a `keyGenerator` by user ID, starting value 20 messages per minute.
+- Red (integration):
+  - A writes to B: B sees the conversation with 1 unread, 0 after `read`; A sees 0.
+  - C reads `/me/conversations/A` and gets an empty conversation, never the messages between A and B.
+  - To oneself, to an unknown ID or to a locked player: rejected.
+  - After `KEPT_PER_PAIR + 1` messages `KEPT_PER_PAIR` remain; the oldest is missing.
 
-## Scheibe 2: Blockieren
+## Slice 2: blocking
 
-Ziel: Wer belästigt wird, beendet es mit einem Klick.
+Goal: Whoever is harassed ends it with one click.
 
-- Routen: `GET /me/blocks` (ID, Name, seit), `PUT /me/blocks/:userId`, `DELETE /me/blocks/:userId`.
-  Beide idempotent.
-- Senden prüft in derselben Transaktion, ob der Empfänger den Absender blockiert hat. Fehler siehe
-  Entscheidung B.
-- Verzeichnis, Gespräch, Zähler und Realtime-Ereignis lassen Nachrichten blockierter Spieler weg.
-  Entblocken zeigt die alten Nachrichten wieder; neue aus der Blockzeit gibt es nicht.
-- Wer blockiert, darf dem Blockierten weiter schreiben? Siehe Entscheidung C.
-- Red (Integration): A blockiert B. B kann A nicht schreiben, A sieht B nicht mehr im Verzeichnis
-  und keinen ungelesenen Rest. Nach dem Entblocken ist das alte Gespräch wieder da.
+- Routes: `GET /me/blocks` (ID, name, since), `PUT /me/blocks/:userId`, `DELETE /me/blocks/:userId`. Both idempotent.
+- Sending checks in the same transaction whether the recipient has blocked the sender. For the error see decision B.
+- List, conversation, counter and realtime event leave out messages of blocked players. Unblocking shows the old messages again; there are no new ones from the
+  time of the block.
+- May whoever blocks keep writing to the blocked player? See decision C.
+- Red (integration): A blocks B. B cannot write to A, A no longer sees B in the list and has no unread remainder. After unblocking the old conversation is there
+  again.
 
-## Scheibe 3: Oberfläche
+## Slice 3: interface
 
-Ziel: Nachrichten sind von überall erreichbar, wo man einen Spielernamen sieht.
+Goal: Messages can be reached from everywhere a player name is seen.
 
-- Neues Feature `apps/frontend/src/features/messages/` mit Store (Verzeichnis, Zähler, offenes
-  Gespräch) und `MessagesTab.vue`: links die Gespräche, rechts das offene Gespräch mit Eingabefeld
-  und Zeichenzähler; auf dem Handy nacheinander. Öffnet als `UiModal` über `accountModal` in
-  `MapView.vue`, wie Logbuch und Allianz.
-- Abzeichen mit der ungelesenen Gesamtzahl im `TopHud` neben dem Logbuch. Der Store lädt das
-  Verzeichnis beim Start und zählt bei `message_received` hoch; ist das Gespräch offen, lädt er es
-  neu und meldet es als gelesen.
-- Einstiege mit **Nachricht** an genau drei Stellen: `TargetStationPanel.vue`, die Mitgliederliste
-  der Allianz und die Rangliste. Nicht für die eigene Station und nicht für Bots.
-- **Blockieren** und **Entblocken** im Kopf des Gesprächs; die Liste der Blockierten in den
-  Einstellungen neben `OnboardingSetting`.
-- Leer- und Fehlerzustände: kein Gespräch, Empfänger blockiert, Rate-Limit („Too many messages,
-  try again in a minute“).
-- Test (Vitest): Der Store zählt bei `message_received` hoch und setzt beim Öffnen des Gesprächs
-  auf 0.
+- New feature `apps/frontend/src/features/messages/` with a store (list, counter, open conversation) and `MessagesTab.vue`: conversations on the left, the open
+  conversation with an input field and character counter on the right; one after the other on the phone. Opens as a `UiModal` through `accountModal` in
+  `MapView.vue`, like logbook and alliance.
+- Badge with the unread total in the `TopHud` next to the logbook. The store loads the list at the start and counts up on `message_received`; if the conversation is
+  open, it reloads it and reports it as read.
+- Entries with **Message** in exactly three places: `TargetStationPanel.vue`, the member list of the alliance and the ranking. Not for the own station and not for
+  bots.
+- **Block** and **Unblock** in the header of the conversation; the list of blocked players in the settings next to `OnboardingSetting`.
+- Empty and error states: no conversation, recipient blocked, rate limit (“Too many messages, try again in a minute”).
+- Test (Vitest): The store counts up on `message_received` and resets to 0 when the conversation is opened.
 
-## Scheibe 4: Abschluss
+## Slice 4: completion
 
-- `npm run verify`, dazu Sichtprüfung im Browser mit zwei Konten: Schreiben, Abzeichen in Echtzeit,
-  Blockieren.
-- Backlog-Punkt 4 aus dem Design-Kompass streichen, Status dieses Plans auf „umgesetzt“.
+- `npm run verify`, plus a visual check in the browser with two accounts: writing, badge in real time, blocking.
+- Remove backlog item 4 from the design compass, status of this plan to “implemented”.
 
-## Entscheidungen
+## Decisions
 
-Bestätigt am 2026-12-03.
+Confirmed on 2026-12-03.
 
-- **A. Bots:** Nachrichten an Bots sind gesperrt, der Knopf fehlt bei Bots. Grund: Bots sind auf
-  der Karte schon als Bot gekennzeichnet und antworten nie; eine Nachricht ins Leere fühlt sich wie
-  ein Fehler an.
-- **B. Blockiert, was sieht der Absender?** Eine klare Meldung „This player does not accept your
-  messages“ statt stillem Verschlucken. Grund: Stilles Verschlucken lässt den Absender rätseln und
-  weiterschreiben; offen sagen ist ehrlicher und beendet es schneller.
-- **C. Schreiben an jemanden, den man selbst blockiert:** gesperrt mit Hinweis „Unblock to reply“.
-  Sonst könnte man provozieren, ohne die Antwort sehen zu müssen.
-- **D. Aufbewahrung:** die neuesten 500 Nachrichten je Paar, kein Löschen einzelner Nachrichten
-  oder ganzer Gespräche im ersten Schnitt.
-- **E. Neue Gespräche begrenzen:** kein eigenes Limit, nur das Rate-Limit pro Minute. Ein Limit pro
-  Tag für neue Gesprächspartner erst, wenn Massen-Anschreiben auffällt.
+- **A. Bots:** Messages to bots are locked, the button is missing for bots. Reason: bots are already marked as bots on the map and never answer; a message into the
+  void feels like an error.
+- **B. Blocked, what does the sender see?** A clear message “This player does not accept your messages” instead of silently swallowing it. Reason: silent swallowing
+  leaves the sender guessing and writing on; saying it openly is more honest and ends it faster.
+- **C. Writing to somebody you block yourself:** locked with the hint “Unblock to reply”. Otherwise one could provoke without having to see the answer.
+- **D. Retention:** the newest 500 messages per pair, no deleting of individual messages or whole conversations in the first cut.
+- **E. Limiting new conversations:** no limit of its own, only the rate limit per minute. A daily limit for new counterparts only when mass messaging becomes
+  noticeable.
 
-## Nicht in diesem Plan
+## Not in this plan
 
-- Gruppen- und Allianzchats (die Allianz hat die Pinnwand), Anhänge, Bearbeiten, Suche.
-- Melden und Moderation durch Admins: kommt mit dem Admin-Panel (Backlog 1), wenn nötig.
-- Lesebestätigung für den Absender und Tipp-Anzeige.
-- Klickbare Spielernamen überall (Adressbuch-Idee im Backlog unter „Später“).
+- Group and alliance chats (the alliance has the board), attachments, editing, search.
+- Reporting and moderation by admins: comes with the admin panel (backlog 1) if necessary.
+- Read receipts for the sender and typing indicator.
+- Clickable player names everywhere (address book idea in the backlog under “Later”).

@@ -28,6 +28,13 @@ import { operator } from './operator.js';
       Deine E-Mail-Adresse sehen sie nicht.
     </p>
 
+    <p>
+      Legst du in den Einstellungen ein API-Token für ein eigenes Werkzeug an, speichern wir seinen
+      Namen, einen Hash, den Zeitpunkt und das Ablaufdatum. Wer das Token hat, kann deinen
+      Spielstand lesen, aber weder deine Nachrichten noch deine E-Mail-Adresse. Es endet, wenn du es
+      widerrufst, dein Passwort änderst oder dein Konto löschst, spätestens nach einem Jahr.
+    </p>
+
     <h2>Nachrichten</h2>
     <p>
       Private Nachrichten und Allianz-Beiträge speichern wir auf dem Server, damit die Empfänger sie
@@ -76,10 +83,10 @@ import { operator } from './operator.js';
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
       Passwort-Hash, Nachrichten, Beiträge, Logbuch und Spielstand sind dann sofort weg.
-      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted pilot“.
-      In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen stehen
-      bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten noch bis
-      zu 14 Tage.
+      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted
+      commander“. In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen
+      stehen bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten
+      noch bis zu 14 Tage.
     </p>
 
     <h2>Deine Rechte</h2>

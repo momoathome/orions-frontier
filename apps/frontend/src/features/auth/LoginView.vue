@@ -52,7 +52,7 @@ async function submit() {
           required
           autofocus
           autocomplete="username"
-          placeholder="pilot@example.com"
+          placeholder="commander@example.com"
         />
         <span v-if="errors.email" class="text-xs text-ui-red">{{ errors.email }}</span>
       </label>

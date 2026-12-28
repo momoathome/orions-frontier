@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
-import type { VisibleBattle, WorldChunkResponse } from '@orions-frontier/shared';
+import type { VisibleCombat, WorldChunkResponse } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { allianceMembers, alliances } from '../../src/lib/db/schema/alliances.js';
@@ -107,15 +107,15 @@ async function fight(merlins: number) {
   return mission();
 }
 
-async function battlesOf(who: keyof typeof ids, id: string): Promise<VisibleBattle[]> {
+async function battlesOf(who: keyof typeof ids, id: string): Promise<VisibleCombat[]> {
   const response = await app.inject({
     method: 'GET',
-    url: `/api/world/battles?${RANGE}&scannerBypass=true`,
+    url: `/api/world/combats?${RANGE}&scannerBypass=true`,
     headers: authHeaders(app, ids[who]),
   });
   assert.equal(response.statusCode, 200, response.body);
   return response
-    .json<VisibleBattle[]>()
+    .json<VisibleCombat[]>()
     .filter((battle) => (battle.kind === 'report' ? battle.report.id : battle.id) === id);
 }
 

@@ -119,7 +119,7 @@ test('a new password ends every other session but keeps this one', async () => {
     { currentPassword: 'wrong-password', newPassword: 'a-new-password' },
     user.token
   );
-  assert.equal(wrong.statusCode, 400);
+  assert.equal(wrong.statusCode, 401);
   const changed = await post(
     '/me/password',
     { currentPassword: PASSWORD, newPassword: 'a-new-password' },
@@ -131,7 +131,7 @@ test('a new password ends every other session but keeps this one', async () => {
   assert.equal(await me(legacy), 401);
   assert.equal(await socketAnswer(user.token), 4401);
   const login = (password: string) => post('/auth/login', { email: user.email, password });
-  assert.equal((await login(PASSWORD)).statusCode, 400);
+  assert.equal((await login(PASSWORD)).statusCode, 401);
   assert.equal((await login('a-new-password')).statusCode, 200);
 });
 
@@ -243,7 +243,7 @@ test('deleting an account removes the player but not what others need', async ()
 
   assert.equal(
     (await post('/me/delete-account', { password: 'wrong-password' }, user.token)).statusCode,
-    400
+    401
   );
   const results = await Promise.all(
     [1, 2].map(() => post('/me/delete-account', { password: PASSWORD }, user.token))
@@ -258,7 +258,7 @@ test('deleting an account removes the player but not what others need', async ()
   assert.equal(await me(user.token), 401);
   assert.equal(
     (await post('/auth/login', { email: user.email, password: PASSWORD })).statusCode,
-    400
+    401
   );
   const left = await getDb().select().from(stations).where(eq(stations.userId, user.id));
   assert.equal(left.length, 2);
@@ -316,7 +316,7 @@ test('deleting an account removes the player but not what others need', async ()
 test('names and emails of deleted accounts cannot be registered', async () => {
   const payload = { username: randomUUID(), email: `${randomUUID()}@x.test`, password: PASSWORD };
   for (const reserved of [
-    { username: 'deleted pilot 1234' },
+    { username: 'deleted commander 1234' },
     { email: `${randomUUID()}@Deleted.invalid` },
   ]) {
     const response = await post('/auth/register', { ...payload, ...reserved });

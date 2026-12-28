@@ -20,7 +20,7 @@ import type {
   SectorMapResponse,
   SectorSlot,
   StationVisualProfile,
-  VisibleBattle,
+  VisibleCombat,
   VisibleStation,
 } from '@orions-frontier/shared';
 import { loadMapImage } from './map-images.js';
@@ -395,7 +395,7 @@ export class WorldRenderer {
   }
 
   /** Battles fought in view within the last seconds; each plays once. */
-  setBattles(battles: VisibleBattle[]): void {
+  setBattles(battles: VisibleCombat[]): void {
     this.battles.addLive(battles, gameNow());
   }
 
@@ -703,7 +703,7 @@ export class WorldRenderer {
     this.asteroidLayer.clear();
     this.stationLayer.clear();
     this.sectorLayer.clear();
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() kann vor init() laufen, dann ist `app` noch nicht gesetzt; mount() räumt es dann selbst ab.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- destroy() can run before init(), then `app` is not set yet; mount() cleans it up itself in that case.
     if (this.app) {
       this.app.destroy({ removeView: true }, { children: true });
     }
