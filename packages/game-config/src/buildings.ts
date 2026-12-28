@@ -233,7 +233,7 @@ export const calculateConstructionSpeedBonus = (coreLevel: number): number =>
 
 /**
  * +500 up to level 5, then +200: the scanner identifies, it does not gate sight, so late levels
- * grow to about one sector (6,000 wide) instead of far past it.
+ * grow to 6,000 at level 20, inside one sector (8,000 wide), instead of far past it.
  */
 export const calculateScannerRange = (level: number): number =>
   level <= 0 ? 0 : 1_000 + Math.min(level - 1, 4) * 500 + Math.max(level - 5, 0) * 200;

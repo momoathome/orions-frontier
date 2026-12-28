@@ -4,7 +4,8 @@
 //   travelHours = euclideanDistance(from, to) / (speed × TRAVEL_SPEED_FACTOR)
 //
 // The arrivesAt timestamp is stored on the spacecraft_trip record.
-// Map position during travel is interpolated client-side — no polling needed.
+// The client interpolates the map position between its polls; the server does it for foreign
+// contacts (`interpolateWorldPosition`), which only show inside scanner coverage.
 
 import { WORLD_CONFIG } from './world-config.js';
 

@@ -28,7 +28,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         'Upgrade the warehouse as soon as you can pay for it. A full warehouse is lost income.',
         'Add miners and spread them over carbon, titanium and hydrogenium. You need all three.',
         'Raise the shipyard and the scanner, then see who else is in range.',
-        'Put your first resources into defense before the 24 hours of beginner protection run out.',
+        'Put your first resources into defense before the 24 hours of beginner protection run out. Launching an attack yourself ends it at once.',
         'Before you log off, start a long upgrade and check that no miner sits on an almost empty rock.',
       ],
     },
@@ -81,7 +81,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         title: 'Scouting and new colonies',
         image: { src: '/assets/spacecrafts/voyager.webp', alt: 'A Voyager drone in deep space' },
         text: [
-          'Unknown space lies under fog. Voyager drones chart new sectors, and the shared map grows with them. Out there you find bigger rocks, drifting freighters and, rarely, the ruins of something much older.',
+          'Unknown space lies under fog. Voyager drones chart new sectors, and the shared map grows with them. Out there you find untouched asteroids, drifting freighters and, rarely, the ruins of something much older.',
           'A Settler founds your next station. It carries the starting cargo and becomes the station itself. Research opens the first two colonies and up to ten later on. Freighters keep them supplied, once or on a fixed route.',
         ],
       },
@@ -94,7 +94,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Battles follow fixed rules without luck. The attack of the fleet meets the defense of the station and its docked ships, and the stronger side wins. The bigger your advantage, the fewer ships you lose. The winner takes up to 30% of every resource the warehouse does not protect.',
-          'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it: 20 for one bomber, at most 35 per wave. One point grows back every hour. So a station needs at least three won waves to fall, and its owner can see them coming.',
+          'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it: 20 for one bomber, at most 35 per wave. Siege Doctrine research raises both. One point grows back every hour. So a station takes at least three won waves to fall, or two with that research at its highest level, and its owner can see them coming.',
           'At zero the station breaks apart into a debris field. If it was your last one, you start again with a new station and keep your research.',
         ],
       },
@@ -143,7 +143,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         'Bau das Lager (Warehouse) aus, sobald du es bezahlen kannst. Ist es voll, geht Fracht verloren.',
         'Bau weitere Miner und verteile sie auf Carbon, Titanium und Hydrogenium. Du brauchst alle drei.',
         'Verbessere Werft (Shipyard) und Scanner und sieh nach, wer noch in Reichweite ist.',
-        'Steck Ressourcen in die Verteidigung, bevor die 24 Stunden Anfängerschutz vorbei sind.',
+        'Steck Ressourcen in die Verteidigung, bevor die 24 Stunden Anfängerschutz vorbei sind. Greifst du selbst jemanden an, endet er sofort.',
         'Starte vor dem Ausloggen einen langen Ausbau und prüfe, ob ein Miner an einem fast leeren Asteroiden hängt.',
       ],
     },
@@ -202,7 +202,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
           alt: 'Eine Voyager-Drohne im tiefen Weltraum',
         },
         text: [
-          'Unbekannter Raum liegt im Nebel. Voyager-Drohnen erkunden neue Sektoren, und die gemeinsame Karte wächst mit. Dort draußen liegen größere Asteroiden, treibende Frachter und ganz selten die Ruinen von etwas viel Älterem.',
+          'Unbekannter Raum liegt im Nebel. Voyager-Drohnen erkunden neue Sektoren, und die gemeinsame Karte wächst mit. Dort draußen liegen unberührte Asteroiden, treibende Frachter und ganz selten die Ruinen von etwas viel Älterem.',
           'Mit einem Settler gründest du die nächste Station. Er bringt die Startladung mit und wird selbst zur Station. Durch Forschung sind erst zwei Kolonien möglich, später bis zu zehn. Frachter versorgen sie, einmalig oder auf fester Route.',
         ],
       },
@@ -215,7 +215,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Kämpfe laufen nach festen Regeln, ohne Glück. Der Angriff der Flotte trifft auf die Verteidigung der Station und ihrer angedockten Schiffe, die stärkere Seite gewinnt. Je größer deine Übermacht, desto weniger Schiffe verlierst du. Der Sieger nimmt bis zu 30 % von allem mit, was das Lager nicht schützt.',
-          'Stationen werden nie erobert. Sie haben 100 Integrität, und nur Bomber, die einen gewonnenen Kampf überleben, senken sie: ein Bomber um 20, eine Welle höchstens um 35. Pro Stunde wächst ein Punkt nach. Eine Station fällt also frühestens nach drei gewonnenen Wellen, und ihr Besitzer sieht sie kommen.',
+          'Stationen werden nie erobert. Sie haben 100 Integrität, und nur Bomber, die einen gewonnenen Kampf überleben, senken sie: ein Bomber um 20, eine Welle höchstens um 35. Die Forschung Siege Doctrine erhöht beides. Pro Stunde wächst ein Punkt nach. Eine Station fällt also frühestens nach drei gewonnenen Wellen, mit voll erforschter Siege Doctrine nach zwei, und ihr Besitzer sieht sie kommen.',
           'Bei null zerbricht die Station zu einem Trümmerfeld. War es deine letzte, fängst du mit einer neuen Station an und behältst deine Forschung.',
         ],
       },

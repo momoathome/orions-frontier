@@ -40,13 +40,13 @@ export const ONBOARDING_MISSIONS: readonly OnboardingMissionDefinition[] = [
     chapter: 1,
     reward: { resources: resources(220, 140, 90), spacecraft: { key: 'mole', amount: 1 } },
   },
-  // Next: Shipyard 2 (360 C, 240 T).
+  // Next: Shipyard 2 (350 C, 240 T).
   {
     key: 'first_research',
     chapter: 1,
     reward: { resources: resources(270, 180), spacecraft: null },
   },
-  // Next: Scanner 2 and 3 (680 C, 530 T).
+  // Next: Scanner 2 and 3 (660 C, 510 T).
   { key: 'shipyard_2', chapter: 1, reward: { resources: resources(500, 400), spacecraft: null } },
   // Next: Weapons 1 and a Merlin (270 C, 380 T, 150 H).
   {

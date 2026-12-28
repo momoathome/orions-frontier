@@ -40,8 +40,8 @@ export interface ChunkQueryParams {
 }
 
 /**
- * Every asteroid with a vein the viewer's research reveals is listed; size, resource and reserve
- * only inside scanner coverage.
+ * Every asteroid with a vein the viewer's research reveals is listed with its size and kind;
+ * resource and reserve only inside scanner coverage.
  */
 export const getVisibleChunkAsteroids = async (
   params: ChunkQueryParams,

@@ -114,7 +114,7 @@ export const WORLD_CONFIG = {
       CHANCE: 0.02,
       AMOUNT: { min: 375_000, max: 425_000 },
       CLEAR_RADIUS: 1_500,
-      /** The gate stands alone: its sector has 1–2 fields and half the background. */
+      /** The gate stands alone: its sector has 2–3 fields and half the background. */
       FIELDS: [2, 3],
       BACKGROUND: 22,
     },

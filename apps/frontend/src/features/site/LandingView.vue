@@ -7,6 +7,7 @@ import {
   ref,
   type Directive,
 } from 'vue';
+import { calculateBuildingUpgradeCost } from '@orions-frontier/game-config';
 import CostList from '../../shared/ui/CostList.vue';
 import { formatCountdown } from '../../shared/lib/format';
 import { sitePage, type SiteLang } from '../../shared/lib/site-pages.js';
@@ -81,10 +82,7 @@ const stock = [
   { key: 'titanium', name: 'Titanium', amount: 642, rate: 208 },
 ];
 const capacity = 5_000;
-const coreLevel3Cost = [
-  { resourceKey: 'carbon', amount: 338 },
-  { resourceKey: 'titanium', amount: 225 },
-];
+const coreLevel3Cost = calculateBuildingUpgradeCost('core', 3);
 
 const steps = computed(() => [
   { ...copy.value.loop.mine, image: '/assets/spacecrafts/mole.webp' },
@@ -92,7 +90,7 @@ const steps = computed(() => [
   { ...copy.value.loop.raid, image: '/assets/spacecrafts/javelin.webp' },
   { ...copy.value.loop.salvage, image: '/assets/spacecrafts/collector.webp' },
 ]);
-const flowIcons = ['carbon', 'titanium', 'cobalt'];
+const flowIcons = ['carbon', 'titanium', 'hydrogenium'];
 
 // What opens up once the first station runs.
 const frontier = computed(() => [

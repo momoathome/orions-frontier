@@ -487,7 +487,7 @@ const COST_GROWTH: Partial<Record<ResearchKey, number>> = { nanite_assembly: 1.3
 
 /**
  * Stat lines grow ×1.8 per level up to Tier 3 and by √2 in Tier 4–5, so their long tail still
- * fits the storage; the parallel slot capabilities cost 4× for level II.
+ * fits the storage; capabilities with a level II cost 4× for it.
  */
 const costGrowth = ({ key, kind, tier }: ResearchDefinition): number =>
   COST_GROWTH[key] ?? (kind === 'stat' ? (tier <= 3 ? 1.8 : Math.SQRT2) : 4);

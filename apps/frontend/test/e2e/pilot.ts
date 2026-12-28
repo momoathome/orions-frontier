@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export async function registerAndFound(page: Page): Promise<string> {
   const pilot = `e2e-${Date.now().toString(36)}`;
   await page.goto('/register');
-  await page.getByLabel('Pilot name').fill(pilot);
+  await page.getByLabel('Commander name').fill(pilot);
   await page.getByLabel('Email').fill(`${pilot}@example.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
