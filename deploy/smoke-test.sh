@@ -53,6 +53,8 @@ echo "$missing" | grep -qi '^x-frame-options: DENY' || fail "404 headers"
 echo "$missing" | grep -q '<div id="app">' || fail "404 without the app"
 target="$(curl -sSk -o /dev/null -w '%{redirect_url}' "$base/de/")"
 [ "$target" = "$base/de" ] || fail "trailing slash leads to '$target'"
+target="$(curl -sSk --resolve www.localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://www.localhost/de)"
+[ "$target" = "$base/de" ] || fail "www leads to '$target'"
 curl -fsSkI "$base/" | grep -qi '^strict-transport-security:' || fail "app without HSTS"
 
 # curl times out once the socket stays open; the 101 is what counts.

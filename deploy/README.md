@@ -20,7 +20,7 @@ restarts with every deploy, so players lose their connection for a moment.
 
 ## First deploy
 
-1. Point an A record for the domain at the server and allow 22, 80 and 443 in any cloud firewall.
+1. Point A records for the domain and its `www` at the server and allow 22, 80 and 443 in any cloud firewall.
 2. Create a key only for deploys, without a passphrase: `ssh-keygen -t ed25519 -N '' -f deploy-key`.
 3. As root on the server, run [setup-server.sh](./setup-server.sh) with the domain and the content of
    `deploy-key.pub`. It installs Docker, creates the user `deploy`, clones the repository to
