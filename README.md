@@ -319,8 +319,10 @@ they were implemented. What applies today is in the contracts above and in the c
 
 The game runs at <https://orionsfrontier.com>. Fan content is welcome:
 
-- **Game data:** Values, costs, requirements and formulas are, as JSON straight from
-  `packages/game-config`, at [/api/game-data](https://orionsfrontier.com/api/game-data), without a login and for web
+- **Game data:** Values, costs, requirements and formulas are at
+  [orionsfrontier.com/data](https://orionsfrontier.com/data) and
+  [/ships](https://orionsfrontier.com/ships), straight from `packages/game-config`. The same data as
+  JSON is at [/api/game-data](https://orionsfrontier.com/api/game-data), without a login and for web
   pages on any domain. You may use it in wikis, guides and calculators, along with the game's
   artwork.
 - **API:** Your own tools may use the API with the player's account. The

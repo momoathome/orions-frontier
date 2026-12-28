@@ -20,6 +20,7 @@ const siteViews: Record<SitePageKey, () => Promise<Component>> = {
   home: () => import('../features/site/index.js').then((m) => m.LandingView),
   guide: () => import('../features/site/index.js').then((m) => m.GuideView),
   ships: () => import('../features/site/index.js').then((m) => m.ShipsView),
+  data: () => import('../features/site/index.js').then((m) => m.DataView),
   compare: () => import('../features/site/index.js').then((m) => m.CompareView),
 };
 

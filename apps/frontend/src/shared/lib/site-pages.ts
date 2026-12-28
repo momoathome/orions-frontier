@@ -1,7 +1,7 @@
 import { pageTitle } from './page-title.js';
 
 export type SiteLang = 'en' | 'de';
-export type SitePageKey = 'home' | 'guide' | 'ships' | 'compare';
+export type SitePageKey = 'home' | 'guide' | 'ships' | 'data' | 'compare';
 
 export interface SitePage {
   key: SitePageKey;
@@ -71,6 +71,24 @@ export const sitePages: readonly SitePage[] = [
     title: pageTitle('Alle Schiffe mit Werten und Kosten'),
     description:
       'Angriff, Verteidigung, Fracht, Tempo, Crew, Bauzeit und Kosten aller Schiffe, vom Miner Mole bis zum Kriegsschiff Reaper.',
+    updated: '2026-12-28',
+  },
+  {
+    key: 'data',
+    lang: 'en',
+    path: '/data',
+    title: pageTitle('Game data: buildings, research, formulas'),
+    description:
+      'Costs, times, effects and requirements of every building, defense and research level, plus the formulas for flights, combat, loot and influence.',
+    updated: '2026-12-28',
+  },
+  {
+    key: 'data',
+    lang: 'de',
+    path: '/de/spieldaten',
+    title: pageTitle('Spieldaten: Gebäude, Forschung, Formeln'),
+    description:
+      'Kosten, Zeiten, Wirkung und Voraussetzungen jeder Stufe von Gebäuden, Verteidigung und Forschung, dazu die Formeln für Flug, Kampf, Beute und Influence.',
     updated: '2026-12-28',
   },
   {

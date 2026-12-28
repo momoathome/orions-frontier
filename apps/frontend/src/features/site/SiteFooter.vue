@@ -8,7 +8,7 @@ import { siteLabels } from './labels.js';
 const { page, lang } = defineProps<{ page: SitePageKey; lang: SiteLang }>();
 const label = computed(() => siteLabels[lang]);
 const other = computed(() => (lang === 'en' ? 'de' : 'en'));
-const links = ['guide', 'ships', 'compare'] as const;
+const links = ['guide', 'ships', 'data', 'compare'] as const;
 </script>
 
 <template>

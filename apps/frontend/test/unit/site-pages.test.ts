@@ -1,5 +1,12 @@
-import { spacecrafts } from '@orions-frontier/game-config';
+import { researchDefinitions, spacecrafts } from '@orions-frontier/game-config';
+import { ResearchLaneSchema } from '@orions-frontier/shared';
 import { expect, test } from 'vitest';
+import { germanResearchEffects } from '../../src/features/site/data-copy';
+import {
+  buildingEntries,
+  defenseEntries,
+  researchEntries,
+} from '../../src/features/site/data-tables';
 import { germanShipTexts, shipGroups } from '../../src/features/site/ship-texts';
 import { sitePages } from '../../src/shared/lib/site-pages';
 
@@ -20,4 +27,34 @@ test('the ships page shows every ship once, also in German', () => {
   );
   expect(shown.sort()).toEqual(spacecrafts.map(({ key }) => key).sort());
   expect(Object.keys(germanShipTexts).sort()).toEqual(spacecrafts.map(({ key }) => key).sort());
+});
+
+test('the data page shows every level the way the game charges it', () => {
+  const core = buildingEntries('en').find(({ key }) => key === 'core');
+  expect(core?.columns.slice(0, 5)).toEqual([
+    'Level',
+    'Upgrade time',
+    'Carbon',
+    'Titanium',
+    'Hydrogenium',
+  ]);
+  expect(core?.rows).toHaveLength(core?.levels ?? 0);
+  // Level 1 is free; level 3 costs what the landing page and the game show.
+  expect(core?.rows[0]?.slice(0, 5)).toEqual(['1', '0%', '–', '–', '–']);
+  expect(core?.rows[2]?.slice(0, 5)).toEqual(['3', '-4%', '740', '500', '–']);
+
+  for (const lang of ['en', 'de'] as const) {
+    const research = ResearchLaneSchema.options.flatMap((lane) => researchEntries(lang, lane));
+    expect(research).toHaveLength(researchDefinitions.length);
+    const entries = [...buildingEntries(lang), ...defenseEntries(lang), ...research];
+    for (const { columns, rows } of entries) {
+      expect(new Set(columns).size).toBe(columns.length);
+      for (const row of rows) expect(row).toHaveLength(columns.length);
+    }
+  }
+});
+
+test('every research effect has a German name', () => {
+  const labels = researchDefinitions.flatMap(({ effect }) => (effect ? [effect.label] : []));
+  expect(labels.filter((label) => !(label in germanResearchEffects))).toEqual([]);
 });
