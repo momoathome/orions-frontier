@@ -1,6 +1,8 @@
 #!/bin/sh
 # Writes a compressed database dump to backups/ and keeps the last 14 days.
 set -eu
+# Dumps hold mail addresses and password hashes.
+umask 077
 cd "$(dirname "$0")/.."
 
 mkdir -p backups

@@ -8,7 +8,8 @@ dir=/opt/orions-frontier
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q git openssl cron
+# Only what is missing: an upgrade could restart Docker and the services on it.
+apt-get install -y -q --no-upgrade git openssl cron
 # Leaves a Docker that is already there alone, other services may run on it.
 command -v docker >/dev/null || apt-get install -y -q docker.io docker-compose-v2
 
