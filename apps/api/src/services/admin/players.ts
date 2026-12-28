@@ -41,7 +41,8 @@ interface PlayerEntry {
   attackedAroundLastVisit: boolean;
 }
 
-function missionState(claimed: readonly string[], hidden: boolean): AdminMissionState {
+/** The first mission not claimed yet, or why there is none. */
+export function missionState(claimed: readonly string[], hidden: boolean): AdminMissionState {
   const current = ONBOARDING_MISSIONS.find((mission) => !claimed.includes(mission.key));
   if (!current) return 'finished';
   return hidden ? 'hidden' : current.key;

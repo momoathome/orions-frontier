@@ -60,7 +60,8 @@ export const DailyTotalsSchema = z.object({
   asteroids: OwnerShareSchema.extend({ unitsLeft: z.number(), unitsAtStart: z.number() }),
   salvage: z.record(AsteroidKindSchema.exclude(['asteroid']), z.number()),
   sectors: OwnerShareSchema,
-  slots: z.object({ free: z.number(), taken: z.number() }),
+  /** Taken by a station or a colony ship on its way. */
+  slots: z.object({ free: z.number(), taken: PlayersAndBotsSchema }),
   /** Running totals since counting began. */
   minedOut: z.record(AsteroidKindSchema, z.object({ asteroids: z.number(), units: z.number() })),
 });
@@ -88,6 +89,8 @@ export const AdminMissionFigureSchema = z.object({
   unknown: z.number(),
   /** Median seconds from signup to claim. */
   medianSeconds: z.number().nullable(),
+  /** Players who are at this mission now. */
+  current: z.number(),
 });
 export type AdminMissionFigure = z.infer<typeof AdminMissionFigureSchema>;
 

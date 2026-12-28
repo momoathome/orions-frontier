@@ -7,8 +7,10 @@ import { runMigrations } from '../../src/lib/db/migrate.js';
 import { asteroidAssignments, asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { dailyStats } from '../../src/lib/db/schema/daily-stats.js';
 import { activityTotals } from '../../src/lib/db/schema/player-activity.js';
+import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
 import { spacecraftTrips, type tripPurposeEnum } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
+import { stations } from '../../src/lib/db/schema/stations.js';
 import { userOnboarding } from '../../src/lib/db/schema/user-onboarding.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
 import { recordDailyStats } from '../../src/services/admin/index.js';
@@ -167,8 +169,10 @@ test('key figures, activity, return rate and missions of known players', async (
     skipped: 0,
     unknown: 0,
     medianSeconds: 180,
+    current: 0,
   });
   assert.equal(second?.done, 1);
+  assert.deepEqual([second.current, step('warehouse_2')?.current], [2, 1], 'who is at it now');
   assert.equal(week.missions.biggestLoss, second.key);
   assert.deepEqual(step('join_alliance'), {
     key: 'join_alliance',
@@ -177,6 +181,7 @@ test('key figures, activity, return rate and missions of known players', async (
     skipped: 1,
     unknown: 1,
     medianSeconds: 3_600,
+    current: 0,
   });
 
   const quiet = await computeOverview(7, new Date('1998-06-16T12:00:00Z'));
@@ -376,16 +381,51 @@ test('two parallel writes leave one row of daily stats, and a later one changes 
   const [row, ...more] = await rows();
   assert.ok(row);
   assert.deepEqual(more, []);
-  const { asteroids: rocks, sectors, accounts } = row.totals;
+  const { asteroids: rocks, sectors, accounts, slots } = row.totals;
   assert.equal(partsOf(rocks), rocks.total);
   assert.equal(partsOf(sectors), sectors.total);
 
-  await addUser({});
+  const player = await addUser({});
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  const slot = (slotIndex: number, stationId?: string) =>
+    getDb()
+      .insert(spawnSlots)
+      .values({ slotIndex, stationId, sectorId: sector.id, x: slotIndex, y: 0 })
+      .returning();
+  for (const [index, userId] of [
+    player,
+    await addUser({ role: 'bot' }),
+    await addUser({ role: 'admin' }),
+  ].entries()) {
+    await slot(index, (await createTestStation({ userId, sectorId: sector.id })).id);
+  }
+  await slot(3);
+  // A colony ship on its way holds its slot.
+  const [aimedAt] = await slot(4);
+  const [home] = await getDb().select().from(stations).where(eq(stations.userId, player));
+  await getDb()
+    .insert(worldMissions)
+    .values({
+      userId: player,
+      originStationId: home!.id,
+      spacecraftKey: 'ark',
+      missionType: 'colonization',
+      targetSectorX: 1,
+      targetSectorY: 1,
+      targetSlotId: aimedAt!.id,
+      departedAt: new Date(),
+      arrivesAt: new Date(Date.now() + 3_600_000),
+    });
   await recordDailyStats(june(20, '23:10:00'));
   assert.deepEqual(await rows(), [row]);
   await recordDailyStats(june(21));
   const [next] = await getDb().select().from(dailyStats).where(eq(dailyStats.day, '1999-06-21'));
   assert.equal(next?.totals.accounts.players, accounts.players + 1);
+  assert.deepEqual(next.totals.slots, {
+    free: slots.free + 1,
+    taken: { players: slots.taken.players + 2, bots: slots.taken.bots + 1 },
+  });
 });
 
 test('parallel requests share one computation, and a failed one is tried again', async () => {

@@ -27,6 +27,7 @@ export {
   countClosedPlayers,
   countOpenAccounts,
   countSignupsPerDay,
+  listOpenSignups,
   findUserByEmail,
   findUserByUsername,
   findUserForUpdate,

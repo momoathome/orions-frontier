@@ -327,7 +327,7 @@ test('a player page shows everything but private words, and changes nothing', as
     ago(1)
   );
   const entry = (
-    type: 'combat_resolved' | 'combat_defended' | 'building_completed',
+    type: 'combat_resolved' | 'combat_defended' | 'loot_delivered' | 'building_completed',
     id: string
   ) => ({
     userId,
@@ -340,6 +340,8 @@ test('a player page shows everything but private words, and changes nothing', as
     .insert(logbookEntries)
     .values([
       entry('combat_resolved', attack),
+      // The loot of the same battle comes home later; it is no second combat.
+      { ...entry('loot_delivered', attack), occurredAt: ago(0, 30) },
       { ...entry('combat_defended', defense), occurredAt: ago(1, 5) },
       { ...entry('building_completed', randomUUID()), occurredAt: ago(1, 10) },
     ]);
@@ -406,6 +408,7 @@ test('a player page shows everything but private words, and changes nothing', as
 
   const history = (await getTab<AdminHistoryEntry[]>(userId, '/history')).data;
   assert.ok(history.some(({ summary }) => summary === 'Circular of your alliance'));
+  assert.equal(history.find(({ type }) => type === 'loot_delivered')?.combat, null);
   const combats = history.filter(({ combat }) => combat !== null).map(({ combat }) => combat);
   const stations = { attackerStation: 'Test Station', defenderStation: 'Test Station' };
   assert.deepEqual(combats, [

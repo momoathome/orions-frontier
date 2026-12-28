@@ -13,6 +13,7 @@ import {
   countActivePlayers,
   countClosedPlayers,
   countSignupsPerDay,
+  listOpenSignups,
   findFirstCountedDay,
   listReturningPlayers,
   sumActivePlayersPerDay,
@@ -20,8 +21,9 @@ import {
 import { countStuckTrips, listStuckTrips } from '../fleet/index.js';
 import { countAsteroidsByMiner, countSectorsByInhabitant } from '../map/index.js';
 import { countStuckWorldMissions, listStuckWorldMissions } from '../missions/index.js';
-import { countClaimsPerMission } from '../onboarding/index.js';
+import { countClaimsPerMission, listClaimedMissionsPerPlayer } from '../onboarding/index.js';
 import { cached } from './cache.js';
+import { missionState } from './players.js';
 import { flightKindOf, loadFlights } from './universe.js';
 
 const RETURN_WEEKS = 13;
@@ -146,11 +148,15 @@ async function loadMissions(
   today: string
 ): Promise<AdminOverview['missions']> {
   const from = addDays(today, 1 - days);
-  const [signups, claims] = await Promise.all([
-    countSignupsPerDay(db, from, today),
+  const [signups, claims, claimed] = await Promise.all([
+    listOpenSignups(db, from, today),
     countClaimsPerMission(db, from, today),
+    listClaimedMissionsPerPlayer(db),
   ]);
-  const players = sumOf(signups, (row) => row.open);
+  const claimedBy = new Map(claimed.map((row) => [row.userId, row.claimed]));
+  // The same rule as in the player list, so a mission opens as many players as it says.
+  const states = signups.map(({ id, hidden }) => missionState(claimedBy.get(id) ?? [], hidden));
+  const players = signups.length;
   const steps = ONBOARDING_MISSIONS.map(({ key, optional = false }): AdminMissionFigure => {
     const row = claims.find((claim) => claim.missionKey === key);
     const unrecorded = row?.unrecorded ?? 0;
@@ -162,6 +168,7 @@ async function loadMissions(
       skipped: row?.skipped ?? 0,
       unknown: optional ? unrecorded : 0,
       medianSeconds: row?.medianSeconds ?? null,
+      current: states.filter((state) => state === key).length,
     };
   });
   return { players, steps, biggestLoss: biggestLoss(players, steps) };

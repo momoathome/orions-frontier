@@ -212,6 +212,9 @@ export async function getPlayerEmpire(userId: string): Promise<AdminPlayerEmpire
   };
 }
 
+/** One entry per battle and side; the loot of a battle has an entry of its own. */
+const BATTLE_TYPES: readonly LogbookEntry['type'][] = ['combat_resolved', 'combat_defended'];
+
 /**
  * The logbook as a tool reads it, so circulars and offers of pacts come without their content, with
  * both sides added to battles.
@@ -222,12 +225,15 @@ export async function getPlayerHistory(
 ): Promise<AdminHistoryEntry[]> {
   await requirePlayer(userId);
   const entries = await getLogbook(userId, page, true);
+  const battleOf = ({ type, combatId }: LogbookEntry) =>
+    BATTLE_TYPES.includes(type) ? combatId : null;
   const combats = await listCombatPartiesByIds(
     getDb(),
-    entries.flatMap((entry) => entry.combatId ?? [])
+    entries.flatMap((entry) => battleOf(entry) ?? [])
   );
-  return entries.map(({ id, type, summary, occurredAt, combatId }) => {
-    const combat = combats.find((row) => row.id === combatId);
+  return entries.map((entry) => {
+    const { id, type, summary, occurredAt } = entry;
+    const combat = combats.find((row) => row.id === battleOf(entry));
     if (!combat) return { id, type, summary, occurredAt, combat: null };
     const attacked = combat.attacker.id === userId;
     const opponent = attacked ? combat.defender : combat.attacker;

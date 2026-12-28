@@ -122,11 +122,18 @@ export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
     .select({
       day: signupDay,
       players: count(),
-      open: sql`count(*) filter (where ${isOpen})`.mapWith(Number),
     })
     .from(users)
     .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
     .groupBy(signupDay);
+}
+
+/** The players who signed up on these UTC days and still have their account. */
+export function listOpenSignups(db: QueryDb, from: string, to: string) {
+  return db
+    .select({ id: users.id, hidden: sql<boolean>`${users.onboardingHiddenAt} is not null` })
+    .from(users)
+    .where(and(eq(users.role, 'player'), isOpen, between(signupDay, from, to)));
 }
 
 /** Players who closed their account, by their last change: nothing changes a closed one. */

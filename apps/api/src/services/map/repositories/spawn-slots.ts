@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
 import { stations } from '../../../lib/db/schema/stations.js';
@@ -85,14 +86,23 @@ export function listSlotsWithStations(db: QueryDb) {
     .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex));
 }
 
-/** Station slots; one held by a colony ship on its way is taken. */
+/**
+ * Free station slots, and the taken ones by the owner of the station or of the colony ship on its
+ * way. The admin's own slot is in neither.
+ */
 export async function countSpawnSlots(db: QueryDb) {
-  const isFree = sql`${spawnSlots.stationId} is null and not ${reserved}`;
   const [row] = await db
     .select({
-      free: sql`count(*) filter (where ${isFree})`.mapWith(Number),
-      taken: sql`count(*) filter (where not (${isFree}))`.mapWith(Number),
+      free: sql`count(*) filter (where ${users.id} is null)`.mapWith(Number),
+      ...playersAndBots(),
     })
-    .from(spawnSlots);
-  return required(row, 'slot count');
+    .from(spawnSlots)
+    .leftJoin(stations, eq(stations.id, spawnSlots.stationId))
+    .leftJoin(
+      worldMissions,
+      and(eq(worldMissions.targetSlotId, spawnSlots.id), eq(worldMissions.status, 'traveling'))
+    )
+    .leftJoin(users, sql`${users.id} = coalesce(${stations.userId}, ${worldMissions.userId})`);
+  const { free, ...taken } = required(row, 'slot count');
+  return { free, taken };
 }
