@@ -76,10 +76,10 @@ import { operator } from './operator.js';
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
       Passwort-Hash, Nachrichten, Beiträge, Logbuch und Spielstand sind dann sofort weg.
-      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted pilot“.
-      In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen stehen
-      bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten noch bis
-      zu 14 Tage.
+      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted
+      commander“. In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen
+      stehen bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten
+      noch bis zu 14 Tage.
     </p>
 
     <h2>Deine Rechte</h2>

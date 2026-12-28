@@ -34,7 +34,7 @@ export type AuthenticatedUser = z.infer<typeof AuthenticatedUserSchema>;
 const NewPasswordSchema = z.string().min(12).max(128);
 /** Emails and names of deleted accounts; nobody can register them. */
 export const DELETED_EMAIL_DOMAIN = '@deleted.invalid';
-export const DELETED_NAME_PREFIX = 'Deleted pilot';
+export const DELETED_NAME_PREFIX = 'Deleted commander';
 
 export const RegisterRequestSchema = z.object({
   // Legacy bot names; a bot is identified by its @system.invalid email, not its name.

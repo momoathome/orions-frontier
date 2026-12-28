@@ -13,7 +13,10 @@ import {
   defenseUpgradeKeys,
   entriesOf,
   isOneOf,
+  logbookDataSchemas,
+  LogbookEntrySchema,
   resourceKeys,
+  type LogbookData,
   type LogbookEntry,
   type LogbookEntryType,
   type ResourceMap,
@@ -40,10 +43,12 @@ const MISSION_STAGE: Record<string, string> = {
   arrived: 'arrived',
 };
 
-function entry(
+/** `data` keeps its documented fields only, so a whole event can be passed. */
+function entry<T extends LogbookEntryType>(
   event: PlaytestCompletionEvent,
-  type: LogbookEntryType,
+  type: T,
   summary: string,
+  data: LogbookData[T],
   userId = event.userId,
   stationId = event.stationId
 ): NewEntry {
@@ -53,6 +58,7 @@ function entry(
     type,
     stationId,
     summary: summary.slice(0, 255),
+    data: logbookDataSchemas[type].safeParse(data).data ?? null,
     occurredAt: event.occurredAt,
   };
 }
@@ -64,17 +70,17 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       const name = isOneOf(buildingKeys, event.buildingKey)
         ? getBuilding(event.buildingKey).name
         : event.buildingKey;
-      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`)];
+      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`, event)];
     }
     case 'defense_completed': {
       const name = isOneOf(defenseUpgradeKeys, event.defenseKey)
         ? getDefenseUpgrade(event.defenseKey).name
         : event.defenseKey;
-      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`)];
+      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`, event)];
     }
     case 'spacecraft_completed': {
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
-      return [entry(event, event.type, `${event.amount}× ${name} built`)];
+      return [entry(event, event.type, `${event.amount}× ${name} built`, event)];
     }
     case 'miners_assigned': {
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
@@ -86,7 +92,8 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(
           event,
           event.type,
-          `${event.amount}× ${name} ${verb} to ${event.asteroidName} (${resource})`
+          `${event.amount}× ${name} ${verb} to ${event.asteroidName} (${resource})`,
+          event
         ),
       ];
     }
@@ -96,13 +103,14 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(
           event,
           event.type,
-          `${event.amount}× ${name} flew without warp: not enough Hydrogenium`
+          `${event.amount}× ${name} flew without warp: not enough Hydrogenium`,
+          event
         ),
       ];
     }
     case 'storage_full': {
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
-      return [entry(event, event.type, `${event.amount}× ${name} came home: storage full`)];
+      return [entry(event, event.type, `${event.amount}× ${name} came home: storage full`, event)];
     }
     case 'transport_delivered': {
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
@@ -112,13 +120,14 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
           event,
           event.type,
           `${event.amount}× ${name} delivered ${resourceList(event.delivered)}` +
-            (returned === 'nothing' ? '' : `; ${returned} flies back: storage full`)
+            (returned === 'nothing' ? '' : `; ${returned} flies back: storage full`),
+          event
         ),
       ];
     }
     case 'research_completed': {
       const name = getResearchDefinition(event.technologyKey)?.name ?? event.technologyKey;
-      return [entry(event, event.type, `Research completed: ${name} ${event.newLevel}`)];
+      return [entry(event, event.type, `Research completed: ${name} ${event.newLevel}`, event)];
     }
     case 'queue_job_dropped': {
       const name =
@@ -133,14 +142,15 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(
           event,
           event.type,
-          `Queued ${name} ${event.targetLevel} could not start, refunded ${resourceList(event.refunded)}`
+          `Queued ${name} ${event.targetLevel} could not start, refunded ${resourceList(event.refunded)}`,
+          event
         ),
       ];
     }
     case 'world_mission_completed': {
       const mission = event.missionType === 'expedition' ? 'Expedition' : 'Colony ship';
       const stage = MISSION_STAGE[event.stage] ?? event.stage;
-      return [entry(event, event.type, `${mission} ${stage}`)];
+      return [entry(event, event.type, `${mission} ${stage}`, event)];
     }
     case 'colony_established':
       return [
@@ -148,20 +158,42 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
           event,
           event.type,
           `Colony established in sector ${event.sectorX}, ${event.sectorY}`,
+          event,
           event.userId,
           event.colonyStationId
         ),
       ];
     case 'combat_resolved': {
+      const data = (defenderIntegrity: number | null): LogbookData['combat_resolved'] => ({
+        winner: event.winner === 'attacker' || event.winner === 'defender' ? event.winner : null,
+        turnedBack:
+          event.winner === 'allied'
+            ? 'target_allied'
+            : event.winner === 'none'
+              ? 'target_destroyed'
+              : null,
+        attackerLosses: event.attackerLosses,
+        defenderLosses: event.defenderLosses,
+        integrityDamage: event.integrityDamage,
+        defenderIntegrity,
+        stationDestroyed: event.stationDestroyed,
+      });
+      // Like the combat report: the attacker learns the integrity only after damage, in coarse tiers.
+      const attackerData = data(
+        event.integrityDamage > 0 && event.defenderIntegrity !== null
+          ? coarseIntegrity(event.defenderIntegrity)
+          : null
+      );
       if (event.winner === 'allied') {
-        return [entry(event, event.type, 'Attack target is now an ally, fleet turned back')];
+        const summary = 'Attack target is now an ally, fleet turned back';
+        return [entry(event, event.type, summary, attackerData)];
       }
       if (event.winner === 'none') {
-        return [entry(event, event.type, 'Attack target was already destroyed, fleet turned back')];
+        const summary = 'Attack target was already destroyed, fleet turned back';
+        return [entry(event, event.type, summary, attackerData)];
       }
       const won = event.winner === 'attacker';
       const losses = `losses: ${event.attackerLosses} attacker, ${event.defenderLosses} defender`;
-      // The attacker learns the integrity in coarse tiers only, like the combat report.
       const integrity = (shown: (value: number) => number) =>
         event.stationDestroyed
           ? ' Station destroyed.'
@@ -172,7 +204,8 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(
           event,
           event.type,
-          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${integrity(coarseIntegrity)}`
+          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${integrity(coarseIntegrity)}`,
+          attackerData
         ),
       ];
       if (defenderUserId && defenderUserId !== event.userId) {
@@ -181,6 +214,7 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
             event,
             'combat_defended',
             `Station attacked, ${won ? 'defense broken' : 'attack repelled'} (${losses}).${integrity((value) => value)}`,
+            data(event.defenderIntegrity),
             defenderUserId,
             event.defenderStationId
           )
@@ -189,13 +223,17 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       return entries;
     }
     case 'loot_delivered':
-      return [entry(event, event.type, `Loot delivered: ${resourceList(event.credited)}`)];
+      return [entry(event, event.type, `Loot delivered: ${resourceList(event.credited)}`, event)];
     case 'onboarding_chapter_completed':
-      return [entry(event, event.type, `Beginner missions: chapter ${event.chapter} complete`)];
+      return [
+        entry(event, event.type, `Beginner missions: chapter ${event.chapter} complete`, event),
+      ];
     case 'achievement_unlocked': {
       const definition = ACHIEVEMENTS.find(({ key }) => key === event.achievementKey);
       if (!definition) return [];
-      return [entry(event, event.type, `Achievement: ${achievementTitle(definition, event.tier)}`)];
+      return [
+        entry(event, event.type, `Achievement: ${achievementTitle(definition, event.tier)}`, event),
+      ];
     }
     default:
       return [];
@@ -218,7 +256,13 @@ export async function recordLogbookEvents(events: readonly PlaytestCompletionEve
 /** Alliance events (joined, left, roles) written inside the caller's transaction. */
 export async function recordAllianceEntries(
   db: QueryDb,
-  entries: { userId: string; eventId: string; summary: string; occurredAt: Date }[]
+  entries: {
+    userId: string;
+    eventId: string;
+    summary: string;
+    data: LogbookData['alliance'];
+    occurredAt: Date;
+  }[]
 ) {
   if (entries.length === 0) return;
   await insertLogbookEntries(
@@ -243,13 +287,22 @@ export async function getLogbook(
   page: { limit: number; offset: number }
 ): Promise<LogbookEntry[]> {
   const rows = await listLogbookEntriesByUser(getDb(), userId, page);
-  return rows.map((row) => ({
-    id: row.id,
-    type: row.type,
-    stationId: row.stationId,
-    summary: row.summary,
-    occurredAt: row.occurredAt.toISOString(),
-    // Combat event ids are `kind:missionId:stage` (completionEventId), so the entry links its report.
-    combatId: COMBAT_ENTRY_TYPES.has(row.type) ? (row.eventId.split(':')[1] ?? null) : null,
-  }));
+  return rows.map((row) => {
+    const shown = {
+      id: row.id,
+      type: row.type,
+      stationId: row.stationId,
+      summary: row.summary,
+      occurredAt: row.occurredAt.toISOString(),
+      // Combat event ids are `kind:missionId:stage` (completionEventId), so the entry links its report.
+      combatId: COMBAT_ENTRY_TYPES.has(row.type) ? (row.eventId.split(':')[1] ?? null) : null,
+    };
+    // Data written before its schema changed must not break the whole page.
+    return (
+      LogbookEntrySchema.safeParse({ ...shown, data: row.data }).data ?? {
+        ...shown,
+        data: null,
+      }
+    );
+  });
 }

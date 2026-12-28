@@ -1,5 +1,5 @@
-import type { LogbookEntryType } from '@orions-frontier/shared';
-import { index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import type { LogbookData, LogbookEntryType } from '@orions-frontier/shared';
+import { index, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
 export const logbookEntries = pgTable(
@@ -15,6 +15,8 @@ export const logbookEntries = pgTable(
     /** Not a foreign key: entries outlive abandoned or destroyed stations. */
     stationId: uuid('station_id'),
     summary: varchar('summary', { length: 255 }).notNull(),
+    /** The entry as data, by type; null for entries from before this column. */
+    data: jsonb('data').$type<LogbookData[LogbookEntryType]>(),
     occurredAt: timestamp('occurred_at').notNull(),
   },
   (table) => [

@@ -153,7 +153,7 @@ async function remove() {
           role passes on.
         </p>
         <p class="text-ui-soft">
-          Combat reports of other players stay, with “Deleted pilot” instead of your name.
+          Combat reports of other players stay, with “Deleted commander” instead of your name.
         </p>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Your password</span>

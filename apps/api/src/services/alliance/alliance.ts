@@ -70,10 +70,31 @@ const fail = (code: ErrorCode, message: string): never => {
 
 const label = (alliance: Pick<AllianceRow, 'tag' | 'name'>) => `[${alliance.tag}] ${alliance.name}`;
 
-const entry = (userId: string, event: string, summary: string, now: Date): Entry => ({
+type EntryData = Entry['data'];
+const entryData = (
+  event: EntryData['event'],
+  { id, tag, name }: AllianceRow,
+  extra: Partial<Pick<EntryData, 'role' | 'relation'>> = {}
+): EntryData => ({ event, alliance: { id, tag, name }, role: null, relation: null, ...extra });
+
+const relationData = (
+  event: EntryData['event'],
+  acting: AllianceRow,
+  kind: AllianceRelationKind,
+  { id, tag, name }: AllianceRow
+) => entryData(event, acting, { relation: { kind, with: { id, tag, name } } });
+
+const entry = (
+  userId: string,
+  event: string,
+  summary: string,
+  data: EntryData,
+  now: Date
+): Entry => ({
   userId,
   eventId: `alliance:${event}:${now.getTime()}`,
   summary,
+  data,
   occurredAt: now,
 });
 
@@ -175,12 +196,14 @@ async function membersWithActiveFounder(allianceId: string, now: Date) {
         stale.userId,
         `${allianceId}:succession`,
         `Founder role of ${label(alliance)} passed on after inactivity`,
+        entryData('role_changed', alliance, { role: 'officer' }),
         now
       ),
       entry(
         successor.userId,
         `${allianceId}:succession`,
         `You are now founder of ${label(alliance)}`,
+        entryData('role_changed', alliance, { role: 'founder' }),
         now
       ),
     ]);
@@ -252,7 +275,13 @@ export async function createAlliance(
     await insertMember(tx, { userId, allianceId: alliance.id, role: 'founder', joinedAt: now });
     await deleteRequestsOfUser(tx, userId);
     await recordAllianceEntries(tx, [
-      entry(userId, `${alliance.id}:founded`, `You founded ${label(alliance)}`, now),
+      entry(
+        userId,
+        `${alliance.id}:founded`,
+        `You founded ${label(alliance)}`,
+        entryData('founded', alliance),
+        now
+      ),
     ]);
   });
   return getMyAlliance(userId, now);
@@ -363,7 +392,13 @@ export async function acceptRequest(
     await bumpCoverageVersion(tx, alliance.id);
     await deleteRequestsOfUser(tx, request.userId);
     await recordAllianceEntries(tx, [
-      entry(request.userId, `${alliance.id}:joined`, `You joined ${label(alliance)}`, now),
+      entry(
+        request.userId,
+        `${alliance.id}:joined`,
+        `You joined ${label(alliance)}`,
+        entryData('joined', alliance),
+        now
+      ),
     ]);
   });
   return getMyAlliance(actorId, now);
@@ -415,12 +450,14 @@ export async function setAllianceRole(
           actorId,
           `${allianceId}:role:${targetUserId}`,
           `You handed the founder role of ${label(alliance)} over`,
+          entryData('role_changed', alliance, { role: 'officer' }),
           now
         ),
         entry(
           targetUserId,
           `${allianceId}:role:${targetUserId}`,
           `You are now founder of ${label(alliance)}`,
+          entryData('role_changed', alliance, { role: 'founder' }),
           now
         ),
       ]);
@@ -432,6 +469,7 @@ export async function setAllianceRole(
         targetUserId,
         `${allianceId}:role:${targetUserId}`,
         `Your rank in ${label(alliance)} is now ${role}`,
+        entryData('role_changed', alliance, { role }),
         now
       ),
     ]);
@@ -470,7 +508,13 @@ export async function removeAllianceMember(
       }
       await updateUser(tx, actorId, { allianceLeftAt: now });
       await recordAllianceEntries(tx, [
-        entry(actorId, `${allianceId}:left`, `You left ${label(alliance)}`, now),
+        entry(
+          actorId,
+          `${allianceId}:left`,
+          `You left ${label(alliance)}`,
+          entryData('left', alliance),
+          now
+        ),
       ]);
       return;
     }
@@ -482,7 +526,13 @@ export async function removeAllianceMember(
     await bumpCoverageVersion(tx, allianceId);
     await updateUser(tx, targetUserId, { allianceLeftAt: now });
     await recordAllianceEntries(tx, [
-      entry(targetUserId, `${allianceId}:kicked`, `You were removed from ${label(alliance)}`, now),
+      entry(
+        targetUserId,
+        `${allianceId}:kicked`,
+        `You were removed from ${label(alliance)}`,
+        entryData('kicked', alliance),
+        now
+      ),
     ]);
   });
   return getMyAlliance(actorId, now);
@@ -510,6 +560,7 @@ export async function removeDeletedPlayer(tx: Tx, userId: string, now: Date): Pr
             successor.userId,
             `${alliance.id}:succession`,
             `You are now founder of ${label(alliance)}`,
+            entryData('role_changed', alliance, { role: 'founder' }),
             now
           ),
         ]);
@@ -535,7 +586,13 @@ export async function disbandAlliance(
     await recordAllianceEntries(
       tx,
       members.map((m) =>
-        entry(m.userId, `${allianceId}:disbanded`, `${label(alliance)} was disbanded`, now)
+        entry(
+          m.userId,
+          `${allianceId}:disbanded`,
+          `${label(alliance)} was disbanded`,
+          entryData('disbanded', alliance),
+          now
+        )
       )
     );
   });
@@ -630,6 +687,7 @@ export async function createAlliancePost(
             m.userId,
             `${allianceId}:circular`,
             `Circular of ${label(alliance)} from ${author?.username ?? 'an officer'}: ${preview}`,
+            entryData('circular', alliance),
             now
           )
         )
@@ -689,12 +747,13 @@ async function notifyBoth(
   allianceIds: string[],
   event: string,
   summary: string,
+  data: EntryData,
   now: Date
 ) {
   const members = (await Promise.all(allianceIds.map((id) => listMembers(tx, id)))).flat();
   await recordAllianceEntries(
     tx,
-    members.map((m) => entry(m.userId, event, summary, now))
+    members.map((m) => entry(m.userId, event, summary, data, now))
   );
 }
 
@@ -763,7 +822,14 @@ export async function proposeRelation(
     const summary = war
       ? `${label(own)} declared war on ${label(target)}`
       : `${label(own)} proposed ${RELATION_LABEL[input.kind]} to ${label(target)}`;
-    await notifyBoth(tx, [own.id, target.id], `${own.id}:${target.id}:${input.kind}`, summary, now);
+    await notifyBoth(
+      tx,
+      [own.id, target.id],
+      `${own.id}:${target.id}:${input.kind}`,
+      summary,
+      relationData(war ? 'relation_started' : 'relation_proposed', own, input.kind, target),
+      now
+    );
   });
 }
 
@@ -791,6 +857,7 @@ export async function acceptRelation(
       [own.id, other.id],
       `${relationId}:active`,
       `${label(own)} and ${label(other)} entered ${RELATION_LABEL[found.kind]}`,
+      relationData('relation_started', own, found.kind, other),
       now
     );
   });
@@ -814,7 +881,15 @@ export async function endRelation(
       found.status === 'proposed'
         ? `${label(own)} withdrew or declined ${RELATION_LABEL[found.kind]} with ${label(other)}`
         : `${label(own)} ended ${RELATION_LABEL[found.kind]} with ${label(other)}`;
-    await notifyBoth(tx, [own.id, other.id], `${relationId}:ended`, summary, now);
+    await notifyBoth(
+      tx,
+      [own.id, other.id],
+      // An offer that never became a relation stays between the two alliances (see the logbook).
+      `${relationId}:${found.status === 'proposed' ? 'declined' : 'ended'}`,
+      summary,
+      relationData('relation_ended', own, found.kind, other),
+      now
+    );
   });
 }
 

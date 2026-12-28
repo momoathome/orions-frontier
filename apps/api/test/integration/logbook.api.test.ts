@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
+import { coarseIntegrity } from '@orions-frontier/game-config';
 import type { LogbookEntry } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { logbookEntries } from '../../src/lib/db/schema/logbook-entries.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { runWorldTick } from '../../src/services/simulation/simulation.js';
 import { recordLogbookEvents } from '../../src/services/logbook/logbook.js';
@@ -64,6 +66,9 @@ test('a completed upgrade is logged once and only for its owner', async () => {
   assert.equal(entry.stationId, stationId);
   assert.match(entry.summary, /Warehouse upgraded to level \d+/);
   assert.equal(entry.occurredAt, completedAt.toISOString());
+  assert.ok(entry.data);
+  assert.equal(entry.data.buildingKey, 'warehouse');
+  assert.ok(entry.summary.endsWith(` ${entry.data.newLevel}`));
 
   const foreign = await app.inject({
     method: 'GET',
@@ -74,4 +79,84 @@ test('a completed upgrade is logged once and only for its owner', async () => {
 
   const unauthenticated = await app.inject({ method: 'GET', url: '/api/me/logbook' });
   assert.equal(unauthenticated.statusCode, 401);
+});
+
+test('a combat entry tells the attacker the integrity only after damage, in coarse steps', async () => {
+  const [defender = '', attacker = ''] = userIds;
+  const [missionId, repelledId] = [crypto.randomUUID(), crypto.randomUUID()];
+  const event = {
+    type: 'combat_resolved' as const,
+    eventId: `combat_resolved:${missionId}:complete`,
+    occurredAt: new Date(),
+    userId: attacker,
+    stationId: null,
+    missionId,
+    defenderStationId: stationId,
+    defenderUserId: defender,
+    winner: 'attacker' as const,
+    attackerAmount: 10,
+    attackerLosses: 2,
+    defenderLosses: 3,
+    integrityDamage: 17,
+    defenderIntegrity: 83,
+    maxIntegrity: 100,
+    payback: false,
+    stationDestroyed: false,
+    targetVisibilityVerified: true as const,
+  };
+  await recordLogbookEvents([
+    event,
+    {
+      ...event,
+      eventId: `combat_resolved:${repelledId}:complete`,
+      missionId: repelledId,
+      winner: 'defender',
+      integrityDamage: 0,
+    },
+  ]);
+  const latest = async (userId: string, combatId = missionId) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/me/logbook',
+      headers: authHeaders(app, userId),
+    });
+    const entry = response.json<LogbookEntry[]>().find((e) => e.combatId === combatId);
+    assert.ok(entry?.type === 'combat_resolved' || entry?.type === 'combat_defended');
+    return entry;
+  };
+  const seen = await latest(attacker);
+  assert.equal(seen.data?.winner, 'attacker');
+  assert.equal(seen.data.defenderIntegrity, coarseIntegrity(83));
+  assert.match(seen.summary, /Integrity -17 to 100\./);
+  assert.equal((await latest(defender)).data?.defenderIntegrity, 83);
+
+  const repelled = (await latest(attacker, repelledId)).data;
+  assert.ok(repelled);
+  assert.equal(repelled.defenderIntegrity, null, 'without damage the attacker learns nothing');
+  assert.equal((await latest(defender, repelledId)).data?.defenderIntegrity, 83);
+});
+
+test('entries from before the data column, or with outdated data, stay readable', async () => {
+  const [, reader = ''] = userIds;
+  const base = { userId: reader, type: 'research_completed' as const, occurredAt: new Date(0) };
+  await getDb()
+    .insert(logbookEntries)
+    .values([
+      { ...base, eventId: 'old', summary: 'Old entry' },
+      { ...base, eventId: 'outdated', summary: 'Outdated entry', data: { chapter: 1 } },
+    ]);
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/me/logbook',
+    headers: authHeaders(app, reader),
+  });
+  assert.equal(response.statusCode, 200);
+  const old = response.json<LogbookEntry[]>().filter((e) => e.type === 'research_completed');
+  assert.deepEqual(
+    old.map((e) => [e.summary, e.data]),
+    [
+      ['Outdated entry', null],
+      ['Old entry', null],
+    ]
+  );
 });

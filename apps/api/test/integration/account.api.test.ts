@@ -316,7 +316,7 @@ test('deleting an account removes the player but not what others need', async ()
 test('names and emails of deleted accounts cannot be registered', async () => {
   const payload = { username: randomUUID(), email: `${randomUUID()}@x.test`, password: PASSWORD };
   for (const reserved of [
-    { username: 'deleted pilot 1234' },
+    { username: 'deleted commander 1234' },
     { email: `${randomUUID()}@Deleted.invalid` },
   ]) {
     const response = await post('/auth/register', { ...payload, ...reserved });

@@ -1,36 +1,120 @@
 import { z } from 'zod';
+import { AllianceRelationKindSchema, AllianceRoleSchema } from './alliance.js';
+import { QueuedJobKindSchema } from './building.js';
+import { ResourceMapSchema } from './resource.js';
 
-export const logbookEntryTypes = [
-  'building_completed',
-  'defense_completed',
-  'spacecraft_completed',
-  'miners_assigned',
-  'warp_skipped',
-  'storage_full',
-  'transport_delivered',
-  'research_completed',
-  'queue_job_dropped',
-  'world_mission_completed',
-  'colony_established',
-  'combat_resolved',
-  'combat_defended',
-  'loot_delivered',
-  'alliance',
-  'onboarding_chapter_completed',
-  'achievement_unlocked',
-] as const;
-export const LogbookEntryTypeSchema = z.enum(logbookEntryTypes);
-export type LogbookEntryType = z.infer<typeof LogbookEntryTypeSchema>;
+const shipsSchema = z.object({ spacecraftKey: z.string(), amount: z.number() });
+const allianceRefSchema = z.object({ id: z.string(), tag: z.string(), name: z.string() });
+const combatOutcomeSchema = z.object({
+  winner: z
+    .enum(['attacker', 'defender'])
+    .nullable()
+    .describe('Null when the fleet turned back without a fight.'),
+  turnedBack: z
+    .enum(['target_allied', 'target_destroyed'])
+    .nullable()
+    .describe('Why the fleet turned back, else null.'),
+  attackerLosses: z.number().describe('Ships.'),
+  defenderLosses: z.number().describe('Ships.'),
+  integrityDamage: z.number(),
+  defenderIntegrity: z
+    .number()
+    .nullable()
+    .describe(
+      'Station integrity after the combat; the attacker sees it only after damage, in coarse steps.'
+    ),
+  stationDestroyed: z.boolean(),
+});
 
-export const LogbookEntrySchema = z
-  .object({
+/** What each entry type says, for tools and translations; `summary` is the same as a sentence. */
+export const logbookDataSchemas = {
+  building_completed: z.object({ buildingKey: z.string(), newLevel: z.number() }),
+  defense_completed: z.object({ defenseKey: z.string(), newLevel: z.number() }),
+  spacecraft_completed: shipsSchema,
+  miners_assigned: shipsSchema.extend({
+    asteroidName: z.string(),
+    resourceKey: z.string(),
+    rerouted: z.boolean(),
+  }),
+  warp_skipped: shipsSchema,
+  storage_full: shipsSchema,
+  transport_delivered: shipsSchema.extend({
+    delivered: ResourceMapSchema,
+    returned: ResourceMapSchema,
+  }),
+  research_completed: z.object({ technologyKey: z.string(), newLevel: z.number() }),
+  queue_job_dropped: z.object({
+    kind: QueuedJobKindSchema,
+    key: z.string(),
+    targetLevel: z.number(),
+    refunded: ResourceMapSchema,
+  }),
+  world_mission_completed: z.object({ missionType: z.string(), stage: z.string() }),
+  colony_established: z.object({ sectorX: z.number(), sectorY: z.number() }),
+  combat_resolved: combatOutcomeSchema,
+  combat_defended: combatOutcomeSchema,
+  loot_delivered: z.object({ credited: ResourceMapSchema }),
+  alliance: z.object({
+    event: z.enum([
+      'founded',
+      'joined',
+      'left',
+      'kicked',
+      'role_changed',
+      'disbanded',
+      'circular',
+      'relation_proposed',
+      'relation_started',
+      'relation_ended',
+    ]),
+    alliance: allianceRefSchema.describe('For relations the side that acted.'),
+    role: AllianceRoleSchema.nullable().describe('Your new role, with `role_changed` only.'),
+    relation: z
+      .object({ kind: AllianceRelationKindSchema, with: allianceRefSchema })
+      .nullable()
+      .describe('With the relation events only.'),
+  }),
+  onboarding_chapter_completed: z.object({ chapter: z.number() }),
+  achievement_unlocked: z.object({ achievementKey: z.string(), tier: z.number() }),
+};
+export type LogbookEntryType = keyof typeof logbookDataSchemas;
+export type LogbookData = {
+  [K in LogbookEntryType]: z.infer<(typeof logbookDataSchemas)[K]>;
+};
+
+const entryOf = <T extends LogbookEntryType, D extends z.ZodType>(type: T, data: D) =>
+  z.object({
     id: z.string(),
-    type: LogbookEntryTypeSchema,
+    type: z.literal(type),
     stationId: z.string().nullable(),
-    summary: z.string(),
+    summary: z.string().describe('The entry as an English sentence.'),
+    data: z
+      .nullable(data)
+      .describe('The entry as data; null for entries from before this field existed.'),
     occurredAt: z.iso.datetime(),
     combatId: z.string().nullable().describe('The combat report behind a combat or loot entry.'),
-  })
+  });
+
+export const LogbookEntrySchema = z
+  .discriminatedUnion('type', [
+    entryOf('building_completed', logbookDataSchemas.building_completed),
+    entryOf('defense_completed', logbookDataSchemas.defense_completed),
+    entryOf('spacecraft_completed', logbookDataSchemas.spacecraft_completed),
+    entryOf('miners_assigned', logbookDataSchemas.miners_assigned),
+    entryOf('warp_skipped', logbookDataSchemas.warp_skipped),
+    entryOf('storage_full', logbookDataSchemas.storage_full),
+    entryOf('transport_delivered', logbookDataSchemas.transport_delivered),
+    entryOf('research_completed', logbookDataSchemas.research_completed),
+    entryOf('queue_job_dropped', logbookDataSchemas.queue_job_dropped),
+    entryOf('world_mission_completed', logbookDataSchemas.world_mission_completed),
+    entryOf('colony_established', logbookDataSchemas.colony_established),
+    entryOf('combat_resolved', logbookDataSchemas.combat_resolved),
+    entryOf('combat_defended', logbookDataSchemas.combat_defended),
+    entryOf('loot_delivered', logbookDataSchemas.loot_delivered),
+    entryOf('alliance', logbookDataSchemas.alliance),
+    entryOf('onboarding_chapter_completed', logbookDataSchemas.onboarding_chapter_completed),
+    entryOf('achievement_unlocked', logbookDataSchemas.achievement_unlocked),
+  ])
   .meta({
     id: 'LogbookEntry',
     description: 'One persisted, player-facing game event, newest first.',
