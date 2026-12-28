@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { UserTripSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticateRead } from '../../middleware/auth.js';
 import { getActiveUserTrips } from '../../services/transport/index.js';
 import { defineRoute, errorResponses } from '../../lib/route.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/trips',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List own active trips',
         description:

@@ -1,6 +1,6 @@
 import { MiningPreviewSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../../../middleware/auth.js';
+import { authenticateRead } from '../../../../middleware/auth.js';
 import { getMiningPreview } from '../../../../services/mining/index.js';
 import { defineRoute, idParams, shipAmountQuery, errorResponses } from '../../../../lib/route.js';
 
@@ -15,7 +15,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Preview a mining assignment',
         description:

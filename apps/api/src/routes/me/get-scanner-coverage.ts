@@ -1,6 +1,6 @@
 import { ScannerCircleSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticateRead } from '../../middleware/auth.js';
 import { defineRoute, errorResponses } from '../../lib/route.js';
 import { listScannerCircles } from '../../services/station/index.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/scanner-coverage',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List my scanner circles',
         description:

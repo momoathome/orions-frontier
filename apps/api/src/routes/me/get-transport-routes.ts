@@ -1,6 +1,6 @@
 import { TransportRouteSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticateRead } from '../../middleware/auth.js';
 import { defineRoute, errorResponses } from '../../lib/route.js';
 import { listTransportRoutes } from '../../services/transport/index.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/transport-routes',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List my transport routes',
         description: 'Standing routes that start at the user’s stations.',

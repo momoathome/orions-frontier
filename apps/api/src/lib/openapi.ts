@@ -24,18 +24,21 @@ export const operationIdFor = (method: string, url: string): string =>
 
 /**
  * Fills the OpenAPI metadata every route would otherwise repeat: tag from the first path segment,
- * operationId from method and path, and bearer auth where the route runs `authenticate`.
+ * operationId from method and path, and what may sign in: the login on every route that runs
+ * `auth.login`, API tokens as well where it runs `auth.read`.
  */
-export const describeRoute = (route: RouteOptions, authenticate: object): void => {
+export const describeRoute = (route: RouteOptions, auth: { login: object; read: object }): void => {
   const method = Array.isArray(route.method) ? route.method[0] : route.method;
   if (!route.url.startsWith('/api/') || route.url.startsWith(DOCS_PREFIX) || method === 'HEAD')
     return;
   const tag = route.url.split('/')[2];
+  const hooks: object[] = [route.onRequest ?? []].flat();
+  const read = hooks.includes(auth.read);
   route.schema = {
     operationId: operationIdFor(method ?? 'get', route.url),
     ...(tag ? { tags: [tag] } : {}),
-    ...([route.onRequest].flat().some((hook) => hook === authenticate)
-      ? { security: [{ bearerAuth: [] }] }
+    ...(read || hooks.includes(auth.login)
+      ? { security: [{ bearerAuth: [] }, ...(read ? [{ apiToken: [] }] : [])] }
       : {}),
     ...route.schema,
   };
@@ -107,9 +110,11 @@ const DESCRIPTION = `Persistent shared-world idle game. Every answer follows the
 
 ## Signing in
 
-\`POST /api/auth/login\` returns a token that is valid for 7 days.
+**Tools** should use an API token. The player creates it in the game under Settings › Account and can revoke it there, so a tool never needs the password. It only reads: every route that lists \`apiToken\` accepts it, all others answer 403. Messages, the alliance board, offers of a pact and the email address stay closed. A token is valid for a year, and an account can have five.
 
-Send it as \`Authorization: Bearer <token>\`. A changed password ends it.
+\`POST /api/auth/login\` returns the token of the game itself, which can do everything and is valid for 7 days.
+
+Send either one as \`Authorization: Bearer <token>\`. A changed password ends all of them.
 
 ## Units and names
 
@@ -126,7 +131,7 @@ Every error has the body \`{ "error": { "code", "message", "details"? } }\`. Dec
 | --- | --- |
 | 400 | \`VALIDATION_ERROR\`, \`INVALID_INPUT\` |
 | 401 | \`UNAUTHORIZED\` (token missing or expired), \`INVALID_CREDENTIALS\` (wrong password; a token stays valid) |
-| 403 | \`FORBIDDEN\` |
+| 403 | \`FORBIDDEN\` (also an API token on a route that is closed to it) |
 | 404 | \`NOT_FOUND\` |
 | 409 | \`ALREADY_EXISTS\` |
 | 429 | \`RATE_LIMITED\` |
@@ -134,11 +139,11 @@ Every error has the body \`{ "error": { "code", "message", "details"? } }\`. Dec
 
 ## Limits
 
-1,000 requests per minute for each IP address, over all routes; the game data (60), signing in, registering and a few other routes count on their own and allow less. The headers \`x-ratelimit-remaining\` and \`retry-after\` say how much is left and when to go on.
+With API tokens 120 requests per minute for each account, over all its tokens and routes, and 1,000 for each IP address. Otherwise 1,000 per minute for each IP address, over all routes; the game data (60), signing in, registering and a few other routes count on their own and allow less. The headers \`x-ratelimit-remaining\` and \`retry-after\` say how much is left and when to go on.
 
 ## Live events
 
-Open a WebSocket at \`/ws\` on the same host and send \`{ "type": "authenticate", "payload": { "token": "…" } }\` within 10 seconds, with the token from the login. The server answers with \`authenticated\` and then sends messages as described by the \`RealtimeMessage\` schema:
+Open a WebSocket at \`/ws\` on the same host and send \`{ "type": "authenticate", "payload": { "token": "…" } }\` within 10 seconds, with the token from the login; API tokens do not work here yet. The server answers with \`authenticated\` and then sends messages as described by the \`RealtimeMessage\` schema:
 
 ${Object.entries(realtimeEventSchemas)
   .map(([type, { description }]) => `- \`${type}\`: ${description ?? ''}`)
@@ -162,6 +167,11 @@ export const swaggerOptions: FastifyDynamicSwaggerOptions = {
           scheme: 'bearer',
           bearerFormat: 'JWT',
           description: 'The token from `POST /api/auth/login`.',
+        },
+        apiToken: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'A read-only API token from the account settings.',
         },
       },
     },

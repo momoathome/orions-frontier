@@ -90,7 +90,9 @@ const entryOf = <T extends LogbookEntryType, D extends z.ZodType>(type: T, data:
     summary: z.string().describe('The entry as an English sentence.'),
     data: z
       .nullable(data)
-      .describe('The entry as data; null for entries from before this field existed.'),
+      .describe(
+        'The entry as data; null for entries from before this field existed, and with an API token for offers of a pact.'
+      ),
     occurredAt: z.iso.datetime(),
     combatId: z.string().nullable().describe('The combat report behind a combat or loot entry.'),
   });

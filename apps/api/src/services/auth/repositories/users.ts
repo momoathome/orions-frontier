@@ -1,5 +1,6 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
+import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type UserRow = typeof users.$inferSelect;
@@ -26,6 +27,26 @@ export async function findUserByUsername(db: QueryDb, username: string) {
     .where(sql`lower(${users.username}) = lower(${username})`)
     .limit(1);
   return row;
+}
+
+/** The active user an API token belongs to, while it has not expired and the password is the same. */
+export async function findUserByApiToken(db: QueryDb, tokenHash: string, now: Date) {
+  const [row] = await db
+    .select({ user: users })
+    .from(users)
+    .innerJoin(
+      apiTokens,
+      and(eq(apiTokens.userId, users.id), eq(apiTokens.tokenVersion, users.tokenVersion))
+    )
+    .where(
+      and(
+        eq(apiTokens.tokenHash, tokenHash),
+        gt(apiTokens.expiresAt, now),
+        eq(users.status, 'active')
+      )
+    )
+    .limit(1);
+  return row?.user;
 }
 
 export async function hasUserWithEmail(db: QueryDb, email: string) {

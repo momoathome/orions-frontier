@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { WorldMissionSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getUserWorldMissions } from '../../../services/missions/index.js';
 import { defineRoute, pageQuery, errorResponses } from '../../../lib/route.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List world missions',
         querystring: pageQuery,

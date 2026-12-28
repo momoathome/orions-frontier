@@ -1,5 +1,5 @@
 import { StationDefenseResponseSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getStationDefenseUpgrades, ownStation } from '../../../services/station/index.js';
 import { getStationDefensePower } from '../../../services/combat/index.js';
 import { defineRoute, stationParams, errorResponses } from '../../../lib/route.js';
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/defense',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List station defense upgrades',
         params: stationParams,

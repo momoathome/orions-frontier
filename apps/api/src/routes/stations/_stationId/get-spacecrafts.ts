@@ -1,5 +1,5 @@
 import { StationSpacecraftsResponseSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import {
   getStationHangar,
   getStationShipyard,
@@ -12,7 +12,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/spacecrafts',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List station spacecraft',
         description: 'Fleet, build orders and the definitions with costs.',

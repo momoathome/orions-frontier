@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { VisibleCombatSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getVisibleCombats } from '../../../services/combat/index.js';
 import { parseChunkRange } from '../../../services/world/index.js';
 import { defineRoute, chunkRangeQuery, errorResponses } from '../../../lib/route.js';
@@ -13,7 +13,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get visible combats',
         description:

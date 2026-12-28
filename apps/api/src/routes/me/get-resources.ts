@@ -1,6 +1,6 @@
 import { UserResourceSummarySchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticateRead } from '../../middleware/auth.js';
 import {
   getDeliveredResourceRates,
   getStationResources,
@@ -14,7 +14,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/resources',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get resources',
         querystring: QuerySchema,

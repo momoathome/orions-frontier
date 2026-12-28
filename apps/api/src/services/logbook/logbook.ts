@@ -282,12 +282,29 @@ const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([
   'loot_delivered',
 ]);
 
+type LogbookRow = Awaited<ReturnType<typeof listLogbookEntriesByUser>>[number];
+
+/**
+ * An entry as a tool reads it, without what is for members only: circulars quote the alliance board,
+ * and offers of a pact are not public until accepted. Told by the event id, because older entries
+ * have no data; an old `ended` may have been an offer, so it counts as one.
+ */
+const forTools = (row: LogbookRow): LogbookRow => {
+  if (row.type !== 'alliance') return row;
+  if (row.eventId.includes(':circular')) return { ...row, summary: 'Circular of your alliance' };
+  const offer =
+    /:(ally|nap|declined):\d+$/.test(row.eventId) ||
+    (row.data === null && /:ended:\d+$/.test(row.eventId));
+  return offer ? { ...row, summary: 'Diplomatic offer', data: null } : row;
+};
+
 export async function getLogbook(
   userId: string,
-  page: { limit: number; offset: number }
+  page: { limit: number; offset: number },
+  forTool = false
 ): Promise<LogbookEntry[]> {
   const rows = await listLogbookEntriesByUser(getDb(), userId, page);
-  return rows.map((row) => {
+  return (forTool ? rows.map(forTools) : rows).map((row) => {
     const shown = {
       id: row.id,
       type: row.type,

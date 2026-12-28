@@ -1,6 +1,6 @@
 import { CombatReportSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { getUserCombatReport } from '../../../services/combat/index.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 
@@ -10,7 +10,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/:combatId',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'Get a combat report',
         description: 'One combat the user flew or defended against.',

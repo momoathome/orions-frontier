@@ -1,6 +1,6 @@
 import { GarrisonSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { authenticate } from '../../middleware/auth.js';
+import { authenticateRead } from '../../middleware/auth.js';
 import { defineRoute, errorResponses } from '../../lib/route.js';
 import { listGarrisons } from '../../services/combat/index.js';
 
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/garrisons',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List my garrisons',
         description:

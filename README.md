@@ -103,6 +103,9 @@ no rights the account no longer has. The frontend renders no `v-html`, and a str
 Policy (sent as a header by Caddy in the frontend, see `deploy/Caddyfile`, and `default-src 'none'`
 in the API) limits the damage of an XSS hole.
 
+API tokens for tools only read, and only on routes that run `authenticateRead`. The database keeps
+their hash, and like sessions they end with a new password or the account.
+
 ## Getting started
 
 You need Docker with Docker Compose.
@@ -325,11 +328,14 @@ The game runs at <https://orionsfrontier.com>. Fan content is welcome:
   JSON is at [/api/game-data](https://orionsfrontier.com/api/game-data), without a login and for web
   pages on any domain. You may use it in wikis, guides and calculators, along with the game's
   artwork.
-- **API:** Your own tools may use the API with the player's account. The
+- **API:** Your own tools may use the API with the player's account. For that, players create an API
+  token under Settings › Account. It only reads, never messages or the email address, is valid for a
+  year and can be revoked at any time, so no tool needs the password. The
   [API docs](https://orionsfrontier.com/api/docs) describe routes, units, error codes and live
   events.
-- **Limits:** non-commercial, not presented as official, within the request limits, no
-  automated playing; password and token stay on the player's device.
+- **Limits:** non-commercial, not presented as official, within the request limits (120 per minute
+  and account with API tokens), no automated playing; password and token stay on the player's
+  device.
 
 The API has no versions yet and can change. The rules are in section 2a of the license
 ([English translation](LICENSE.en)); the German [LICENSE](LICENSE) is binding.

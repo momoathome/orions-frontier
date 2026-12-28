@@ -1,5 +1,5 @@
 import { StationMiningAssignmentsResponseSchema } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateRead } from '../../../middleware/auth.js';
 import { ownStation } from '../../../services/station/index.js';
 import { getStationMiningAssignments } from '../../../services/mining/index.js';
 import { defineRoute, stationParams, errorResponses } from '../../../lib/route.js';
@@ -8,7 +8,7 @@ export default defineRoute(async (app) => {
   app.get(
     '/mining-assignments',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateRead],
       schema: {
         summary: 'List mining assignments',
         description: 'Active mining assignments of the station.',

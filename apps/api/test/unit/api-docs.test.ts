@@ -70,6 +70,38 @@ test('every $ref points at a component, and only authenticated routes require a 
   assert.equal(secured('/api/health', 'get'), false);
 });
 
+test('API tokens read the game, and every GET route left out is left out on purpose', () => {
+  const opens = (scheme: string) => (operation: Operation) =>
+    operation.security?.some((option) => scheme in option) ?? false;
+  const open = operations.filter(opens('apiToken'));
+  assert.ok(open.length > 0);
+  assert.deepEqual(
+    open.filter(({ method }) => method !== 'get').map(({ operationId }) => operationId),
+    []
+  );
+  // A new GET route fails here: open it with `authenticateRead`, or list it if it is private.
+  assert.deepEqual(
+    operations
+      .filter((operation) => operation.method === 'get' && opens('bearerAuth')(operation))
+      .filter((operation) => !opens('apiToken')(operation))
+      .map(({ path }) => path)
+      .sort(),
+    [
+      '/api/admin/wrecks/',
+      '/api/alliances/{id}/posts',
+      '/api/alliances/{id}/relations',
+      '/api/auth/me',
+      '/api/me/alliance',
+      '/api/me/api-tokens/',
+      '/api/me/blocks/',
+      '/api/me/conversations/',
+      '/api/me/conversations/{userId}',
+      '/api/me/notifications/',
+      '/api/me/onboarding/',
+    ]
+  );
+});
+
 test('the docs describe every live event', () => {
   const types = Object.keys(realtimeEventSchemas);
   const { oneOf = [] } = spec.components.schemas['RealtimeMessage'] ?? {};

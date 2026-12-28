@@ -10,8 +10,10 @@ export {
   resetPassword,
   toAuthenticatedUser,
 } from './auth.js';
+export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from './api-tokens.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
+export { deleteApiTokensOfUser } from './repositories/api-tokens.js';
 export {
   findUserByEmail,
   findUserByUsername,
