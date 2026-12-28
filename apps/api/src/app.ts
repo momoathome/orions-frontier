@@ -59,8 +59,11 @@ export async function buildApp(
     threshold: 1_024,
     brotliOptions: { params: { [zlib.BROTLI_PARAM_QUALITY]: 4 } },
   });
-  // Opt-in per route (`config.rateLimit`); only the credential endpoints need it today.
-  await app.register(rateLimit, { global: false });
+  // Per IP and route, so a script cannot keep the server busy; far above what the map needs. Routes
+  // that cost more or can be abused set their own `config.rateLimit`. Requests without a valid token
+  // are turned away before they count.
+  // known-limit: counted in memory per process; move it to a shared store with a second instance.
+  await app.register(rateLimit, { max: 1_000, timeWindow: '1 minute' });
   await app.register(cors, {
     // parseEnv requires CORS_ORIGIN in production; reflecting any origin is for local use only.
     // Bearer tokens, no cookies: credentials stay off.

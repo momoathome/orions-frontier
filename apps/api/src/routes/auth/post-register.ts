@@ -1,6 +1,6 @@
 import { AuthResponseSchema, RegisterRequestSchema } from '@orions-frontier/shared';
 import { registerUser } from '../../services/auth/index.js';
-import { AUTH_RATE_LIMIT, defineRoute, errorResponses } from '../../lib/route.js';
+import { defineRoute, errorResponses, REGISTER_RATE_LIMIT } from '../../lib/route.js';
 
 export default defineRoute(async (app) => {
   app.post(
@@ -11,7 +11,7 @@ export default defineRoute(async (app) => {
         body: RegisterRequestSchema,
         response: { 201: AuthResponseSchema, ...errorResponses },
       },
-      config: { rateLimit: AUTH_RATE_LIMIT },
+      config: { rateLimit: REGISTER_RATE_LIMIT },
     },
     async (request, reply) => {
       const { username, email, password } = request.body;

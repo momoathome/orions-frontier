@@ -27,6 +27,9 @@ interface ServerMessage {
 // known-limit: process-local fan-out assumes one API instance; add a broker when horizontally scaling.
 const clients = new Map<string, Set<WebSocket>>();
 
+/** One per open tab; more than this is a script, not a player. */
+const MAX_SOCKETS_PER_USER = 10;
+
 function send(socket: WebSocket, message: ServerMessage): void {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
@@ -78,7 +81,8 @@ export function attachRealtimeServer(
   server.on('connection', (socket) => {
     let userId: string | null = null;
     let token = '';
-    let authenticating = false;
+    // One session check at a time, so a flood of messages cannot flood the database.
+    let checking = false;
     const authTimeout = setTimeout(() => {
       // Not 4401: a slow database must not cost the client its stored token.
       socket.close(4408, 'Authentication timeout');
@@ -91,7 +95,7 @@ export function attachRealtimeServer(
     });
 
     const handleMessage = async (raw: RawData) => {
-      if (authenticating) return;
+      if (checking) return;
       try {
         const text = Buffer.concat(
           Array.isArray(raw) ? raw : [Buffer.isBuffer(raw) ? raw : Buffer.from(raw)]
@@ -105,19 +109,23 @@ export function attachRealtimeServer(
             return;
           }
 
-          authenticating = true;
+          checking = true;
           const session = await checkSession(app, activeRole, offered);
-          authenticating = false;
+          checking = false;
           if (socket.readyState !== WebSocket.OPEN) return;
           if (session.status !== 'valid') {
             closeFor(socket, session.status);
+            return;
+          }
+          const userClients = clients.get(session.userId) ?? new Set<WebSocket>();
+          if (userClients.size >= MAX_SOCKETS_PER_USER) {
+            socket.close(1013, 'Too many connections');
             return;
           }
           const { role } = session;
           userId = session.userId;
           token = offered;
           clearTimeout(authTimeout);
-          const userClients = clients.get(userId) ?? new Set<WebSocket>();
           userClients.add(socket);
           clients.set(userId, userClients);
           send(socket, {
@@ -130,7 +138,9 @@ export function attachRealtimeServer(
 
         if (message.type === 'ping') {
           // Like every HTTP request, each ping rechecks token expiry and account status.
+          checking = true;
           const session = await checkSession(app, activeRole, token);
+          checking = false;
           if (session.status !== 'valid') {
             closeFor(socket, session.status);
             return;

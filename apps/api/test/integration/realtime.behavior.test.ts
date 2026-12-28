@@ -139,3 +139,32 @@ test('an oversized message closes only its own socket, not the process', async (
   next.close();
   await once(next, 'close');
 });
+
+test('one account cannot hold more than ten sockets', async () => {
+  const token = app.jwt.sign({ userId: crypto.randomUUID(), role: 'player' });
+  const connect = async () => {
+    const client = new WebSocket(url);
+    await once(client, 'open');
+    client.send(JSON.stringify({ type: 'authenticate', payload: { token } }));
+    return client;
+  };
+  const open: WebSocket[] = [];
+  for (let index = 0; index < 10; index += 1) {
+    const client = await connect();
+    await once(client, 'message');
+    open.push(client);
+  }
+
+  const [code] = await once(await connect(), 'close');
+  assert.equal(code, 1013);
+
+  // A closed tab frees its place.
+  const first = open.shift();
+  assert.ok(first);
+  first.close();
+  await once(first, 'close');
+  const next = await connect();
+  const [message] = await once(next, 'message');
+  assert.equal(JSON.parse(message.toString()).type, 'authenticated');
+  for (const client of [...open, next]) client.close();
+});

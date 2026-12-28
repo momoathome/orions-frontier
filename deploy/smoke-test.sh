@@ -43,6 +43,7 @@ curl -fsSk "$base/" | grep -q 'wss://localhost' || fail "CSP without socket orig
 curl -fsSk "$base/" | grep -q 'https://localhost/og.jpg' || fail "link preview without full address"
 curl -fsSkI "$base/og.jpg" | grep -qi '^content-type: image/jpeg' || fail "link preview image"
 curl -fsSkI "$base/some/app/route" | grep -qi '^x-frame-options: DENY' || fail "app fallback headers"
+curl -fsSkI "$base/" | grep -qi '^strict-transport-security:' || fail "app without HSTS"
 
 # curl times out once the socket stays open; the 101 is what counts.
 status="$(curl -sSk --http1.1 --max-time 3 -o /dev/null -w '%{http_code}' \

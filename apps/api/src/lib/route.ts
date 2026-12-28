@@ -40,3 +40,6 @@ export const pageQuery = z.object({
 
 /** Login und Registrierung pro IP: bremst Credential Stuffing und teure bcrypt-Runden. */
 export const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
+
+/** Neue Konten pro IP: Jedes belegt dauerhaft einen Platz in der Welt. Fehlversuche zählen mit. */
+export const REGISTER_RATE_LIMIT = { max: 10, timeWindow: '1 hour' };

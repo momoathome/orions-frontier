@@ -12,6 +12,10 @@
 		# A meta tag cannot set frame-ancestors, see vite.config.ts.
 		header X-Frame-Options DENY
 		header Content-Security-Policy "frame-ancestors 'none'"
+		# The API sends these itself.
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
 		encode zstd gzip
 		root * /srv
 		try_files {path} /index.html

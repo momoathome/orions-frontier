@@ -207,3 +207,37 @@ test('login attempts from one address are rate limited', async () => {
   }
   assert.ok(statuses.includes(429), `expected a 429, got ${statuses.join(', ')}`);
 });
+
+test('registrations and every other route are rate limited per address', async () => {
+  const register = () =>
+    app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      remoteAddress: '203.0.113.7',
+      payload: {},
+    });
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    assert.equal((await register()).statusCode, 400);
+  }
+  const blocked = await register();
+  assert.equal(blocked.statusCode, 429);
+  assert.ok(Number(blocked.headers['retry-after']) > 3_000, 'counts per hour');
+
+  const account = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    remoteAddress: '203.0.113.8',
+    payload: {
+      username: 'RateLimited',
+      email: 'rate-limited@example.test',
+      password: 'rate-limit-password',
+    },
+  });
+  assert.equal(account.statusCode, 201);
+  const me = await app.inject({
+    url: '/api/auth/me',
+    headers: { authorization: `Bearer ${account.json<{ token: string }>().token}` },
+  });
+  assert.equal(me.statusCode, 200);
+  assert.equal(me.headers['x-ratelimit-limit'], '1000');
+});
