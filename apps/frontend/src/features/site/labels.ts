@@ -5,6 +5,8 @@ export const siteLabels = {
   en: {
     language: 'English',
     pages: 'Pages',
+    menu: 'Menu',
+    close: 'Close',
     guide: 'How to play',
     ships: 'Ships',
     data: 'Game data',
@@ -20,6 +22,8 @@ export const siteLabels = {
   de: {
     language: 'Deutsch',
     pages: 'Seiten',
+    menu: 'Menü',
+    close: 'Schließen',
     guide: 'Anleitung',
     ships: 'Schiffe',
     data: 'Spieldaten',

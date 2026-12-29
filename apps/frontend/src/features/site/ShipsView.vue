@@ -57,7 +57,7 @@ const groups = shipGroups.map((group) => ({
 
 <template>
   <SiteLayout page="ships" :lang="lang" :title="copy.title" :lead="copy.lead">
-    <section v-for="group in groups" :id="group.id" :key="group.id" class="mt-20">
+    <section v-for="group in groups" :id="group.id" :key="group.id" class="pt-20">
       <h2 class="text-[28px] leading-tight font-medium text-ui-bright">{{ group.title[lang] }}</h2>
       <p class="mt-3 max-w-[42rem] text-[15px] text-pretty text-ui-soft">{{ group.text[lang] }}</p>
       <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
