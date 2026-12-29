@@ -1,0 +1,223 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue';
+import {
+  ADMIN_REASON_MAX,
+  ADMIN_REASON_MIN,
+  type AdminAction,
+  type AdminActionEntry,
+  type UserStatus,
+} from '@orions-frontier/shared';
+import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
+import UiModal from '../../shared/ui/UiModal.vue';
+import AdminBlock from './AdminBlock.vue';
+import { formatDateTime } from './format.js';
+
+const { playerId, playerName, status, actions } = defineProps<{
+  playerId: string;
+  playerName: string;
+  status: UserStatus;
+  /** Newest first. */
+  actions: readonly AdminActionEntry[];
+}>();
+const emit = defineEmits<{ changed: [] }>();
+
+const NOT_TOLD =
+  'The player is not told automatically: write to the email address on this tab yourself.';
+const TEXTS: Record<
+  AdminAction,
+  { button: string; explains: string; hint?: string; done: string; danger?: boolean }
+> = {
+  lock: {
+    button: 'Lock account',
+    explains:
+      'The player is logged out everywhere at once and can no longer log in. Their stations stay in the game: work under way goes on, and they can be attacked.',
+    hint: NOT_TOLD,
+    done: 'Account locked',
+    danger: true,
+  },
+  unlock: {
+    button: 'Unlock account',
+    explains:
+      'The player can log in again. Logins, API tokens and notifications from before the lock work again, unless they have expired.',
+    done: 'Account unlocked',
+  },
+  password_link: {
+    button: 'Send password link',
+    explains:
+      'The player gets the same mail as after “Forgot your password?”. Its link sets a new password once, within 30 minutes.',
+    done: 'Password link sent',
+  },
+  rename: {
+    button: 'Rename player',
+    explains:
+      'The new name appears everywhere at once. Old logbook entries of other players keep the old one.',
+    hint: NOT_TOLD,
+    done: 'Player renamed',
+  },
+};
+const available = computed((): AdminAction[] =>
+  status === 'banned' ? ['unlock', 'rename'] : ['lock', 'password_link', 'rename']
+);
+
+const form = reactive({ name: '', reason: '', password: '' });
+const open = ref<AdminAction | null>(null);
+const sending = ref(false);
+const error = ref<string | null>(null);
+/** How the last action ended, for when its window is closed. */
+const outcome = ref<{ text: string; failed: boolean } | null>(null);
+const text = computed(() => open.value && TEXTS[open.value]);
+
+function start(action: AdminAction) {
+  Object.assign(form, { name: playerName, reason: '', password: '' });
+  error.value = null;
+  outcome.value = null;
+  open.value = action;
+}
+function close() {
+  form.password = '';
+  open.value = null;
+}
+
+async function send() {
+  const action = open.value;
+  if (!action || sending.value) return;
+  const { name, reason, password } = form;
+  sending.value = true;
+  error.value = null;
+  try {
+    await apiClient.post(`/admin/players/${playerId}/actions`, {
+      action,
+      reason,
+      password,
+      ...(action === 'rename' ? { name } : {}),
+    });
+    close();
+    outcome.value = { text: TEXTS[action].done, failed: false };
+    emit('changed');
+  } catch (cause) {
+    form.password = '';
+    const message = apiErrorMessage(cause, 'The server did not answer');
+    if (open.value) error.value = message;
+    else outcome.value = { text: `${TEXTS[action].button}: ${message}`, failed: true };
+    // An attempt whose mail failed is in the log as well.
+    if (action === 'password_link') emit('changed');
+  } finally {
+    sending.value = false;
+  }
+}
+
+const ENTRY_LABEL: Record<AdminAction, string> = {
+  lock: 'Locked',
+  unlock: 'Unlocked',
+  password_link: 'Password link',
+  rename: 'Renamed',
+};
+const entries = computed(() =>
+  actions.map((entry) => ({
+    ...entry,
+    label: ENTRY_LABEL[entry.action],
+    time: formatDateTime(entry.createdAt),
+  }))
+);
+</script>
+
+<template>
+  <AdminBlock title="Actions" note="Each needs a reason and your password, and goes into the log.">
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        v-for="action in available"
+        :key="action"
+        type="button"
+        class="ui-btn h-8 px-3 text-xs"
+        :class="{ 'ui-btn-danger': TEXTS[action].danger }"
+        :disabled="sending"
+        @click="start(action)"
+      >
+        {{ TEXTS[action].button }}
+      </button>
+      <span role="status" class="text-[13px] text-ui-green">{{
+        outcome && !outcome.failed ? outcome.text : ''
+      }}</span>
+    </div>
+    <p v-if="outcome?.failed" class="ui-error" role="alert">{{ outcome.text }}</p>
+
+    <h3 class="text-xs text-ui-muted">Log, newest first</h3>
+    <p v-if="entries.length === 0" class="text-ui-muted">No actions so far.</p>
+    <table v-else class="w-full border-collapse text-left text-[13px]">
+      <thead class="text-xs text-ui-muted">
+        <tr>
+          <th class="pb-1 pr-6 font-normal" scope="col">Time</th>
+          <th class="pb-1 pr-6 font-normal" scope="col">Action</th>
+          <th class="pb-1 pr-6 font-normal" scope="col">Reason</th>
+          <th class="pb-1 font-normal" scope="col">Admin</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="entry in entries" :key="entry.id" class="border-t border-ui-line align-baseline">
+          <td class="whitespace-nowrap py-1.5 pr-6 text-ui-soft">{{ entry.time }}</td>
+          <td class="py-1.5 pr-6">
+            {{ entry.label }}
+            <span v-if="entry.previousName" class="block text-ui-muted">
+              was {{ entry.previousName }}
+            </span>
+          </td>
+          <td class="w-full whitespace-pre-wrap py-1.5 pr-6 wrap-anywhere">{{ entry.reason }}</td>
+          <td class="whitespace-nowrap py-1.5">{{ entry.admin }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <UiModal v-if="open && text" :title="`${text.button}: ${playerName}`" @close="close">
+      <form id="admin-action" class="flex flex-col gap-4" @submit.prevent="send">
+        <p>{{ text.explains }}</p>
+        <p v-if="text.hint" class="text-ui-soft">{{ text.hint }}</p>
+        <label v-if="open === 'rename'" class="flex flex-col gap-1.5">
+          <span class="text-[13px] text-ui-soft">New name</span>
+          <input
+            v-model="form.name"
+            type="text"
+            class="ui-input"
+            required
+            minlength="3"
+            maxlength="50"
+            autocomplete="off"
+          />
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[13px] text-ui-soft">Reason, for the log</span>
+          <textarea
+            v-model="form.reason"
+            class="ui-input h-24 resize-y py-2"
+            required
+            :minlength="ADMIN_REASON_MIN"
+            :maxlength="ADMIN_REASON_MAX"
+          />
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[13px] text-ui-soft">Your password</span>
+          <input
+            v-model="form.password"
+            type="password"
+            class="ui-input"
+            required
+            maxlength="128"
+            autocomplete="current-password"
+          />
+        </label>
+        <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
+      </form>
+      <template #footer>
+        <button type="button" class="ui-btn" @click="close">Cancel</button>
+        <button
+          type="submit"
+          form="admin-action"
+          class="ui-btn"
+          :class="text.danger ? 'ui-btn-danger' : 'ui-btn-primary'"
+          :disabled="sending"
+        >
+          {{ sending ? 'Sending…' : text.button }}
+        </button>
+      </template>
+    </UiModal>
+  </AdminBlock>
+</template>

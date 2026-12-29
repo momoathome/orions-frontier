@@ -1,23 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { flightKinds, type AdminOverview, type OwnerShare } from '@orions-frontier/shared';
+import { flightKinds, type AdminOverview } from '@orions-frontier/shared';
 import AdminBlock from './AdminBlock.vue';
 import BarChart from './BarChart.vue';
-import { BOTS_COLOR, NEUTRAL_COLOR, PLAYERS_COLOR, type BarRow } from './chart.js';
+import { NEUTRAL_COLOR, OWNER_SERIES, shareRows, type BarRow } from './chart.js';
 import { flightLabel, formatCount } from './format.js';
+import { flightsLink } from './world-query.js';
 
 const { universe } = defineProps<{ universe: AdminOverview['universe'] }>();
 
-const FLIGHT_SERIES = [
-  { label: 'Players', color: PLAYERS_COLOR },
-  { label: 'Bots', color: BOTS_COLOR },
-];
 const flights = computed(() =>
   flightKinds.map((kind): BarRow => {
     const { flights: count, ships } = universe.flights[kind];
     return {
       key: kind,
       label: flightLabel(kind),
+      to: flightsLink({ kind }),
       values: [count.players, count.bots],
       extras: [`${formatCount(ships.players)} / ${formatCount(ships.bots)}`],
     };
@@ -27,20 +25,6 @@ const flightCount = computed(() =>
   flights.value.flatMap((row) => row.values).reduce((sum, value) => sum + value, 0)
 );
 
-const shareRows = (
-  { total, playersOnly, botsOnly, both, neither }: OwnerShare,
-  neitherLabel: string
-): BarRow[] =>
-  [
-    { key: 'players', label: 'Players only', value: playersOnly },
-    { key: 'bots', label: 'Bots only', value: botsOnly },
-    { key: 'both', label: 'Both', value: both },
-    { key: 'neither', label: neitherLabel, value: neither },
-  ].map(({ value, ...row }) => ({
-    ...row,
-    values: [value],
-    extras: [total > 0 ? `${((value / total) * 100).toFixed(1)}%` : '–'],
-  }));
 const SHIPS_HEAD = ['Ships'];
 const SHARE_HEAD = ['Share'];
 const ASTEROID_SERIES = [{ label: 'Asteroids', color: NEUTRAL_COLOR }];
@@ -59,7 +43,7 @@ const mined = computed(() => universe.asteroids.total - universe.asteroids.neith
     >
       <BarChart
         :rows="flights"
-        :series="FLIGHT_SERIES"
+        :series="OWNER_SERIES"
         label-head="Kind"
         :extra-heads="SHIPS_HEAD"
       />

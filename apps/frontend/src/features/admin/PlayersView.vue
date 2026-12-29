@@ -9,6 +9,7 @@ import type {
 } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
+import ActiveFilters from './ActiveFilters.vue';
 import { traitFilter } from './balancing.js';
 import { formatCount, formatDateTime, formatDay, lastVisitLabel, missionLabel } from './format.js';
 import { useLoader } from './loader.js';
@@ -126,14 +127,9 @@ const activeFilters = computed(() => {
     linkTo({ filters: { ...filters, [key]: undefined } });
   const { situation, signedUpWithin, signupWeek, activeWithin, mission, trait } = filters;
   return [
-    ...(situation
-      ? [
-          {
-            label: READY_FILTERS.find((ready) => ready.filters.situation === situation)?.label,
-            to: without('situation'),
-          },
-        ]
-      : []),
+    ...READY_FILTERS.filter(({ filters: ready }) => situation && ready.situation === situation).map(
+      ({ label }) => ({ label, to: without('situation') })
+    ),
     ...(signedUpWithin
       ? [{ label: `Signed up in the last ${signedUpWithin} days`, to: without('signedUpWithin') }]
       : []),
@@ -243,22 +239,7 @@ const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data
       {{ filter.label }}
     </router-link>
   </div>
-  <ul v-if="activeFilters.length > 0" class="flex flex-wrap gap-2" aria-label="Active filters">
-    <li
-      v-for="filter in activeFilters"
-      :key="filter.label"
-      class="flex items-center gap-2 rounded-md border border-ui-line-strong bg-ui-card py-1 pl-3 pr-1 text-[13px]"
-    >
-      {{ filter.label }}
-      <router-link
-        :to="filter.to"
-        class="rounded px-2 py-0.5 text-ui-muted hover:bg-ui-line hover:text-ui-bright"
-        :aria-label="`Remove filter: ${filter.label}`"
-      >
-        ✕
-      </router-link>
-    </li>
-  </ul>
+  <ActiveFilters :filters="activeFilters" />
 
   <p v-for="meaning in meanings" :key="meaning" class="text-[13px] text-ui-muted">
     {{ meaning }}

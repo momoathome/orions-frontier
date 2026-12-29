@@ -2,12 +2,15 @@
 import type { AdminFeedbackPage, AdminOverview } from '@orions-frontier/shared';
 import AdminBlock from './AdminBlock.vue';
 import { flightLabel, formatCount, formatDateTime } from './format.js';
+import OwnerName from './OwnerName.vue';
 import { playerPath } from './players-query.js';
+import { flightsLink } from './world-query.js';
 
 const { attention, feedback } = defineProps<{
   attention: AdminOverview['attention'];
   feedback: AdminFeedbackPage;
 }>();
+const failingLink = flightsLink({ failing: true });
 </script>
 
 <template>
@@ -22,6 +25,9 @@ const { attention, feedback } = defineProps<{
         <span v-if="attention.count > attention.oldest.length" class="text-ui-muted">
           The {{ attention.oldest.length }} oldest:
         </span>
+        <router-link :to="failingLink" class="text-ui-cyan hover:underline">
+          All failing flights
+        </router-link>
       </p>
       <table class="w-full border-collapse text-left text-[13px]">
         <thead class="text-xs text-ui-muted">
@@ -37,14 +43,7 @@ const { attention, feedback } = defineProps<{
           <tr v-for="flight in attention.oldest" :key="flight.id" class="border-t border-ui-line">
             <td class="py-1.5">{{ flightLabel(flight.kind) }}</td>
             <td class="py-1.5">
-              <router-link
-                v-if="flight.owner.role === 'player'"
-                :to="playerPath(flight.owner.id)"
-                class="text-ui-cyan hover:underline"
-              >
-                {{ flight.owner.name }}
-              </router-link>
-              <template v-else>{{ flight.owner.name }} ({{ flight.owner.role }})</template>
+              <OwnerName :owner="flight.owner" />
             </td>
             <td class="ui-num py-1.5 text-right">{{ flight.failures }}</td>
             <td class="py-1.5 text-right">{{ formatDateTime(flight.dueAt) }}</td>

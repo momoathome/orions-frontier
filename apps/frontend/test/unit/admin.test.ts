@@ -10,6 +10,11 @@ import {
   parsePlayerQuery,
   toPlayerQuery,
 } from '../../src/features/admin/players-query';
+import {
+  parseBotQuery,
+  parseFlightQuery,
+  toFlightQuery,
+} from '../../src/features/admin/world-query';
 import { positionFromQuery } from '../../src/features/map/position-query';
 import { router } from '../../src/router/index';
 
@@ -146,4 +151,25 @@ test('the map opens at the position in its address', () => {
   expect(positionFromQuery('')).toBeNull();
   expect(positionFromQuery('?x=1&y=far')).toBeNull();
   expect(positionFromQuery('?x=&y=')).toBeNull();
+});
+
+test('the filters of the flight list survive the address, what does not fit is dropped', () => {
+  const filters = {
+    kind: 'attack',
+    owner: 'bots',
+    sectorId: '38a95411-7f4f-44b8-b333-50aa94736346',
+    failing: true,
+  } as const;
+  const { query } = router.resolve({ path: '/x', query: toFlightQuery(filters, 3) });
+  expect(parseFlightQuery(query)).toEqual({ filters, page: 3 });
+
+  const none = { kind: undefined, owner: undefined, sectorId: undefined, failing: undefined };
+  expect(router.resolve({ path: '/x', query: toFlightQuery(none) }).fullPath).toBe('/x');
+  expect(
+    parseFlightQuery({ kind: 'walk', owner: 'admin', sector: '7', failing: 'no', page: '-1' })
+  ).toEqual({ filters: none, page: 1 });
+  expect(parseBotQuery({ profile: 'warlord', goal: 'none' }).filters).toEqual({
+    profile: 'warlord',
+    goal: 'none',
+  });
 });

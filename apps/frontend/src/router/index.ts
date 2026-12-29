@@ -103,6 +103,30 @@ const routes: RouteRecordRaw[] = [
         props: ({ query }) => ({ query }),
       },
       {
+        path: 'world',
+        component: () => import('../features/admin/index.js').then((m) => m.WorldView),
+      },
+      {
+        path: 'world/flights',
+        component: () => import('../features/admin/index.js').then((m) => m.FlightsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'world/sectors',
+        component: () => import('../features/admin/index.js').then((m) => m.SectorsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'world/sectors/:id',
+        component: () => import('../features/admin/index.js').then((m) => m.SectorView),
+        props: ({ params, query }) => ({ ...params, query }),
+      },
+      {
+        path: 'world/bots',
+        component: () => import('../features/admin/index.js').then((m) => m.BotsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
         path: 'feedback',
         component: () => import('../features/admin/index.js').then((m) => m.FeedbackView),
         props: ({ query }) => ({ query }),

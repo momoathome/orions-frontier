@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter, type LocationQuery } from 'vue-router';
 import type { AdminPlayerAccount } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
+import ActionsBlock from './ActionsBlock.vue';
 import AdminBlock from './AdminBlock.vue';
 import FeedbackList from './FeedbackList.vue';
 import { statusLabel } from './format.js';
@@ -10,7 +11,12 @@ import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
 import { pageOf } from './players-query.js';
 
-const { playerId, query } = defineProps<{ playerId: string; query: LocationQuery }>();
+const { playerId, query } = defineProps<{
+  playerId: string;
+  playerName: string;
+  query: LocationQuery;
+}>();
+const emit = defineEmits<{ changed: [] }>();
 const router = useRouter();
 const feedbackPage = computed(() => pageOf(query));
 const openFeedbackPage = (page: number) => router.push({ query: page > 1 ? { page } : {} });
@@ -18,6 +24,11 @@ const account = useLoader(
   () => playerId,
   (id) => apiClient.get<AdminPlayerAccount>(`/admin/players/${id}/account`)
 );
+/** The head of the page shows the name and the status as well. */
+function onChanged() {
+  emit('changed');
+  void account.reload();
+}
 const facts = computed(() => {
   const data = account.state.data;
   if (!data) return [];
@@ -35,15 +46,24 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <LoadPanel :loader="account">
-    <AdminBlock title="Account">
-      <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
-        <template v-for="fact in facts" :key="fact.label">
-          <dt class="text-ui-muted">{{ fact.label }}</dt>
-          <dd>{{ fact.value }}</dd>
-        </template>
-      </dl>
-    </AdminBlock>
+  <LoadPanel v-slot="{ data }" :loader="account">
+    <div class="flex flex-col gap-4">
+      <AdminBlock title="Account">
+        <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
+          <template v-for="fact in facts" :key="fact.label">
+            <dt class="text-ui-muted">{{ fact.label }}</dt>
+            <dd>{{ fact.value }}</dd>
+          </template>
+        </dl>
+      </AdminBlock>
+      <ActionsBlock
+        :player-id="playerId"
+        :player-name="playerName"
+        :status="data.status"
+        :actions="data.actions"
+        @changed="onChanged"
+      />
+    </div>
   </LoadPanel>
   <section class="flex flex-col gap-3" aria-label="Feedback">
     <h2 class="text-[15px] font-semibold text-ui-bright">Feedback</h2>
