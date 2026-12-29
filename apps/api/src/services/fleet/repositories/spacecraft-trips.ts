@@ -275,7 +275,10 @@ export function countFlightsByPurpose(db: QueryDb, now: Date) {
     .groupBy(spacecraftTrips.purpose);
 }
 
-/** Who had ships depart from `since` to `now`; an attack that turned back was sent all the same. */
+/**
+ * Who had ships depart from `since` to `now`; an attack that turned back was sent all the same.
+ * known-limit: reads every trip of the period; keep daily flags per account once it is slow.
+ */
 export function listDeparturesByUser(db: QueryDb, since: Date, now: Date) {
   const any = (condition: SQLWrapper) => sql<boolean>`bool_or(${condition})`;
   return db

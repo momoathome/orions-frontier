@@ -137,7 +137,7 @@ before(async () => {
 });
 after(async () => {
   await getDb().delete(activityTotals).where(eq(activityTotals.signupDay, FIRST_COUNTED_DAY));
-  await getDb().delete(dailyStats).where(eq(dailyStats.day, '2003-06-30'));
+  await getDb().delete(dailyStats).where(eq(dailyStats.day, '2003-07-01'));
   await deleteTestData({ userIds, sectorIds });
   await app.close();
   await closeDb();
@@ -341,7 +341,8 @@ test('coming back is judged by the seven days after the latest attack', async ()
     overrides: Parameters<typeof createTestUser>[0] = {}
   ) => {
     const base = await addStation(await addUser(name, at('01-01'), activeOn, overrides));
-    for (const day of attackedOn) await fight(raider, base, at(day));
+    // The first moment of a day still belongs to it.
+    for (const day of attackedOn) await fight(raider, base, at(day, '00:00:00'));
   };
   await victim('lastDay', ['03-17'], ['03-24']);
   await victim('tooLate', ['03-20'], ['03-20', '03-28']);
@@ -414,14 +415,17 @@ test('every row opens as many players as it says, and combines with a search', a
   assert.deepEqual((await open('uses_expedition', NOW, 'alice')).total, 0);
 });
 
-test('a day of daily stats keeps the figures of its week, and older rows stay valid', async () => {
-  await recordDailyStats(NOW);
-  const [row] = await getDb().select().from(dailyStats).where(eq(dailyStats.day, '2003-06-30'));
-  assert.ok(row);
-  const { players, bots, afterAttack } = (await computeBalancing(7, NOW)).answer;
-  assert.deepEqual(row.totals.balancing, { players, bots, afterAttack });
-  assert.deepEqual(DailyTotalsSchema.parse(row.totals), row.totals);
-  const { balancing: _, ...older } = row.totals;
+test('a day of daily stats keeps the seven whole days before it, and older rows stay valid', async () => {
+  // The server writes the row in the first hour of a day.
+  await recordDailyStats(at('07-01', '00:00:30'));
+  const [row] = await getDb().select().from(dailyStats).where(eq(dailyStats.day, '2003-07-01'));
+  const { balancing, ...older } = row!.totals;
+  assert.equal(balancing?.players.accounts, 14, 'the one last active on the first day included');
+  assert.equal(balancing.bots.combat.attacker.battles, 1, 'fought in its first second');
+  const { players, bots, afterAttack } = (await computeBalancing(7, at('06-30', '23:59:59.999')))
+    .answer;
+  assert.deepEqual(balancing, { players, bots, afterAttack });
+  assert.deepEqual(DailyTotalsSchema.parse(row!.totals), row!.totals);
   assert.ok(DailyTotalsSchema.safeParse(older).success);
 });
 

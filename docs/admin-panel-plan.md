@@ -165,14 +165,15 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **Feedback has a module of its own in layer 1,** not in `admin`: deleting an account runs in layer 6 and may not call layer 8.
 - **Feedback is deleted with the account,** because the text itself can say who wrote it. Until then it has no end.
 - **"May we ask back?" means by email.** The operator writes from their own mailbox; the panel sends nothing.
-- **The button stands in the top bar and below the form that founds a station,** which is all a player without a station sees.
+- **The button stands in the top bar and below the form that founds a station,** which is all a player without a station sees. The
+  labels of the whole button group show from 1920 px instead of 1680, because five resources lost their capacity in between.
 - **5 messages per account and hour,** counted in memory like every limit here, so a restart resets it.
 - **Balancing counts only players active in the period,** otherwise those who left pull every median towards 0. All bots count.
   Combat counts every battle, whoever fought it.
 - **Bot rows open nothing,** because the panel has no list of bots.
 - **An economy row opens the players with a full storage,** since a median has no players of its own. Full is 95% at one station.
 - **Progress compares players of different ages as of now,** not the same players over time: past Influence is not stored. The
-  daily rows collect it from now on.
+  daily rows collect it from now on, for the 7 whole days before each.
 - **"Came back within 7 days" judges attacks whose seven days are over,** for the 7-day view those of the week before. A visit later
   on the day of the attack does not count. Closed accounts are only counted, because their active days are deleted.
 - **Alliance and colony are as of now,** the other features in the period.
@@ -199,3 +200,5 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - Mining per day reads every mining trip of the period; it needs daily sums per account once the 90 days are slow.
 - The player list and Balancing are cached separately, so their numbers can differ for a few minutes.
 - Expeditions and colony ships do not store whether they fly at warp, so they are missing in that share.
+- Withdrawing the consent to be asked back and deleting a single message on request need SQL by hand, both in `feedback`:
+  `may_ask_back = false`, or delete the row.

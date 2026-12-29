@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
+import { addDays } from '../../../lib/utc-day.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { combatMissions } from '../../../lib/db/schema/combat-missions.js';
 import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
@@ -315,7 +316,9 @@ const battleDay = sql<string>`${spacecraftTrips.arrivesAt}::date::text`;
 const foughtOnDays = (from: string, to: string) =>
   and(
     isNotNull(combatMissions.winner),
-    between(battleDay, from, to),
+    // The raw column, so the index on it can be used.
+    gte(spacecraftTrips.arrivesAt, new Date(from)),
+    lt(spacecraftTrips.arrivesAt, new Date(addDays(to, 1))),
     ne(attackerUsers.role, 'admin'),
     ne(defenderUsers.role, 'admin')
   );

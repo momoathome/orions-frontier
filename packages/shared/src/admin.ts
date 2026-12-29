@@ -177,7 +177,7 @@ export const DailyTotalsSchema = z.object({
   slots: z.object({ free: z.number(), taken: PlayersAndBotsSchema }),
   /** Running totals since counting began. */
   minedOut: z.record(AsteroidKindSchema, z.object({ asteroids: z.number(), units: z.number() })),
-  /** For the 7 days up to this one. */
+  /** Battles, trips and visits of the 7 whole days before this one; stocks as of the writing. */
   balancing: BalancingFiguresSchema.optional(),
 });
 export type DailyTotals = z.infer<typeof DailyTotalsSchema>;
