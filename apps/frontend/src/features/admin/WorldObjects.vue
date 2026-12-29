@@ -15,12 +15,12 @@ import BarChart from './BarChart.vue';
 import { OWNER_SERIES, type BarRow } from './chart.js';
 import { flightLabel, formatCount, typeLabel } from './format.js';
 import MinedTable from './MinedTable.vue';
+import { countFlights, countMined } from './world-figures.js';
 import { flightsLink } from './world-query.js';
 
 // What moves and what is mined: flights, asteroids, salvage, miners.
 const { world } = defineProps<{ world: AdminWorld }>();
 
-const sum = ({ players, bots }: PlayersAndBots) => players + bots;
 const pair = ({ players, bots }: PlayersAndBots) =>
   `${formatCount(players)} / ${formatCount(bots)}`;
 const row = (key: string, label: string, split: PlayersAndBots): BarRow => ({
@@ -43,11 +43,7 @@ const flights = computed(() =>
     };
   })
 );
-const flightCount = computed(() =>
-  flightKinds
-    .map((kind) => sum(world.flights[kind].out.flights) + sum(world.flights[kind].back.flights))
-    .reduce((total, count) => total + count, 0)
-);
+const flightCount = computed(() => countFlights(world));
 
 const sizes = computed(() => [
   ...AsteroidSizeSchema.options.map((size) => ({
@@ -57,7 +53,7 @@ const sizes = computed(() => [
   })),
   { key: 'total', label: 'All sizes', objects: world.asteroids.total },
 ]);
-const mined = computed(() => world.asteroids.total.total - world.asteroids.total.neither);
+const mined = computed(() => countMined(world.asteroids));
 const SALVAGE = [
   { key: 'debris', label: 'Debris fields' },
   { key: 'freighter', label: 'Freighters' },
@@ -99,6 +95,7 @@ const loads = computed(() =>
   </AdminBlock>
   <AdminBlock
     id="world-asteroids"
+    class="scroll-mt-4"
     :title="`Asteroids mined: ${formatCount(mined)} of ${formatCount(world.asteroids.total.total)}`"
     note="By who has miners assigned to them, on their way included."
   >

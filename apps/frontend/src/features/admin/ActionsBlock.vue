@@ -221,7 +221,7 @@ const entries = computed(() =>
             aria-describedby="action-name-error"
             @input="fieldErrors.name = undefined"
           />
-          <span id="action-name-error" class="text-[13px] text-ui-red" role="alert">{{
+          <span id="action-name-error" class="text-[13px] text-ui-red empty:hidden" role="alert">{{
             fieldErrors.name
           }}</span>
         </label>
@@ -238,9 +238,12 @@ const entries = computed(() =>
             aria-describedby="action-reason-error"
             @input="fieldErrors.reason = undefined"
           />
-          <span id="action-reason-error" class="text-[13px] text-ui-red" role="alert">{{
-            fieldErrors.reason
-          }}</span>
+          <span
+            id="action-reason-error"
+            class="text-[13px] text-ui-red empty:hidden"
+            role="alert"
+            >{{ fieldErrors.reason }}</span
+          >
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Your password</span>

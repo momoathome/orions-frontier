@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { ErrorCode, type AuthenticatedUser } from '@orions-frontier/shared';
+import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
 import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
 import { formatShare } from '../../src/features/admin/format';
@@ -11,6 +11,7 @@ import {
   parsePlayerQuery,
   toPlayerQuery,
 } from '../../src/features/admin/players-query';
+import { countFlights, countMined } from '../../src/features/admin/world-figures';
 import {
   parseBotQuery,
   parseFlightQuery,
@@ -217,4 +218,26 @@ test('a refresh that fails keeps the page, a reload shows the error', async () =
   load.mockResolvedValue('second');
   await refresh();
   expect(state).toEqual({ data: 'second', loading: false, error: null });
+});
+
+test('the world counts flights of every kind and leg, and asteroids somebody mines', () => {
+  const none = { flights: { players: 0, bots: 0 }, ships: { players: 0, bots: 0 } };
+  const idle = { out: none, back: none };
+  const flights = {
+    mining: {
+      out: { flights: { players: 1, bots: 20 }, ships: { players: 900, bots: 900 } },
+      back: { flights: { players: 300, bots: 4_000 }, ships: { players: 900, bots: 900 } },
+    },
+    transport: idle,
+    attack: { out: { ...none, flights: { players: 50_000, bots: 0 } }, back: none },
+    support: idle,
+    expedition: idle,
+    colonization: idle,
+    relocation: idle,
+  };
+  expect(Object.keys(flights)).toEqual(FlightKindSchema.options);
+  expect(countFlights({ flights })).toBe(54_321);
+
+  const total = { total: 10, playersOnly: 2, botsOnly: 3, both: 1, neither: 4 };
+  expect(countMined({ total: { ...total, unitsLeft: 5, unitsAtStart: 9 } })).toBe(6);
 });

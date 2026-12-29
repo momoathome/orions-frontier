@@ -6,14 +6,7 @@ import LoadPanel from './LoadPanel.vue';
 import PagerBar from './PagerBar.vue';
 
 // One page of a list with its total: loading, error, empty, a page that is gone, and the pager.
-const {
-  loader,
-  page,
-  pageSize,
-  nouns,
-  emptyText,
-  missing = '',
-} = defineProps<{
+const { loader, page, pageSize, nouns, emptyText } = defineProps<{
   loader: Loader<T>;
   /** From 1. */
   page: number;
@@ -28,11 +21,7 @@ defineSlots<{ default(props: { data: T }): unknown }>();
 
 /** The largest offset the server takes. */
 const MAX_OFFSET = 10_000;
-const missingText = computed(() =>
-  (page - 1) * pageSize > MAX_OFFSET
-    ? `The lists end after page ${Math.floor(MAX_OFFSET / pageSize) + 1}.`
-    : missing
-);
+const endPage = computed(() => Math.floor(MAX_OFFSET / pageSize) + 1);
 const total = computed(() => loader.state.data?.total ?? 0);
 const lastPage = computed(() => Math.ceil(total.value / pageSize));
 const count = computed(() => `${formatCount(total.value)} ${nouns[total.value === 1 ? 0 : 1]}`);
@@ -45,7 +34,13 @@ const range = computed(() => {
 </script>
 
 <template>
-  <LoadPanel v-slot="{ data }" :loader="loader" :missing="missingText">
+  <div v-if="page > endPage" class="ui-card items-start text-ui-muted">
+    <p>The lists end after page {{ endPage }}.</p>
+    <button type="button" class="ui-btn" @click="emit('page', endPage)">
+      Go to page {{ endPage }}
+    </button>
+  </div>
+  <LoadPanel v-else v-slot="{ data }" :loader="loader" :missing="missing">
     <p v-if="total === 0" class="ui-card text-ui-muted">{{ emptyText }}</p>
     <div v-else-if="page > lastPage" class="ui-card items-start text-ui-muted">
       <p>This list has only {{ count }}, so there is no page {{ page }}.</p>

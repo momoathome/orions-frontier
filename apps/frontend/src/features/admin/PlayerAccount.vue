@@ -58,7 +58,7 @@ const facts = computed(() => {
         <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
           <template v-for="fact in facts" :key="fact.label">
             <dt class="text-ui-muted">{{ fact.label }}</dt>
-            <dd>{{ fact.value }}</dd>
+            <dd class="wrap-anywhere">{{ fact.value }}</dd>
           </template>
         </dl>
       </AdminBlock>
