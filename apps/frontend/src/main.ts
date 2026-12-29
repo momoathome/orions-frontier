@@ -10,6 +10,7 @@ import App from './App.vue';
 import { router } from './router';
 import { useAuthStore } from './features/auth/index.js';
 import { reportError, watchErrors } from './shared/lib/error-report.js';
+import { countVisit } from './shared/lib/visits.js';
 // Self-hosted: no request to Google, so no IP leaves for a third party.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -18,7 +19,10 @@ import './style.css';
 watchErrors();
 const authStore = useAuthStore();
 const root = document.querySelector('#app');
-const target = router.resolve(window.location.pathname).meta;
+const firstPage = router.resolve(window.location.pathname);
+const target = firstPage.meta;
+// Before the session is restored, which removes an expired login.
+countVisit(firstPage, authStore.hasStoredSession());
 // Players on their way to the map should not see the prerendered front page flash by.
 if (target.guestOnly && authStore.hasStoredSession()) root?.replaceChildren();
 /** The build prerendered this page (prerender.ts): take over its markup instead of redrawing it. */
