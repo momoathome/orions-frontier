@@ -27,6 +27,7 @@ const report = (changes: Partial<CombatReport> = {}): CombatReport => ({
   side: 'attacker',
   attackerFleet: { merlin: 40, hammer: 4 },
   attackerAmount: 44,
+  attackerShipAttack: null,
   attacker: party(1_000, 0),
   defender: party(0, 0),
   attackerLosses: 20,

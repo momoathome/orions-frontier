@@ -75,6 +75,8 @@ frontend does not calculate it itself.
 - Alliance: All current members see incoming attacks on members and combat reports of members with
   exactly the fields of the affected member (that member's Signature Analysis, not their own), but
   only from their own joining onwards. Leaving or being removed withdraws them immediately.
+- After a battle the report shows both sides the attack of each attacking ship type, and with the
+  docked ships also their defense, research of the battle included.
 - The attacker sees defense, docked ships and their losses only if at least one ship returns home;
   otherwise only the total number of defender losses.
 - `visualProfile` contains no exact building levels, fleet numbers, cargo or order data.

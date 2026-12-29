@@ -35,6 +35,8 @@ export const combatMissions = pgTable(
     attackerFleet: jsonb('attacker_fleet').$type<Record<string, number>>().notNull(),
     /** Surviving ships per key, set when the battle resolves. */
     attackerSurvivors: jsonb('attacker_survivors').$type<Record<string, number>>(),
+    /** Attack per ship type with the research of the battle; null before it and for older missions. */
+    attackerShipAttack: jsonb('attacker_ship_attack').$type<Record<string, number>>(),
     attackerAmount: integer('attacker_amount').notNull(),
     attackerLosses: integer('attacker_losses').notNull().default(0),
     defenderLosses: integer('defender_losses').notNull().default(0),

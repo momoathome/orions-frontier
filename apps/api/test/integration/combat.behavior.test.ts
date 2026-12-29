@@ -95,7 +95,12 @@ test('combat resolves attacker and defender losses', async () => {
   assert.equal(report.attackerLosses, 0);
   assert.equal(report.defenderLosses, 3);
   // The surviving Merlins report the docked ships they met.
-  assert.deepEqual(report.scouting, { stationDefense: 0, dockedShips: { mole: 3 } });
+  assert.deepEqual(report.scouting, {
+    stationDefense: 0,
+    dockedShips: { mole: 3 },
+    shipDefense: { mole: 9 },
+  });
+  assert.deepEqual(report.attackerShipAttack, { merlin: 45 });
   assert.deepEqual(report.attackerShipLosses, {});
   assert.deepEqual(report.defenderShipLosses, { mole: 3 });
   assert.equal(report.defender.stationName, 'Defender');

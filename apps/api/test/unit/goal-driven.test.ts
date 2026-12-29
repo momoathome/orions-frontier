@@ -1485,6 +1485,7 @@ const combatReport = (
   side: 'defender',
   attackerFleet: null,
   attackerAmount: null,
+  attackerShipAttack: null,
   attacker: null,
   defender: { userName: 'Pilot', allianceTag: null, stationName: 'Station', x: 0, y: 0 },
   attackerLosses: 0,

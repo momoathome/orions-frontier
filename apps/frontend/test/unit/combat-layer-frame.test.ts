@@ -27,6 +27,7 @@ const report = (index: number): CombatReport => ({
   side: 'attacker',
   attackerFleet: huge,
   attackerAmount: 2_439,
+  attackerShipAttack: null,
   attacker: null,
   defender: { userName: 'P', allianceTag: null, stationName: 'S', x: index * 1_000, y: 0 },
   attackerLosses: 500,
