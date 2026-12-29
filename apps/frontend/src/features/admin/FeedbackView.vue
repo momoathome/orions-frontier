@@ -20,7 +20,8 @@ const tabs = computed(() =>
   TABS.map((tab) => ({ ...tab, active: tab.state === shown.value.state, to: linkTo(tab.state) }))
 );
 const emptyText = computed(() => tabs.value.find(({ active }) => active)?.emptyText ?? '');
-const openPage = (page: number) => router.push(linkTo(shown.value.state, page));
+const openPage = (page: number, replace: boolean) =>
+  router.push({ ...linkTo(shown.value.state, page), replace });
 </script>
 
 <template>

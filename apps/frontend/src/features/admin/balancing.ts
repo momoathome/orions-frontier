@@ -113,13 +113,11 @@ export const TRAIT_TEXT: Record<AdminPlayerTrait, TraitText> = {
   station_lost: { label: 'Lost a station', meaning: 'One of their stations was destroyed.' },
   came_back: {
     label: 'Came back after an attack',
-    meaning:
-      'Active on one of the 7 days after the latest attack on them; those 7 days ended in the period.',
+    meaning: 'Active on one of the 7 days after the latest attack on them.',
   },
   not_back: {
     label: 'Did not come back after an attack',
-    meaning:
-      'Not active on any of the 7 days after the latest attack on them; those 7 days ended in the period.',
+    meaning: 'Not active on any of the 7 days after the latest attack on them.',
   },
   uses_transport: {
     label: 'Sent a transport',
@@ -152,14 +150,18 @@ const COUNTS_INACTIVE = new Set<AdminPlayerTrait>([
   'attack_repelled',
   'defense_losses',
   'station_lost',
-  'came_back',
-  'not_back',
 ]);
 
 /** A trait as a filter: a label that names the period, and what it means. */
 export function traitFilter({ key, days }: { key: AdminPlayerTrait; days: AdminPeriod }) {
   const { label, meaning, now = false } = TRAIT_TEXT[key];
   const period = `last ${days} days`;
+  if (key === 'came_back' || key === 'not_back') {
+    return {
+      label: `${label} · ${period}`,
+      meaning: `${meaning} Those 7 days ended on one of the ${days} days before today, so battles of the last 7 days are not in it.`,
+    };
+  }
   return {
     label: `${label} · ${now ? 'active in the ' : ''}${period}`,
     meaning: COUNTS_INACTIVE.has(key)

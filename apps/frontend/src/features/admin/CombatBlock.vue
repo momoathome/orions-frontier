@@ -120,8 +120,9 @@ const RETURN_HEADS = ['Players'];
       >
         <h3 class="ui-label">After being attacked</h3>
         <p class="text-[13px] text-ui-muted">
-          Active again within 7 days of the latest attack. Only attacks whose 7 days ended in this
-          period, so none of the last 7 days.
+          Active again within 7 days of the latest attack. Those 7 days ended on one of the
+          {{ group.days }} days before today, so battles of the last 7 days are not in it, nor any
+          from more than 90 days ago.
           <template v-if="afterAttack.closed > 0">
             {{ formatCount(afterAttack.closed) }} more closed their account since.
           </template>

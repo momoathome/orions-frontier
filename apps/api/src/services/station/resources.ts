@@ -87,7 +87,10 @@ export interface StationStorage {
   resources: ResourceMap;
 }
 
-/** Stock and capacity of every standing station. */
+/**
+ * Stock and capacity of every standing station.
+ * known-limit: loads all stations into memory; aggregate in SQL once there are thousands.
+ */
 export async function listStationStorages(db: QueryDb): Promise<StationStorage[]> {
   const stock = await listStockOfActiveStations(db);
   const research = await listUserResearchByUsers(db, [...new Set(stock.map((row) => row.userId))]);

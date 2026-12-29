@@ -183,7 +183,7 @@ export const DailyTotalsSchema = z.object({
   miners: PlayersAndBotsSchema.optional(),
   /** Fleets stationed at allied stations. */
   garrisons: z.object({ fleets: PlayersAndBotsSchema, ships: PlayersAndBotsSchema }).optional(),
-  /** For the 7 days up to this one. */
+  /** Battles, trips and visits of the 7 whole days before this one; stocks as of the writing. */
   balancing: BalancingFiguresSchema.optional(),
 });
 export type DailyTotals = z.infer<typeof DailyTotalsSchema>;

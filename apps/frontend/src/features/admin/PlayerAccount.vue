@@ -19,7 +19,8 @@ const { playerId, query } = defineProps<{
 const emit = defineEmits<{ changed: [] }>();
 const router = useRouter();
 const feedbackPage = computed(() => pageOf(query));
-const openFeedbackPage = (page: number) => router.push({ query: page > 1 ? { page } : {} });
+const openFeedbackPage = (page: number, replace: boolean) =>
+  router.push({ query: page > 1 ? { page } : {}, replace });
 const account = useLoader(
   () => playerId,
   (id) => apiClient.get<AdminPlayerAccount>(`/admin/players/${id}/account`)

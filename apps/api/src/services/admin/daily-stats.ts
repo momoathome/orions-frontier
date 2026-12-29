@@ -19,6 +19,8 @@ import {
 } from './universe.js';
 
 async function loadDailyTotals(db: QueryDb, now: Date): Promise<DailyTotals> {
+  // Whole days only: the row is mostly written right after midnight, but not always.
+  const endOfYesterday = new Date(Date.parse(utcDay(now)) - 1);
   const [
     accounts,
     stations,
@@ -42,7 +44,7 @@ async function loadDailyTotals(db: QueryDb, now: Date): Promise<DailyTotals> {
     loadMinedOut(db),
     loadAssignedShips(db),
     countStationedGarrisons(db),
-    computeBalancing(7, now),
+    computeBalancing(7, endOfYesterday),
   ]);
   return {
     accounts,

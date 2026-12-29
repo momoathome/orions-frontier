@@ -22,7 +22,10 @@ export function listUserResearchByUsers(db: QueryDb, userIds: string[]) {
   return db.select().from(userResearch).where(inArray(userResearch.userId, userIds));
 }
 
-/** The levels of all technologies added up, per user who has any. */
+/**
+ * The levels of all technologies added up, per user who has any.
+ * known-limit: reads the research of all accounts; store the sum per account once it is slow.
+ */
 export function sumResearchLevels(db: QueryDb) {
   return db
     .select({ userId: userResearch.userId, levels: sum(userResearch.level).mapWith(Number) })

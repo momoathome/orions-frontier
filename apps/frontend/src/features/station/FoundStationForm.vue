@@ -143,7 +143,7 @@ onMounted(() =>
       </form>
       <button
         type="button"
-        class="text-[13px] text-ui-muted hover:text-ui-text hover:underline"
+        class="rounded px-4 py-3 text-[13px] text-ui-muted hover:text-ui-text hover:underline focus-visible:outline-2 focus-visible:outline-ui-cyan"
         @click="emit('feedback')"
       >
         Feedback
