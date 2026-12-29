@@ -72,7 +72,7 @@ The API is a modular monolith. The domain logic lives in service folders under
 
 ```text
 auth, research, map, logbook, fleet, notifications, achievements
-  → alliance, messages → station → missions → world, mining, combat, ranking, onboarding
+  → alliance, messages, absence → station → missions → world, mining, combat, ranking, onboarding
   → transport, account → bot → simulation
 ```
 

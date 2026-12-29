@@ -22,6 +22,9 @@ export const users = pgTable(
     protectedUntil: timestamp('protected_until'),
     /** Throttled on authenticated requests; drives founder succession. */
     lastSeenAt: timestamp('last_seen_at'),
+    /** The latest absence, for the return report; kept until the next one. */
+    awaySince: timestamp('away_since'),
+    awayUntil: timestamp('away_until'),
     /** Start of the join cooldown after leaving or being removed from an alliance. */
     allianceLeftAt: timestamp('alliance_left_at'),
     /** Set when the player hides the beginner missions. */

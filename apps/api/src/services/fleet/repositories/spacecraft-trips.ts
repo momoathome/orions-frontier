@@ -42,8 +42,18 @@ export async function insertTrip(tx: Tx, values: typeof spacecraftTrips.$inferIn
   return required(row, 'trip').id;
 }
 
-export async function updateTripCargo(tx: Tx, id: string, cargoManifest: ResourceMap) {
-  await tx.update(spacecraftTrips).set({ cargoManifest }).where(eq(spacecraftTrips.id, id));
+/** Settles the cargo at the target: what was stored, and what was lost for lack of room. */
+export async function updateTripCargo(
+  tx: Tx,
+  id: string,
+  cargoManifest: ResourceMap,
+  lost: ResourceMap = {}
+) {
+  const cargoLost = Object.keys(lost).length > 0 ? lost : null;
+  await tx
+    .update(spacecraftTrips)
+    .set({ cargoManifest, cargoLost })
+    .where(eq(spacecraftTrips.id, id));
 }
 
 /** Trips still traveling for any assignment on the asteroid. */
@@ -423,6 +433,38 @@ export function sumMiningLoads(db: QueryDb) {
       and(eq(spacecraftTrips.purpose, 'mining_return'), eq(spacecraftTrips.status, 'traveling'))
     )
     .groupBy(resourceKey);
+}
+
+/** Cargo the player's ships brought home in the period, or lost to full storage, per station. */
+export function sumArrivedCargo(
+  db: QueryDb,
+  userId: string,
+  period: { since: Date; until: Date },
+  cargo: 'cargoManifest' | 'cargoLost',
+  purposes: TripRow['purpose'][]
+) {
+  const resourceKey = sql<ResourceKey>`cargo.key`;
+  return db
+    .select({
+      stationId: spacecraftTrips.toId,
+      purpose: spacecraftTrips.purpose,
+      resourceKey,
+      amount: sql`sum(cargo.amount::numeric)`.mapWith(Number),
+    })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .crossJoinLateral(sql`jsonb_each_text(${spacecraftTrips[cargo]}) as cargo(key, amount)`)
+    .where(
+      and(
+        eq(stations.userId, userId),
+        eq(spacecraftTrips.status, 'arrived'),
+        inArray(spacecraftTrips.purpose, purposes),
+        gt(spacecraftTrips.arrivesAt, period.since),
+        lte(spacecraftTrips.arrivesAt, period.until)
+      )
+    )
+    .groupBy(spacecraftTrips.toId, spacecraftTrips.purpose, resourceKey);
 }
 
 /** Every filter given must match. */

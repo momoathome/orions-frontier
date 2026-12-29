@@ -95,11 +95,25 @@ export async function replacePassword(
   return row?.tokenVersion;
 }
 
-/** False when the account closed meanwhile. Locks the row, so a deletion waits or comes first. */
-export async function touchActiveUser(tx: Tx, id: string, lastSeenAt: Date): Promise<boolean> {
+/**
+ * False when the account closed meanwhile. Locks the row, so a deletion waits or comes first.
+ * Not seen since `awayBefore` makes it an absence; of the requests of one page load only the first
+ * records it, because the others wait for the lock and then find the new `lastSeenAt`.
+ */
+export async function touchActiveUser(
+  tx: Tx,
+  id: string,
+  lastSeenAt: Date,
+  awayBefore: Date
+): Promise<boolean> {
+  const wasAway = lte(users.lastSeenAt, awayBefore);
   const rows = await tx
     .update(users)
-    .set({ lastSeenAt })
+    .set({
+      lastSeenAt,
+      awaySince: sql`case when ${wasAway} then ${users.lastSeenAt} else ${users.awaySince} end`,
+      awayUntil: sql`case when ${wasAway} then ${sql.param(lastSeenAt, users.awayUntil)} else ${users.awayUntil} end`,
+    })
     .where(and(eq(users.id, id), eq(users.status, 'active')))
     .returning({ id: users.id });
   return rows.length > 0;

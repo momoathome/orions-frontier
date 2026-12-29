@@ -740,7 +740,8 @@ async function resolveCombatReturn(tx: Tx, trip: Trip): Promise<PlaytestCompleti
   if (!mission) return [];
   const requested = { ...trip.cargoManifest };
   const credited = await creditStationResources(tx, mission.attackerStationId, requested);
-  await updateTripCargo(tx, trip.id, credited);
+  const discarded = discardedResources(requested, credited);
+  await updateTripCargo(tx, trip.id, credited, discarded);
   for (const group of await attackerGroups(
     tx,
     mission.attackerStationId,
@@ -759,7 +760,7 @@ async function resolveCombatReturn(tx: Tx, trip: Trip): Promise<PlaytestCompleti
       missionId: mission.id,
       requested,
       credited,
-      discarded: discardedResources(requested, credited),
+      discarded,
     },
   ];
 }
