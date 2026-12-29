@@ -233,10 +233,10 @@ const shipStats = computed(() => {
 
 <template>
   <aside class="flex flex-col border-ui-line bg-ui-panel text-sm" aria-label="Research details">
-    <!-- On phones only the dock stays until a node is picked. -->
+    <!-- In a narrow window only the dock stays until a node is picked. -->
     <div
       class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5"
-      :class="{ 'max-sm:hidden': !nodeId }"
+      :class="{ '@max-[860px]/window:hidden': !nodeId }"
     >
       <p v-if="!tech && !leaf" class="text-ui-muted">
         Select a research to see what it does, what it needs and what it costs.
@@ -260,7 +260,7 @@ const shipStats = computed(() => {
           </div>
           <button
             type="button"
-            class="ui-btn ui-btn-icon sm:hidden"
+            class="ui-btn ui-btn-icon @min-[861px]/window:hidden"
             aria-label="Close details"
             @click="emit('close')"
           >
@@ -294,7 +294,7 @@ const shipStats = computed(() => {
           </div>
           <button
             type="button"
-            class="ui-btn ui-btn-icon sm:hidden"
+            class="ui-btn ui-btn-icon @min-[861px]/window:hidden"
             aria-label="Close details"
             @click="emit('close')"
           >
@@ -329,7 +329,7 @@ const shipStats = computed(() => {
             <button
               v-if="row.research"
               type="button"
-              class="text-left text-ui-text hover:text-ui-cyan hover:underline"
+              class="ui-touch text-left text-ui-text hover:text-ui-cyan hover:underline"
               @click="research.openView(row.id)"
             >
               {{ row.label }}
@@ -351,7 +351,7 @@ const shipStats = computed(() => {
             />
             <button
               type="button"
-              class="text-left text-ui-text hover:text-ui-cyan hover:underline"
+              class="ui-touch text-left text-ui-text hover:text-ui-cyan hover:underline"
               @click="research.openView(item.key)"
             >
               {{ item.name }}

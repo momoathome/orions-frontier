@@ -8,36 +8,97 @@ import { ref } from 'vue';
 import UiModal from '../../shared/ui/UiModal.vue';
 
 const emit = defineEmits<{ close: [] }>();
-const TABS = { game: 'Game', notifications: 'Notifications', account: 'Account' };
-const tab = ref<keyof typeof TABS>('game');
+const AREAS = {
+  game: { label: 'Game', hint: 'Missions, sounds, blocked players' },
+  notifications: { label: 'Notifications', hint: 'What reaches you, and how loud' },
+  account: { label: 'Account', hint: 'Password, API tokens' },
+};
+const area = ref<keyof typeof AREAS>('game');
 </script>
 
 <template>
-  <UiModal title="Settings" @close="emit('close')">
-    <!-- One height for every tab, so the centered window never jumps. -->
-    <div class="flex h-[min(600px,calc(85vh-8rem))] flex-col gap-4">
-      <nav class="flex shrink-0 gap-1" aria-label="Settings">
+  <UiModal title="Settings" size="md" steady flush @close="emit('close')">
+    <div class="settings">
+      <nav aria-label="Settings">
         <button
-          v-for="(label, key) in TABS"
+          v-for="({ label, hint }, key) in AREAS"
           :key="key"
           type="button"
-          class="ui-tab"
-          :class="{ 'ui-tab-active': tab === key }"
-          :aria-pressed="tab === key"
-          @click="tab = key"
+          class="area"
+          :class="{ active: area === key }"
+          :aria-pressed="area === key"
+          @click="area = key"
         >
-          {{ label }}
+          <span class="font-semibold">{{ label }}</span>
+          <span class="area-hint">{{ hint }}</span>
         </button>
       </nav>
-      <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div v-if="tab === 'game'" class="divide-y divide-ui-line">
+      <section
+        :key="area"
+        class="min-h-0 overflow-y-auto px-6 py-3 low:py-1.5"
+        :aria-label="AREAS[area].label"
+      >
+        <div v-if="area === 'game'" class="divide-y divide-ui-line">
           <OnboardingSetting />
           <AchievementSetting />
           <BlockedPlayers />
         </div>
-        <NotificationSetting v-else-if="tab === 'notifications'" />
+        <NotificationSetting v-else-if="area === 'notifications'" />
         <AccountSetting v-else />
-      </div>
+      </section>
     </div>
   </UiModal>
 </template>
+
+<style scoped>
+.settings {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 240px minmax(0, 1fr);
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-right: 1px solid var(--color-ui-line);
+  background: color-mix(in srgb, var(--color-ui-card) 35%, transparent);
+}
+.area {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--color-ui-soft);
+}
+.area:hover {
+  background: var(--color-ui-card);
+  color: var(--color-ui-bright);
+}
+.area.active {
+  border-color: #2b8a99;
+  background: #10333c;
+  color: #9ae8f2;
+}
+.area-hint {
+  font-size: 12px;
+  color: var(--color-ui-muted);
+}
+/* The areas become tabs above their content. */
+@container window (max-width: 640px) {
+  .settings {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  nav {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-ui-line);
+  }
+  .area-hint {
+    display: none;
+  }
+}
+</style>

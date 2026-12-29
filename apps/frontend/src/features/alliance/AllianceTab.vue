@@ -154,11 +154,11 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-4 overflow-y-auto px-5 py-4 text-sm">
+  <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 text-sm">
     <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
 
-    <!-- Member view: profile and members left, the alliance's business right. -->
-    <div v-if="alliance" class="grid items-start gap-6 lg:grid-cols-2">
+    <!-- Member view: profile and members, then what happens, then what is said. -->
+    <div v-if="alliance" class="member">
       <div class="flex min-w-0 flex-col gap-4">
         <section class="ui-card">
           <template v-if="editing">
@@ -268,8 +268,8 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
           </template>
         </section>
 
-        <section>
-          <h4 class="ui-label mb-1">Members</h4>
+        <section class="ui-card">
+          <h4 class="ui-label">Members</h4>
           <table class="w-full table-fixed border-collapse text-left">
             <colgroup>
               <col class="w-8" />
@@ -392,7 +392,7 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
         <AllianceAttacks @support="$emit('support', $event)" />
         <AllianceSituation />
 
-        <section v-if="can('manage_requests')" class="flex flex-col gap-2">
+        <section v-if="can('manage_requests')" class="ui-card">
           <h4 class="ui-label">Requests</h4>
           <p v-if="allianceRequests.length === 0" class="text-ui-muted">No open requests.</p>
           <div
@@ -437,51 +437,22 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
             <button type="submit" class="ui-btn" :disabled="busy || !invite.trim()">Invite</button>
           </form>
         </section>
+      </div>
 
+      <div class="flex min-w-0 flex-col gap-4">
         <AllianceDiplomacy v-if="role" :alliance-id="alliance.id" :role="role" />
         <AllianceBoard v-if="role" :alliance-id="alliance.id" :role="role" />
       </div>
     </div>
 
     <!-- Without an alliance -->
-    <template v-else-if="mine">
-      <p v-if="blocked" class="text-ui-amber">
+    <div v-else-if="mine" class="outsider">
+      <p v-if="blocked" class="col-span-full text-ui-amber">
         You left an alliance recently and can join again on
         {{ blockedUntil }}.
       </p>
 
-      <section v-if="invitations.length > 0" class="flex flex-col gap-2">
-        <h4 class="ui-label">Invitations</h4>
-        <div
-          v-for="r in invitations"
-          :key="r.id"
-          class="flex items-center justify-between gap-2 border-t border-ui-line pt-2"
-        >
-          <span
-            ><span class="text-violet-300">[{{ r.allianceTag }}]</span> {{ r.allianceName }}</span
-          >
-          <div class="flex gap-1.5">
-            <button
-              type="button"
-              class="ui-btn ui-btn-primary h-7 px-2 text-xs"
-              :disabled="busy"
-              @click="accept(r.id)"
-            >
-              Join
-            </button>
-            <button
-              type="button"
-              class="ui-btn h-7 px-2 text-xs"
-              :disabled="busy"
-              @click="dismiss(r.id)"
-            >
-              Decline
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="flex flex-col gap-2">
+      <section class="ui-card">
         <h4 class="ui-label">Alliances</h4>
         <p v-if="store.state.list.length === 0" class="text-ui-muted">
           No alliance yet. Found the first one.
@@ -516,32 +487,99 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
         </div>
       </section>
 
-      <form class="ui-card" @submit.prevent="foundAlliance">
-        <h4 class="ui-label">Found an alliance</h4>
-        <div class="flex gap-2">
-          <input
-            v-model="found.tag"
-            class="ui-input w-24"
-            placeholder="Tag"
-            aria-label="Tag, 2 to 5 characters"
-            maxlength="5"
-          />
-          <input
-            v-model="found.name"
-            class="ui-input flex-1"
-            placeholder="Name"
-            aria-label="Name"
-            maxlength="32"
-          />
-          <button
-            type="submit"
-            class="ui-btn ui-btn-primary"
-            :disabled="busy || blocked || !canFound"
+      <div class="flex min-w-0 flex-col gap-4">
+        <section v-if="invitations.length > 0" class="ui-card">
+          <h4 class="ui-label">Invitations</h4>
+          <div
+            v-for="r in invitations"
+            :key="r.id"
+            class="flex items-center justify-between gap-2 border-t border-ui-line pt-2"
           >
-            Found
-          </button>
-        </div>
-      </form>
-    </template>
+            <span
+              ><span class="text-violet-300">[{{ r.allianceTag }}]</span> {{ r.allianceName }}</span
+            >
+            <div class="flex gap-1.5">
+              <button
+                type="button"
+                class="ui-btn ui-btn-primary h-7 px-2 text-xs"
+                :disabled="busy"
+                @click="accept(r.id)"
+              >
+                Join
+              </button>
+              <button
+                type="button"
+                class="ui-btn h-7 px-2 text-xs"
+                :disabled="busy"
+                @click="dismiss(r.id)"
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <form class="ui-card" @submit.prevent="foundAlliance">
+          <h4 class="ui-label">Found an alliance</h4>
+          <p class="text-ui-soft">
+            Members see each other's scanner range, share combat reports and send support fleets.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <input
+              v-model="found.tag"
+              class="ui-input w-24"
+              placeholder="Tag"
+              aria-label="Tag, 2 to 5 characters"
+              maxlength="5"
+            />
+            <input
+              v-model="found.name"
+              class="ui-input min-w-32 flex-1"
+              placeholder="Name"
+              aria-label="Name"
+              maxlength="32"
+            />
+            <button
+              type="submit"
+              class="ui-btn ui-btn-primary"
+              :disabled="busy || blocked || !canFound"
+            >
+              Found
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.member,
+.outsider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@container window (min-width: 760px) {
+  .outsider {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+@container window (min-width: 860px) {
+  .member {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .member > :first-child {
+    grid-row: span 2;
+  }
+}
+@container window (min-width: 1300px) {
+  .member {
+    grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  }
+  .member > :first-child {
+    grid-row: auto;
+  }
+}
+</style>

@@ -463,5 +463,8 @@ const collapsedIcons = computed(() =>
     </Transition>
   </div>
 
-  <AwaySummary @logbook="emit('logbook')" />
+  <AwaySummary
+    @open="(stationId, section) => emit('open', stationId, section)"
+    @logbook="emit('logbook')"
+  />
 </template>

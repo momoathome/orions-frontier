@@ -190,11 +190,19 @@ async function send() {
 </script>
 
 <template>
-  <UiModal title="Send cargo" wide @close="emit('close')">
-    <div class="flex flex-col gap-4">
+  <UiModal
+    title="Send cargo"
+    size="lg"
+    :dirty="mode === 'once' && loaded > 0"
+    @close="emit('close')"
+  >
+    <div class="transport">
       <!-- The lane: this station, the flight, the target. -->
-      <section class="lane rounded-lg border border-ui-line px-4 py-3" aria-label="Route">
-        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <section
+        class="lane col-span-full rounded-lg border border-ui-line px-4 py-3"
+        aria-label="Route"
+      >
+        <div class="lane-stops">
           <div class="flex min-w-0 flex-col">
             <span class="text-[11px] tracking-wider text-ui-dim uppercase">From</span>
             <span class="truncate font-semibold text-ui-bright">{{ here?.name ?? 'Station' }}</span>
@@ -214,7 +222,7 @@ async function send() {
             <span class="text-[11px] tracking-wider text-ui-dim uppercase">To</span>
             <select
               v-model="targetId"
-              class="ui-input w-full max-w-[14rem] text-right font-semibold"
+              class="ui-input w-full max-w-[24rem] truncate text-right font-semibold"
               :disabled="targets.length === 0"
             >
               <option v-for="station in targets" :key="station.id" :value="station.id">
@@ -225,247 +233,250 @@ async function send() {
         </div>
       </section>
 
-      <div class="flex items-center justify-between gap-3">
-        <div class="ui-btn-group" role="group" aria-label="Transport kind">
-          <button
-            type="button"
-            class="ui-tab"
-            :class="{ 'ui-tab-active': mode === 'once' }"
-            :aria-pressed="mode === 'once'"
-            @click="mode = 'once'"
-          >
-            Once
-          </button>
-          <button
-            type="button"
-            class="ui-tab"
-            :class="{ 'ui-tab-active': mode === 'route' }"
-            :aria-pressed="mode === 'route'"
-            @click="mode = 'route'"
-          >
-            Route
-          </button>
-        </div>
-        <p class="text-right text-xs text-ui-muted">
-          {{
-            mode === 'once'
-              ? 'One trip. What the target cannot store flies back.'
-              : 'Shuttles one resource until you end the route.'
-          }}
-        </p>
-      </div>
-
-      <!-- Cargo of a single trip -->
-      <section v-if="mode === 'once'" class="flex flex-col gap-2" aria-label="Cargo">
-        <div class="flex items-baseline justify-between">
-          <h3 class="ui-label">Cargo</h3>
-          <span class="ui-num text-xs" :class="loaded > maxLoad ? 'text-ui-red' : 'text-ui-soft'">
-            {{ formatAmount(loaded) }} / {{ formatAmount(maxLoad) }} ready to fly
-          </span>
-        </div>
-        <div
-          class="ui-bar flex overflow-hidden"
-          :class="{ 'ring-1 ring-ui-red': loaded > maxLoad }"
-        >
-          <div
-            v-for="segment in segments"
-            :key="segment.key"
-            class="h-full transition-[width]"
-            :style="{ width: segment.width, background: segment.color }"
-          />
-        </div>
-        <ul class="flex flex-col gap-1.5">
-          <li
-            v-for="key in shippable"
-            :key="key"
-            class="grid grid-cols-[1.25rem_1fr_7rem_auto] items-center gap-3 rounded-md border border-l-[3px] border-ui-line bg-ui-card px-3 py-1.5"
-            :style="{ borderLeftColor: resourceColor(key) }"
-          >
-            <img :src="resources[key].image" alt="" class="h-5 w-5 object-contain" />
-            <div class="flex min-w-0 flex-col leading-tight">
-              <span class="text-ui-text">{{ resourceName(key) }}</span>
-              <span class="ui-num text-xs text-ui-dim">
-                {{ formatAmount(stock[key] ?? 0) }} in stock
-              </span>
-            </div>
-            <input
-              v-model.number="cargo[key]"
-              type="number"
-              min="0"
-              step="1"
-              :max="stock[key] ?? 0"
-              class="ui-input ui-num text-right"
-              :aria-label="`${resourceName(key)} to load`"
-            />
+      <div class="flex min-w-0 flex-col gap-4">
+        <div class="flex items-center justify-between gap-3">
+          <div class="ui-btn-group" role="group" aria-label="Transport kind">
             <button
               type="button"
-              class="ui-btn text-xs"
-              :disabled="maxLoad === 0 || (stock[key] ?? 0) === 0"
-              @click="fillUp(key)"
+              class="ui-tab"
+              :class="{ 'ui-tab-active': mode === 'once' }"
+              :aria-pressed="mode === 'once'"
+              @click="mode = 'once'"
             >
-              Fill
+              Once
             </button>
-          </li>
-        </ul>
-      </section>
-
-      <!-- A standing route -->
-      <section v-else class="flex flex-col gap-3" aria-label="Route cargo">
-        <h3 class="ui-label">Resource</h3>
-        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Resource">
-          <button
-            v-for="key in shippable"
-            :key="key"
-            type="button"
-            role="radio"
-            :aria-checked="routeResource === key"
-            class="flex items-center gap-2 rounded-md border px-3 py-1.5 transition"
-            :class="
-              routeResource === key
-                ? 'border-transparent bg-ui-card text-ui-bright'
-                : 'border-ui-line text-ui-soft hover:border-ui-line-strong'
-            "
-            :style="routeResource === key ? { boxShadow: `0 0 0 1px ${resourceColor(key)}` } : {}"
-            @click="routeResource = key"
-          >
-            <img :src="resources[key].image" alt="" class="h-4 w-4 object-contain" />
-            {{ resourceName(key) }}
-          </button>
-        </div>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="text-ui-muted">Carry per trip</span>
-          <input
-            v-model.number="perTrip"
-            type="number"
-            min="1"
-            :step="hold || 1"
-            class="ui-input ui-num w-40"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-xs">
-          <span class="text-ui-muted">Keep at least this much at {{ here?.name ?? 'home' }}</span>
-          <input
-            v-model.number="keepAmount"
-            type="range"
-            min="0"
-            :max="storageCapacity"
-            :step="Math.max(1, Math.round(storageCapacity / 100))"
-            class="w-full accent-sky-400"
-          />
-          <span class="flex justify-between">
-            <span class="ui-num text-ui-bright">{{ formatAmount(keepAmount) }}</span>
-            <span class="ui-num text-ui-dim">
-              {{ formatAmount(stock[routeResource] ?? 0) }} in stock
-            </span>
-          </span>
-        </label>
-        <p class="text-xs text-ui-muted">
-          Next trip loads
-          <span class="ui-num text-ui-bright">{{ formatAmount(routeLoad) }}</span>
-          {{ resourceName(routeResource) }}. Freighters fly the loop empty while nothing lies above
-          the kept amount.
-        </p>
-      </section>
-
-      <!-- Freighters: the load decides how many fly; the player only picks the type. -->
-      <section class="flex flex-col gap-2" aria-label="Freighters">
-        <h3 class="ui-label">Freighters</h3>
-        <template v-if="ship">
-          <div v-if="freighters.length > 1" class="grid grid-cols-2 gap-2" role="radiogroup">
             <button
-              v-for="entry in freighters"
-              :key="entry.definition.key"
+              type="button"
+              class="ui-tab"
+              :class="{ 'ui-tab-active': mode === 'route' }"
+              :aria-pressed="mode === 'route'"
+              @click="mode = 'route'"
+            >
+              Route
+            </button>
+          </div>
+          <p class="text-right text-xs text-ui-muted">
+            {{
+              mode === 'once'
+                ? 'One trip. What the target cannot store flies back.'
+                : 'Shuttles one resource until you end the route.'
+            }}
+          </p>
+        </div>
+
+        <!-- Cargo of a single trip -->
+        <section v-if="mode === 'once'" class="flex flex-col gap-2" aria-label="Cargo">
+          <div class="flex items-baseline justify-between">
+            <h3 class="ui-label">Cargo</h3>
+            <span class="ui-num text-xs" :class="loaded > maxLoad ? 'text-ui-red' : 'text-ui-soft'">
+              {{ formatAmount(loaded) }} / {{ formatAmount(maxLoad) }} ready to fly
+            </span>
+          </div>
+          <div
+            class="ui-bar flex overflow-hidden"
+            :class="{ 'ring-1 ring-ui-red': loaded > maxLoad }"
+          >
+            <div
+              v-for="segment in segments"
+              :key="segment.key"
+              class="h-full transition-[width]"
+              :style="{ width: segment.width, background: segment.color }"
+            />
+          </div>
+          <ul class="flex flex-col gap-1.5">
+            <li
+              v-for="key in shippable"
+              :key="key"
+              class="grid grid-cols-[1.25rem_1fr_7rem_auto] items-center gap-3 rounded-md border border-l-[3px] border-ui-line bg-ui-card px-3 py-1.5"
+              :style="{ borderLeftColor: resourceColor(key) }"
+            >
+              <img :src="resources[key].image" alt="" class="h-5 w-5 object-contain" />
+              <div class="flex min-w-0 flex-col leading-tight">
+                <span class="text-ui-text">{{ resourceName(key) }}</span>
+                <span class="ui-num text-xs text-ui-dim">
+                  {{ formatAmount(stock[key] ?? 0) }} in stock
+                </span>
+              </div>
+              <input
+                v-model.number="cargo[key]"
+                type="number"
+                min="0"
+                step="1"
+                :max="stock[key] ?? 0"
+                class="ui-input ui-num text-right"
+                :aria-label="`${resourceName(key)} to load`"
+              />
+              <button
+                type="button"
+                class="ui-btn text-xs"
+                :disabled="maxLoad === 0 || (stock[key] ?? 0) === 0"
+                @click="fillUp(key)"
+              >
+                Fill
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- A standing route -->
+        <section v-else class="flex flex-col gap-3" aria-label="Route cargo">
+          <h3 class="ui-label">Resource</h3>
+          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Resource">
+            <button
+              v-for="key in shippable"
+              :key="key"
               type="button"
               role="radio"
-              :aria-checked="shipKey === entry.definition.key"
-              class="flex items-center gap-2 rounded-md border px-3 py-2 text-left transition"
+              :aria-checked="routeResource === key"
+              class="flex items-center gap-2 rounded-md border px-3 py-1.5 transition"
               :class="
-                shipKey === entry.definition.key
-                  ? 'border-sky-400/70 bg-sky-400/10'
-                  : 'border-ui-line hover:border-ui-line-strong'
+                routeResource === key
+                  ? 'border-transparent bg-ui-card text-ui-bright'
+                  : 'border-ui-line text-ui-soft hover:border-ui-line-strong'
               "
-              @click="shipKey = entry.definition.key"
+              :style="routeResource === key ? { boxShadow: `0 0 0 1px ${resourceColor(key)}` } : {}"
+              @click="routeResource = key"
             >
-              <img
-                :src="entry.definition.image ?? undefined"
-                alt=""
-                class="h-8 w-8 object-contain"
-              />
-              <span class="flex min-w-0 flex-col leading-tight">
-                <span class="text-ui-bright">{{ entry.definition.name }}</span>
-                <span class="ui-num text-xs text-ui-dim">
-                  holds {{ formatAmount(holdOf(entry)) }} · {{ ready(entry) }} ready
-                </span>
-              </span>
+              <img :src="resources[key].image" alt="" class="h-4 w-4 object-contain" />
+              {{ resourceName(key) }}
             </button>
           </div>
-          <div class="ui-card flex-row items-center gap-4">
-            <img
-              v-if="freighters.length === 1"
-              :src="ship.definition.image ?? undefined"
-              alt=""
-              class="h-10 w-10 object-contain"
+          <label class="flex flex-col gap-1 text-xs">
+            <span class="text-ui-muted">Carry per trip</span>
+            <input
+              v-model.number="perTrip"
+              type="number"
+              min="1"
+              :step="hold || 1"
+              class="ui-input ui-num w-40"
             />
-            <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <div class="flex items-baseline gap-2">
-                <span
-                  class="ui-num text-2xl font-semibold"
-                  :class="short > 0 ? 'text-ui-red' : 'text-ui-bright'"
-                >
-                  {{ amount > 0 ? `${amount}×` : '—' }}
-                </span>
-                <span class="text-ui-text">{{ ship.definition.name }}</span>
-                <span class="ml-auto text-xs" :class="short > 0 ? 'text-ui-red' : 'text-ui-dim'">
-                  {{
-                    short > 0
-                      ? `${short} missing · ${readyCount} ready`
-                      : `${readyCount} of ${ship.amount} ready`
-                  }}
-                </span>
-              </div>
-              <div v-if="pips.length > 0" class="flex flex-wrap gap-1" aria-hidden="true">
-                <span
-                  v-for="(pip, index) in pips"
-                  :key="index"
-                  class="relative h-2 w-6 overflow-hidden rounded-sm bg-ui-line"
-                  :class="{ 'ring-1 ring-ui-red/70': pip.missing }"
-                >
-                  <span
-                    class="absolute inset-y-0 left-0"
-                    :class="pip.missing ? 'bg-ui-red/70' : 'bg-sky-400'"
-                    :style="{ width: `${pip.fill * 100}%` }"
-                  />
-                </span>
-                <span v-if="amount > pips.length" class="ui-num text-xs text-ui-dim">
-                  +{{ amount - pips.length }}
-                </span>
-              </div>
-              <span class="text-xs text-ui-dim">
-                Each holds {{ formatAmount(hold) }}.
-                <template v-if="mode === 'once'">Load the cargo; the count follows.</template>
-                <template v-else-if="amount > 0">
-                  {{ amount }} {{ plural(ship.definition.name, amount) }} fly full: up to
-                  {{ formatAmount(amount * hold) }} per trip.
-                </template>
-                <template v-else>Set the load per trip; the count follows.</template>
+          </label>
+          <label class="flex flex-col gap-1 text-xs">
+            <span class="text-ui-muted">Keep at least this much at {{ here?.name ?? 'home' }}</span>
+            <input
+              v-model.number="keepAmount"
+              type="range"
+              min="0"
+              :max="storageCapacity"
+              :step="Math.max(1, Math.round(storageCapacity / 100))"
+              class="w-full accent-sky-400"
+            />
+            <span class="flex justify-between">
+              <span class="ui-num text-ui-bright">{{ formatAmount(keepAmount) }}</span>
+              <span class="ui-num text-ui-dim">
+                {{ formatAmount(stock[routeResource] ?? 0) }} in stock
               </span>
-            </div>
-          </div>
-        </template>
-        <p v-else class="text-ui-soft">
-          No freighters at this station. Couriers and Haulers are built in the shipyard.
-        </p>
-      </section>
+            </span>
+          </label>
+          <p class="text-xs text-ui-muted">
+            Next trip loads
+            <span class="ui-num text-ui-bright">{{ formatAmount(routeLoad) }}</span>
+            {{ resourceName(routeResource) }}. Freighters fly the loop empty while nothing lies
+            above the kept amount.
+          </p>
+        </section>
+      </div>
 
-      <WarpOption
-        v-if="mode === 'once' && ship && amount > 0"
-        v-model="warp"
-        :flight-hours="flightHours"
-        :cost="warpFuel"
-        :reserved="cargo.hydrogenium || 0"
-        :station-id="stationId"
-        round-trip
-      />
+      <div class="flex min-w-0 flex-col gap-4">
+        <!-- Freighters: the load decides how many fly; the player only picks the type. -->
+        <section class="flex flex-col gap-2" aria-label="Freighters">
+          <h3 class="ui-label">Freighters</h3>
+          <template v-if="ship">
+            <div v-if="freighters.length > 1" class="grid grid-cols-2 gap-2" role="radiogroup">
+              <button
+                v-for="entry in freighters"
+                :key="entry.definition.key"
+                type="button"
+                role="radio"
+                :aria-checked="shipKey === entry.definition.key"
+                class="flex items-center gap-2 rounded-md border px-3 py-2 text-left transition"
+                :class="
+                  shipKey === entry.definition.key
+                    ? 'border-sky-400/70 bg-sky-400/10'
+                    : 'border-ui-line hover:border-ui-line-strong'
+                "
+                @click="shipKey = entry.definition.key"
+              >
+                <img
+                  :src="entry.definition.image ?? undefined"
+                  alt=""
+                  class="h-8 w-8 object-contain"
+                />
+                <span class="flex min-w-0 flex-col leading-tight">
+                  <span class="text-ui-bright">{{ entry.definition.name }}</span>
+                  <span class="ui-num text-xs text-ui-dim">
+                    holds {{ formatAmount(holdOf(entry)) }} · {{ ready(entry) }} ready
+                  </span>
+                </span>
+              </button>
+            </div>
+            <div class="ui-card flex-row items-center gap-4">
+              <img
+                v-if="freighters.length === 1"
+                :src="ship.definition.image ?? undefined"
+                alt=""
+                class="h-10 w-10 object-contain"
+              />
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div class="flex items-baseline gap-2">
+                  <span
+                    class="ui-num text-2xl font-semibold"
+                    :class="short > 0 ? 'text-ui-red' : 'text-ui-bright'"
+                  >
+                    {{ amount > 0 ? `${amount}×` : '—' }}
+                  </span>
+                  <span class="text-ui-text">{{ ship.definition.name }}</span>
+                  <span class="ml-auto text-xs" :class="short > 0 ? 'text-ui-red' : 'text-ui-dim'">
+                    {{
+                      short > 0
+                        ? `${short} missing · ${readyCount} ready`
+                        : `${readyCount} of ${ship.amount} ready`
+                    }}
+                  </span>
+                </div>
+                <div v-if="pips.length > 0" class="flex flex-wrap gap-1" aria-hidden="true">
+                  <span
+                    v-for="(pip, index) in pips"
+                    :key="index"
+                    class="relative h-2 w-6 overflow-hidden rounded-sm bg-ui-line"
+                    :class="{ 'ring-1 ring-ui-red/70': pip.missing }"
+                  >
+                    <span
+                      class="absolute inset-y-0 left-0"
+                      :class="pip.missing ? 'bg-ui-red/70' : 'bg-sky-400'"
+                      :style="{ width: `${pip.fill * 100}%` }"
+                    />
+                  </span>
+                  <span v-if="amount > pips.length" class="ui-num text-xs text-ui-dim">
+                    +{{ amount - pips.length }}
+                  </span>
+                </div>
+                <span class="text-xs text-ui-dim">
+                  Each holds {{ formatAmount(hold) }}.
+                  <template v-if="mode === 'once'">Load the cargo; the count follows.</template>
+                  <template v-else-if="amount > 0">
+                    {{ amount }} {{ plural(ship.definition.name, amount) }} fly full: up to
+                    {{ formatAmount(amount * hold) }} per trip.
+                  </template>
+                  <template v-else>Set the load per trip; the count follows.</template>
+                </span>
+              </div>
+            </div>
+          </template>
+          <p v-else class="text-ui-soft">
+            No freighters at this station. Couriers and Haulers are built in the shipyard.
+          </p>
+        </section>
+
+        <WarpOption
+          v-if="mode === 'once' && ship && amount > 0"
+          v-model="warp"
+          :flight-hours="flightHours"
+          :cost="warpFuel"
+          :reserved="cargo.hydrogenium || 0"
+          :station-id="stationId"
+        />
+      </div>
     </div>
 
     <template #footer>
@@ -474,7 +485,7 @@ async function send() {
       <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         type="button"
-        class="ui-btn ui-btn-primary"
+        class="ui-btn ui-btn-primary h-11 px-5"
         :disabled="sending || blocker !== null"
         @click="send"
       >
@@ -485,6 +496,17 @@ async function send() {
 </template>
 
 <style scoped>
+.transport {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px 24px;
+}
+@container window (max-width: 800px) {
+  .transport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .lane {
   background: linear-gradient(
     90deg,
@@ -492,6 +514,12 @@ async function send() {
     transparent 50%,
     rgb(56 189 248 / 0.06)
   );
+}
+.lane-stops {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
 }
 .lane-line {
   position: relative;
@@ -507,5 +535,14 @@ async function send() {
   right: -1px;
   border: 3.5px solid transparent;
   border-left: 6px solid rgb(125 211 252);
+}
+/* The target needs the room: its field holds the name, a border and an arrow. */
+@container window (max-width: 800px) {
+  .lane-stops {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.8fr);
+  }
+  .lane-line {
+    width: 5.5rem;
+  }
 }
 </style>

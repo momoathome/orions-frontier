@@ -12,9 +12,16 @@ import { formatClock, formatDuration } from '../../shared/lib/format';
 import { live } from '../../shared/lib/live';
 import { resourceName } from '../../shared/lib/resources';
 import UiModal from '../../shared/ui/UiModal.vue';
-import { hideBrokenImage, ShipAmountRow, WarpOption } from '../fleet/index.js';
+import {
+  FleetPlan,
+  hideBrokenImage,
+  planWindow,
+  ShipPickCard,
+  WarpOption,
+} from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
-import { scoutingSummary } from './scouting.js';
+import { useStationStore } from '../station/index.js';
+import ScoutedShips from './ScoutedShips.vue';
 
 /** Picks the fleet for an attack, or for support when the station is an alliance member's. */
 const { station, origin, distance, fighters, allied, lastScouting, pact } = defineProps<{
@@ -30,6 +37,7 @@ const { station, origin, distance, fighters, allied, lastScouting, pact } = defi
 }>();
 const emit = defineEmits<{ close: []; launched: [] }>();
 const research = useResearchStore();
+const stationStore = useStationStore();
 
 const amounts = ref<Record<string, number>>({});
 const ready = (entry: StationSpacecraftWithDefinition) => entry.amount - entry.lockedAmount;
@@ -37,6 +45,9 @@ const amountOf = (entry: StationSpacecraftWithDefinition) =>
   amounts.value[entry.definition.key] ?? 0;
 const setAmount = (entry: StationSpacecraftWithDefinition, amount: number) =>
   (amounts.value[entry.definition.key] = Math.max(0, Math.floor(amount || 0)));
+const selectAll = () => {
+  for (const entry of fighters) setAmount(entry, ready(entry));
+};
 // Never go past the ready count, also when ships leave while the modal is open.
 watch(
   [amounts, () => fighters],
@@ -86,6 +97,7 @@ const statLabels = computed(() =>
 const statsOf = (entry: StationSpacecraftWithDefinition) =>
   statLabels.value.map((label) => ({ label, value: formatStat(shipStats(entry)[label]) }));
 const mainStat = computed(() => (allied ? 'Defense' : 'Attack'));
+const mainStatClass = computed(() => ['text-[26px]', allied ? 'text-ui-cyan' : 'text-rose-300']);
 /** Sums over the chosen ships; the fleet flies at the speed of its slowest one. */
 const fleetStats = computed(() => {
   const total = { Attack: 0, Defense: 0, Speed: 0, Cargo: 0 };
@@ -163,10 +175,19 @@ const winChance = computed(() => {
   if (forecast.value) return chanceLabel[forecast.value.winChance];
   return hasShips.value && !forecastLoading.value ? 'Unknown' : '—';
 });
+const chanceBasis = computed(() => {
+  if (station.scanned) {
+    return 'Estimated from the scanned station defense; docked ships and research stay unseen.';
+  }
+  return lastScouting
+    ? 'From your last report. The target may have built up since.'
+    : 'The station is outside your scanner, so the fleet flies blind. Survivors report what they saw.';
+});
 const expectedLoot = computed(() => {
-  if (!forecast.value) return '—';
   // Only the scanner sees the target's stock.
-  return forecast.value.basis === 'last_report' ? 'Unknown' : 'None';
+  if (!station.scanned) return 'Unknown, the station is outside your scanner.';
+  if (!hasShips.value) return 'Pick ships to see what they bring home.';
+  return forecast.value ? 'None' : '—';
 });
 
 const sendLabel = computed(() => {
@@ -201,147 +222,125 @@ async function send() {
 <template>
   <UiModal
     :title="allied ? `Support ${station.name}` : `Attack ${station.name}`"
-    xwide
+    v-bind="planWindow(fighters.length)"
+    flush
+    :dirty="hasShips"
     @close="emit('close')"
   >
-    <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
-      <section class="flex min-w-0 flex-col gap-3">
-        <h3 class="ui-label">Your fleet</h3>
-        <p v-if="fighters.length === 0" class="text-ui-soft">No fighter or bomber is ready.</p>
-        <ShipAmountRow
-          v-for="entry in fighters"
-          :key="entry.definition.key"
-          :model-value="amountOf(entry)"
-          :ship-key="entry.definition.key"
-          :name="entry.definition.name"
-          :role="entry.definition.role"
-          :image="entry.definition.image"
-          :available="ready(entry)"
-          :note="`${ready(entry)} ready`"
-          :stats="statsOf(entry)"
-          verb="send"
-          @update:model-value="setAmount(entry, $event)"
-        />
+    <template #subtitle>
+      <p class="text-[13px] text-ui-muted">from {{ stationStore.stationName(origin.id) }}</p>
+    </template>
 
-        <section class="ui-card gap-2">
-          <h3 class="ui-label">Fleet total</h3>
-          <dl class="flex flex-wrap items-end gap-x-7 gap-y-2">
-            <div v-for="label in statLabels" :key="label">
-              <dt class="text-xs text-ui-muted">{{ label }}</dt>
-              <dd
-                class="ui-num"
-                :class="label === mainStat ? 'text-2xl text-rose-300' : 'text-lg text-ui-bright'"
-              >
-                {{ hasShips ? formatStat(fleetStats[label]) : '—' }}
-              </dd>
-            </div>
-          </dl>
-          <p class="text-xs text-ui-muted">Research included; speed is the slowest ship's.</p>
-        </section>
-      </section>
+    <p v-if="fighters.length === 0" class="px-5 py-4 text-ui-soft">
+      No fighter or bomber is ready.
+    </p>
+    <FleetPlan
+      v-else
+      label="Your fleet"
+      :types="fighters.length"
+      :picked="hasShips"
+      @all="selectAll"
+      @clear="amounts = {}"
+    >
+      <ShipPickCard
+        v-for="entry in fighters"
+        :key="entry.definition.key"
+        :model-value="amountOf(entry)"
+        :ship-key="entry.definition.key"
+        :name="entry.definition.name"
+        :role="entry.definition.role"
+        :image="entry.definition.image"
+        :available="ready(entry)"
+        :note="`${ready(entry)} ready`"
+        :stats="statsOf(entry)"
+        verb="send"
+        @update:model-value="setAmount(entry, $event)"
+      />
 
-      <aside class="flex min-w-0 flex-col gap-3 self-start md:sticky md:top-0">
+      <template #aside>
         <div class="flex items-center gap-3">
           <img
             src="/assets/map/station.webp"
             alt=""
-            class="h-20 w-20 shrink-0 object-contain"
+            class="h-12 w-12 shrink-0 object-contain low:h-11 low:w-11"
             @error="hideBrokenImage"
           />
           <div class="flex min-w-0 flex-col">
             <span class="text-base font-semibold break-words text-ui-bright">{{
               station.name
             }}</span>
-            <span class="text-xs break-words text-ui-muted">
+            <span class="text-[13px] break-words text-ui-muted">
               <template v-if="station.allianceTag">[{{ station.allianceTag }}] </template
               >{{ station.ownerName }} · {{ station.ownerType === 'bot' ? 'Bot' : 'Player' }}
-            </span>
-            <span v-if="station.integrity !== null" class="text-xs text-ui-muted">
-              Integrity <span class="ui-num">≤ {{ station.integrity }}</span>
+              <template v-if="station.integrity !== null">
+                · Integrity <span class="ui-num">≤ {{ station.integrity }}</span>
+              </template>
             </span>
           </div>
         </div>
         <p v-if="pact" class="text-ui-amber">
           {{ pact }} with this alliance: an attack breaks your word, but no rule stops it.
         </p>
-        <dl class="grid gap-2" :class="allied ? 'grid-cols-2' : 'grid-cols-3'">
+        <dl class="grid grid-cols-3 gap-2">
           <div>
             <dt class="text-xs text-ui-muted">Flight</dt>
-            <dd class="ui-num text-ui-bright">{{ formatDuration(oneWayHours) }}</dd>
+            <dd class="ui-num text-base text-ui-bright">
+              {{ hasShips ? formatDuration(oneWayHours) : '—' }}
+            </dd>
           </div>
           <div>
             <dt class="text-xs text-ui-muted">Arrival</dt>
-            <dd class="ui-num text-ui-bright">{{ clockAfter(oneWayHours) }}</dd>
+            <dd class="ui-num text-base text-ui-bright">{{ clockAfter(oneWayHours) }}</dd>
           </div>
           <div v-if="!allied">
             <dt class="text-xs text-ui-muted">Back home</dt>
-            <dd class="ui-num text-ui-bright">{{ clockAfter(2 * oneWayHours) }}</dd>
+            <dd class="ui-num text-base text-ui-bright">{{ clockAfter(2 * oneWayHours) }}</dd>
           </div>
         </dl>
 
-        <WarpOption
-          v-if="hasShips"
-          v-model="warp"
-          :flight-hours="flightHours"
-          :cost="warpFuel"
-          :station-id="origin.id"
-          :round-trip="!allied"
-        />
-
         <template v-if="!allied">
           <section
-            class="ui-card transition-opacity"
+            data-verdict
+            class="ui-card transition low:gap-1.5 low:py-2.5"
             :class="[forecast && chanceBox[forecast.winChance], { 'opacity-60': forecastLoading }]"
           >
-            <div class="flex items-end gap-4" aria-live="polite">
-              <div>
-                <h3 class="text-xs text-ui-muted">Win chance</h3>
+            <div aria-live="polite">
+              <h3 class="font-semibold text-ui-soft">Win chance</h3>
+              <div class="flex items-center gap-3.5">
                 <p
-                  class="text-2xl leading-tight font-semibold"
+                  class="text-[26px] leading-tight font-semibold"
                   :class="forecast ? chanceClass[forecast.winChance] : 'text-ui-bright'"
                 >
                   {{ winChance }}
                 </p>
-              </div>
-              <div
-                class="mb-2 grid flex-1 grid-cols-3 gap-1"
-                :class="forecast && chanceClass[forecast.winChance]"
-                aria-hidden="true"
-              >
-                <span
-                  v-for="step in 3"
-                  :key="step"
-                  class="h-2 rounded-full"
-                  :class="
-                    forecast && step <= chanceSteps[forecast.winChance]
-                      ? 'bg-current'
-                      : 'bg-ui-line'
-                  "
-                />
+                <div
+                  class="grid flex-1 grid-cols-3 gap-1"
+                  :class="forecast && chanceClass[forecast.winChance]"
+                  aria-hidden="true"
+                >
+                  <span
+                    v-for="step in 3"
+                    :key="step"
+                    class="h-2 rounded-full"
+                    :class="
+                      forecast && step <= chanceSteps[forecast.winChance]
+                        ? 'bg-current'
+                        : 'bg-ui-line-strong'
+                    "
+                  />
+                </div>
               </div>
             </div>
-            <p v-if="!station.scanned && !lastScouting" class="text-xs text-ui-muted">
-              Win chance unknown: the station is outside your scanner, so the fleet flies blind.
-              Survivors report what they saw.
-            </p>
-            <p v-else-if="station.scanned" class="text-xs text-ui-muted">
-              Estimated from the scanned station defense; docked ships and research stay unseen.
-            </p>
-            <p v-else class="text-xs text-ui-muted">
-              Outside your scanner: estimated from the last report. The target may have built up
-              since, and its stock is unseen.
-            </p>
-            <p v-if="lastScouting" class="text-xs text-ui-muted">
-              Last report: {{ scoutingSummary(lastScouting) }}
-            </p>
+            <p class="text-[13px] text-ui-muted">{{ chanceBasis }}</p>
+            <ScoutedShips v-if="lastScouting" :scouting="lastScouting" />
           </section>
 
           <section
-            class="ui-card gap-2 transition-opacity"
+            class="flex flex-col gap-1.5 transition-opacity"
             :class="{ 'opacity-60': forecastLoading }"
             aria-live="polite"
           >
-            <h3 class="ui-label">Expected loot</h3>
+            <h3 class="font-semibold text-ui-soft">Expected loot</h3>
             <ul
               v-if="forecast && Object.keys(forecast.loot).length > 0"
               class="flex flex-col gap-1"
@@ -363,19 +362,44 @@ async function send() {
                 </span>
               </li>
             </ul>
-            <p v-else class="text-base text-ui-bright">{{ expectedLoot }}</p>
+            <p v-else class="text-[13px] text-ui-muted">{{ expectedLoot }}</p>
           </section>
         </template>
-      </aside>
-    </div>
+
+        <WarpOption
+          v-if="hasShips"
+          v-model="warp"
+          :flight-hours="flightHours"
+          :cost="warpFuel"
+          :station-id="origin.id"
+        />
+      </template>
+    </FleetPlan>
 
     <template #footer>
-      <p v-if="error" class="ui-error mr-auto" role="alert">{{ error }}</p>
+      <div v-if="fighters.length > 0" role="group" aria-label="Fleet total" class="mr-auto">
+        <dl class="flex items-end gap-x-6">
+          <div v-for="label in statLabels" :key="label" :class="{ '-order-1': label === mainStat }">
+            <dt class="text-xs text-ui-muted">{{ label }}</dt>
+            <dd
+              class="ui-num leading-tight"
+              :class="label === mainStat ? mainStatClass : 'text-lg text-ui-bright'"
+              :title="
+                label === 'Speed' ? 'The fleet flies at the speed of its slowest ship' : undefined
+              "
+            >
+              {{ hasShips ? formatStat(fleetStats[label]) : '—' }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
       <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         type="button"
         :disabled="sending || !hasShips"
-        :class="['ui-btn', allied ? 'ui-btn-primary' : 'ui-btn-danger']"
+        class="ui-btn h-11 px-5"
+        :class="allied ? 'ui-btn-primary' : 'ui-btn-attack'"
         @click="send"
       >
         {{ sendLabel }}

@@ -3,10 +3,9 @@ import { computed, ref, watch } from 'vue';
 import { getSpacecraft } from '@orions-frontier/game-config';
 import type { CombatParty, CombatReport } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import { resourceColor, resourceName } from '../../shared/lib/resources';
 import { useAuthStore } from '../auth/index.js';
-import ShipSilhouette from '../../shared/ui/ShipSilhouette.vue';
-import { hideBrokenImage, roleThemes } from '../fleet/index.js';
+import CostList from '../../shared/ui/CostList.vue';
+import CombatSide from './CombatSide.vue';
 import { useCombatStore } from './store.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
@@ -14,16 +13,22 @@ const report = ref<CombatReport | null>(null);
 const auth = useAuthStore();
 const combatStore = useCombatStore();
 const error = ref<string | null>(null);
+const loading = ref(false);
 
 watch(
   () => combatId,
   async (id) => {
-    report.value = null;
+    // The report before stays on screen until this one is here.
+    loading.value = true;
     error.value = null;
     try {
-      report.value = await apiClient.get<CombatReport>(`/me/combats/${id}`);
+      const loaded = await apiClient.get<CombatReport>(`/me/combats/${id}`);
+      if (id === combatId) report.value = loaded;
     } catch (cause) {
-      error.value = apiErrorMessage(cause, 'Combat report could not be loaded');
+      if (id === combatId)
+        error.value = apiErrorMessage(cause, 'Combat report could not be loaded');
+    } finally {
+      if (id === combatId) loading.value = false;
     }
   },
   { immediate: true }
@@ -41,9 +46,9 @@ const outcome = computed(() => {
     : { text: 'Defeat', tone: 'loss' as const };
 });
 const TONES = {
-  win: { banner: 'border-ui-green/40 from-ui-green/15', text: 'text-ui-green' },
-  loss: { banner: 'border-ui-red/40 from-ui-red/15', text: 'text-ui-red' },
-  neutral: { banner: 'border-ui-line-strong from-ui-cyan/10', text: 'text-ui-bright' },
+  win: { box: 'border-ui-green/40 from-ui-green/15', text: 'text-ui-green' },
+  loss: { box: 'border-ui-red/40 from-ui-red/15', text: 'text-ui-red' },
+  neutral: { box: 'border-ui-line-strong from-ui-cyan/10', text: 'text-ui-bright' },
 };
 const tone = computed(() => TONES[outcome.value.tone]);
 const subtitle = computed(() => {
@@ -57,8 +62,16 @@ const subtitle = computed(() => {
     : `Defense of ${current.defender.stationName}`;
 });
 
-/** Ships per key with the number lost; `null` losses stay unseen, a missing key lost none. */
-function shipRows(ships: Record<string, number> | null, losses: Record<string, number> | null) {
+/**
+ * Ships per key with the number lost; `null` losses stay unseen, a missing key lost none. `powers` is
+ * what each type brought into the battle; older reports lack it and show the ships' base values.
+ */
+function shipRows(
+  stat: 'attack' | 'defense',
+  ships: Record<string, number> | null,
+  losses: Record<string, number> | null,
+  powers: Record<string, number> | null
+) {
   return Object.entries(ships ?? {})
     .filter(([, amount]) => amount > 0)
     .map(([key, amount]) => {
@@ -68,9 +81,8 @@ function shipRows(ships: Record<string, number> | null, losses: Record<string, n
         key,
         name: definition?.name ?? key,
         image: definition?.image ?? null,
-        theme: definition ? roleThemes[definition.role] : null,
-        role: definition?.role ?? null,
         amount,
+        power: powers ? (powers[key] ?? 0) : amount * (definition?.[stat] ?? 0),
         lost,
         survivors: lost === null ? null : amount - lost,
         survivedPercent: lost === null ? 100 : ((amount - lost) / amount) * 100,
@@ -78,11 +90,32 @@ function shipRows(ships: Record<string, number> | null, losses: Record<string, n
     });
 }
 
+const badge = (own: boolean, userId: string | null) => {
+  if (!own) return null;
+  return userId === auth.user?.id ? 'You' : 'Ally';
+};
+const partyName = (party: CombatParty | null) =>
+  party ? `${party.allianceTag ? `[${party.allianceTag}] ` : ''}${party.userName}` : 'Unknown';
+const partyPlace = (party: CombatParty | null) =>
+  party ? `${party.stationName} · ${party.x} / ${party.y}` : 'Origin not identified';
+
 const sides = computed(() => {
   const current = report.value;
   if (!current) return [];
-  const attackerShips = shipRows(current.attackerFleet, current.attackerShipLosses);
-  const defenderShips = shipRows(current.scouting?.dockedShips ?? null, current.defenderShipLosses);
+  const attack = current.attackerShipAttack;
+  const attackerShips = shipRows(
+    'attack',
+    current.attackerFleet,
+    current.attackerShipLosses,
+    attack
+  );
+  const shipDefense = current.scouting?.shipDefense ?? null;
+  const defenderShips = shipRows(
+    'defense',
+    current.scouting?.dockedShips ?? null,
+    current.defenderShipLosses,
+    shipDefense
+  );
   const defenderNote = (): string | null => {
     if (current.scouting) return defenderShips.length === 0 ? 'No docked ships.' : null;
     if (current.winner === null) return null;
@@ -92,20 +125,24 @@ const sides = computed(() => {
     {
       key: 'attacker',
       label: 'Attacker',
-      party: current.attacker,
-      own: current.side === 'attacker',
-      userId: current.attackerUserId,
+      name: partyName(current.attacker),
+      place: partyPlace(current.attacker),
+      badge: badge(current.side === 'attacker', current.attackerUserId),
+      stat: 'Attack' as const,
       ships: attackerShips,
+      baseValues: attack === null,
       defense: null,
       note: attackerShips.length === 0 ? 'Fleet composition unknown.' : null,
     },
     {
       key: 'defender',
       label: 'Defender',
-      party: current.defender,
-      own: current.side === 'defender',
-      userId: current.defenderUserId,
+      name: partyName(current.defender),
+      place: partyPlace(current.defender),
+      badge: badge(current.side === 'defender', current.defenderUserId),
+      stat: 'Defense' as const,
       ships: defenderShips,
+      baseValues: shipDefense === null,
       defense: current.scouting?.stationDefense ?? null,
       note: defenderNote(),
     },
@@ -115,27 +152,22 @@ const sides = computed(() => {
     const lost = side.ships.reduce((sum, ship) => sum + (ship.lost ?? 0), 0);
     return {
       ...side,
+      // Whoever has more of it wins: the fleet's attack against docked ships plus the station.
+      power:
+        side.ships.length > 0 || side.defense !== null
+          ? side.ships.reduce((sum, ship) => sum + ship.power, side.defense ?? 0)
+          : null,
       total,
-      lostText: known ? String(lost) : '?',
+      lostText: known ? lost.toLocaleString('en-US') : '?',
       survivedPercent: total > 0 && known ? ((total - lost) / total) * 100 : 100,
     };
   });
 });
 
-const partyName = (party: CombatParty | null) =>
-  party ? `${party.allianceTag ? `[${party.allianceTag}] ` : ''}${party.userName}` : 'Unknown';
-const partyPlace = (party: CombatParty | null) =>
-  party ? `${party.stationName} · ${party.x} / ${party.y}` : 'Origin not identified';
-
 const loot = computed(() =>
   Object.entries(report.value?.loot ?? {})
     .filter(([, amount]) => amount > 0)
-    .map(([key, amount]) => ({
-      key,
-      name: resourceName(key),
-      color: resourceColor(key),
-      amount: amount.toLocaleString('en-US'),
-    }))
+    .map(([resourceKey, amount]) => ({ resourceKey, amount }))
 );
 const integrity = computed(() => Math.max(0, Math.min(100, report.value?.defenderIntegrity ?? 0)));
 const time = computed(() =>
@@ -152,164 +184,150 @@ const time = computed(() =>
 
 <template>
   <p v-if="error" class="ui-error">{{ error }}</p>
-  <article v-else-if="report" class="flex flex-col gap-3 text-sm" aria-live="polite">
-    <header
-      class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 rounded-lg border bg-linear-to-r to-transparent p-4"
-      :class="tone.banner"
-    >
-      <div class="flex flex-col gap-0.5">
-        <span class="ui-label">{{ isAttack ? 'Attack' : 'Defense' }} report</span>
-        <span class="text-2xl font-semibold" :class="tone.text">{{ outcome.text }}</span>
-        <span class="text-ui-soft">{{ subtitle }}</span>
-      </div>
-      <div class="flex flex-col items-end gap-2">
-        <time class="ui-num text-xs text-ui-muted" :datetime="report.arrivesAt">{{ time }}</time>
-        <button
-          v-if="report.winner !== null"
-          type="button"
-          class="ui-btn h-8 px-3 text-xs"
-          @click="combatStore.watch(report)"
-        >
-          Watch battle
-        </button>
-      </div>
-    </header>
+  <div
+    v-else-if="report"
+    class="report text-sm"
+    :class="{ 'opacity-50 transition-opacity delay-300': loading }"
+    :aria-busy="loading"
+    aria-live="polite"
+  >
+    <article class="battle">
+      <CombatSide v-for="{ key, ...side } in sides" :key="key" v-bind="side" />
 
-    <div class="grid gap-3 sm:grid-cols-2">
-      <section
-        v-for="side in sides"
-        :key="side.key"
-        class="ui-card gap-3"
-        :class="{ 'border-ui-cyan/40': side.own }"
-      >
-        <div class="flex flex-col gap-0.5">
-          <h3 class="ui-label flex items-center gap-2">
-            {{ side.label }}
-            <span
-              v-if="side.own"
-              class="rounded border border-ui-cyan/40 bg-ui-cyan/10 px-1.5 text-[10px] tracking-normal text-ui-cyan normal-case"
-              >{{ side.userId === auth.user?.id ? 'You' : 'Ally' }}</span
-            >
+      <!-- Between the two sides, or above them in a narrower window. -->
+      <section class="outcome bg-linear-to-b to-transparent" :class="tone.box" aria-label="Result">
+        <header class="flex min-w-0 flex-col gap-0.5">
+          <h3 class="text-3xl leading-tight font-semibold low:text-2xl" :class="tone.text">
+            {{ outcome.text }}
           </h3>
-          <p class="truncate font-semibold text-ui-bright">{{ partyName(side.party) }}</p>
-          <p class="truncate text-xs text-ui-muted">{{ partyPlace(side.party) }}</p>
-        </div>
+          <p class="subtitle text-ui-soft" :title="subtitle">{{ subtitle }}</p>
+          <time class="ui-num text-xs text-ui-muted" :datetime="report.arrivesAt">{{ time }}</time>
+        </header>
 
-        <div v-if="side.ships.length > 0" class="flex flex-col gap-1.5">
-          <div class="flex items-baseline justify-between text-xs text-ui-muted">
-            <span
-              ><span class="ui-num text-ui-bright">{{ side.total }}</span> ships</span
-            >
-            <span
-              ><span
-                class="ui-num"
-                :class="side.lostText === '0' ? 'text-ui-bright' : 'text-ui-red'"
-                >{{ side.lostText }}</span
+        <template v-if="report.winner !== null">
+          <div class="flex flex-col gap-1.5">
+            <h4 class="text-xs text-ui-muted">Loot</h4>
+            <CostList v-if="loot.length > 0" class="loot" :costs="loot" aria-label="Loot" />
+            <span v-else class="text-ui-soft">None</span>
+          </div>
+          <p
+            v-if="report.stationDestroyed"
+            class="rounded-md border border-ui-red/40 bg-ui-red/10 px-2.5 py-1.5 text-ui-red"
+          >
+            Station destroyed
+          </p>
+          <div v-else-if="report.integrityDamage > 0" class="flex w-full flex-col gap-1.5">
+            <h4 class="text-xs text-ui-muted">Station integrity</h4>
+            <p class="ui-num">
+              <span class="text-ui-bright"
+                >{{ isAttack ? '≤ ' : '' }}{{ report.defenderIntegrity }}%</span
               >
-              lost</span
-            >
-          </div>
-          <div class="h-1.5 overflow-hidden rounded-full bg-ui-red/50" aria-hidden="true">
-            <div
-              class="h-full rounded-full bg-ui-green"
-              :style="{ width: `${side.survivedPercent}%` }"
-            />
-          </div>
-        </div>
-
-        <p
-          v-if="side.defense !== null"
-          class="flex items-baseline justify-between rounded-md bg-ui-bg/60 px-2.5 py-1.5 text-xs text-ui-muted"
-        >
-          Station defense
-          <span class="ui-num text-sm text-ui-bright">{{ side.defense }}</span>
-        </p>
-
-        <ul v-if="side.ships.length > 0" class="flex flex-col gap-1.5">
-          <li
-            v-for="ship in side.ships"
-            :key="ship.key"
-            class="flex items-center gap-2.5 overflow-hidden rounded-md border border-ui-line bg-ui-bg/60"
-          >
-            <div class="relative h-11 w-14 shrink-0 bg-ui-bg">
-              <img
-                v-if="ship.image"
-                :src="ship.image"
-                alt=""
-                class="h-full w-full object-cover mask-r-from-60%"
-                @error="hideBrokenImage"
-              />
+              <span class="ml-2 text-ui-red">−{{ report.integrityDamage }}</span>
+            </p>
+            <div class="h-1.5 overflow-hidden rounded-full bg-ui-line" aria-hidden="true">
+              <div class="h-full rounded-full bg-ui-amber" :style="{ width: `${integrity}%` }" />
             </div>
-            <div class="flex min-w-0 flex-1 flex-col gap-1 py-1.5 pr-2.5">
-              <div class="flex items-baseline justify-between gap-2">
-                <span class="flex min-w-0 items-baseline text-[13px] text-ui-text">
-                  <ShipSilhouette :ship-key="ship.key" class="mr-1.5 self-center text-ui-soft" />
-                  <span class="truncate">{{ ship.name }}</span>
-                  <span
-                    v-if="ship.theme"
-                    class="ml-1 text-[11px] capitalize"
-                    :class="ship.theme.badgeText"
-                    >{{ ship.role }}</span
-                  >
-                </span>
-                <span class="ui-num shrink-0 text-xs text-ui-muted">
-                  <span class="text-ui-bright">{{ ship.amount }}</span>
-                  <template v-if="ship.lost !== 0">
-                    → <span class="text-ui-red">{{ ship.survivors ?? '?' }}</span>
-                  </template>
-                </span>
-              </div>
-              <div class="h-1 overflow-hidden rounded-full bg-ui-red/50" aria-hidden="true">
-                <div
-                  class="h-full rounded-full bg-ui-green/80"
-                  :style="{ width: `${ship.survivedPercent}%` }"
-                />
-              </div>
-            </div>
-          </li>
-        </ul>
-        <p v-if="side.note" class="text-xs text-ui-muted">{{ side.note }}</p>
+          </div>
+          <button type="button" class="ui-btn watch h-9 px-3" @click="combatStore.watch(report)">
+            Watch battle
+          </button>
+        </template>
       </section>
-    </div>
-
-    <section v-if="report.winner !== null" class="ui-card gap-3">
-      <h3 class="ui-label">Result</h3>
-      <div class="flex flex-col gap-1.5">
-        <span class="text-xs text-ui-muted">Loot</span>
-        <ul v-if="loot.length > 0" class="flex flex-wrap gap-2">
-          <li
-            v-for="item in loot"
-            :key="item.key"
-            class="flex items-center gap-2 rounded-md border border-ui-line bg-ui-bg/60 px-2.5 py-1.5"
-          >
-            <span class="h-2.5 w-2.5 rounded-full" :style="{ background: item.color }" />
-            <span class="text-ui-soft">{{ item.name }}</span>
-            <span class="ui-num text-ui-bright">{{ item.amount }}</span>
-          </li>
-        </ul>
-        <span v-else class="text-ui-muted">None</span>
-      </div>
-      <p
-        v-if="report.stationDestroyed"
-        class="rounded-md border border-ui-red/40 bg-ui-red/10 px-2.5 py-1.5 text-ui-red"
-      >
-        Station destroyed
-      </p>
-      <div v-else-if="report.integrityDamage > 0" class="flex flex-col gap-1.5">
-        <div class="flex items-baseline justify-between text-xs text-ui-muted">
-          <span>Station integrity</span>
-          <span class="ui-num">
-            <span class="text-ui-red">−{{ report.integrityDamage }}</span>
-            <span class="ml-1.5 text-ui-bright"
-              >{{ isAttack ? '≤ ' : '' }}{{ report.defenderIntegrity }}%</span
-            >
-          </span>
-        </div>
-        <div class="h-1.5 overflow-hidden rounded-full bg-ui-line" aria-hidden="true">
-          <div class="h-full rounded-full bg-ui-amber" :style="{ width: `${integrity}%` }" />
-        </div>
-      </div>
-    </section>
-  </article>
-  <p v-else class="animate-pulse text-ui-muted">Loading report…</p>
+    </article>
+  </div>
+  <p v-else class="ui-late text-ui-muted">Loading report…</p>
 </template>
+
+<style scoped>
+/* The report stands in windows and in a part of one, so it follows its own width. */
+.report {
+  container: report / inline-size;
+}
+.battle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr);
+  gap: 12px;
+}
+.outcome {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  border-width: 1px;
+  border-radius: 8px;
+  padding: 20px 14px 14px;
+}
+.battle > :first-child {
+  grid-area: 1 / 1;
+}
+.battle > :nth-child(2) {
+  grid-area: 1 / 3;
+}
+.loot {
+  justify-content: center;
+}
+.watch {
+  margin-top: auto;
+}
+@container report (max-width: 1040px) {
+  .battle {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .battle > :first-child {
+    grid-area: 2 / 1;
+  }
+  .battle > :nth-child(2) {
+    grid-area: 2 / 2;
+  }
+  .outcome {
+    grid-area: 1 / 1 / auto / span 2;
+    flex-direction: row;
+    gap: 12px 24px;
+    padding: 12px 14px;
+    text-align: left;
+  }
+  .outcome > header {
+    flex: 1;
+  }
+  .subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .outcome > div {
+    width: auto;
+    min-width: 7rem;
+    max-width: 14.5rem;
+  }
+  .loot {
+    justify-content: flex-start;
+  }
+  .watch {
+    margin: 0 0 0 auto;
+  }
+}
+@media (max-height: 720px) {
+  .outcome {
+    padding-block: 8px;
+  }
+}
+@container report (max-width: 760px) {
+  .outcome {
+    flex-wrap: wrap;
+  }
+  .outcome > header {
+    flex-basis: 100%;
+  }
+}
+@container report (max-width: 540px) {
+  .battle {
+    display: flex;
+    flex-direction: column;
+  }
+  .outcome {
+    order: -1;
+  }
+}
+</style>

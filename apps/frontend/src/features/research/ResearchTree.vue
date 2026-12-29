@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import {
   getResearchDefinition,
   RESEARCH_TIERS,
@@ -234,6 +234,7 @@ const wires = computed(() => {
 // Pan and zoom: one CSS transform on the content, driven by pointer and wheel events.
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 1.6;
+const READABLE_SCALE = 0.8;
 const view = reactive({ x: 0, y: 0, scale: 1 });
 const pointers = new Map<number, { x: number; y: number }>();
 let travelled = 0;
@@ -250,6 +251,7 @@ function zoomAt(clientX: number, clientY: number, factor: number) {
   view.x = px - ((px - view.x) * scale) / view.scale;
   view.y = py - ((py - view.y) * scale) / view.scale;
   view.scale = scale;
+  moved = true;
 }
 
 function zoomCenter(factor: number) {
@@ -293,6 +295,7 @@ function onPointerMove(event: PointerEvent) {
     pinchDistance = distance;
     return;
   }
+  moved = true;
   view.x += next.x - previous.x;
   view.y += next.y - previous.y;
   travelled += Math.abs(next.x - previous.x) + Math.abs(next.y - previous.y);
@@ -328,8 +331,24 @@ function takeFocus(): boolean {
   centerOn(focus);
   return true;
 }
+let moved = false;
+function start() {
+  fit();
+  // Too small to read on a tablet: start at the first tier instead, the rest is a swipe away.
+  if (view.scale < READABLE_SCALE) Object.assign(view, { x: 0, y: 0, scale: READABLE_SCALE });
+}
 onMounted(() => {
-  if (!takeFocus()) fit();
+  if (!takeFocus()) start();
+});
+// A turned tablet or resized browser starts over, unless the player has moved the tree.
+const resized = new ResizeObserver(() => {
+  if (!moved && !selected.value) start();
+});
+onMounted(() => {
+  if (viewport.value) resized.observe(viewport.value);
+});
+onBeforeUnmount(() => {
+  resized.disconnect();
 });
 // Chips and requirement rows elsewhere jump to a node while the view is open.
 watch(() => research.state.focus, takeFocus);
@@ -378,7 +397,7 @@ watch(() => research.state.focus, takeFocus);
       <div
         v-for="tier in TIERS"
         :key="tier"
-        class="absolute top-3.5 flex flex-col gap-0.5"
+        class="absolute top-2.5 flex flex-col gap-0.5"
         :style="{ left: `${columnX(tier)}px`, width: `${NODE_WIDTH}px` }"
       >
         <span
@@ -388,7 +407,9 @@ watch(() => research.state.focus, takeFocus);
           <LockIcon v-if="!tierOpen[tier]" class="text-ui-amber" />
           Tier {{ tier }}
         </span>
-        <span class="truncate text-xs" :class="tierOpen[tier] ? 'text-ui-dim' : 'text-ui-amber/80'"
+        <span
+          class="text-xs leading-snug"
+          :class="tierOpen[tier] ? 'text-ui-dim' : 'text-ui-amber/80'"
           >{{ tierOpen[tier] ? '✓ ' : 'Needs ' }}{{ tierGate(tier) }}</span
         >
       </div>
@@ -569,7 +590,7 @@ watch(() => research.state.focus, takeFocus);
     <p
       v-if="!research.state.research"
       class="absolute left-1/2 top-1/2 -translate-x-1/2 text-ui-muted"
-      :class="research.state.error ? 'text-ui-red' : 'animate-pulse'"
+      :class="research.state.error ? 'text-ui-red' : 'ui-late'"
     >
       {{ research.state.error ?? 'Loading research…' }}
     </p>

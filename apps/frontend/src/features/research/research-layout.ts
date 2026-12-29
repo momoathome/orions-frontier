@@ -17,11 +17,12 @@ import {
 } from '@orions-frontier/shared';
 
 // Columns are tiers, bands are lanes; the graph is laid out once in content pixels.
-export const NODE_WIDTH = 184;
+export const NODE_WIDTH = 196;
 export const NODE_HEIGHT = 48;
-const COLUMN_WIDTH = 236;
+const COLUMN_WIDTH = 248;
 const GUTTER = 24;
-const HEADER_HEIGHT = 64;
+/** Room for a tier's two-line requirement. */
+const HEADER_HEIGHT = 72;
 const BAND_TITLE = 28;
 /** Room below each node for the unit badges that hang off its bottom edge. */
 const ROW_HEIGHT = 68;

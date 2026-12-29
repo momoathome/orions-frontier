@@ -51,3 +51,9 @@ export const roleThemes: Record<SpacecraftRole, RoleTheme> = {
 export function hideBrokenImage(event: Event): void {
   if (event.target instanceof HTMLImageElement) event.target.style.display = 'none';
 }
+
+/** Window of a FleetPlan: only as large as the number of ship types on offer needs. */
+export function planWindow(types: number): { size: 'md' | 'lg' | 'xl'; steady: boolean } {
+  if (types === 1) return { size: 'md', steady: false };
+  return { size: types > 2 ? 'xl' : 'lg', steady: types > 6 };
+}

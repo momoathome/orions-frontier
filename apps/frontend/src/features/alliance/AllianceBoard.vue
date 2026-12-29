@@ -51,7 +51,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString();
 </script>
 
 <template>
-  <section class="flex flex-col gap-2">
+  <section class="ui-card">
     <h4 class="ui-label">Board</h4>
     <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
     <form class="flex flex-col gap-2" @submit.prevent="send">

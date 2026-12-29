@@ -11,7 +11,7 @@ const attackerName = (r: CombatReport) => r.attacker?.userName ?? 'Unknown attac
 </script>
 
 <template>
-  <section class="flex flex-col gap-2">
+  <section class="ui-card">
     <h4 class="ui-label">Incoming attacks on members</h4>
     <p v-if="incoming.length === 0" class="text-ui-muted">No member is under attack.</p>
     <div

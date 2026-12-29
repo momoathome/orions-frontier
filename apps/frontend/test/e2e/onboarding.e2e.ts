@@ -57,6 +57,10 @@ test('a new pilot completes and claims the first two beginner missions', async (
 
     // Mission 2 completes on its own once the Mole is home with cargo.
     await expect(claim).toBeEnabled({ timeout: 180_000 });
+    // The Mole also emptied the asteroid: that unlocks an achievement, whose celebration covers all.
+    const celebration = page.getByRole('dialog', { name: 'Achievement unlocked' });
+    await celebration.getByRole('button', { name: 'Continue' }).click();
+    await expect(celebration).toBeHidden();
     await claim.click();
     await expect(card).toContainText('Upgrade the Warehouse to level 2');
     const claims = await sql`
