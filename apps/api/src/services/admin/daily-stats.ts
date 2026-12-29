@@ -12,6 +12,7 @@ import {
   sumMinedOutByKind,
 } from '../map/index.js';
 import { countActiveStations, sumStationResources } from '../station/index.js';
+import { computeBalancing } from './balancing.js';
 import { hasDailyStats, insertDailyStats } from './repositories/daily-stats.js';
 import { loadFlights, recordOf } from './universe.js';
 
@@ -29,6 +30,7 @@ async function loadDailyTotals(db: QueryDb, now: Date): Promise<DailyTotals> {
     sectors,
     slots,
     minedOut,
+    { answer: balancing },
   ] = await Promise.all([
     countOpenAccounts(db),
     countActiveStations(db),
@@ -40,6 +42,7 @@ async function loadDailyTotals(db: QueryDb, now: Date): Promise<DailyTotals> {
     countSectorsByInhabitant(db),
     countSpawnSlots(db),
     sumMinedOutByKind(db),
+    computeBalancing(7, now),
   ]);
   return {
     accounts,
@@ -60,6 +63,11 @@ async function loadDailyTotals(db: QueryDb, now: Date): Promise<DailyTotals> {
       const gone = minedOut.find((row) => row.kind === kind);
       return { asteroids: gone?.asteroids ?? 0, units: gone?.units ?? 0 };
     }),
+    balancing: {
+      players: balancing.players,
+      bots: balancing.bots,
+      afterAttack: balancing.afterAttack,
+    },
   };
 }
 

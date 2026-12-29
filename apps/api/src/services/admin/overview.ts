@@ -23,11 +23,13 @@ import { countAsteroidsByMiner, countSectorsByInhabitant } from '../map/index.js
 import { countStuckWorldMissions, listStuckWorldMissions } from '../missions/index.js';
 import { countClaimsPerMission, listClaimedMissionsPerPlayer } from '../onboarding/index.js';
 import { cached } from './cache.js';
+import { getFeedback } from './feedback.js';
 import { missionState } from './players.js';
 import { flightKindOf, loadFlights } from './universe.js';
 
 const RETURN_WEEKS = 13;
 const STUCK_SHOWN = 20;
+const FEEDBACK_SHOWN = 5;
 
 /** Days from `from` to `to`, both included. */
 const daysBetween = (from: string, to: string): string[] => {
@@ -193,7 +195,11 @@ async function loadAttention(db: QueryDb): Promise<AdminOverview['attention']> {
   };
 }
 
-export async function computeOverview(days: AdminPeriod, now: Date): Promise<AdminOverview> {
+/** Everything that may be five minutes old. */
+export async function computeOverview(
+  days: AdminPeriod,
+  now: Date
+): Promise<Omit<AdminOverview, 'openFeedback'>> {
   const db = getDb();
   const today = utcDay(now);
   const firstCountedDay = await findFirstCountedDay(db);
@@ -221,4 +227,13 @@ export async function computeOverview(days: AdminPeriod, now: Date): Promise<Adm
   };
 }
 
-export const getOverview = cached((days: AdminPeriod) => computeOverview(days, gameNow()));
+const loadOverview = cached((days: AdminPeriod) => computeOverview(days, gameNow()));
+
+/** The feedback is always fresh, so a message marked as done disappears at once. */
+export async function getOverview(days: AdminPeriod): Promise<AdminOverview> {
+  const [overview, openFeedback] = await Promise.all([
+    loadOverview(days),
+    getFeedback({ state: 'open', limit: FEEDBACK_SHOWN, offset: 0 }),
+  ]);
+  return { ...overview, openFeedback };
+}

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNotNull, lte, min, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lte, min, sql, sum } from 'drizzle-orm';
 import type { BuildingUpgradeCost } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { stations } from '../../../lib/db/schema/stations.js';
@@ -20,6 +20,14 @@ export function listUserResearch(db: QueryDb, userId: string) {
 
 export function listUserResearchByUsers(db: QueryDb, userIds: string[]) {
   return db.select().from(userResearch).where(inArray(userResearch.userId, userIds));
+}
+
+/** The levels of all technologies added up, per user who has any. */
+export function sumResearchLevels(db: QueryDb) {
+  return db
+    .select({ userId: userResearch.userId, levels: sum(userResearch.level).mapWith(Number) })
+    .from(userResearch)
+    .groupBy(userResearch.userId);
 }
 
 /** Research of the station's owner, for effects that start at a station. */

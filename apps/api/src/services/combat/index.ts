@@ -21,6 +21,9 @@ export {
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   listCombatPartiesByIds,
+  listLatestAttackDays,
   listPlayersAttackedAroundLastVisit,
   listUnresolvedCombatMissionsByUser,
+  sumBattlesByAttacker,
+  sumBattlesByDefender,
 } from './repositories/combat-missions.js';

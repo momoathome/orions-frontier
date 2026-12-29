@@ -1,6 +1,20 @@
-import { and, asc, count, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  between,
+  count,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { required, type ResourceMap } from '@orions-frontier/shared';
+import { required, type ResourceKey, type ResourceMap } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments, asteroids } from '../../../lib/db/schema/asteroids.js';
@@ -259,6 +273,55 @@ export function countFlightsByPurpose(db: QueryDb, now: Date) {
     .innerJoin(users, eq(users.id, stations.userId))
     .where(and(eq(spacecraftTrips.status, 'traveling'), lte(spacecraftTrips.departedAt, now)))
     .groupBy(spacecraftTrips.purpose);
+}
+
+/** Who had ships depart from `since` to `now`; an attack that turned back was sent all the same. */
+export function listDeparturesByUser(db: QueryDb, since: Date, now: Date) {
+  const any = (condition: SQLWrapper) => sql<boolean>`bool_or(${condition})`;
+  return db
+    .select({
+      userId: stations.userId,
+      transport: any(eq(spacecraftTrips.purpose, 'transport')),
+      attack: any(eq(spacecraftTrips.purpose, 'combat')),
+      warp: any(spacecraftTrips.warp),
+    })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .where(
+      and(
+        between(spacecraftTrips.departedAt, since, now),
+        // Always true for these; the arrival has an index, the departure has none.
+        gte(spacecraftTrips.arrivesAt, since)
+      )
+    )
+    .groupBy(stations.userId);
+}
+
+/**
+ * What mining trips that came home from `since` to `now` really credited, per user and resource.
+ * known-limit: reads every mining trip of the period; keep daily sums per account once it is slow.
+ */
+export function sumMinedByUser(db: QueryDb, since: Date, now: Date) {
+  const resourceKey = sql<ResourceKey>`cargo.key`;
+  return db
+    .select({
+      userId: stations.userId,
+      resourceKey,
+      amount: sql`sum(cargo.amount::bigint)`.mapWith(Number),
+    })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .crossJoinLateral(sql`jsonb_each_text(${spacecraftTrips.cargoManifest}) as cargo(key, amount)`)
+    .where(
+      and(
+        eq(spacecraftTrips.purpose, 'mining_return'),
+        eq(spacecraftTrips.status, 'arrived'),
+        between(spacecraftTrips.arrivesAt, since, now)
+      )
+    )
+    .groupBy(stations.userId, resourceKey);
 }
 
 const isStuck = (minFailures: number) =>

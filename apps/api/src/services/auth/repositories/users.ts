@@ -1,4 +1,4 @@
-import { and, between, count, eq, gt, max, ne, sql } from 'drizzle-orm';
+import { and, between, count, eq, gt, lte, max, ne, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
@@ -126,6 +126,30 @@ export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
     .from(users)
     .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
     .groupBy(signupDay);
+}
+
+/**
+ * Players and bots with an open account who signed up until `now`, and whether they were active on
+ * any of these UTC days; bots never are.
+ */
+export function listOpenAccounts(
+  db: QueryDb,
+  { from, to, now }: { from: string; to: string; now: Date }
+) {
+  return db
+    .select({
+      id: users.id,
+      role: users.role,
+      createdAt: users.createdAt,
+      active: sql<boolean>`count(${playerActivity.day}) > 0`,
+    })
+    .from(users)
+    .leftJoin(
+      playerActivity,
+      and(eq(playerActivity.userId, users.id), between(playerActivity.day, from, to))
+    )
+    .where(and(ne(users.role, 'admin'), isOpen, lte(users.createdAt, now)))
+    .groupBy(users.id);
 }
 
 /** The players who signed up on these UTC days and still have their account. */

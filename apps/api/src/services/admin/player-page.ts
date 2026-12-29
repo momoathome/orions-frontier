@@ -14,6 +14,8 @@ import {
   type LogbookEntry,
   type QueuedJob,
   type Station,
+  type UserRole,
+  type UserStatus,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { createRealtimeExecutionContext, gameNow } from '../../lib/game-execution-context.js';
@@ -43,10 +45,14 @@ import { flightKindOf } from './universe.js';
 
 // The tabs of a player's page. They only read: nothing here may change what the player sees.
 
+/** Whether the panel has a page for this account: not for bots, admins and closed accounts. */
+export const hasPage = ({ role, status }: { role: UserRole; status: UserStatus }) =>
+  role === 'player' && status !== 'inactive';
+
 /** The account behind a player's page; 404 for bots, admins and closed accounts. */
 async function requirePlayer(userId: string) {
   const user = await findUserById(userId);
-  if (user?.role !== 'player' || user.status === 'inactive') {
+  if (!user || !hasPage(user)) {
     throw new AppError(ErrorCode.NOT_FOUND, 'No such player');
   }
   return user;
@@ -247,7 +253,7 @@ export async function getPlayerHistory(
         opponent: {
           id: opponent.id,
           name: opponent.name,
-          hasPage: opponent.role === 'player' && opponent.status !== 'inactive',
+          hasPage: hasPage(opponent),
         },
         attackerStation: combat.attackerStation,
         defenderStation: combat.defenderStation,

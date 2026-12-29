@@ -29,8 +29,10 @@ after(async () => {
 
 const someId = randomUUID();
 
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
 /** Every method and address below /api/admin, read from the router itself. */
-function adminRoutes(): { method: 'GET' | 'POST'; url: string }[] {
+function adminRoutes(): { method: (typeof METHODS)[number]; url: string }[] {
   const stack: string[] = [];
   return (
     app
@@ -44,9 +46,10 @@ function adminRoutes(): { method: 'GET' | 'POST'; url: string }[] {
         stack.push(segment);
         const url = stack.join('');
         if (!url.startsWith('/api/admin/')) return [];
-        return (['GET', 'POST'] as const)
-          .filter((method) => methods.split(', ').includes(method))
-          .map((method) => ({ method, url: url.replaceAll(/:\w+/g, someId) }));
+        return METHODS.filter((method) => methods.split(', ').includes(method)).map((method) => ({
+          method,
+          url: url.replaceAll(/:\w+/g, someId),
+        }));
       })
       // The router lists the root of a folder twice, with and without the slash at the end.
       .filter(({ url }) => !url.endsWith('/'))

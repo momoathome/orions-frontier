@@ -351,6 +351,13 @@
       "when": 1786824000000,
       "tag": "0049_daily_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1786910400000,
+      "tag": "0050_feedback",
+      "breakpoints": true
     }
   ]
 }

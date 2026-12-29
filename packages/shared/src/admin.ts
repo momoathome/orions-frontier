@@ -7,7 +7,7 @@ import { BuildingKeySchema, QueuedJobKindSchema } from './building.js';
 import { DefenseUpgradeKeySchema } from './defense.js';
 import { logbookDataSchemas } from './logbook.js';
 import { OnboardingMissionKeySchema } from './onboarding.js';
-import { ResourceKeySchema } from './resource.js';
+import { ResourceKeySchema, resourceKeys } from './resource.js';
 
 // Schemas of the admin panel. None carries `.meta({ id })`: a named schema would become a
 // component of the public API docs, also when its route is hidden.
@@ -48,6 +48,119 @@ export const FlightsByKindSchema = z.record(
 );
 export type FlightsByKind = z.infer<typeof FlightsByKindSchema>;
 
+// Balancing
+
+/** The median with the 25% and 75% quartile around it, all interpolated; null without accounts. */
+export const SpreadSchema = z
+  .object({ low: z.number(), median: z.number(), high: z.number() })
+  .nullable();
+export type Spread = z.infer<typeof SpreadSchema>;
+
+/** Days since signup, from the first to the last; the last band has no end. */
+export const signupBands = ['0_1', '2_3', '4_7', '8_14', '15_30', '31_up'] as const;
+export type SignupBand = (typeof signupBands)[number];
+
+export const attackTraits = [
+  'attacked_someone',
+  'attack_won',
+  'attack_losses',
+  'station_destroyed',
+] as const;
+export const defenseTraits = [
+  'was_attacked',
+  'attack_repelled',
+  'defense_losses',
+  'station_lost',
+] as const;
+
+export const gameFeatures = [
+  'transport',
+  'combat',
+  'alliance',
+  'colony',
+  'expedition',
+  'warp',
+] as const;
+export type GameFeature = (typeof gameFeatures)[number];
+
+const prefixed = <P extends string, K extends string>(prefix: P, keys: readonly K[]) =>
+  keys.map((key): `${P}${K}` => `${prefix}${key}`);
+
+/** What a row of Balancing says about a player; the player list can filter by it. */
+export const AdminPlayerTraitSchema = z.enum([
+  ...prefixed('storage_full_', resourceKeys),
+  ...prefixed('signup_', signupBands),
+  ...attackTraits,
+  ...defenseTraits,
+  'came_back',
+  'not_back',
+  ...prefixed('uses_', gameFeatures),
+]);
+export type AdminPlayerTrait = z.infer<typeof AdminPlayerTraitSchema>;
+
+const BalancingGroupSchema = z.object({
+  /** Open accounts that count here: players active in the period, or all bots. */
+  accounts: z.number(),
+  economy: z.object({
+    /** Of `accounts`, those with an active station. */
+    accounts: z.number(),
+    resources: z.record(
+      ResourceKeySchema,
+      z.object({
+        held: SpreadSchema,
+        /** Held divided by the capacity of all active stations, 1 is full. */
+        fill: SpreadSchema,
+        minedPerDay: SpreadSchema,
+        /** Accounts with at least one active station that is full. */
+        full: z.number(),
+      })
+    ),
+  }),
+  progress: z.record(
+    z.enum(signupBands),
+    z.object({
+      accounts: z.number(),
+      influence: SpreadSchema,
+      /** Medians. */
+      researchLevels: z.number().nullable(),
+      stations: z.number().nullable(),
+    })
+  ),
+  /** Battles of accounts closed since are in it; `accounts` counts only open ones. */
+  combat: z.object({
+    attacker: z.object({
+      battles: z.number(),
+      won: z.number(),
+      shipsSent: z.number(),
+      shipsLost: z.number(),
+      stationsDestroyed: z.number(),
+    }),
+    defender: z.object({
+      battles: z.number(),
+      repelled: z.number(),
+      shipsLost: z.number(),
+      stationsLost: z.number(),
+    }),
+    accounts: z.record(z.enum([...attackTraits, ...defenseTraits]), z.number()),
+  }),
+  /** Accounts that use the feature. */
+  features: z.record(z.enum(gameFeatures), z.number()),
+});
+export type BalancingGroup = z.infer<typeof BalancingGroupSchema>;
+
+const BalancingFiguresSchema = z.object({
+  players: BalancingGroupSchema,
+  bots: BalancingGroupSchema,
+  /** Attacked players whose seven days after the battle ended in the period. */
+  afterAttack: z.object({
+    judged: z.number(),
+    cameBack: z.number(),
+    /** Attacked players who closed their account since; they are in neither number above. */
+    closed: z.number(),
+  }),
+});
+export type BalancingFigures = z.infer<typeof BalancingFiguresSchema>;
+
 /**
  * One row of `daily_stats`: sums without names. Add new figures as optional keys, then older rows
  * stay valid without a migration.
@@ -64,14 +177,49 @@ export const DailyTotalsSchema = z.object({
   slots: z.object({ free: z.number(), taken: PlayersAndBotsSchema }),
   /** Running totals since counting began. */
   minedOut: z.record(AsteroidKindSchema, z.object({ asteroids: z.number(), units: z.number() })),
+  /** For the 7 days up to this one. */
+  balancing: BalancingFiguresSchema.optional(),
 });
 export type DailyTotals = z.infer<typeof DailyTotalsSchema>;
-
-// Overview
 
 export const adminPeriods = [7, 30, 90] as const;
 export const AdminPeriodSchema = z.literal(adminPeriods);
 export type AdminPeriod = z.infer<typeof AdminPeriodSchema>;
+
+export const AdminBalancingSchema = BalancingFiguresSchema.extend({
+  computedAt: z.iso.datetime(),
+  days: AdminPeriodSchema,
+  /** Null before the first player was counted. */
+  firstCountedDay: DaySchema.nullable(),
+});
+export type AdminBalancing = z.infer<typeof AdminBalancingSchema>;
+
+// Feedback
+
+export const feedbackStates = ['open', 'done'] as const;
+export const FeedbackStateSchema = z.enum(feedbackStates);
+export type FeedbackState = z.infer<typeof FeedbackStateSchema>;
+
+export const AdminFeedbackEntrySchema = z.object({
+  id: z.string(),
+  /** `hasPage`: a player whose page the panel can open. */
+  author: z.object({ id: z.string(), name: z.string(), hasPage: z.boolean() }),
+  body: z.string(),
+  mayAskBack: z.boolean(),
+  createdAt: z.iso.datetime(),
+  /** Null while open. */
+  doneAt: z.iso.datetime().nullable(),
+});
+export type AdminFeedbackEntry = z.infer<typeof AdminFeedbackEntrySchema>;
+
+/** Newest first. */
+export const AdminFeedbackPageSchema = z.object({
+  total: z.number(),
+  entries: z.array(AdminFeedbackEntrySchema),
+});
+export type AdminFeedbackPage = z.infer<typeof AdminFeedbackPageSchema>;
+
+// Overview
 
 /** `previous` is null when active days were not counted yet for the whole period before. */
 const ComparisonSchema = z.object({ value: z.number(), previous: z.number().nullable() });
@@ -140,6 +288,8 @@ export const AdminOverviewSchema = z.object({
       })
     ),
   }),
+  /** The newest open messages; unlike the rest never older than the request. */
+  openFeedback: AdminFeedbackPageSchema,
 });
 export type AdminOverview = z.infer<typeof AdminOverviewSchema>;
 
@@ -197,6 +347,8 @@ export const AdminPlayerFiltersSchema = z.object({
   signupWeek: DaySchema.optional(),
   activeWithin: z.literal(adminActiveWithin).optional(),
   mission: AdminMissionStateSchema.optional(),
+  /** A row of Balancing for this period. */
+  trait: z.object({ key: AdminPlayerTraitSchema, days: AdminPeriodSchema }).optional(),
 });
 export type AdminPlayerFilters = z.infer<typeof AdminPlayerFiltersSchema>;
 

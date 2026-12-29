@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  between,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { required, type WorldMissionType } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
@@ -232,6 +246,20 @@ export function countMovingWorldMissions(db: QueryDb) {
     .innerJoin(users, eq(users.id, worldMissions.userId))
     .where(eq(worldMissions.status, 'traveling'))
     .groupBy(worldMissions.missionType);
+}
+
+/** Who sent an expedition from `since` to `now`. */
+export async function listExpeditionUsers(db: QueryDb, since: Date, now: Date) {
+  const rows = await db
+    .selectDistinct({ userId: worldMissions.userId })
+    .from(worldMissions)
+    .where(
+      and(
+        eq(worldMissions.missionType, 'expedition'),
+        between(worldMissions.departedAt, since, now)
+      )
+    );
+  return rows.map((row) => row.userId);
 }
 
 const isStuck = (minFailures: number) =>

@@ -7,6 +7,7 @@ export {
   countStuckTrips,
   findNextTripDueAt,
   insertTrip,
+  listDeparturesByUser,
   listDueTripsWithOwner,
   listMiningDeliveriesSince,
   listStuckTrips,
@@ -17,6 +18,7 @@ export {
   listTravelingTripsInBounds,
   listTravelingTripsWithTargetByUser,
   recordTripSettleFailure,
+  sumMinedByUser,
   updateTripCargo,
 } from './repositories/spacecraft-trips.js';
 export {

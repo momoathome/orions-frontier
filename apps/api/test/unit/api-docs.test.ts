@@ -103,6 +103,13 @@ test('API tokens read the game, and every GET route left out is left out on purp
   );
 });
 
+test('sending feedback is in the docs, reading it is not', () => {
+  assert.deepEqual(
+    operations.filter(({ path }) => path.includes('feedback')).map(({ path }) => path),
+    ['/api/me/feedback/']
+  );
+});
+
 test('nothing of the admin panel is in the docs', () => {
   assert.deepEqual(
     operations.filter(({ path }) => path.startsWith('/api/admin')).map(({ path }) => path),

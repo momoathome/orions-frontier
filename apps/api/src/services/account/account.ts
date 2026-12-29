@@ -19,6 +19,7 @@ import {
   updateUser,
 } from '../auth/index.js';
 import { destroyStation } from '../combat/index.js';
+import { deleteFeedbackOfUser } from '../feedback/index.js';
 import { deleteLogbookOfUser } from '../logbook/index.js';
 import { deleteMessagesOfUser } from '../messages/index.js';
 import { deleteWorldMissionsOfUser, lockUserWorldMissions } from '../missions/index.js';
@@ -69,6 +70,7 @@ export async function deleteAccount(
     await deleteResearchOfUser(tx, userId);
     await deleteClaimsOfUser(tx, userId);
     await deleteMessagesOfUser(tx, userId);
+    await deleteFeedbackOfUser(tx, userId);
     await deleteLogbookOfUser(tx, userId);
     await deleteSubscriptionsOfUser(tx, userId);
     await deleteApiTokensOfUser(tx, userId);

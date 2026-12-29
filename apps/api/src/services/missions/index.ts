@@ -16,6 +16,7 @@ export {
   countStuckWorldMissions,
   deleteWorldMissionsOfUser,
   findNextWorldMissionDueAt,
+  listExpeditionUsers,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,
   listStuckWorldMissions,

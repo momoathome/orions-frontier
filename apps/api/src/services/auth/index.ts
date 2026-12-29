@@ -20,6 +20,7 @@ export {
   deleteActivityOfUser,
   findFirstCountedDay,
   listActiveDays,
+  listActiveDaysOfUsers,
   listReturningPlayers,
   sumActivePlayersPerDay,
 } from './repositories/player-activity.js';
@@ -27,6 +28,7 @@ export {
   countClosedPlayers,
   countOpenAccounts,
   countSignupsPerDay,
+  listOpenAccounts,
   listOpenSignups,
   findUserByEmail,
   findUserByUsername,

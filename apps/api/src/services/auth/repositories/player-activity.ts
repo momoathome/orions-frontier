@@ -1,4 +1,4 @@
-import { and, asc, between, countDistinct, eq, gte, lt, min, sql, sum } from 'drizzle-orm';
+import { and, asc, between, countDistinct, eq, gte, inArray, lt, min, sql, sum } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { activityTotals, playerActivity } from '../../../lib/db/schema/player-activity.js';
 
@@ -38,6 +38,14 @@ export async function listActiveDays(db: QueryDb, userId: string, since: string)
     .where(and(eq(playerActivity.userId, userId), gte(playerActivity.day, since)))
     .orderBy(asc(playerActivity.day));
   return rows.map((row) => row.day);
+}
+
+/** Days on which any of these users was active, both ends included. */
+export function listActiveDaysOfUsers(db: QueryDb, userIds: string[], from: string, to: string) {
+  return db
+    .select({ userId: playerActivity.userId, day: playerActivity.day })
+    .from(playerActivity)
+    .where(and(inArray(playerActivity.userId, userIds), between(playerActivity.day, from, to)));
 }
 
 /** Different players active on any of these days. */
