@@ -2,7 +2,7 @@ import { and, between, count, eq, gt, inArray, lte, max, ne, sql } from 'drizzle
 import { required } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
-import { isUniqueViolation } from '../../../lib/db/unique-violation.js';
+import { isDeadlock, isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
 import { playerActivity } from '../../../lib/db/schema/player-activity.js';
 import { users } from '../../../lib/db/schema/users.js';
@@ -119,7 +119,8 @@ export async function renameUser(tx: Tx, id: string, username: string): Promise<
     await tx.update(users).set({ username }).where(eq(users.id, id));
     return true;
   } catch (error) {
-    if (isUniqueViolation(error)) return false;
+    // Two renames that swap their names wait for each other: both names are taken.
+    if (isUniqueViolation(error) || isDeadlock(error)) return false;
     throw error;
   }
 }

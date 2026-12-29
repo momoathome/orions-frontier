@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
-import type {
-  AdminActionRequest,
-  AdminPlayerAccount,
-  AdminPlayerPage,
-  ErrorResponse,
+import {
+  ErrorCode,
+  type AdminActionRequest,
+  type AdminPlayerAccount,
+  type AdminPlayerPage,
+  type ErrorResponse,
 } from '@orions-frontier/shared';
 import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
@@ -351,6 +352,21 @@ test('a new name must be free and allowed, and the list finds it at once', async
   );
   await act(winner, { action: 'lock' });
   assert.equal((await find(fresh)).players[0]?.status, 'banned');
+});
+
+test('two renames that swap names at the same moment are refused, not broken', async () => {
+  const [one, two] = [await signUp(), await signUp()];
+  const rename = (id: string, name: string) =>
+    applyAdminAction(adminId, id, { action: 'rename', name, reason: REASON, password: PASSWORD });
+  // Each round is a race; several make it likely that both wait for each other.
+  for (let round = 0; round < 5; round += 1) {
+    const results = await Promise.allSettled([rename(one.id, two.name), rename(two.id, one.name)]);
+    assert.deepEqual(
+      results.map((result) => (result.status === 'rejected' ? result.reason.code : 'renamed')),
+      [ErrorCode.ALREADY_EXISTS, ErrorCode.ALREADY_EXISTS]
+    );
+  }
+  assert.deepEqual([await logOf(one.id), await logOf(two.id)], [[], []]);
 });
 
 test('deleting an account deletes its log and no other', async () => {

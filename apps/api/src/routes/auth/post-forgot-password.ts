@@ -26,8 +26,9 @@ export default defineRoute(async (app) => {
       const user = await findResettableUser(request.body.email);
       if (user && !(!limit.isAllowed && limit.isExceeded)) {
         // Not awaited: the response time must not tell whether the account exists.
-        void sendResetMail(app, user).catch((error: unknown) => {
-          request.log.error({ err: error }, 'Password reset mail failed');
+        void sendResetMail(app, user).catch(() => {
+          // The error of the mail server can name the address, so only the fact is logged.
+          request.log.error('Password reset mail failed');
         });
       }
       return reply.status(204).send(null);
