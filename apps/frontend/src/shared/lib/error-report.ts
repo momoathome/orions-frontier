@@ -4,8 +4,14 @@ import { API_URL, ApiError } from '../api/api-client.js';
 const MAX_PER_PAGE_LOAD = 10;
 const reported = new Set<string>();
 
-/** Addresses keep their path only: queries and fragments may carry personal data or tokens. */
-const clean = (text: string) => text.replace(/(https?:\/\/[^\s?#)]+)[?#][^\s:)]*/g, '$1');
+/**
+ * Addresses keep their path only: queries and fragments may carry personal data or tokens. Ids go
+ * too, the pages of the admin panel have the player's in their path.
+ */
+const clean = (text: string) =>
+  text
+    .replace(/(https?:\/\/[^\s?#)]+)[?#][^\s:)]*/g, '$1')
+    .replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/gi, ':id');
 
 /** Rejected requests and lost connections are normal operation, not faults in the program. */
 const isExpected = (error: unknown) =>
@@ -24,7 +30,7 @@ export function toReport(error: unknown, path: string, release: string): ClientE
   return {
     message: message.slice(0, 500),
     ...(stack ? { stack: stack.slice(0, 4_000) } : {}),
-    path: path.slice(0, 200),
+    path: clean(path).slice(0, 200),
     release: release.slice(0, 64),
   };
 }

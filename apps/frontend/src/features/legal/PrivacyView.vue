@@ -48,11 +48,12 @@ import { operator } from './operator.js';
     <h2>Einblick in einzelne Konten</h2>
     <p>
       Der Betreiber kann sich ein einzelnes Konto ansehen, um einem Spieler zu helfen, um Missbrauch
-      zu verhindern und um das Spiel zu verbessern. Sichtbar sind dabei deine E-Mail-Adresse, die
-      Tage, an denen du gespielt hast, dein Spielstand, dein Logbuch und deine Kämpfe. Private
-      Nachrichten und Allianz-Beiträge werden dort nicht angezeigt. Nichts davon geht an andere.
-      Bittest du uns um Hilfe, gehört das zum Spiel (Art. 6 Abs. 1 lit. b DSGVO), sonst ist es unser
-      berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
+      zu verhindern und um das Spiel zu verbessern. Sichtbar sind dabei deine E-Mail-Adresse, der
+      Zeitpunkt deiner Registrierung und deines letzten Besuchs, die Tage, an denen du gespielt
+      hast, dein Spielstand, dein Logbuch, deine Kämpfe und ob Benachrichtigungen eingeschaltet
+      sind. Private Nachrichten und Allianz-Beiträge werden dort nicht angezeigt. Nichts davon geht
+      an andere. Bittest du uns um Hilfe, gehört das zum Spiel (Art. 6 Abs. 1 lit. b DSGVO), sonst
+      ist es unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
     </p>
 
     <h2>Nachrichten</h2>
