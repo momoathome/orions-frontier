@@ -116,7 +116,7 @@ export async function countOpenAccounts(db: QueryDb) {
 const signupDay = sql<string>`${users.createdAt}::date::text`;
 const closingDay = sql<string>`${users.updatedAt}::date::text`;
 
-/** Players who signed up per UTC day, closed accounts included; `open` leaves those out. */
+/** Players who signed up per UTC day, closed accounts included. */
 export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
   return db
     .select({
