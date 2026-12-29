@@ -4,7 +4,9 @@ import {
   defineAsyncComponent,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
+  useTemplateRef,
   type Directive,
 } from 'vue';
 import { calculateBuildingUpgradeCost } from '@orions-frontier/game-config';
@@ -13,9 +15,12 @@ import { formatCountdown } from '../../shared/lib/format';
 import { sitePage, type SiteLang } from '../../shared/lib/site-pages.js';
 import { Wordmark } from '../auth/index.js';
 import { siteLabels } from './labels.js';
+import FrontierMap from './FrontierMap.vue';
 import { landingCopy } from './landing-copy.js';
+import { startMinerFleet, type FleetResource } from './miner-fleet.js';
 import SiteFooter from './SiteFooter.vue';
 import SiteHeader from './SiteHeader.vue';
+import type { MapMedal } from './star-map.js';
 
 const { lang } = defineProps<{ lang: SiteLang }>();
 const copy = computed(() => landingCopy[lang]);
@@ -28,16 +33,31 @@ const AchievementShowcase = defineAsyncComponent(() =>
 
 // The preview is a static scene; only its countdowns run, looping so it never shows 0:00.
 const elapsed = ref(0);
+/** Stops everything that moves on its own; visitors who want less motion start with it. */
+const paused = ref(false);
 let timer: number | undefined;
 /**
  * False in the prerendered page and until it is alive. Its CSP drops style attributes, so bars get
  * their width only then; the warehouse ones grow from empty.
  */
 const live = ref(false);
+const scene = useTemplateRef<HTMLCanvasElement>('scene');
+let stopFleet: (() => void) | undefined;
 onMounted(() => {
+  paused.value = matchMedia('(prefers-reduced-motion: reduce)').matches;
   timer = window.setInterval(() => {
-    elapsed.value++;
+    if (!paused.value) elapsed.value++;
   }, 1_000);
+  if (scene.value) {
+    stopFleet = startMinerFleet(scene.value, {
+      paused: () => paused.value,
+      onDelivery: (resource) => {
+        delivered[resource] += 100;
+        lastDelivery.value = { resource, count: lastDelivery.value.count + 1 };
+      },
+      onShips: (count) => (molesOut.value = count),
+    });
+  }
   requestAnimationFrame(() => (live.value = true));
 });
 
@@ -66,12 +86,17 @@ const vReveal: Directive<HTMLElement, number | undefined> = {
 
 onBeforeUnmount(() => {
   window.clearInterval(timer);
+  stopFleet?.();
   observer?.disconnect();
 });
 
-// Stock grows at its real hourly rate, so the numbers tick like they do in the game.
-const amount = (base: number, rate: number) =>
-  Math.floor(base + (rate * elapsed.value) / 3_600).toLocaleString('en-US');
+// Every Mole that lands in the scene above fills the warehouse of the preview.
+const delivered = reactive<Record<FleetResource, number>>({ carbon: 0, titanium: 0 });
+const lastDelivery = ref<{ resource: FleetResource; count: number }>({
+  resource: 'titanium',
+  count: 0,
+});
+const molesOut = ref(3);
 const left = (span: number) => span - (elapsed.value % span);
 const countdown = (span: number) => formatCountdown(left(span) * 1_000, 0);
 const width = (percent: number) => (live.value ? { width: `${percent}%` } : undefined);
@@ -80,24 +105,32 @@ const progress = (span: number, total: number) => width((1 - left(span) / total)
 const stock = [
   { key: 'carbon', name: 'Carbon', amount: 1_284, rate: 412 },
   { key: 'titanium', name: 'Titanium', amount: 642, rate: 208 },
-];
+] as const;
 const capacity = 5_000;
+const stored = (res: (typeof stock)[number]) => Math.min(capacity, res.amount + delivered[res.key]);
 const coreLevel3Cost = calculateBuildingUpgradeCost('core', 3);
 
 const steps = computed(() => [
-  { ...copy.value.loop.mine, image: '/assets/spacecrafts/mole.webp' },
-  { ...copy.value.loop.build, image: '/assets/buildings/core.webp', costs: coreLevel3Cost },
-  { ...copy.value.loop.raid, image: '/assets/spacecrafts/javelin.webp' },
-  { ...copy.value.loop.salvage, image: '/assets/spacecrafts/collector.webp' },
+  { ...copy.value.loop.mine, key: 'mine', image: '/assets/spacecrafts/mole.webp' },
+  {
+    ...copy.value.loop.build,
+    key: 'build',
+    image: '/assets/buildings/core.webp',
+    costs: coreLevel3Cost,
+  },
+  { ...copy.value.loop.raid, key: 'raid', image: '/assets/spacecrafts/javelin.webp' },
+  { ...copy.value.loop.salvage, key: 'salvage', image: '/assets/spacecrafts/collector.webp' },
 ]);
-const flowIcons = ['carbon', 'titanium', 'hydrogenium'];
 
-// What opens up once the first station runs.
-const frontier = computed(() => [
-  { ...copy.value.frontier.expand, image: '/assets/spacecrafts/settler.webp' },
-  { ...copy.value.frontier.ally, image: '/assets/spacecrafts/sentinel.webp' },
-  { ...copy.value.frontier.research, image: '/assets/buildings/laboratory.webp' },
-]);
+// Medals the visitor earns on the star map, set off in the section below it.
+const earned = ref<MapMedal[]>([]);
+function earn(medal: MapMedal) {
+  if (!earned.value.includes(medal)) earned.value.push(medal);
+}
+const toMap = () =>
+  document
+    .getElementById('frontier')
+    ?.scrollIntoView({ behavior: paused.value ? 'auto' : 'smooth' });
 
 // A day at a station whose warehouse is full after 9.1 h, like the preview card above.
 const HOURS_TO_FULL = 9.1;
@@ -144,72 +177,86 @@ const awayHaul = stock.map((res) => ({
 </script>
 
 <template>
-  <div class="min-h-screen bg-ui-bg text-left text-ui-text">
-    <section class="relative isolate">
+  <div class="min-h-screen bg-ui-bg text-left text-ui-text" :class="{ paused }">
+    <section class="hero relative isolate">
       <SiteHeader page="home" :lang="lang" />
 
-      <div class="mx-auto flex max-w-6xl px-6 pt-16 md:pt-24">
-        <div class="max-w-xl md:ml-auto md:max-w-[32rem]">
-          <h1 class="uppercase">
-            <span
-              class="enter block text-[13px] font-semibold tracking-[0.12em] text-ui-amber sm:text-[14px] sm:tracking-[0.2em]"
-              >{{ copy.kind }}</span
-            >
-            <span
-              class="[animation-delay:80ms] hero-title enter mt-4 block text-[48px] leading-[0.95] font-semibold tracking-[0.02em] text-ui-bright md:text-[80px]"
-              >Orion's Frontier</span
-            >
-          </h1>
-          <p
-            class="[animation-delay:160ms] enter mt-6 text-[22px] leading-tight font-medium text-ui-text md:text-[26px]"
+      <div class="hero-copy">
+        <h1 class="uppercase">
+          <span
+            class="enter block text-[13px] leading-[1.4] font-semibold tracking-[0.1em] text-ui-amber min-[901px]:text-[14px] min-[901px]:tracking-[0.16em]"
+            >{{ copy.kind }}</span
           >
-            {{ copy.claim }}
-          </p>
-          <p
-            class="[animation-delay:220ms] enter mt-4 max-w-[36rem] text-[17px] leading-7 text-ui-soft"
+          <span
+            class="[animation-delay:80ms] hero-title enter mt-4 block leading-[0.95] font-semibold tracking-[0.02em] text-ui-bright"
+            >Orion's Frontier</span
           >
-            {{ copy.lead }}
-          </p>
-          <div class="[animation-delay:280ms] enter mt-8 flex items-center gap-6">
-            <router-link to="/register" class="ui-btn ui-btn-cta h-12 px-6 text-[15px]">
-              {{ label.start }}
-            </router-link>
-            <router-link
-              :to="sitePage('guide', lang).path"
-              class="text-sm text-ui-soft transition-colors hover:text-ui-bright"
-            >
-              {{ label.guide }}
-            </router-link>
-          </div>
+        </h1>
+        <p
+          class="[animation-delay:160ms] enter mt-5.5 text-[clamp(20px,1.8vw,26px)] leading-tight font-medium text-ui-text"
+        >
+          {{ copy.claim }}
+        </p>
+        <p class="[animation-delay:220ms] enter mt-3.5 text-[17px] leading-7 text-ui-soft">
+          {{ copy.lead }}
+        </p>
+        <div
+          class="[animation-delay:280ms] enter mt-7 flex flex-wrap items-center gap-x-6 gap-y-3.5"
+        >
+          <router-link to="/register" class="ui-btn ui-btn-cta h-12 px-6 text-[15px]">
+            {{ label.start }}
+          </router-link>
+          <router-link
+            :to="sitePage('guide', lang).path"
+            class="text-sm text-ui-soft transition-colors hover:text-ui-bright"
+          >
+            {{ label.guide }}
+          </router-link>
         </div>
       </div>
 
       <!-- Below the actions on phones, behind the headline on wide screens. -->
-      <div class="stars absolute inset-0 -z-20" aria-hidden="true"></div>
-      <div
-        class="hero-scene relative -z-10 mt-8 w-full md:absolute md:top-0 md:-left-[1%] md:mt-0 md:w-[86%]"
-      >
-        <img
-          src="/assets/pages/home-station.webp"
-          :alt="copy.sceneAlt"
-          width="2400"
-          height="1350"
-          fetchpriority="high"
-          class="hero-image w-full"
-        />
-        <div class="core-glow" aria-hidden="true"></div>
+      <div class="hero-scene">
+        <div class="hero-sink">
+          <img
+            src="/assets/pages/home-scene.webp"
+            :alt="copy.sceneAlt"
+            width="2400"
+            height="1350"
+            fetchpriority="high"
+            class="size-full"
+          />
+          <div class="core-glow ambient" aria-hidden="true"></div>
+          <canvas
+            ref="scene"
+            class="pointer-events-none absolute inset-0 size-full"
+            aria-hidden="true"
+          ></canvas>
+        </div>
       </div>
+      <div class="hero-rocks" aria-hidden="true">
+        <img src="/assets/pages/home-rock-1.webp" alt="" class="rock-1" />
+        <img src="/assets/pages/home-rock-2.webp" alt="" class="rock-2" />
+        <img src="/assets/pages/home-rock-3.webp" alt="" class="rock-3" />
+      </div>
+      <button
+        type="button"
+        class="pause cursor-pointer rounded-md bg-ui-bg/60 px-2.5 text-[13px] text-ui-muted transition-colors hover:text-ui-bright"
+        @click="paused = !paused"
+      >
+        {{ paused ? copy.resume : copy.pause }}
+      </button>
 
       <!-- Product preview: rises from the hero's bottom edge into the next section. In English like the game. -->
       <div
         lang="en"
-        class="enter relative mx-auto [animation-delay:360ms] -mt-16 -mb-32 max-w-5xl px-6 md:mt-32"
+        class="hero-preview enter relative z-2 mx-auto [animation-delay:360ms] -mb-28 max-w-5xl px-4 md:px-6"
       >
         <div
           class="rounded-2xl border border-ui-line bg-ui-panel p-2 shadow-[0_24px_48px_rgba(0,0,0,0.5)]"
         >
           <div class="grid gap-2 md:grid-cols-3">
-            <div class="ui-card gap-3 rounded-xl p-4">
+            <div class="ui-card hidden gap-3 rounded-xl p-4 md:flex">
               <div class="flex items-baseline justify-between">
                 <span class="font-medium text-ui-bright">Kestrel</span>
                 <span class="text-xs text-ui-muted">Station queue</span>
@@ -236,16 +283,19 @@ const awayHaul = stock.map((res) => ({
 
             <div class="ui-card gap-3 rounded-xl p-4">
               <div class="flex items-baseline justify-between">
-                <span class="font-medium text-ui-bright">Asteroid C-117</span>
-                <span class="text-xs text-ui-muted">1 Mole mining</span>
-              </div>
-              <div class="flex items-baseline justify-between">
-                <span class="text-sm text-ui-soft">Next delivery</span>
-                <span class="ui-num text-[22px] text-ui-amber">{{ countdown(425) }}</span>
+                <span class="font-medium text-ui-bright">Asteroid belt</span>
+                <span class="text-xs text-ui-muted"
+                  >{{ molesOut }} {{ molesOut === 1 ? 'Mole' : 'Moles' }} out</span
+                >
               </div>
               <div class="flex justify-between text-sm">
-                <span class="text-ui-soft">Brings</span>
-                <span class="ui-num">100 carbon</span>
+                <span class="text-ui-soft">Last delivery</span>
+                <span
+                  :key="lastDelivery.count"
+                  class="ui-num text-ui-amber"
+                  :class="{ landed: lastDelivery.count }"
+                  >100 {{ lastDelivery.resource }}</span
+                >
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-ui-soft">Rock lasts</span>
@@ -253,7 +303,7 @@ const awayHaul = stock.map((res) => ({
               </div>
             </div>
 
-            <div class="ui-card hidden gap-3 rounded-xl p-4 md:flex">
+            <div class="ui-card gap-3 rounded-xl p-4">
               <div class="flex items-baseline justify-between">
                 <span class="font-medium text-ui-bright">Warehouse</span>
                 <span class="text-xs text-ui-muted">Full in 9.1 h</span>
@@ -261,15 +311,17 @@ const awayHaul = stock.map((res) => ({
               <div v-for="res in stock" :key="res.key" class="flex flex-col gap-1.5">
                 <div class="flex justify-between text-sm">
                   <span>{{ res.name }}</span>
-                  <span class="ui-num">
-                    {{ amount(res.amount, res.rate) }}
-                    <span class="text-ui-muted">+{{ res.rate }}/h</span>
-                  </span>
+                  <span
+                    :key="delivered[res.key]"
+                    class="ui-num"
+                    :class="{ landed: delivered[res.key] }"
+                    >{{ stored(res).toLocaleString('en-US') }}</span
+                  >
                 </div>
                 <div class="ui-bar">
                   <div
-                    class="h-full w-0 bg-ui-soft transition-[width] duration-[1600ms] ease-out"
-                    :style="width((res.amount / capacity) * 100)"
+                    class="h-full w-0 bg-ui-soft transition-[width] duration-[800ms] ease-out"
+                    :style="width((stored(res) / capacity) * 100)"
                   ></div>
                 </div>
               </div>
@@ -279,20 +331,20 @@ const awayHaul = stock.map((res) => ({
       </div>
     </section>
 
-    <section class="mx-auto max-w-6xl px-6 pt-56 pb-24 md:pb-32">
+    <section class="mx-auto overflow-x-clip max-w-6xl px-6 pt-56 pb-24 md:pb-32">
       <h2 v-reveal class="text-[32px] leading-tight font-medium text-ui-bright">
         {{ copy.loop.title }}
       </h2>
 
-      <!-- The loop on wide screens: cargo runs through all four steps, salvage feeds the next build. -->
-      <div v-reveal class="relative mt-10 hidden h-24 lg:block" aria-hidden="true">
+      <!-- The loop on wide screens: one load of cargo passes all four steps and lights each up. -->
+      <div v-reveal class="relative mt-9 hidden h-24 lg:block" aria-hidden="true">
         <svg
           class="absolute inset-x-0 top-0 h-16 w-full"
           viewBox="0 0 100 20"
           preserveAspectRatio="none"
         >
           <path
-            class="loop-back"
+            class="loop-back ambient"
             d="M87.5 20 C87.5 1 37.5 1 37.5 20"
             fill="none"
             stroke="#23344c"
@@ -302,60 +354,50 @@ const awayHaul = stock.map((res) => ({
           />
         </svg>
         <span
-          class="absolute top-1 left-[62.5%] -translate-x-1/2 bg-ui-bg px-2 font-mono text-xs text-ui-muted"
+          class="absolute top-0.5 left-[62.5%] -translate-x-1/2 bg-ui-bg px-2 text-[13px] whitespace-nowrap text-ui-muted"
         >
           {{ copy.loop.back }}
         </span>
-        <div class="flow absolute top-16 right-[12.5%] left-[12.5%] h-px">
-          <img
-            v-for="(key, i) in flowIcons"
-            :key="key"
-            :src="`/assets/resources/${key}.png`"
-            alt=""
-            class="flow-icon"
-            :class="['[animation-delay:0s]', '[animation-delay:2.4s]', '[animation-delay:4.8s]'][i]"
-          />
-        </div>
+        <div class="loop-rail absolute inset-x-[12.5%] top-16 h-px"></div>
         <div class="absolute inset-x-0 top-16 grid grid-cols-4">
           <span
-            v-for="(step, i) in steps"
-            :key="step.title"
-            class="z-10 mx-auto flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-ui-amber bg-ui-bg font-mono text-xs text-ui-amber"
-          >
-            0{{ i + 1 }}
-          </span>
+            v-for="step in steps"
+            :key="step.key"
+            class="loop-node ambient mx-auto size-3.5 -translate-y-1/2 rounded-full border-2 border-ui-line-strong bg-ui-bg"
+          ></span>
+        </div>
+        <div class="loop-cargo ambient absolute inset-x-[12.5%] top-16 h-0">
+          <img src="/assets/resources/carbon.png" alt="" class="-m-3.25 size-6.5 max-w-none" />
         </div>
       </div>
 
-      <div class="mt-10 grid gap-4 md:grid-cols-2 lg:mt-0 lg:grid-cols-4">
+      <div class="mt-8 grid gap-4 md:grid-cols-2 lg:mt-0 lg:grid-cols-4">
         <article
-          v-for="(step, i) in steps"
-          :key="step.title"
-          v-reveal="i * 100"
-          class="ui-card group gap-0 overflow-hidden rounded-xl p-0"
+          v-for="step in steps"
+          :key="step.key"
+          class="loop-card ambient flex flex-col overflow-hidden rounded-xl border border-ui-line bg-ui-card"
+          :class="step.key"
         >
-          <div class="relative aspect-[16/10] overflow-hidden">
+          <div class="relative aspect-video overflow-hidden">
             <img
               :src="step.image"
               :alt="step.alt"
               loading="lazy"
-              class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+              class="ambient h-full w-full object-cover"
             />
+            <i class="fire ambient" aria-hidden="true"></i>
             <div
-              class="absolute inset-0 bg-gradient-to-t from-ui-card via-transparent to-transparent"
+              class="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ui-card to-transparent"
             ></div>
-            <span class="absolute top-3 left-3 font-mono text-xs text-ui-amber lg:hidden">
-              0{{ i + 1 }}
-            </span>
           </div>
           <div class="flex flex-1 flex-col gap-3 p-5 pt-2">
             <h3 class="text-lg font-medium text-ui-bright">{{ step.title }}</h3>
             <p class="text-[15px] text-ui-soft">{{ step.text }}</p>
-            <div v-if="'costs' in step" class="mt-auto flex flex-col gap-1.5 pt-3">
+            <div v-if="'costs' in step" class="mt-auto flex flex-col gap-1.5">
               <span class="text-[13px] text-ui-muted">{{ step.fact }}</span>
               <CostList :costs="step.costs" />
             </div>
-            <p v-else class="ui-num mt-auto pt-3 text-[13px] text-ui-muted">{{ step.fact }}</p>
+            <p v-else class="ui-num mt-auto text-[13px] text-ui-muted">{{ step.fact }}</p>
           </div>
         </article>
       </div>
@@ -370,7 +412,7 @@ const awayHaul = stock.map((res) => ({
       </blockquote>
     </section>
 
-    <section class="border-t border-ui-line">
+    <section id="frontier" class="scroll-mt-10 border-t border-ui-line">
       <div class="mx-auto max-w-6xl px-6 py-24 md:py-32">
         <h2 v-reveal class="text-[32px] leading-tight font-medium text-ui-bright">
           {{ copy.frontier.title }}
@@ -378,38 +420,22 @@ const awayHaul = stock.map((res) => ({
         <p v-reveal class="mt-4 max-w-[36rem] text-[15px] text-ui-soft">
           {{ copy.frontier.lead }}
         </p>
-        <div class="mt-10 grid gap-4 md:grid-cols-3">
-          <article
-            v-for="(item, i) in frontier"
-            :key="item.title"
-            v-reveal="i * 100"
-            class="ui-card group gap-0 overflow-hidden rounded-xl p-0"
-          >
-            <div class="relative aspect-[16/10] overflow-hidden">
-              <img
-                :src="item.image"
-                :alt="item.alt"
-                loading="lazy"
-                class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-              <div
-                class="absolute inset-0 bg-gradient-to-t from-ui-card via-transparent to-transparent"
-              ></div>
-            </div>
-            <div class="flex flex-1 flex-col gap-3 p-5 pt-2">
-              <h3 class="text-lg font-medium text-ui-bright">{{ item.title }}</h3>
-              <p class="text-[15px] text-ui-soft">{{ item.text }}</p>
-              <p class="ui-num mt-auto pt-3 text-[13px] text-ui-muted">{{ item.fact }}</p>
-            </div>
-          </article>
-        </div>
+        <FrontierMap :copy="copy.frontier" :paused="paused" @medal="earn">
+          <template #medal><div id="new-medal"></div></template>
+        </FrontierMap>
       </div>
     </section>
 
     <section class="border-t border-ui-line">
       <div v-reveal class="mx-auto max-w-6xl px-6 py-24 md:py-32">
         <!-- Heavy and sets inline styles, so it joins once the page is alive. -->
-        <AchievementShowcase v-if="live" v-bind="copy.medals" />
+        <AchievementShowcase
+          v-if="live"
+          :copy="copy.medals"
+          :earned="earned"
+          new-medal="#new-medal"
+          @locked="toMap"
+        />
       </div>
     </section>
 
@@ -576,27 +602,124 @@ const awayHaul = stock.map((res) => ({
 </template>
 
 <style scoped>
-.hero-image {
-  mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 65%, transparent);
-}
-/* On wide screens the scene keeps its 16:9 frame, so the ship stays left of the headline. */
-@media (min-width: 768px) {
-  .hero-image {
-    mask-image:
-      linear-gradient(to right, #000 45%, transparent 95%),
-      linear-gradient(to bottom, #000 65%, transparent);
-    mask-composite: intersect;
-  }
+/*
+ * The scene keeps its 16:9 frame, so canvas, glow and station always line up. On big screens it
+ * stops growing with the width so that station and preview fit the window; everything in the hero
+ * is placed by --scene, and the sky goes on to its right.
+ */
+.hero {
+  --scene: min(100vw, max(1440px, 160svh, 72vw));
+  overflow-x: clip;
 }
 .hero-title {
+  font-size: clamp(44px, calc(var(--scene) * 0.053), 104px);
   text-shadow: 0 0 48px rgba(242, 189, 85, 0.18);
 }
 .hero-scene {
-  animation: drift 8s ease-in-out infinite;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  width: 100%;
+  height: calc(var(--scene) * 0.5625);
+  mask-image: linear-gradient(#000 72%, transparent);
 }
-@keyframes drift {
-  50% {
-    transform: translate(-4px, -10px) rotate(-0.4deg);
+.hero-sink {
+  position: relative;
+  width: var(--scene);
+  height: 100%;
+}
+/* The empty right part of the picture, mirrored, so its stars run on without a seam. */
+.hero-sink::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(100% - 1px);
+  width: 36%;
+  background: url('/assets/pages/home-scene.webp') right / auto 100%;
+  transform: scaleX(-1);
+  mask-image: linear-gradient(to left, #000 40%, transparent);
+}
+.hero-copy {
+  width: min(calc(var(--scene) * 0.33), 560px);
+  min-height: calc(var(--scene) * 0.4);
+  margin-left: calc(var(--scene) * 0.64);
+  padding-top: max(110px, calc(var(--scene) * 0.125));
+}
+.hero-preview {
+  margin-top: 60px;
+}
+.hero-rocks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+  pointer-events: none;
+}
+.hero-rocks img {
+  position: absolute;
+  filter: brightness(0.62);
+}
+.hero-rocks .rock-1 {
+  top: 74%;
+  left: -3%;
+  width: 210px;
+  filter: brightness(0.45) blur(1.5px);
+}
+.hero-rocks .rock-2 {
+  top: 88%;
+  left: 47%;
+  width: 96px;
+}
+.hero-rocks .rock-3 {
+  top: 79%;
+  left: 29%;
+  width: 64px;
+}
+.pause {
+  position: absolute;
+  top: calc(var(--scene) * 0.35);
+  left: 24px;
+  z-index: 3;
+  min-height: 32px;
+}
+@media (width <= 900px) {
+  .hero {
+    --scene: 165vw;
+  }
+  .hero-title {
+    font-size: clamp(44px, 5.3vw, 80px);
+  }
+  .hero-scene {
+    position: relative;
+    left: -4%;
+    width: 165%;
+    margin-top: 12px;
+  }
+  .hero-copy {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 104px 24px 0;
+  }
+  .hero-preview {
+    margin-top: 0;
+  }
+  .hero-rocks .rock-1,
+  .hero-rocks .rock-3 {
+    display: none;
+  }
+  .pause {
+    top: auto;
+    bottom: -44px;
+    left: 16px;
+  }
+}
+.landed {
+  animation: landed 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes landed {
+  0% {
+    color: var(--color-ui-amber);
+    scale: 1.12;
   }
 }
 
@@ -624,66 +747,8 @@ const awayHaul = stock.map((res) => ({
   }
 }
 
-.stars,
-.stars::after {
-  background-image:
-    radial-gradient(1px 1px at 20px 30px, rgba(255, 255, 255, 0.6), transparent),
-    radial-gradient(1px 1px at 150px 90px, rgba(255, 255, 255, 0.45), transparent),
-    radial-gradient(1.5px 1.5px at 260px 170px, rgba(255, 255, 255, 0.7), transparent),
-    radial-gradient(1px 1px at 90px 230px, rgba(255, 255, 255, 0.4), transparent),
-    radial-gradient(1px 1px at 330px 40px, rgba(190, 230, 255, 0.5), transparent);
-  background-size: 360px 280px;
-}
-.stars::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-size: 470px 390px;
-  background-position: 130px 70px;
-  animation: twinkle 4s ease-in-out infinite alternate;
-}
-@keyframes twinkle {
-  to {
-    opacity: 0.15;
-  }
-}
-
-.flow {
+.loop-rail {
   background: repeating-linear-gradient(to right, #23344c 0 6px, transparent 6px 12px);
-  background-size: 12px 1px;
-  animation: dashes 0.8s linear infinite;
-}
-@keyframes dashes {
-  to {
-    background-position: 12px 0;
-  }
-}
-.flow-icon {
-  position: absolute;
-  top: 0;
-  width: 20px;
-  height: 20px;
-  translate: -50% -50%;
-  /* Longhands, so the [animation-delay:…] utility on each icon still applies. */
-  animation-name: haul;
-  animation-duration: 7.2s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  animation-fill-mode: both;
-}
-@keyframes haul {
-  from {
-    left: 0;
-    opacity: 0;
-  }
-  8%,
-  92% {
-    opacity: 1;
-  }
-  to {
-    left: 100%;
-    opacity: 0;
-  }
 }
 .loop-back {
   animation: loop-back 1.2s linear infinite;
@@ -693,6 +758,250 @@ const awayHaul = stock.map((res) => ({
     stroke-dashoffset: -10;
   }
 }
+
+/* One round of 12 s: the cargo stops 3 s at each step, and that step comes alive. */
+.loop-cargo {
+  opacity: 0;
+}
+.fire {
+  position: absolute;
+  border-radius: 50%;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+.mine .fire {
+  top: 76%;
+  left: 50%;
+  width: 46%;
+  height: 34%;
+  background: radial-gradient(
+    rgba(255, 150, 70, 0.95),
+    rgba(255, 110, 40, 0.3) 45%,
+    transparent 70%
+  );
+}
+.build .fire {
+  top: 47%;
+  left: 50%;
+  width: 44%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    rgba(170, 220, 255, 0.95),
+    rgba(80, 150, 255, 0.35) 40%,
+    transparent 70%
+  );
+}
+.raid .fire {
+  top: 70%;
+  left: 87%;
+  width: 46%;
+  aspect-ratio: 1;
+  background: radial-gradient(#fff, rgba(255, 170, 80, 0.7) 25%, transparent 65%);
+}
+.salvage .fire {
+  top: 62%;
+  left: 72%;
+  width: 60%;
+  height: 62%;
+  background: radial-gradient(rgba(190, 120, 255, 0.8), transparent 68%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loop-cargo {
+    animation: cargo 12s linear infinite;
+  }
+  .loop-card {
+    animation: lit 12s linear infinite;
+  }
+  .loop-card img {
+    animation: push 12s linear infinite;
+  }
+  .loop-card.raid img {
+    animation-name: recoil;
+  }
+  .fire {
+    animation: fire 12s linear infinite;
+  }
+  .loop-node {
+    animation: node 12s linear infinite;
+  }
+  .loop-node:nth-child(2),
+  .loop-card.build,
+  .loop-card.build :is(img, .fire) {
+    animation-delay: 3s;
+  }
+  .loop-node:nth-child(3),
+  .loop-card.raid,
+  .loop-card.raid :is(img, .fire) {
+    animation-delay: 6s;
+  }
+  .loop-node:nth-child(4),
+  .loop-card.salvage,
+  .loop-card.salvage :is(img, .fire) {
+    animation-delay: 9s;
+  }
+
+  /* Depth while scrolling; browsers without scroll timelines show a still picture. */
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .hero-rocks img {
+      animation: float-by linear both;
+      animation-timeline: scroll();
+      animation-range: 0 110vh;
+    }
+    .rock-1 {
+      --rise: -460px;
+      --turn: 38deg;
+    }
+    .rock-2 {
+      --rise: -210px;
+      --turn: -30deg;
+    }
+    .rock-3 {
+      --rise: -120px;
+      --turn: 50deg;
+    }
+    .hero-sink {
+      animation: sink linear both;
+      animation-timeline: scroll();
+      animation-range: 0 100vh;
+    }
+  }
+}
+@keyframes float-by {
+  to {
+    translate: 0 var(--rise);
+    rotate: var(--turn);
+  }
+}
+@keyframes sink {
+  to {
+    translate: 0 90px;
+    scale: 1.04;
+  }
+}
+@keyframes cargo {
+  0%,
+  2% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  5%,
+  18% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  25%,
+  43% {
+    transform: translateX(33.333%);
+  }
+  50%,
+  68% {
+    transform: translateX(66.666%);
+  }
+  75%,
+  93% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+  98%,
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@keyframes lit {
+  0%,
+  24% {
+    border-color: rgba(242, 189, 85, 0.75);
+    box-shadow: 0 0 34px rgba(242, 189, 85, 0.12);
+  }
+  29%,
+  96% {
+    border-color: var(--color-ui-line);
+    box-shadow: none;
+  }
+}
+@keyframes node {
+  0%,
+  24% {
+    border-color: var(--color-ui-amber);
+  }
+  29%,
+  96% {
+    border-color: var(--color-ui-line-strong);
+  }
+}
+@keyframes push {
+  0% {
+    scale: 1;
+  }
+  22% {
+    scale: 1.07;
+  }
+  34%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes recoil {
+  0%,
+  5% {
+    scale: 1;
+    translate: 0;
+  }
+  6% {
+    scale: 1.05;
+    translate: -9px 5px;
+  }
+  12% {
+    scale: 1.03;
+    translate: 0;
+  }
+  14.5% {
+    scale: 1.05;
+    translate: -7px 4px;
+  }
+  22% {
+    scale: 1.05;
+    translate: 0;
+  }
+  34%,
+  100% {
+    scale: 1;
+    translate: 0;
+  }
+}
+@keyframes fire {
+  0% {
+    opacity: 0;
+  }
+  3% {
+    opacity: 0.9;
+  }
+  6% {
+    opacity: 0.45;
+  }
+  9% {
+    opacity: 0.95;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  19% {
+    opacity: 0.55;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+.paused .ambient {
+  animation-play-state: paused;
+}
+
 .day-path {
   transition: d 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -728,15 +1037,10 @@ const awayHaul = stock.map((res) => ({
 
 @media (prefers-reduced-motion: reduce) {
   .enter,
-  .hero-scene,
+  .landed,
   .core-glow,
-  .stars::after,
-  .flow,
   .loop-back {
     animation: none;
-  }
-  .flow-icon {
-    display: none;
   }
   .reveal {
     opacity: 1;

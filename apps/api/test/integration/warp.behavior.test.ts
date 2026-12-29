@@ -11,6 +11,7 @@ import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { createAsteroidAssignment } from '../../src/services/mining/assignment.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
+import { getVisibleWorldMovements } from '../../src/services/world/index.js';
 import {
   createTestSector,
   createTestStation,
@@ -109,6 +110,14 @@ test('a warped cycle halves both legs, and the next cycle without fuel flies nor
   const outbound = await latestTrip(id);
   assert.equal(outbound.warp, true);
   assert.equal(duration(outbound), Math.round(NORMAL_MS / 2));
+  // The owner's map marks the flight.
+  const chunk = (value: number) => Math.floor(value / 1_000);
+  const [minX, y] = [chunk(outbound.fromX) - 1, chunk(outbound.fromY)];
+  const range = { minChunkX: minX, maxChunkX: minX + 6, minChunkY: y - 1, maxChunkY: y + 1 };
+  const seen = (await getVisibleWorldMovements(range, userId, outbound.departedAt)).find(
+    (movement) => movement.id === outbound.id
+  );
+  assert.equal(seen?.kind === 'own_trip' && seen.warp, true);
 
   await settleTripArrival(outbound, context.at(outbound.arrivesAt));
   const back = await latestTrip(id);

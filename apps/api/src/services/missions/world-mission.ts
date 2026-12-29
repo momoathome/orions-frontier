@@ -259,6 +259,7 @@ export async function startExpedition(
       targetSectorY: params.sectorY,
       departedAt,
       arrivesAt,
+      warp,
       createdAt: context.now,
     });
   });
@@ -350,6 +351,7 @@ export async function startColonization(
       colonyName: params.name,
       departedAt,
       arrivesAt,
+      warp,
       createdAt: context.now,
     });
   });

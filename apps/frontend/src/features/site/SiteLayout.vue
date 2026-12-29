@@ -14,7 +14,7 @@ const label = computed(() => siteLabels[lang]);
 <template>
   <div class="min-h-screen bg-ui-bg text-left text-ui-text">
     <SiteHeader :page="page" :lang="lang" />
-    <main class="mx-auto max-w-6xl px-6 pt-12 pb-24 md:pt-20">
+    <main class="mx-auto max-w-6xl px-6 pt-28 pb-24 md:pt-36">
       <h1
         class="max-w-[20em] text-[36px] leading-[1.1] font-semibold text-balance text-ui-bright md:text-[52px]"
       >

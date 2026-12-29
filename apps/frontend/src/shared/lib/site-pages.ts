@@ -26,7 +26,7 @@ export const sitePages: readonly SitePage[] = [
     title: "Orion's Frontier: Free Idle Space Strategy Browser Game",
     description:
       'Free-to-play space strategy in one persistent world. Mine asteroids, build stations and raid rivals. An idle game with a war in it: your miners keep hauling while you are offline.',
-    updated: '2026-12-28',
+    updated: '2026-12-29',
   },
   {
     key: 'home',
@@ -35,7 +35,7 @@ export const sitePages: readonly SitePage[] = [
     title: "Orion's Frontier: Kostenloses Weltraum-Browsergame",
     description:
       'Weltraum-Strategie für zwischendurch, free to play und ohne Download: Asteroiden abbauen, Stationen bauen, Rivalen angreifen. Wie im Idle Game läuft alles weiter, wenn du offline bist.',
-    updated: '2026-12-28',
+    updated: '2026-12-29',
   },
   {
     key: 'guide',

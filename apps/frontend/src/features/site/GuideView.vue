@@ -36,7 +36,7 @@ const copy = computed(() => guideCopy[lang]);
       v-for="section in copy.sections"
       :id="section.id"
       :key="section.id"
-      class="mt-16 grid scroll-mt-8 items-start gap-8 border-t border-ui-line pt-16 md:grid-cols-[minmax(0,42rem)_1fr] md:gap-14"
+      class="mt-16 grid scroll-mt-20 items-start gap-8 border-t border-ui-line pt-16 md:grid-cols-[minmax(0,42rem)_1fr] md:gap-14"
     >
       <div>
         <h2 class="text-[28px] leading-tight font-medium text-ui-bright">{{ section.title }}</h2>

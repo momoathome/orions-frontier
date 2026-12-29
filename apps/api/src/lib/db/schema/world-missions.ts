@@ -1,6 +1,7 @@
 import type { ResourceMap, WorldMissionStatus, WorldMissionType } from '@orions-frontier/shared';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -39,6 +40,8 @@ export const worldMissions = pgTable(
     cargo: jsonb('cargo').$type<ResourceMap>(),
     departedAt: timestamp('departed_at').notNull(),
     arrivesAt: timestamp('arrives_at').notNull(),
+    /** Flew at warp speed. */
+    warp: boolean('warp').notNull().default(false),
     status: varchar('status', { length: 16 })
       .$type<WorldMissionStatus>()
       .notNull()

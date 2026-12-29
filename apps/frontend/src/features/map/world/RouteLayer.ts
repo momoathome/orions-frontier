@@ -49,10 +49,8 @@ export function drawDashedLine(
   const uy = dy / totalDist;
   const period = dashLen + gapLen;
 
-  // Normalize phase and find start position within the current cycle
-  let pos = ((-phase % period) + period) % period;
-  // If we start mid-gap, back up so the first segment is partial-dash or partial-gap
-  if (pos >= dashLen) pos -= period; // may be negative — first seg will be partial
+  // Start up to one period before the line, so a dash slides in at the start as the phase grows.
+  let pos = (phase % period) - period;
 
   while (pos < totalDist) {
     const segStart = Math.max(pos, 0);

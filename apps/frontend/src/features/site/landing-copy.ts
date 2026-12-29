@@ -1,5 +1,7 @@
 import { spacecrafts } from '@orions-frontier/game-config';
 import type { SiteLang, SitePageKey } from '../../shared/lib/site-pages.js';
+import type { ShowcaseCopy } from '../achievements/index.js';
+import type { MapMessage } from './star-map.js';
 
 interface Card {
   title: string;
@@ -7,16 +9,42 @@ interface Card {
   text: string;
   fact: string;
 }
+export interface FrontierCopy {
+  title: string;
+  lead: string;
+  expand: Card;
+  ally: Card;
+  research: Card;
+  /** Names what the visitor can do on the map and what came of it. */
+  map: {
+    label: string;
+    sectors: string;
+    colonies: string;
+    allies: string;
+    explore: string;
+    exploreSector: (sector: string) => string;
+    found: string;
+    settled: string;
+    ally: string;
+    allyWith: (station: string) => string;
+    allied: string;
+    warpOff: string;
+    warpOn: string;
+    messages: Record<MapMessage, (name: string) => string>;
+  };
+}
 interface LandingCopy {
   kind: string;
   claim: string;
   lead: string;
   sceneAlt: string;
+  pause: string;
+  resume: string;
   loop: { title: string; back: string; mine: Card; build: Card; raid: Card; salvage: Card };
   doom: [string, string, string];
-  frontier: { title: string; lead: string; expand: Card; ally: Card; research: Card };
+  frontier: FrontierCopy;
   /** The medals keep their English names from the game. */
-  medals?: { title: string; lead: string };
+  medals: ShowcaseCopy;
   schedule: {
     title: string;
     lead: string;
@@ -41,6 +69,8 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
     lead: "One persistent world, shared by everyone. Your miners keep hauling while you're offline. You decide where they dig, whom to raid and whom to trust.",
     sceneAlt:
       'A space station at the edge of an asteroid belt, mining ships flying home to its hangar',
+    pause: 'Pause motion',
+    resume: 'Play motion',
     loop: {
       title: 'How a station grows',
       back: 'salvage pays for the next build',
@@ -95,6 +125,55 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
         text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Structural Reinforcement holds the line.',
         fact: 'Counts for every station you own',
       },
+      map: {
+        label: 'Star map to try out',
+        sectors: 'Sectors',
+        colonies: 'Colonies',
+        allies: 'Allies',
+        explore: 'Explore a sector',
+        exploreSector: (sector) => `Explore sector ${sector}`,
+        found: 'Found a colony',
+        settled: 'Everything settled',
+        ally: 'Form an alliance',
+        allyWith: (station) => `Ally with ${station}`,
+        allied: 'All neighbors are allies',
+        warpOff: 'Switch on Warp Drive',
+        warpOn: 'Warp Drive is on',
+        messages: {
+          start: () => 'This is your station. Click the fog to send a Voyager.',
+          drone: () => 'Voyager on its way.',
+          sector: () => 'New sector on the map. There is more in the fog.',
+          slot: () => 'New sector. The green ring is a free slot for a colony.',
+          neighbor: (name) => `You found a neighbor: ${name}. Ally with the station.`,
+          charted: () => 'The whole map is charted.',
+          settler: () => 'The Settler is on its way. It becomes the station itself.',
+          colony: (name) => `Colony ${name} is up. Freighters supply it from now on.`,
+          radar: (name) => `${name} is your ally and shares its radar with you.`,
+          pact: (name) => `${name} is your ally. Your fighters protect each other.`,
+          searching: () => 'No other neighbor in sight yet. A Voyager is looking.',
+          warpOn: () => 'Warp Drive on: flights take half as long.',
+          warpOff: () => 'Warp Drive off.',
+        },
+      },
+    },
+    medals: {
+      title: 'Some milestones go off like a supernova',
+      lead: (lines, feats) =>
+        `${lines} achievements in five tiers, plus ${feats} feats. Pick a medal and set one off, with sound.`,
+      tiers: 'five tiers',
+      earnTitle: 'Earn these three right here',
+      earned: (count) => `${count} of 3 earned`,
+      allEarned: 'All three done. Time for a station of your own.',
+      how: {
+        into_the_dark: 'Send a Voyager into an unknown sector.',
+        new_horizons: 'Found a colony on a free slot.',
+        warp_speed: 'Switch on Warp Drive and let a ship fly.',
+      },
+      replay: 'Earned. Click to set it off.',
+      unlocked: (name) => `${name} earned`,
+      celebrate: 'Click to set off your medal',
+      start: 'Start your station',
+      back: 'Back',
     },
     schedule: {
       title: 'Play on your schedule',
@@ -166,6 +245,8 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
     lead: 'Eine persistente Welt für alle. Deine Miner liefern weiter, während du offline bist. Du entscheidest, wo sie abbauen, wen du überfällst und wem du traust.',
     sceneAlt:
       'Eine Raumstation am Rand eines Asteroidengürtels, Abbauschiffe fliegen zurück in den Hangar',
+    pause: 'Bewegung anhalten',
+    resume: 'Bewegung abspielen',
     loop: {
       title: 'So wächst eine Station',
       back: 'Bergung bezahlt den nächsten Ausbau',
@@ -220,10 +301,55 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
         text: 'Vier Zweige, fünf Stufen. Der Warp-Antrieb halbiert Flugzeiten, andere Technologien stärken Belagerung oder Verteidigung.',
         fact: 'Gilt für alle deine Stationen',
       },
+      map: {
+        label: 'Sternenkarte zum Ausprobieren',
+        sectors: 'Sektoren',
+        colonies: 'Kolonien',
+        allies: 'Verbündete',
+        explore: 'Sektor erkunden',
+        exploreSector: (sector) => `Sektor ${sector} erkunden`,
+        found: 'Kolonie gründen',
+        settled: 'Alles besiedelt',
+        ally: 'Bündnis schließen',
+        allyWith: (station) => `Mit ${station} verbünden`,
+        allied: 'Alle Nachbarn verbündet',
+        warpOff: 'Warp-Antrieb einschalten',
+        warpOn: 'Warp-Antrieb läuft',
+        messages: {
+          start: () => 'Das ist deine Station. Klick auf den Nebel und schick eine Voyager los.',
+          drone: () => 'Voyager unterwegs.',
+          sector: () => 'Neuer Sektor auf der Karte. Weiter geht es im Nebel.',
+          slot: () => 'Neuer Sektor. Der grüne Ring ist ein freier Platz für eine Kolonie.',
+          neighbor: (name) => `Nachbar entdeckt: ${name}. Verbünde dich mit der Station.`,
+          charted: () => 'Die ganze Karte ist erkundet.',
+          settler: () => 'Der Settler ist unterwegs. Er wird selbst zur Station.',
+          colony: (name) => `Kolonie ${name} steht. Frachter versorgen sie ab jetzt.`,
+          radar: (name) => `${name} ist verbündet und teilt sein Radar mit dir.`,
+          pact: (name) => `${name} ist verbündet. Eure Jäger schützen euch gegenseitig.`,
+          searching: () => 'Noch kein weiterer Nachbar in Sicht. Eine Voyager sucht.',
+          warpOn: () => 'Warp-Antrieb an: Flüge dauern nur noch halb so lange.',
+          warpOff: () => 'Warp-Antrieb aus.',
+        },
+      },
     },
     medals: {
       title: 'Manche Erfolge gehen hoch wie eine Supernova',
-      lead: 'Such dir eine Medaille aus und zünde sie, mit Ton. Die Namen sind Englisch wie im Spiel.',
+      lead: (lines, feats) =>
+        `${lines} Erfolge in fünf Stufen, dazu ${feats} besondere Taten. Such dir eine Medaille aus und zünde sie, mit Ton. Die Namen sind Englisch wie im Spiel.`,
+      tiers: 'fünf Stufen',
+      earnTitle: 'Diese drei verdienst du dir gleich hier',
+      earned: (count) => `${count} von 3 verdient`,
+      allEarned: 'Alle drei geschafft. Zeit für die eigene Station.',
+      how: {
+        into_the_dark: 'Schick eine Voyager in einen unbekannten Sektor.',
+        new_horizons: 'Gründe eine Kolonie auf einem freien Platz.',
+        warp_speed: 'Schalte den Warp-Antrieb ein und lass ein Schiff fliegen.',
+      },
+      replay: 'Verdient. Klick zum Zünden.',
+      unlocked: (name) => `${name} verdient`,
+      celebrate: 'Klick und zünde deine Medaille',
+      start: 'Station gründen',
+      back: 'Zurück',
     },
     schedule: {
       title: 'Auch für zwischendurch',

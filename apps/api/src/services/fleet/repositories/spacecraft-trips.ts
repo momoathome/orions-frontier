@@ -111,6 +111,7 @@ export function listTravelingTripsInBounds(db: QueryDb, bounds: WorldBounds) {
       arrivesAt: spacecraftTrips.arrivesAt,
       purpose: spacecraftTrips.purpose,
       groupSize: spacecraftTrips.groupSize,
+      warp: spacecraftTrips.warp,
       createdAt: spacecraftTrips.createdAt,
       spacecraftKey: stationSpacecrafts.spacecraftKey,
       userId: stations.userId,

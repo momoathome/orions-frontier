@@ -5,7 +5,7 @@ import type {
   SectorSlot,
   StarClass,
 } from '@orions-frontier/shared';
-import { sectorAt, sectorBounds } from '../../../shared/lib/slot-map.js';
+import { sectorAt, sectorBounds, type Bounds } from '../../../shared/lib/slot-map.js';
 import { FOG_ALPHA, FOG_RGB, fogImage, smoothstep } from './fog.js';
 import { glowTexture, hash } from './glow.js';
 import { CORONA_PX, CORONA_REACH, coronaTexture, starTexture } from './star-texture.js';
@@ -43,6 +43,31 @@ const SKY_FULL_ZOOM = 0.6;
 const SLOT_QUIET_ZOOM = 0.08;
 const SLOT_FULL_ZOOM = 0.25;
 
+/** How long the fog takes to lift from a newly charted sector. */
+const REVEAL_MS = 1_800;
+/** Corners around the sectors a drone can explore: arm length on screen and share of a sector. */
+const CORNER_PX = 34;
+const CORNER_SHARE = 0.14;
+/** Gap between a sector's border and its corners, as a share of the sector. */
+const CORNER_INSET = 0.05;
+
+/** Adds the four corners of a box to the current path. */
+function addCorners(g: Graphics, box: Bounds, arm: number) {
+  for (const [x, dirX] of [
+    [box.x, 1],
+    [box.x + box.width, -1],
+  ] as const) {
+    for (const [y, dirY] of [
+      [box.y, 1],
+      [box.y + box.height, -1],
+    ] as const) {
+      g.moveTo(x + dirX * arm, y);
+      g.lineTo(x, y);
+      g.lineTo(x, y + dirY * arm);
+    }
+  }
+}
+
 /** Fog over everything outside the known sectors, a starfield inside them, and station slots. */
 export class SectorLayer {
   readonly container = new Container();
@@ -54,6 +79,11 @@ export class SectorLayer {
   private starPixels: number[] = [];
   private fogFrame = new Graphics();
   private fog = new Sprite();
+  /** The fog from before the last discovery, fading out above the current one. */
+  private liftingFog = new Sprite();
+  private liftingSince: number | null = null;
+  private corners = new Graphics();
+  private cornersDirty = false;
   private frontierGlow = new Sprite(glowTexture());
   private slots = new Graphics();
   private slotHover = new Graphics();
@@ -74,19 +104,28 @@ export class SectorLayer {
       this.bodies,
       this.fogFrame,
       this.fog,
+      this.liftingFog,
+      this.corners,
       this.frontierGlow,
       this.slots,
       this.slotHover
     );
   }
 
-  setMap(map: SectorMapResponse): void {
+  /**
+   * Shows the map. Returns the sectors charted since the last one, none on the first; with
+   * `lift` the fog dissolves over them instead of vanishing at once.
+   */
+  setMap(map: SectorMapResponse, lift = false): Bounds[] {
+    const known = this.map && new Set(this.map.sectors.map((s) => `${s.sectorX},${s.sectorY}`));
+    const charted = known ? map.sectors.filter((s) => !known.has(`${s.sectorX},${s.sectorY}`)) : [];
     this.map = map;
+    this.cornersDirty = true;
     // Every finished mission or research reloads the map, mostly with the same sectors.
     const sectors = JSON.stringify([map.sectorSize, map.sectors]);
     if (sectors !== this.drawnSectors) {
       this.drawnSectors = sectors;
-      this.drawFog(map);
+      this.drawFog(map, lift && charted.length > 0);
       this.drawStars(map);
       this.drawBodies(map);
     }
@@ -105,6 +144,7 @@ export class SectorLayer {
     this.hoveredFrontier = null;
     this.slotHover.clear();
     this.frontierGlow.visible = false;
+    return charted.map((sector) => sectorBounds(sector, map.sectorSize));
   }
 
   /** Call each frame: parallax, screen-sized stars and the slot ring strength follow the camera. */
@@ -117,6 +157,8 @@ export class SectorLayer {
       star.corona.rotation = star.phase - now / 240_000;
       star.body.rotation = now / 600_000 + star.phase;
     }
+    this.liftFog(now);
+    if (this.cornersDirty || zoom !== this.zoom) this.drawCorners(zoom);
     if (zoom === this.zoom) return;
     this.zoom = zoom;
     for (const star of this.starVisuals) {
@@ -145,12 +187,54 @@ export class SectorLayer {
     const target = slot ? null : frontier;
     if (target === this.hoveredFrontier || !this.map) return;
     this.hoveredFrontier = target;
+    this.cornersDirty = true;
     this.frontierGlow.visible = target !== null;
     if (target) {
       const box = sectorBounds(target, this.map.sectorSize);
       this.frontierGlow.position.set(box.x + box.width / 2, box.y + box.height / 2);
       this.frontierGlow.scale.set((box.width * 1.3) / GLOW_PX);
     }
+  }
+
+  /** Marks the sectors a drone can explore; without Long-Range Survey there are none. */
+  private drawCorners(zoom: number): void {
+    this.cornersDirty = false;
+    const g = this.corners.clear();
+    if (!this.map?.expeditions.canExplore) return;
+    const { targets, sectorSize } = this.map;
+    const arm = Math.min(CORNER_PX / zoom, sectorSize.width * CORNER_SHARE);
+    const boxOf = (target: FrontierTarget): Bounds => {
+      const box = sectorBounds(target, sectorSize);
+      const inset = box.width * CORNER_INSET;
+      return {
+        x: box.x + inset,
+        y: box.y + inset,
+        width: box.width - 2 * inset,
+        height: box.height - 2 * inset,
+      };
+    };
+    const calm = targets.filter((target) => target !== this.hoveredFrontier);
+    for (const target of calm) addCorners(g, boxOf(target), arm);
+    if (calm.length > 0) g.stroke({ color: 0x35d8ff, alpha: 0.32, width: 1.5 / zoom });
+    if (this.hoveredFrontier) {
+      addCorners(g, boxOf(this.hoveredFrontier), arm);
+      g.stroke({ color: 0x35d8ff, alpha: 0.95, width: 2.5 / zoom });
+    }
+  }
+
+  private liftFog(now: number): void {
+    if (this.liftingFog.texture === Texture.EMPTY) return;
+    this.liftingSince ??= now;
+    const t = (now - this.liftingSince) / REVEAL_MS;
+    if (t < 1) this.liftingFog.alpha = 1 - smoothstep(0, 1, t);
+    else this.dropLiftingFog();
+  }
+
+  private dropLiftingFog(): void {
+    const { texture } = this.liftingFog;
+    this.liftingFog.texture = Texture.EMPTY;
+    this.liftingSince = null;
+    if (texture !== Texture.EMPTY) texture.destroy(true);
   }
 
   private drawBodies(map: SectorMapResponse): void {
@@ -214,7 +298,7 @@ export class SectorLayer {
     }
   }
 
-  private drawFog(map: SectorMapResponse): void {
+  private drawFog(map: SectorMapResponse, lift: boolean): void {
     const { area, cell, width, height, data } = fogImage(map);
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -223,9 +307,15 @@ export class SectorLayer {
     if (!ctx) return;
     ctx.putImageData(new ImageData(data, width, height), 0, 0);
 
+    this.dropLiftingFog();
     const previous = this.fog.texture;
+    if (lift) {
+      this.liftingFog.texture = previous;
+      this.liftingFog.position.copyFrom(this.fog.position);
+      this.liftingFog.scale.copyFrom(this.fog.scale);
+      this.liftingFog.alpha = 1;
+    } else if (previous !== Texture.EMPTY) previous.destroy(true);
     this.fog.texture = Texture.from(canvas);
-    if (previous !== Texture.EMPTY) previous.destroy(true);
     this.fog.position.set(area.x, area.y);
     this.fog.scale.set(cell);
 
@@ -252,6 +342,8 @@ export class SectorLayer {
   }
 
   clear(): void {
+    this.dropLiftingFog();
+    this.corners.clear();
     this.fogFrame.clear();
     this.slots.clear();
     this.slotHover.clear();

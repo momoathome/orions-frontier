@@ -49,6 +49,7 @@ export function listMovingWorldMissionsInBounds(
       targetY: worldMissions.targetY,
       departedAt: worldMissions.departedAt,
       arrivesAt: worldMissions.arrivesAt,
+      warp: worldMissions.warp,
       status: worldMissions.status,
       purpose: worldMissions.missionType,
       spacecraftKey: worldMissions.spacecraftKey,

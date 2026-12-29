@@ -51,12 +51,7 @@ const link = 'text-ui-cyan underline underline-offset-4 hover:text-ui-bright';
       </router-link>
     </nav>
 
-    <section
-      v-for="section in sections"
-      :id="section.id"
-      :key="section.id"
-      class="mt-20 scroll-mt-8"
-    >
+    <section v-for="section in sections" :id="section.id" :key="section.id" class="pt-20">
       <h2 class="text-[28px] leading-tight font-medium text-ui-bright">{{ section.title }}</h2>
       <p class="mt-3 max-w-[42rem] text-[15px] text-pretty text-ui-soft">{{ section.text }}</p>
       <div v-for="group in section.groups" :key="group.title" class="mt-8">
@@ -75,7 +70,7 @@ const link = 'text-ui-cyan underline underline-offset-4 hover:text-ui-bright';
       </div>
     </section>
 
-    <section id="formulas" class="mt-20 scroll-mt-8">
+    <section id="formulas" class="pt-20">
       <h2 class="text-[28px] leading-tight font-medium text-ui-bright">
         {{ copy.formulas.title }}
       </h2>
