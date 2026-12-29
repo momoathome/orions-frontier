@@ -239,8 +239,8 @@ onUnmounted(() => {
               :class="cell.full ? 'text-ui-amber' : 'text-ui-bright'"
               >{{ formatAmount(cell.amount) }}</span
             >
-            <!-- Leaves a column that is too narrow for both, so it never runs into the next one. -->
-            <span class="ui-num hidden text-[11px] text-ui-dim @[70px]:inline"
+            <!-- Only from the width of the longest value, "11.6M / 11.6M", so it never runs into the next one. -->
+            <span class="ui-num hidden text-[11px] text-ui-dim @[96px]:inline"
               >/ {{ formatAmount(cell.capacity) }}</span
             >
           </span>

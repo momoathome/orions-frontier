@@ -70,13 +70,19 @@ async function mark(id: string, done: boolean) {
   await nextTick();
   if (document.activeElement === document.body) {
     const button = list.value?.querySelector<HTMLElement>(`[data-entry="${id}"] button`);
-    (button ?? list.value)?.focus();
+    (button ?? list.value)?.focus({ preventScroll: true });
   }
 }
 </script>
 
 <template>
-  <div ref="list" class="outline-none" tabindex="-1" role="group" aria-label="Messages">
+  <div
+    ref="list"
+    class="rounded-lg outline-offset-4 outline-ui-cyan focus-visible:outline-2"
+    tabindex="-1"
+    role="group"
+    aria-label="Messages"
+  >
     <LoadPanel :loader="feedback">
       <p v-if="total === 0" class="ui-card text-ui-muted">{{ emptyText }}</p>
       <div v-else class="flex flex-col gap-3">
