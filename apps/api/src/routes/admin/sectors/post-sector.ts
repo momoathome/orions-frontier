@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { AppError, ErrorCode } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateAdmin } from '../../../middleware/auth.js';
 import { unlockSectorForDev } from '../../../services/map/index.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 
@@ -11,7 +10,7 @@ export default defineRoute(async (app) => {
   app.post(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateAdmin],
       schema: {
         summary: 'Create a sector',
         description: 'Outside production only, for inspecting the map.',
@@ -19,9 +18,8 @@ export default defineRoute(async (app) => {
         response: { 200: z.object({ sectorId: z.string() }), ...errorResponses },
       },
     },
-    async (request) => {
-      if (request.user.role !== 'admin') throw new AppError(ErrorCode.FORBIDDEN, 'Admins only');
-      return { sectorId: await unlockSectorForDev(request.body.sectorX, request.body.sectorY) };
-    }
+    async (request) => ({
+      sectorId: await unlockSectorForDev(request.body.sectorX, request.body.sectorY),
+    })
   );
 });

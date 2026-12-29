@@ -1,1 +1,1 @@
-export { getRanking } from './ranking.js';
+export { getRanking, listInfluence } from './ranking.js';

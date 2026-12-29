@@ -1,9 +1,12 @@
-import { and, between, eq, exists, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, between, eq, exists, inArray, ne, or, sql, sum } from 'drizzle-orm';
 import { required, type ResourceKey } from '@orions-frontier/shared';
+import { ownerFlags, ownerShare, playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments, asteroids, asteroidVeins } from '../../../lib/db/schema/asteroids.js';
+import { minedOutAsteroids } from '../../../lib/db/schema/mined-out-asteroids.js';
 import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
 import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 
 /** Narrowed db so world generation and seeding can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -389,8 +392,27 @@ export async function hasAsteroidAssignments(db: QueryDb, asteroidId: string) {
   return row !== undefined;
 }
 
-export async function deleteAsteroid(tx: Tx, id: string) {
-  await tx.delete(asteroids).where(eq(asteroids.id, id));
+/** Deletes an asteroid whose veins are empty and counts it on that day; a missing one counts nothing. */
+export async function deleteMinedOutAsteroid(tx: Tx, id: string, day: string) {
+  const [veins] = await tx
+    .select({ units: sql`coalesce(sum(${asteroidVeins.initialAmount}), 0)`.mapWith(Number) })
+    .from(asteroidVeins)
+    .where(eq(asteroidVeins.asteroidId, id));
+  const [deleted] = await tx
+    .delete(asteroids)
+    .where(eq(asteroids.id, id))
+    .returning({ kind: asteroids.kind });
+  if (!deleted) return;
+  await tx
+    .insert(minedOutAsteroids)
+    .values({ day, kind: deleted.kind, asteroids: 1, units: veins?.units ?? 0 })
+    .onConflictDoUpdate({
+      target: [minedOutAsteroids.day, minedOutAsteroids.kind],
+      set: {
+        asteroids: sql`${minedOutAsteroids.asteroids} + 1`,
+        units: sql`${minedOutAsteroids.units} + excluded.units`,
+      },
+    });
 }
 
 export function listAsteroidAssignmentsByStations(db: QueryDb, stationIds: string[]) {
@@ -431,4 +453,76 @@ export function listAsteroidVeinsInChunks(
         )
       )
     );
+}
+
+/**
+ * Asteroids, wrecks and debris fields per kind and size: by who has ships assigned to them, and the
+ * units in their veins now and at the start. Groups without any are missing.
+ * known-limit: scans every standing asteroid; keep daily sums per sector once it is slow.
+ */
+export function countObjectsByMiner(db: QueryDb) {
+  const mined = db
+    .select({ id: asteroids.id, kind: asteroids.kind, size: asteroids.size, ...ownerFlags() })
+    .from(asteroids)
+    .leftJoin(asteroidAssignments, eq(asteroidAssignments.asteroidId, asteroids.id))
+    .leftJoin(stations, eq(stations.id, asteroidAssignments.stationId))
+    .leftJoin(users, eq(users.id, stations.userId))
+    .groupBy(asteroids.id)
+    .as('mined');
+  const units = db
+    .select({
+      asteroidId: asteroidVeins.asteroidId,
+      left: sum(asteroidVeins.remainingAmount).as('units_left'),
+      atStart: sum(asteroidVeins.initialAmount).as('units_at_start'),
+    })
+    .from(asteroidVeins)
+    .groupBy(asteroidVeins.asteroidId)
+    .as('units');
+  return db
+    .select({
+      kind: mined.kind,
+      size: mined.size,
+      ...ownerShare(mined),
+      unitsLeft: sql`coalesce(sum(${units.left}), 0)`.mapWith(Number),
+      unitsAtStart: sql`coalesce(sum(${units.atStart}), 0)`.mapWith(Number),
+    })
+    .from(mined)
+    .leftJoin(units, eq(units.asteroidId, mined.id))
+    .groupBy(mined.kind, mined.size);
+}
+
+/** Ships assigned to asteroids, wrecks and debris fields per kind; kinds without any are missing. */
+export function sumAssignedShips(db: QueryDb) {
+  return db
+    .select({ kind: asteroids.kind, ...playersAndBots(asteroidAssignments.assignedAmount) })
+    .from(asteroidAssignments)
+    .innerJoin(asteroids, eq(asteroids.id, asteroidAssignments.asteroidId))
+    .innerJoin(stations, eq(stations.id, asteroidAssignments.stationId))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .groupBy(asteroids.kind);
+}
+
+export function listAsteroidsByIds(db: QueryDb, ids: string[]) {
+  return db
+    .select({
+      id: asteroids.id,
+      x: asteroids.x,
+      y: asteroids.y,
+      kind: asteroids.kind,
+      size: asteroids.size,
+    })
+    .from(asteroids)
+    .where(inArray(asteroids.id, ids));
+}
+
+/** Everything mined out so far per kind; kinds without any are missing. */
+export function sumMinedOutByKind(db: QueryDb) {
+  return db
+    .select({
+      kind: minedOutAsteroids.kind,
+      asteroids: sum(minedOutAsteroids.asteroids).mapWith(Number),
+      units: sum(minedOutAsteroids.units).mapWith(Number),
+    })
+    .from(minedOutAsteroids)
+    .groupBy(minedOutAsteroids.kind);
 }

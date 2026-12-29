@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef 
 import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../achievements/index.js';
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
+import { FeedbackWindow } from '../feedback/index.js';
 import { LogbookTab, useLogbookStore } from '../logbook/index.js';
 import { MessagesTab, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
@@ -34,6 +35,7 @@ import AdminMenu from './AdminMenu.vue';
 import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
+import { positionFromQuery } from './position-query.js';
 import { CHUNK_SIZE } from './world/constants.js';
 import {
   asteroidName,
@@ -74,7 +76,7 @@ const detailOpen = computed(
   () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
 );
 const accountModal = ref<
-  'logbook' | 'ranking' | 'alliance' | 'achievements' | 'settings' | 'battle' | null
+  'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings' | 'battle' | null
 >(null);
 /** The report a notification opened. */
 const battleId = ref('');
@@ -401,7 +403,9 @@ function selectAsteroid(id: string) {
   selectedEntity.value = { type: 'asteroid', id };
 }
 
-function openAccountModal(kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'settings') {
+function openAccountModal(
+  kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings'
+) {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
 }
@@ -541,10 +545,13 @@ onMounted(async () => {
   renderer.setIncomingAttacks(incomingAttacks.value);
   drawAssignments();
   const target = targetFromQuery(window.location.search);
-  if (target) {
+  const position = positionFromQuery(window.location.search);
+  // Read once: a reload starts at the own station again.
+  if (target || position) {
     window.history.replaceState(window.history.state, '', window.location.pathname);
-    openTarget(target);
   }
+  if (target) openTarget(target);
+  if (position) focusMap(position.x, position.y);
   await loadSectorMap();
   if (isDisposed()) return;
   await loadTrips();
@@ -650,7 +657,7 @@ watch(canBypassScanner, (allowed) => {
   <div
     class="relative flex h-screen w-screen flex-col overflow-hidden bg-ui-bg text-left text-sm text-ui-text select-none"
   >
-    <FoundStationForm v-if="needsStation" />
+    <FoundStationForm v-if="needsStation" @feedback="openAccountModal('feedback')" />
     <div v-if="unreachable" class="m-auto flex flex-col items-center gap-3" role="alert">
       <p class="ui-error">Server unreachable.</p>
       <button type="button" class="ui-btn h-8 px-3 text-xs" @click="reload">Retry</button>
@@ -663,6 +670,7 @@ watch(canBypassScanner, (allowed) => {
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
       @achievements="openAccountModal('achievements')"
+      @feedback="openAccountModal('feedback')"
       @settings="openAccountModal('settings')"
       @open="(id) => openStation(id, 'overview')"
     />
@@ -840,6 +848,7 @@ watch(canBypassScanner, (allowed) => {
     </UiModal>
     <AchievementsWindow v-if="accountModal === 'achievements'" @close="accountModal = null" />
     <CelebrationHost @overview="openAccountModal('achievements')" />
+    <FeedbackWindow v-if="accountModal === 'feedback'" @close="accountModal = null" />
     <SettingsWindow v-if="accountModal === 'settings'" @close="accountModal = null" />
     <UiModal
       v-if="accountModal === 'battle'"

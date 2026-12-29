@@ -79,6 +79,15 @@ export const authenticate = async (
   await markUserSeen(user);
 };
 
+/** For every route under `/api/admin`: the login of an admin, never an API token. */
+export const authenticateAdmin = async (
+  request: FastifyRequest,
+  reply: FastifyReply
+): Promise<void> => {
+  await authenticate(request, reply);
+  if (request.user.role !== 'admin') throw new AppError(ErrorCode.FORBIDDEN, 'Admins only');
+};
+
 /**
  * Like `authenticate`, but also lets the player's read-only API tokens in. For GET routes about the
  * game only: messages, the alliance board, offers of a pact, the email address and settings stay with the login.

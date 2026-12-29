@@ -9,6 +9,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean;
     guestOnly?: boolean;
+    /** For everybody else there is nothing at this address. */
+    adminOnly?: boolean;
     /** In front of the game's name in the tab. */
     title?: string;
     /** Public page with its own texts for search engines, prerendered by the build. */
@@ -75,6 +77,63 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/admin',
+    component: () => import('../features/admin/index.js').then((m) => m.AdminShell),
+    meta: { requiresAuth: true, adminOnly: true, title: 'Admin' },
+    // The query comes as a prop, so a view that is about to leave does not load for the next one.
+    children: [
+      {
+        path: '',
+        component: () => import('../features/admin/index.js').then((m) => m.OverviewView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'players',
+        component: () => import('../features/admin/index.js').then((m) => m.PlayersView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'players/:id/:tab(progress|empire|history|account)?',
+        component: () => import('../features/admin/index.js').then((m) => m.PlayerView),
+        props: ({ params, query }) => ({ ...params, query }),
+      },
+      {
+        path: 'balancing',
+        component: () => import('../features/admin/index.js').then((m) => m.BalancingView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'world',
+        component: () => import('../features/admin/index.js').then((m) => m.WorldView),
+      },
+      {
+        path: 'world/flights',
+        component: () => import('../features/admin/index.js').then((m) => m.FlightsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'world/sectors',
+        component: () => import('../features/admin/index.js').then((m) => m.SectorsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'world/sectors/:id',
+        component: () => import('../features/admin/index.js').then((m) => m.SectorView),
+        props: ({ params, query }) => ({ ...params, query }),
+      },
+      {
+        path: 'world/bots',
+        component: () => import('../features/admin/index.js').then((m) => m.BotsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'feedback',
+        component: () => import('../features/admin/index.js').then((m) => m.FeedbackView),
+        props: ({ query }) => ({ query }),
+      },
+    ],
+  },
+  {
     path: '/:path(.*)*',
     name: 'NotFound',
     component: () => import('../features/auth/index.js').then((m) => m.NotFoundView),
@@ -95,6 +154,17 @@ router.afterEach((to) => {
 
 router.beforeEach((to) => {
   const authStore = useAuthStore();
+
+  // Before the login check: a guest must not learn that there is a page.
+  if (to.meta.adminOnly && authStore.user?.role !== 'admin') {
+    return {
+      name: 'NotFound',
+      params: { path: to.path.slice(1).split('/') },
+      query: to.query,
+      hash: to.hash,
+      replace: true,
+    };
+  }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return { name: 'Login' };

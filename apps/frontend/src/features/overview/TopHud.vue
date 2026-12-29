@@ -2,6 +2,7 @@
 import { LegalLinks } from '../legal/index.js';
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useAuthStore } from '../auth/index.js';
+import { FeedbackIcon } from '../feedback/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { EnvelopeIcon, useMessagesStore } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   ranking: [];
   alliance: [];
   achievements: [];
+  feedback: [];
   settings: [];
   open: [stationId: string];
 }>();
@@ -77,7 +79,7 @@ const runningResearch = computed(() => {
     <StationSwitcher :station-id="stationId" @open="(id) => emit('open', id)" />
 
     <nav class="ml-auto flex shrink-0 items-center gap-3">
-      <!-- Below 1680px (every MacBook) the labels collapse to icons so five resources keep their room. -->
+      <!-- Below 1920px the labels collapse to icons so five resources keep their room. -->
       <div class="ui-btn-group">
         <button
           type="button"
@@ -89,7 +91,7 @@ const runningResearch = computed(() => {
             class="ui-mask-icon size-4 mask-[url(/assets/navigation/research.webp)]"
             aria-hidden="true"
           />
-          <span class="sr-only min-[1680px]:not-sr-only">Research</span>
+          <span class="sr-only min-[1920px]:not-sr-only">Research</span>
           <span v-if="runningResearch" class="ui-num text-xs text-ui-amber">{{
             runningResearch.countdown
           }}</span>
@@ -99,7 +101,7 @@ const runningResearch = computed(() => {
             class="ui-mask-icon size-4 mask-[url(/assets/navigation/logbook.webp)]"
             aria-hidden="true"
           />
-          <span class="sr-only min-[1680px]:not-sr-only">Logbook</span>
+          <span class="sr-only min-[1920px]:not-sr-only">Logbook</span>
           <span
             v-if="logbook.unseenLogbook.length > 0"
             class="ui-num rounded-full bg-[#10333c] px-1.5 py-0.5 text-xs text-ui-cyan"
@@ -109,7 +111,7 @@ const runningResearch = computed(() => {
         </button>
         <button type="button" class="ui-btn" title="Messages" @click="messages.openView()">
           <EnvelopeIcon class="size-4" />
-          <span class="sr-only min-[1680px]:not-sr-only">Messages</span>
+          <span class="sr-only min-[1920px]:not-sr-only">Messages</span>
           <span
             v-if="messages.state.list.unread > 0"
             class="ui-num rounded-full bg-[#10333c] px-1.5 py-0.5 text-xs text-ui-cyan"
@@ -140,7 +142,7 @@ const runningResearch = computed(() => {
             />
           </svg>
           <span v-if="allianceTag" class="ui-num text-violet-300">[{{ allianceTag }}]</span>
-          <span v-else class="sr-only min-[1680px]:not-sr-only">Alliance</span>
+          <span v-else class="sr-only min-[1920px]:not-sr-only">Alliance</span>
           <span
             v-if="memberAttacks.length > 0"
             class="ui-num rounded-full bg-rose-500/20 px-1.5 py-0.5 text-xs text-rose-300"
@@ -160,7 +162,7 @@ const runningResearch = computed(() => {
             class="ui-mask-icon size-5 mask-[url(/assets/navigation/ranking.webp)]"
             aria-hidden="true"
           />
-          <span class="sr-only min-[1680px]:not-sr-only">Ranking</span>
+          <span class="sr-only min-[1920px]:not-sr-only">Ranking</span>
           <span v-if="rank" class="ui-num text-ui-bright">#{{ rank.rank }}</span>
         </button>
         <button type="button" class="ui-btn" title="Achievements" @click="emit('achievements')">
@@ -178,7 +180,11 @@ const runningResearch = computed(() => {
             <path d="M12 6.4l1 2.1 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3z" />
             <path d="M8.5 15.5L7 22l5-2.5L17 22l-1.5-6.5" />
           </svg>
-          <span class="sr-only min-[1680px]:not-sr-only">Achievements</span>
+          <span class="sr-only min-[1920px]:not-sr-only">Achievements</span>
+        </button>
+        <button type="button" class="ui-btn" title="Feedback" @click="emit('feedback')">
+          <FeedbackIcon class="size-4" />
+          <span class="sr-only min-[1920px]:not-sr-only">Feedback</span>
         </button>
       </div>
       <!-- Settings and logout share one menu; a click outside or Escape closes it. -->

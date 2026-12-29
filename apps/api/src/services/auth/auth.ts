@@ -1,6 +1,12 @@
 import bcrypt from 'bcrypt';
 import { getDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
+import { utcDay } from '../../lib/utc-day.js';
+import {
+  countActivePlayer,
+  deleteActiveDaysBefore,
+  insertActiveDay,
+} from './repositories/player-activity.js';
 import {
   findUser,
   findUserByEmail,
@@ -8,7 +14,7 @@ import {
   hasUserWithUsername,
   insertUser,
   replacePassword,
-  updateUser,
+  touchActiveUser,
   type UserRow,
 } from './repositories/users.js';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
@@ -42,11 +48,32 @@ export const findUserById = async (id: string) => {
 
 const LAST_SEEN_THROTTLE_MS = 10 * 60 * 1_000;
 
-/** Keeps `lastSeenAt` within ten minutes without a write on every request. */
+const ACTIVITY_KEPT_MS = 90 * 24 * 60 * 60 * 1_000;
+
+/**
+ * Keeps `lastSeenAt` within ten minutes without a write on every request, and records each day a
+ * player is in the game once, for the return rate.
+ */
 export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void> => {
-  if (user.lastSeenAt && now.getTime() - user.lastSeenAt.getTime() < LAST_SEEN_THROTTLE_MS) return;
-  await updateUser(getDb(), user.id, { lastSeenAt: now });
+  const day = utcDay(now);
+  if (
+    user.lastSeenAt &&
+    utcDay(user.lastSeenAt) === day &&
+    now.getTime() - user.lastSeenAt.getTime() < LAST_SEEN_THROTTLE_MS
+  ) {
+    return;
+  }
+  await getDb().transaction(async (tx) => {
+    if (!(await touchActiveUser(tx, user.id, now)) || user.role !== 'player') return;
+    if (await insertActiveDay(tx, user.id, day)) {
+      await countActivePlayer(tx, utcDay(user.createdAt), day);
+    }
+  });
 };
+
+/** The privacy page promises this limit; the sums per signup day stay. */
+export const pruneActivity = (now = gameNow()): Promise<void> =>
+  deleteActiveDaysBefore(getDb(), utcDay(new Date(now.getTime() - ACTIVITY_KEPT_MS)));
 
 // Login: validate credentials, return authenticated user
 // JWT signing stays in the route (HTTP concern)
@@ -61,8 +88,12 @@ export const loginUser = async (email: string, password: string): Promise<Sessio
     throw new AppError(ErrorCode.INVALID_CREDENTIALS, 'Invalid email or password');
   }
 
+  // Only a locked one gets here: no password matches a closed account.
   if (user.status !== 'active') {
-    throw new AppError(ErrorCode.FORBIDDEN, 'Account is not active');
+    throw new AppError(
+      ErrorCode.FORBIDDEN,
+      'This account is locked. Write to the address in the imprint.'
+    );
   }
 
   return { ...toAuthenticatedUser(user), tokenVersion: user.tokenVersion };

@@ -87,6 +87,7 @@ export { ALLIANCE, canAllianceAction, MAX_ALLIANCE_MEMBERS } from './alliance.js
 export type { AllianceAction } from './alliance.js';
 export { ONBOARDING_MISSIONS } from './onboarding.js';
 export type { OnboardingMissionDefinition } from './onboarding.js';
+export { FEEDBACK } from './feedback.js';
 export { MESSAGES } from './messages.js';
 export {
   ACHIEVEMENT_CATEGORIES,

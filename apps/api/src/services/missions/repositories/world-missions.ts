@@ -1,9 +1,32 @@
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
-import { required, type WorldMissionType } from '@orions-frontier/shared';
+import {
+  and,
+  asc,
+  between,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm';
+import { required, type UserRole, type WorldMissionType } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
 import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
+
+/** Where a mission flies: the colony's position, else the middle of its sector. */
+const targetPosition = (sector: { WIDTH: number; HEIGHT: number }) => ({
+  targetX: sql`coalesce(${worldMissions.targetX}, ${worldMissions.targetSectorX} * ${sector.WIDTH})`,
+  targetY: sql`coalesce(${worldMissions.targetY}, ${worldMissions.targetSectorY} * ${sector.HEIGHT})`,
+});
 
 /**
  * Missions under way whose path may cross the bounds, with their origin position and
@@ -14,8 +37,7 @@ export function listMovingWorldMissionsInBounds(
   bounds: { minX: number; maxX: number; minY: number; maxY: number },
   sector: { WIDTH: number; HEIGHT: number }
 ) {
-  const targetX = sql`coalesce(${worldMissions.targetX}, ${worldMissions.targetSectorX} * ${sector.WIDTH})`;
-  const targetY = sql`coalesce(${worldMissions.targetY}, ${worldMissions.targetSectorY} * ${sector.HEIGHT})`;
+  const { targetX, targetY } = targetPosition(sector);
   return db
     .select({
       id: worldMissions.id,
@@ -220,4 +242,126 @@ export async function countMovingWorldMissionsByUser(
 /** Settlers and drones under way vanish with the account and free their reserved slot. */
 export async function deleteWorldMissionsOfUser(tx: Tx, userId: string) {
   await tx.delete(worldMissions).where(eq(worldMissions.userId, userId));
+}
+
+/** Missions under way per type; each is one ship. */
+export function countMovingWorldMissions(db: QueryDb) {
+  return db
+    .select({ missionType: worldMissions.missionType, ...playersAndBots() })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .where(eq(worldMissions.status, 'traveling'))
+    .groupBy(worldMissions.missionType);
+}
+
+/** Who sent an expedition from `since` to `now`. */
+export async function listExpeditionUsers(db: QueryDb, since: Date, now: Date) {
+  const rows = await db
+    .selectDistinct({ userId: worldMissions.userId })
+    .from(worldMissions)
+    .where(
+      and(
+        eq(worldMissions.missionType, 'expedition'),
+        between(worldMissions.departedAt, since, now)
+      )
+    );
+  return rows.map((row) => row.userId);
+}
+
+const isStuck = (minFailures: number) =>
+  and(eq(worldMissions.status, 'traveling'), gte(worldMissions.settleFailures, minFailures));
+
+export async function countStuckWorldMissions(db: QueryDb, minFailures: number) {
+  const [row] = await db
+    .select({ missions: count() })
+    .from(worldMissions)
+    .where(isStuck(minFailures));
+  return row?.missions ?? 0;
+}
+
+/** Missions that keep failing to complete, longest due first, with their owner. */
+export function listStuckWorldMissions(db: QueryDb, minFailures: number, limit: number) {
+  return db
+    .select({
+      id: worldMissions.id,
+      missionType: worldMissions.missionType,
+      failures: worldMissions.settleFailures,
+      dueAt: worldMissions.arrivesAt,
+      owner: { id: users.id, name: users.username, role: users.role },
+    })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .where(isStuck(minFailures))
+    .orderBy(asc(worldMissions.arrivesAt), asc(worldMissions.id))
+    .limit(limit);
+}
+
+/** Every filter given must match. */
+export interface WorldFlightFilter {
+  missionType?: WorldMissionType | undefined;
+  roles?: UserRole[] | undefined;
+  /** Starts or lands there; the upper borders belong to the next area. */
+  area?: { minX: number; maxX: number; minY: number; maxY: number } | undefined;
+  minFailures?: number | undefined;
+}
+
+const matchesFlight = (
+  { missionType, roles, area, minFailures }: WorldFlightFilter,
+  sector: { WIDTH: number; HEIGHT: number }
+) => {
+  const { targetX, targetY } = targetPosition(sector);
+  const inArea = (x: SQLWrapper, y: SQLWrapper) =>
+    area &&
+    sql`(${x} >= ${area.minX} and ${x} < ${area.maxX} and ${y} >= ${area.minY} and ${y} < ${area.maxY})`;
+  return and(
+    eq(worldMissions.status, 'traveling'),
+    missionType && eq(worldMissions.missionType, missionType),
+    roles && inArray(users.role, roles),
+    or(inArea(stations.x, stations.y), inArea(targetX, targetY)),
+    minFailures === undefined ? undefined : gte(worldMissions.settleFailures, minFailures)
+  );
+};
+
+export async function countWorldFlights(
+  db: QueryDb,
+  filter: WorldFlightFilter,
+  sector: { WIDTH: number; HEIGHT: number }
+) {
+  const [row] = await db
+    .select({ missions: count() })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .innerJoin(stations, eq(stations.id, worldMissions.originStationId))
+    .where(matchesFlight(filter, sector));
+  return required(row, 'mission count').missions;
+}
+
+/** Missions under way with owner, origin and target, next arrival first. */
+export function listWorldFlights(
+  db: QueryDb,
+  filter: WorldFlightFilter,
+  sector: { WIDTH: number; HEIGHT: number },
+  limit: number
+) {
+  const { targetX, targetY } = targetPosition(sector);
+  return db
+    .select({
+      id: worldMissions.id,
+      missionType: worldMissions.missionType,
+      owner: { id: users.id, name: users.username, role: users.role },
+      origin: { name: stations.name, x: stations.x, y: stations.y },
+      targetSectorX: worldMissions.targetSectorX,
+      targetSectorY: worldMissions.targetSectorY,
+      to: { x: targetX.mapWith(Number), y: targetY.mapWith(Number) },
+      departedAt: worldMissions.departedAt,
+      arrivesAt: worldMissions.arrivesAt,
+      failures: worldMissions.settleFailures,
+      retryAt: worldMissions.retryAt,
+    })
+    .from(worldMissions)
+    .innerJoin(users, eq(users.id, worldMissions.userId))
+    .innerJoin(stations, eq(stations.id, worldMissions.originStationId))
+    .where(matchesFlight(filter, sector))
+    .orderBy(asc(worldMissions.arrivesAt), asc(worldMissions.id))
+    .limit(limit);
 }

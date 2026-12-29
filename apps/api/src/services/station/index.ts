@@ -7,11 +7,13 @@ export {
   getStationDefenseUpgrades,
   startDefenseUpgrade,
 } from './defense.js';
+export type { StationStorage } from './resources.js';
 export {
   creditStationResources,
   getDeliveredResourceRates,
   getStationResources,
   getStationStorageCapacity,
+  listStationStorages,
   resourcesWithRoom,
 } from './resources.js';
 export {
@@ -61,6 +63,7 @@ export {
   listStationResourcesByStations,
   listStationResourcesInKeyOrderForUpdate,
   payStationCosts,
+  sumStationResources,
 } from './repositories/station-resources.js';
 export {
   addDockedSpacecraft,
@@ -82,7 +85,9 @@ export {
   takeLockedSpacecraft,
 } from './repositories/station-spacecrafts.js';
 export {
+  countActiveStations,
   countActiveStationsByUser,
+  countDestroyedStations,
   findActiveStation,
   findMiningRoute,
   findOwnedStation,
@@ -96,12 +101,14 @@ export {
   listActiveStationOwners,
   listActiveStationPositionsInSector,
   listActiveStationSectorIdsByUser,
+  listActiveStationsInSectorWithOwner,
   listActiveStationsByUser,
   listActiveStationsWithSectorByUser,
   listBotUserIdsInSector,
   listOtherActiveStationPositionsByUser,
   listStationIdsByUser,
   listStationsInChunks,
+  listStationsWithOwnerByIds,
   lockStationCreation,
   updateStation,
 } from './repositories/stations.js';

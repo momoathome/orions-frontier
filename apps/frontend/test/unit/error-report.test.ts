@@ -21,6 +21,20 @@ test('addresses lose query and fragment, positions in the file stay', () => {
   });
 });
 
+test('the account id in the address of a player page stays out', () => {
+  const id = '38a95411-7f4f-44b8-b333-50aa94736346';
+  const sent = toReport(
+    new Error(`no route /admin/players/${id}`),
+    `/admin/players/${id}/empire`,
+    'x'
+  );
+  expect(sent).toMatchObject({
+    message: 'Error: no route /admin/players/:id',
+    path: '/admin/players/:id/empire',
+  });
+  expect(JSON.stringify(sent)).not.toContain(id);
+});
+
 test('repeats and floods stop, long texts are cut', () => {
   const once = 'x'.repeat(600);
   expect(report(once)?.message).toHaveLength(500);

@@ -34,6 +34,12 @@ const keys = computed(() =>
   )
 );
 
+/** Everything a column says, also what it has no room for. */
+function cellTitle({ name, amount, capacity, rate }: ReturnType<typeof cells>[number]): string {
+  const stock = `${name}: ${formatAmount(amount)} of ${formatAmount(capacity)}`;
+  return rate > 0 ? `${stock}, +${formatAmount(Math.round(rate))}/h expected mining` : stock;
+}
+
 function cells(id: string) {
   const detail = stationStore.state.details[id];
   const summary = detail?.resources;
@@ -210,7 +216,7 @@ onUnmounted(() => {
           v-for="cell in current?.cells ?? []"
           :key="cell.key"
           class="@container flex min-w-0 flex-1 basis-0 flex-col justify-center gap-1 px-2.5"
-          :title="cell.name"
+          :title="cellTitle(cell)"
         >
           <span class="flex min-w-0 items-center gap-1">
             <img :src="cell.image" :alt="cell.name" class="h-4 w-4 shrink-0 object-contain" />
@@ -222,7 +228,7 @@ onUnmounted(() => {
             >
             <span
               v-if="cell.rate > 0"
-              class="ui-num shrink-0 text-[11px] text-ui-green"
+              class="ui-num hidden shrink-0 text-[11px] text-ui-green @[46px]:inline"
               title="Expected mining income"
               >+{{ formatAmount(Math.round(cell.rate)) }}/h</span
             >
@@ -233,7 +239,10 @@ onUnmounted(() => {
               :class="cell.full ? 'text-ui-amber' : 'text-ui-bright'"
               >{{ formatAmount(cell.amount) }}</span
             >
-            <span class="ui-num text-[11px] text-ui-dim">/ {{ formatAmount(cell.capacity) }}</span>
+            <!-- Only from the width of the longest value, "11.6M / 11.6M", so it never runs into the next one. -->
+            <span class="ui-num hidden text-[11px] text-ui-dim @[96px]:inline"
+              >/ {{ formatAmount(cell.capacity) }}</span
+            >
           </span>
           <span class="h-[3px] w-full overflow-hidden rounded-full bg-ui-line">
             <span

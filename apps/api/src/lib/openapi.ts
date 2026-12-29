@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { realtimeEventSchemas } from '@orions-frontier/shared';
 
 export const DOCS_PREFIX = '/api/docs';
+const ADMIN_PREFIX = '/api/admin/';
 
 const capitalize = (part: string) => part.charAt(0).toUpperCase() + part.slice(1);
 const camel = (segment: string) => segment.split('-').map(capitalize).join('');
@@ -25,12 +26,17 @@ export const operationIdFor = (method: string, url: string): string =>
 /**
  * Fills the OpenAPI metadata every route would otherwise repeat: tag from the first path segment,
  * operationId from method and path, and what may sign in: the login on every route that runs
- * `auth.login`, API tokens as well where it runs `auth.read`.
+ * `auth.login`, API tokens as well where it runs `auth.read`. Admin routes stay out of the docs, and
+ * their schemas carry no `.meta({ id })`, because every named schema becomes a component.
  */
 export const describeRoute = (route: RouteOptions, auth: { login: object; read: object }): void => {
   const method = Array.isArray(route.method) ? route.method[0] : route.method;
   if (!route.url.startsWith('/api/') || route.url.startsWith(DOCS_PREFIX) || method === 'HEAD')
     return;
+  if (route.url.startsWith(ADMIN_PREFIX)) {
+    route.schema = { ...route.schema, hide: true };
+    return;
+  }
   const tag = route.url.split('/')[2];
   const hooks: object[] = [route.onRequest ?? []].flat();
   const read = hooks.includes(auth.read);
@@ -131,7 +137,7 @@ Every error has the body \`{ "error": { "code", "message", "details"? } }\`. Dec
 | --- | --- |
 | 400 | \`VALIDATION_ERROR\`, \`INVALID_INPUT\` |
 | 401 | \`UNAUTHORIZED\` (token missing or expired), \`INVALID_CREDENTIALS\` (wrong password; a token stays valid) |
-| 403 | \`FORBIDDEN\` (also an API token on a route that is closed to it) |
+| 403 | \`FORBIDDEN\` (also an API token on a route that is closed to it, and a login to a locked account) |
 | 404 | \`NOT_FOUND\` |
 | 409 | \`ALREADY_EXISTS\` |
 | 429 | \`RATE_LIMITED\` |

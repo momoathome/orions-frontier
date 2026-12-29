@@ -1,6 +1,10 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, between, count, eq, gt, inArray, lte, max, ne, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
+import { isDeadlock, isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
+import { playerActivity } from '../../../lib/db/schema/player-activity.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type UserRow = typeof users.$inferSelect;
@@ -8,6 +12,13 @@ export type UserRow = typeof users.$inferSelect;
 export async function findUser(db: QueryDb, id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return row;
+}
+
+export function listUsersByIds(db: QueryDb, ids: string[]) {
+  return db
+    .select({ id: users.id, name: users.username, role: users.role })
+    .from(users)
+    .where(inArray(users.id, ids));
 }
 
 export async function findUserForUpdate(tx: Tx, id: string) {
@@ -84,10 +95,121 @@ export async function replacePassword(
   return row?.tokenVersion;
 }
 
+/** False when the account closed meanwhile. Locks the row, so a deletion waits or comes first. */
+export async function touchActiveUser(tx: Tx, id: string, lastSeenAt: Date): Promise<boolean> {
+  const rows = await tx
+    .update(users)
+    .set({ lastSeenAt })
+    .where(and(eq(users.id, id), eq(users.status, 'active')))
+    .returning({ id: users.id });
+  return rows.length > 0;
+}
+
 export async function updateUser(
   tx: QueryDb,
   id: string,
   values: Partial<typeof users.$inferInsert>
 ) {
   await tx.update(users).set(values).where(eq(users.id, id));
+}
+
+/** False if another account has the name, ignoring case. */
+export async function renameUser(tx: Tx, id: string, username: string): Promise<boolean> {
+  try {
+    await tx.update(users).set({ username }).where(eq(users.id, id));
+    return true;
+  } catch (error) {
+    // Two renames that swap their names wait for each other: both names are taken.
+    if (isUniqueViolation(error) || isDeadlock(error)) return false;
+    throw error;
+  }
+}
+
+const isOpen = ne(users.status, 'inactive');
+
+/** Accounts that are not closed. */
+export async function countOpenAccounts(db: QueryDb) {
+  const [row] = await db.select(playersAndBots()).from(users).where(isOpen);
+  return required(row, 'account count');
+}
+
+const signupDay = sql<string>`${users.createdAt}::date::text`;
+const closingDay = sql<string>`${users.updatedAt}::date::text`;
+
+/** Players who signed up per UTC day, closed accounts included. */
+export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
+  return db
+    .select({
+      day: signupDay,
+      players: count(),
+    })
+    .from(users)
+    .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
+    .groupBy(signupDay);
+}
+
+/**
+ * Players and bots with an open account who signed up until `now`, and whether they were active on
+ * any of these UTC days; bots never are.
+ */
+export function listOpenAccounts(
+  db: QueryDb,
+  { from, to, now }: { from: string; to: string; now: Date }
+) {
+  return db
+    .select({
+      id: users.id,
+      role: users.role,
+      createdAt: users.createdAt,
+      active: sql<boolean>`count(${playerActivity.day}) > 0`,
+    })
+    .from(users)
+    .leftJoin(
+      playerActivity,
+      and(eq(playerActivity.userId, users.id), between(playerActivity.day, from, to))
+    )
+    .where(and(ne(users.role, 'admin'), isOpen, lte(users.createdAt, now)))
+    .groupBy(users.id);
+}
+
+/** The players who signed up on these UTC days and still have their account. */
+export function listOpenSignups(db: QueryDb, from: string, to: string) {
+  return db
+    .select({ id: users.id, hidden: sql<boolean>`${users.onboardingHiddenAt} is not null` })
+    .from(users)
+    .where(and(eq(users.role, 'player'), isOpen, between(signupDay, from, to)));
+}
+
+/** Players who closed their account, by their last change: nothing changes a closed one. */
+export async function countClosedPlayers(db: QueryDb, from: string, to: string) {
+  const [row] = await db
+    .select({ players: count() })
+    .from(users)
+    .where(
+      and(eq(users.role, 'player'), eq(users.status, 'inactive'), between(closingDay, from, to))
+    );
+  return row?.players ?? 0;
+}
+
+/** Players whose account is not closed, or one of them, with their active days since `since`. */
+export function listPlayersWithActivity(db: QueryDb, since: string, userId?: string) {
+  return db
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      status: users.status,
+      createdAt: users.createdAt,
+      lastSeenAt: users.lastSeenAt,
+      onboardingHiddenAt: users.onboardingHiddenAt,
+      activeDays: count(playerActivity.day),
+      lastActiveDay: max(playerActivity.day),
+    })
+    .from(users)
+    .leftJoin(
+      playerActivity,
+      and(eq(playerActivity.userId, users.id), sql`${playerActivity.day} >= ${since}`)
+    )
+    .where(and(eq(users.role, 'player'), isOpen, userId ? eq(users.id, userId) : undefined))
+    .groupBy(users.id);
 }

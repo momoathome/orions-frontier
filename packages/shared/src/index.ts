@@ -89,5 +89,8 @@ export * from './onboarding.js';
 export * from './messages.js';
 export * from './transport.js';
 export * from './client-error.js';
+export * from './visit.js';
+export * from './bot.js';
 export * from './notifications.js';
 export * from './game-data.js';
+export * from './admin.js';

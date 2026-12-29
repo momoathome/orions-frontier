@@ -1,7 +1,7 @@
 import type { Tx } from '../../lib/db/index.js';
 import {
-  deleteAsteroid,
   deleteAsteroidAssignment,
+  deleteMinedOutAsteroid,
   findAsteroidForUpdate,
   findAssignmentRouteForUpdate,
   hasAsteroidAssignments,
@@ -12,6 +12,7 @@ import {
 import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
 import { assignIdleMiners, claimMiningCargo, largestResource } from '../mining/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
+import { utcDay } from '../../lib/utc-day.js';
 import { requireSpacecraft, WARP, warpCost } from '@orions-frontier/game-config';
 import { asteroidName } from '@orions-frontier/shared';
 import {
@@ -221,7 +222,7 @@ export async function handleMiningReturnArrival(
       (await sumAsteroidRemainingAmount(tx, assignment.asteroidId)) <= 0 &&
       !(await hasAsteroidAssignments(tx, assignment.asteroidId))
     ) {
-      await deleteAsteroid(tx, assignment.asteroidId);
+      await deleteMinedOutAsteroid(tx, assignment.asteroidId, utcDay(trip.arrivesAt));
     }
     // Recalled miners stay home; the rest may move on to the next asteroid. With full storage
     // only the Autonomous Mining Fleet finds them one, for a resource that still has room.

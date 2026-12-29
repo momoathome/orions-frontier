@@ -125,6 +125,11 @@ test('the optional alliance mission can be skipped, without its reward', async (
   const state = await claimOnboardingMission(userId, 'join_alliance');
 
   assert.equal(state?.current, 'spectral_analysis');
+  const [claim] = await getDb()
+    .select()
+    .from(userOnboarding)
+    .where(and(eq(userOnboarding.userId, userId), eq(userOnboarding.missionKey, 'join_alliance')));
+  assert.equal(claim?.skipped, true);
   assert.ok(Object.values(await resourcesOf(stationId)).every((amount) => amount === 0));
   await assert.rejects(claimOnboardingMission(userId, 'spectral_analysis'), (error) => {
     return reason(error) === 'not_done';
@@ -145,6 +150,11 @@ test('finishing chapter 1 writes one logbook entry', async () => {
   const state = await claimOnboardingMission(userId, 'first_defense');
 
   assert.equal(state?.current, 'join_alliance');
+  const [claim] = await getDb()
+    .select()
+    .from(userOnboarding)
+    .where(and(eq(userOnboarding.userId, userId), eq(userOnboarding.missionKey, 'first_defense')));
+  assert.equal(claim?.skipped, false);
   const entries = await getDb()
     .select()
     .from(logbookEntries)

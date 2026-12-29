@@ -13,11 +13,14 @@ import { deleteAchievementsOfUser } from '../achievements/index.js';
 import { removeDeletedPlayer } from '../alliance/index.js';
 import {
   confirmPassword,
+  deleteAdminActionsOfUser,
+  deleteActivityOfUser,
   deleteApiTokensOfUser,
   findUserForUpdate,
   updateUser,
 } from '../auth/index.js';
 import { destroyStation } from '../combat/index.js';
+import { deleteFeedbackOfUser } from '../feedback/index.js';
 import { deleteLogbookOfUser } from '../logbook/index.js';
 import { deleteMessagesOfUser } from '../messages/index.js';
 import { deleteWorldMissionsOfUser, lockUserWorldMissions } from '../missions/index.js';
@@ -68,10 +71,13 @@ export async function deleteAccount(
     await deleteResearchOfUser(tx, userId);
     await deleteClaimsOfUser(tx, userId);
     await deleteMessagesOfUser(tx, userId);
+    await deleteFeedbackOfUser(tx, userId);
     await deleteLogbookOfUser(tx, userId);
     await deleteSubscriptionsOfUser(tx, userId);
     await deleteApiTokensOfUser(tx, userId);
+    await deleteAdminActionsOfUser(tx, userId);
     await deleteAchievementsOfUser(tx, userId);
+    await deleteActivityOfUser(tx, userId);
     await updateUser(tx, userId, {
       username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,
       email: `${userId}${DELETED_EMAIL_DOMAIN}`,
@@ -79,6 +85,7 @@ export async function deleteAccount(
       passwordHash: '',
       status: 'inactive',
       lastSeenAt: null,
+      // Stays the time of the deletion, so closed accounts can be counted per day.
       updatedAt: context.now,
     });
   });

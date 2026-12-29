@@ -1,5 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { required } from '@orions-frontier/shared';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
 import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
 import { stations } from '../../../lib/db/schema/stations.js';
@@ -7,7 +9,7 @@ import { users } from '../../../lib/db/schema/users.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
 
 /** A colony ship flying to the slot holds it. */
-const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
+export const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -82,4 +84,25 @@ export function listSlotsWithStations(db: QueryDb) {
     .leftJoin(stations, eq(spawnSlots.stationId, stations.id))
     .leftJoin(users, eq(stations.userId, users.id))
     .orderBy(asc(sectors.sectorY), asc(sectors.sectorX), asc(spawnSlots.slotIndex));
+}
+
+/**
+ * Free station slots, and the taken ones by the owner of the station or of the colony ship on its
+ * way. The admin's own slot is in neither.
+ */
+export async function countSpawnSlots(db: QueryDb) {
+  const [row] = await db
+    .select({
+      free: sql`count(*) filter (where ${users.id} is null)`.mapWith(Number),
+      ...playersAndBots(),
+    })
+    .from(spawnSlots)
+    .leftJoin(stations, eq(stations.id, spawnSlots.stationId))
+    .leftJoin(
+      worldMissions,
+      and(eq(worldMissions.targetSlotId, spawnSlots.id), eq(worldMissions.status, 'traveling'))
+    )
+    .leftJoin(users, sql`${users.id} = coalesce(${stations.userId}, ${worldMissions.userId})`);
+  const { free, ...taken } = required(row, 'slot count');
+  return { free, taken };
 }

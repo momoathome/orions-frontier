@@ -120,7 +120,10 @@ const onBackdropClick = () => {
             />
           </template>
           <div class="relative min-w-0 flex-1" :class="{ 'self-end': image }">
-            <h2 class="font-semibold text-ui-bright" :class="image ? 'text-2xl' : 'text-xl'">
+            <h2
+              class="font-semibold text-ui-bright wrap-anywhere"
+              :class="image ? 'text-2xl' : 'text-xl'"
+            >
               {{ title }}
             </h2>
             <slot name="subtitle" />

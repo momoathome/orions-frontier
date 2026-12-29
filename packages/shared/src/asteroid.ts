@@ -177,15 +177,13 @@ export type StationMiningAssignmentsResponse = z.infer<
 >;
 
 /** A generated wreck for the admin wreck finder, discovered or not. */
-export const AdminWreckSchema = z
-  .object({
-    kind: z.enum(['freighter', 'ruin', 'megastructure']),
-    x: z.number(),
-    y: z.number(),
-    sectorX: z.number(),
-    sectorY: z.number(),
-    ring: z.number(),
-    discovered: z.boolean(),
-  })
-  .meta({ id: 'AdminWreck' });
+export const AdminWreckSchema = z.object({
+  kind: z.enum(['freighter', 'ruin', 'megastructure']),
+  x: z.number(),
+  y: z.number(),
+  sectorX: z.number(),
+  sectorY: z.number(),
+  ring: z.number(),
+  discovered: z.boolean(),
+});
 export type AdminWreck = z.infer<typeof AdminWreckSchema>;

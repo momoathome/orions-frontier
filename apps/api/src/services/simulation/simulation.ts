@@ -12,6 +12,7 @@ import {
 } from '../fleet/index.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { publishUserEvent } from '../../lib/realtime.js';
+import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import type { PlaytestCompletionEvent } from '../../lib/completion-events.js';
 import { type BotDecisionOutcome, runBotDecisionTick } from '../bot/index.js';
 import {
@@ -183,7 +184,9 @@ async function completeDueTransports(
       const failures = await recordTripSettleFailure(db, trip.id, tickNow);
       logger.error(
         { tripId: trip.id, failures, err: error },
-        failures >= 10 ? 'Trip keeps failing to settle; needs repair' : 'Failed to settle due trip'
+        failures >= SETTLE_FAILURES_NEEDING_REPAIR
+          ? 'Trip keeps failing to settle; needs repair'
+          : 'Failed to settle due trip'
       );
     }
   }

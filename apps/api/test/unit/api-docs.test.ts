@@ -8,6 +8,7 @@ import { buildApp } from '../../src/app.js';
 interface Operation {
   operationId?: string;
   summary?: string;
+  tags?: string[];
   security?: Record<string, string[]>[];
   responses: Record<string, { content?: object }>;
 }
@@ -38,9 +39,10 @@ const countRouteFiles = (dir: string): number =>
     0
   );
 
-test('the spec is OpenAPI 3.1 and lists every route exactly once', () => {
+test('the spec is OpenAPI 3.1 and lists every route but the admin ones exactly once', () => {
   assert.equal(spec.openapi, '3.1.0');
-  assert.equal(operations.length, countRouteFiles(join(import.meta.dirname, '../../src/routes')));
+  const routes = join(import.meta.dirname, '../../src/routes');
+  assert.equal(operations.length, countRouteFiles(routes) - countRouteFiles(join(routes, 'admin')));
   const ids = operations.map((operation) => operation.operationId);
   assert.ok(ids.every(Boolean), 'every operation has an operationId');
   assert.equal(new Set(ids).size, ids.length, 'operationIds are unique');
@@ -68,6 +70,7 @@ test('every $ref points at a component, and only authenticated routes require a 
   assert.equal(secured('/api/auth/me', 'get'), true);
   assert.equal(secured('/api/auth/login', 'post'), false);
   assert.equal(secured('/api/health', 'get'), false);
+  assert.equal(secured('/api/visits', 'post'), false);
 });
 
 test('API tokens read the game, and every GET route left out is left out on purpose', () => {
@@ -87,7 +90,6 @@ test('API tokens read the game, and every GET route left out is left out on purp
       .map(({ path }) => path)
       .sort(),
     [
-      '/api/admin/wrecks/',
       '/api/alliances/{id}/posts',
       '/api/alliances/{id}/relations',
       '/api/auth/me',
@@ -99,6 +101,28 @@ test('API tokens read the game, and every GET route left out is left out on purp
       '/api/me/notifications/',
       '/api/me/onboarding/',
     ]
+  );
+});
+
+test('sending feedback is in the docs, reading it is not', () => {
+  assert.deepEqual(
+    operations.filter(({ path }) => path.includes('feedback')).map(({ path }) => path),
+    ['/api/me/feedback/']
+  );
+});
+
+test('nothing of the admin panel is in the docs', () => {
+  assert.deepEqual(
+    operations.filter(({ path }) => path.startsWith('/api/admin')).map(({ path }) => path),
+    []
+  );
+  assert.deepEqual(
+    operations.filter(({ tags }) => tags?.includes('admin')).map(({ path }) => path),
+    []
+  );
+  assert.deepEqual(
+    Object.keys(spec.components.schemas).filter((name) => /admin/i.test(name)),
+    []
   );
 });
 

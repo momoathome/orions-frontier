@@ -21,4 +21,5 @@ export {
   listUserResearchByUsers,
   lockUserResearch,
   startResearchLevel,
+  sumResearchLevels,
 } from './repositories/user-research.js';

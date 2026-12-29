@@ -165,8 +165,8 @@ long as other documents refer to it.
 
 ### Next
 
-1. **Admin panel:** first the bots (where they are, what they pursue, what they have achieved), then
-   players, the world and events such as the meteor shower.
+1. **Admin panel:** first the overview and the players, then feedback, balancing, the world and bots:
+   [plan](./admin-panel-plan.md). Events such as the meteor shower follow with their feature.
 2. **First deploy:** done, the game runs at <https://orionsfrontier.com>, and every merge to `main`
    goes live by itself (`deploy/README.md`). What the operator still has to settle is in
    [Ready for launch](./launch-readiness-plan.md#open-points). After that: also store backups outside

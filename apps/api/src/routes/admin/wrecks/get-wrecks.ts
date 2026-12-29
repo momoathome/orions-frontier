@@ -1,7 +1,6 @@
 import { AdminWreckSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { AppError, ErrorCode } from '@orions-frontier/shared';
-import { authenticate } from '../../../middleware/auth.js';
+import { authenticateAdmin } from '../../../middleware/auth.js';
 import { listWorldWrecks } from '../../../services/map/index.js';
 import { defineRoute, errorResponses } from '../../../lib/route.js';
 
@@ -12,17 +11,14 @@ export default defineRoute(async (app) => {
   app.get(
     '/',
     {
-      onRequest: [authenticate],
+      onRequest: [authenticateAdmin],
       schema: {
         summary: 'List seeded wrecks',
-        description: 'Where the world seed places wrecks, for the admin map menu. Admins only.',
+        description: 'Where the world seed places wrecks, for the admin map menu.',
         querystring: QuerySchema,
         response: { 200: z.object({ wrecks: z.array(AdminWreckSchema) }), ...errorResponses },
       },
     },
-    async (request) => {
-      if (request.user.role !== 'admin') throw new AppError(ErrorCode.FORBIDDEN, 'Admins only');
-      return { wrecks: await listWorldWrecks(request.query.radius) };
-    }
+    async (request) => ({ wrecks: await listWorldWrecks(request.query.radius) })
   );
 });

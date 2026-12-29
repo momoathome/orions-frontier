@@ -1,18 +1,27 @@
-import { getDb, type Tx } from '../../lib/db/index.js';
+import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
   insertStationResource,
   insertStationResources,
   listOwnedStationResources,
   listStationResources,
   listStationResourcesInKeyOrderForUpdate,
+  listStockOfActiveStations,
   setStationResourceAmount,
 } from './repositories/station-resources.js';
 import { findBuildingLevel } from './repositories/station-buildings.js';
 import { findOwnedStation, findStationForUpdate } from './repositories/stations.js';
 import { listMiningDeliveriesSince } from '../fleet/index.js';
 import { listStationSpacecraftIds } from './repositories/station-spacecrafts.js';
-import { getStationResearchModifiers } from '../research/index.js';
-import { calculateStorageCapacity, STARTING_RESOURCES } from '@orions-frontier/game-config';
+import {
+  getStationResearchModifiers,
+  listUserResearchByUsers,
+  toResearchLevels,
+} from '../research/index.js';
+import {
+  calculateStorageCapacity,
+  researchModifiers,
+  STARTING_RESOURCES,
+} from '@orions-frontier/game-config';
 import {
   isOneOf,
   AppError,
@@ -70,6 +79,37 @@ export const getStationStorageCapacity = async (stationId: string): Promise<numb
   ]);
   return calculateStorageCapacity(warehouseLevel ?? 0, storage);
 };
+
+export interface StationStorage {
+  userId: string;
+  /** Per resource. */
+  capacity: number;
+  resources: ResourceMap;
+}
+
+/**
+ * Stock and capacity of every standing station.
+ * known-limit: loads all stations into memory; aggregate in SQL once there are thousands.
+ */
+export async function listStationStorages(db: QueryDb): Promise<StationStorage[]> {
+  const stock = await listStockOfActiveStations(db);
+  const research = await listUserResearchByUsers(db, [...new Set(stock.map((row) => row.userId))]);
+  const levelsOf = new Map<string, typeof research>();
+  for (const row of research) levelsOf.set(row.userId, [...(levelsOf.get(row.userId) ?? []), row]);
+
+  const storages = new Map<string, StationStorage>();
+  for (const { stationId, userId, warehouseLevel, resourceKey, amount } of stock) {
+    let storage = storages.get(stationId);
+    if (!storage) {
+      const modifiers = researchModifiers(toResearchLevels(levelsOf.get(userId) ?? []));
+      const capacity = calculateStorageCapacity(warehouseLevel ?? 0, modifiers.storage);
+      storage = { userId, capacity, resources: {} };
+      storages.set(stationId, storage);
+    }
+    storage.resources[resourceKey] = amount;
+  }
+  return [...storages.values()];
+}
 
 /**
  * Credits as much cargo as fits into each resource's warehouse allocation.

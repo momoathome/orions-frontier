@@ -1,8 +1,11 @@
 import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { entriesOf, type ResourceKey, type ResourceMap } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { stationResources } from '../../../lib/db/schema/station-resources.js';
+import { stationBuildings } from '../../../lib/db/schema/station-buildings.js';
 import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 
 /** Narrowed db so station seeding can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -121,4 +124,40 @@ export async function deleteStationResources(tx: Tx, stationId: string) {
 
 export function listStationResourcesByStations(db: QueryDb, stationIds: string[]) {
   return db.select().from(stationResources).where(inArray(stationResources.stationId, stationIds));
+}
+
+/** What the standing stations of players and bots hold, per resource. */
+export function sumStationResources(db: QueryDb) {
+  return db
+    .select({
+      resourceKey: stationResources.resourceKey,
+      ...playersAndBots(stationResources.amount),
+    })
+    .from(stationResources)
+    .innerJoin(stations, eq(stations.id, stationResources.stationId))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(isNull(stations.destroyedAt))
+    .groupBy(stationResources.resourceKey);
+}
+
+/** Stock and warehouse level of every standing station, one row per resource. */
+export function listStockOfActiveStations(db: QueryDb) {
+  return db
+    .select({
+      stationId: stations.id,
+      userId: stations.userId,
+      warehouseLevel: stationBuildings.level,
+      resourceKey: stationResources.resourceKey,
+      amount: stationResources.amount,
+    })
+    .from(stations)
+    .innerJoin(stationResources, eq(stationResources.stationId, stations.id))
+    .leftJoin(
+      stationBuildings,
+      and(
+        eq(stationBuildings.stationId, stations.id),
+        eq(stationBuildings.buildingKey, 'warehouse')
+      )
+    )
+    .where(isNull(stations.destroyedAt));
 }

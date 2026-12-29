@@ -1,6 +1,7 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { allianceMembers } from '../../../lib/db/schema/alliances.js';
 import { stationGarrisons } from '../../../lib/db/schema/combat-missions.js';
@@ -113,4 +114,15 @@ export function listOrphanedGarrisonIds(db: QueryDb) {
         sql`(${hosts.destroyedAt} is not null or ${ownerMemberships.allianceId} is null or ${hostMemberships.allianceId} is null or ${ownerMemberships.allianceId} <> ${hostMemberships.allianceId})`
       )
     );
+}
+
+/** Fleets stationed at an allied station and their ships, by owner. */
+export async function countStationedGarrisons(db: QueryDb) {
+  const ships = sql`(select sum(value::int) from jsonb_each_text(${stationGarrisons.fleet}))`;
+  const [row] = await db
+    .select({ fleets: playersAndBots(), ships: playersAndBots(ships) })
+    .from(stationGarrisons)
+    .innerJoin(users, eq(users.id, stationGarrisons.ownerUserId))
+    .where(eq(stationGarrisons.status, 'stationed'));
+  return required(row, 'garrison count');
 }

@@ -91,7 +91,7 @@ export async function claimOnboardingMission(
       (a, b) => a.createdAt.getTime() - b.createdAt.getTime()
     );
     if (!home) throw rejected('No active station', 'no_station');
-    if (!(await insertClaim(tx, userId, missionKey, context.now))) {
+    if (!(await insertClaim(tx, userId, missionKey, context.now, !done))) {
       throw rejected('Mission already claimed', 'already_claimed');
     }
 
