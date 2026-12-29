@@ -320,7 +320,7 @@ test('a password link is mailed once, works once and is logged nowhere', async (
   assert.equal(failed.json<ErrorResponse>().error.message, 'The mail could not be sent');
   assert.equal((await logOf(player.id)).length, 2, 'the attempt stays in the log');
 
-  assert.match(log, /could not be sent/, 'the log was captured');
+  assert.match(log, /"code":"E[A-Z]+".*could not be sent/, 'the log tells what went wrong');
   for (const secret of [token, 'reset-password#', player.email, player.name, PASSWORD, REASON]) {
     assert.ok(!log.includes(secret), 'nothing personal in the server log');
   }
@@ -358,7 +358,7 @@ test('two renames that swap names at the same moment are refused, not broken', a
   const [one, two] = [await signUp(), await signUp()];
   const rename = (id: string, name: string) =>
     applyAdminAction(adminId, id, { action: 'rename', name, reason: REASON, password: PASSWORD });
-  // Each round is a race; several make it likely that both wait for each other.
+  // Guards the outcome only: the deadlock such a swap can end in is too rare to be provoked here.
   for (let round = 0; round < 5; round += 1) {
     const results = await Promise.allSettled([rename(one.id, two.name), rename(two.id, one.name)]);
     assert.deepEqual(

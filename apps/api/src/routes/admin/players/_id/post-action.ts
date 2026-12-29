@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { authenticateAdmin } from '../../../../middleware/auth.js';
 import { actOnPlayer } from '../../../../services/admin/index.js';
+import { errorCode } from '../../../../lib/error-code.js';
 import { sendResetMail } from '../../../../lib/reset-mail.js';
 import { defineRoute, errorResponses, idParams } from '../../../../lib/route.js';
 
@@ -32,9 +33,12 @@ export default defineRoute(async (app) => {
       if (request.body.action === 'password_link') {
         try {
           await sendResetMail(app, player);
-        } catch {
-          // The error of the mail server can name the address, so only the fact is logged.
-          request.log.error('Password link of an admin could not be sent');
+        } catch (error) {
+          // The rest of the mail server's error can name the address.
+          request.log.error(
+            { code: errorCode(error) },
+            'Password link of an admin could not be sent'
+          );
           throw new AppError(ErrorCode.INTERNAL_ERROR, 'The mail could not be sent');
         }
       }
