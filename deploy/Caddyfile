@@ -7,6 +7,9 @@
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy no-referrer
+	# Without this, browsers guess how long to keep a page and show the old version after a deploy.
+	@pages not path /assets/*
+	header @pages Cache-Control no-cache
 }
 
 www.{$DOMAIN} {
