@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
 import {
   ADMIN_REASON_MAX,
   ADMIN_REASON_MIN,
@@ -65,6 +65,8 @@ const sending = ref(false);
 const error = ref<string | null>(null);
 /** How the last action ended, for when its window is closed. */
 const outcome = ref<{ text: string; failed: boolean } | null>(null);
+const passwordField = useTemplateRef('passwordField');
+const result = useTemplateRef('result');
 const text = computed(() => open.value && TEXTS[open.value]);
 
 function start(action: AdminAction) {
@@ -104,6 +106,9 @@ async function send() {
   } finally {
     sending.value = false;
   }
+  // The clicked button was disabled or is gone, which drops the focus.
+  await nextTick();
+  (passwordField.value ?? result.value)?.focus();
 }
 
 const ENTRY_LABEL: Record<AdminAction, string> = {
@@ -135,9 +140,13 @@ const entries = computed(() =>
       >
         {{ TEXTS[action].button }}
       </button>
-      <span role="status" class="text-[13px] text-ui-green">{{
-        outcome && !outcome.failed ? outcome.text : ''
-      }}</span>
+      <span
+        ref="result"
+        role="status"
+        tabindex="-1"
+        class="text-[13px] text-ui-green outline-none"
+        >{{ outcome && !outcome.failed ? outcome.text : '' }}</span
+      >
     </div>
     <p v-if="outcome?.failed" class="ui-error" role="alert">{{ outcome.text }}</p>
 
@@ -196,6 +205,7 @@ const entries = computed(() =>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Your password</span>
           <input
+            ref="passwordField"
             v-model="form.password"
             type="password"
             class="ui-input"
