@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { barSegments, type BarRow, type BarSeries } from './chart.js';
+import { formatCount } from './format.js';
 
 // Horizontal stacked bars as a table: every value stands next to its bar, a row can be a link.
 const {
@@ -9,6 +10,7 @@ const {
   labelHead,
   extraHeads = [],
   longLabels,
+  full,
 } = defineProps<{
   rows: readonly BarRow[];
   series: readonly BarSeries[];
@@ -17,6 +19,8 @@ const {
   extraHeads?: readonly string[];
   /** Keeps room for the labels and lets the extra heads wrap instead. */
   longLabels?: boolean;
+  /** What fills the width, e.g. 1 for shares; without it the longest row does. */
+  full?: number;
 }>();
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -24,7 +28,7 @@ const sum = (values: readonly number[]) => values.reduce((total, value) => total
 // A single series needs no key: the head of its column names it.
 const hasLegend = computed(() => series.length > 1);
 const bars = computed(() => {
-  const longest = Math.max(1, ...rows.map((row) => sum(row.values)));
+  const longest = full ?? Math.max(1, ...rows.map((row) => sum(row.values)));
   return rows.map((row) => ({
     ...row,
     segments: barSegments(row.values, longest).map(({ index, style }) => ({
@@ -32,7 +36,10 @@ const bars = computed(() => {
       style,
       color: series[index]?.color,
     })),
-    cells: row.values.map((value) => value.toLocaleString('en-US')),
+    cells: row.cells ?? row.values.map(formatCount),
+    extras: row.extras.map((extra) =>
+      typeof extra === 'string' ? { text: extra, note: '' } : extra
+    ),
   }));
 });
 </script>
@@ -71,7 +78,7 @@ const bars = computed(() => {
       <tr v-for="row in bars" :key="row.key" class="border-t border-ui-line">
         <th class="py-1.5 pr-3 font-normal text-ui-text" scope="row">
           <router-link v-if="row.to" :to="row.to" class="hover:text-ui-cyan hover:underline">
-            {{ row.label }}
+            {{ row.label }} <span class="text-ui-muted" aria-hidden="true">›</span>
           </router-link>
           <template v-else>{{ row.label }}</template>
           <span v-if="row.mark" class="block text-xs text-ui-orange">▼ {{ row.mark }}</span>
@@ -91,7 +98,7 @@ const bars = computed(() => {
         <td
           v-for="(cell, index) in row.cells"
           :key="index"
-          class="ui-num py-1.5 pl-3 text-right text-ui-bright"
+          class="ui-num whitespace-nowrap py-1.5 pl-3 text-right text-ui-bright"
         >
           {{ cell }}
         </td>
@@ -100,7 +107,8 @@ const bars = computed(() => {
           :key="index"
           class="whitespace-nowrap py-1.5 pl-3 text-right text-ui-soft"
         >
-          {{ extra }}
+          {{ extra.text }}
+          <span v-if="extra.note" class="block text-xs text-ui-muted">{{ extra.note }}</span>
         </td>
       </tr>
     </tbody>

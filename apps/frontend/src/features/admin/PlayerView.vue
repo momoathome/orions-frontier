@@ -90,6 +90,7 @@ const facts = computed(() => {
         </router-link>
       </nav>
       <PlayerHistory v-if="activeTab.key === 'history'" :player-id="id" :query="query" />
+      <PlayerAccount v-else-if="activeTab.key === 'account'" :player-id="id" :query="query" />
       <component :is="activeTab.view" v-else :player-id="id" />
     </div>
   </LoadPanel>

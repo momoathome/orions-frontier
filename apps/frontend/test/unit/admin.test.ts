@@ -5,6 +5,7 @@ import { useAuthStore } from '../../src/features/auth/store';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import {
+  parseFeedbackQuery,
   parseHistoryQuery,
   parsePlayerQuery,
   toPlayerQuery,
@@ -88,6 +89,29 @@ test('the address keeps filters and sorting, and what does not fit is left out',
     filters: {},
     page: 1,
   });
+});
+
+test('the address keeps the row of Balancing a list came from', () => {
+  const list = {
+    sort: 'name',
+    descending: true,
+    filters: { activeWithin: 7, trait: { key: 'storage_full_carbon', days: 30 } },
+    page: 1,
+  } as const;
+  const { query } = router.resolve({ path: '/admin/players', query: toPlayerQuery(list) });
+  expect(query).toMatchObject({ trait: 'storage_full_carbon' });
+  expect(parsePlayerQuery(query)).toEqual(list);
+  // One that is unknown, or without a period, goes alone and leaves the other filters.
+  const { within, ...noPeriod } = query;
+  expect(within).toBe('30');
+  for (const wrong of [{ ...query, trait: 'rich' }, { ...query, within: '8' }, noPeriod]) {
+    expect(parsePlayerQuery(wrong).filters).toEqual({ activeWithin: 7 });
+  }
+});
+
+test('the address keeps the state and page of the feedback', () => {
+  expect(parseFeedbackQuery({ state: 'done', page: '2' })).toEqual({ state: 'done', page: 2 });
+  expect(parseFeedbackQuery({ state: 'lost', page: 'x' })).toEqual({ state: 'open', page: 1 });
 });
 
 test('the address keeps the type and page of a history', () => {

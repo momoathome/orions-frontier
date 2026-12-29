@@ -9,6 +9,7 @@ import type {
 } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
+import { traitFilter } from './balancing.js';
 import { formatCount, formatDateTime, formatDay, lastVisitLabel, missionLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
@@ -108,19 +109,22 @@ const readyFilters = computed(() =>
   })
 );
 
-const meaning = computed(
-  () =>
-    READY_FILTERS.find(
-      ({ filters }) => filters.situation === list.value.filters.situation && filters.situation
-    )?.meaning
-);
+const meanings = computed(() => {
+  const { situation, trait } = list.value.filters;
+  return [
+    ...READY_FILTERS.filter(({ filters }) => situation && filters.situation === situation).map(
+      (ready) => ready.meaning
+    ),
+    ...(trait ? [traitFilter(trait).meaning] : []),
+  ];
+});
 
 /** What is filtered now, each to be taken away on its own. */
 const activeFilters = computed(() => {
   const { filters } = list.value;
   const without = (key: keyof AdminPlayerFilters) =>
     linkTo({ filters: { ...filters, [key]: undefined } });
-  const { situation, signedUpWithin, signupWeek, activeWithin, mission } = filters;
+  const { situation, signedUpWithin, signupWeek, activeWithin, mission, trait } = filters;
   return [
     ...(situation
       ? [
@@ -150,6 +154,7 @@ const activeFilters = computed(() => {
         ]
       : []),
     ...(mission ? [{ label: `Mission: ${missionLabel(mission)}`, to: without('mission') }] : []),
+    ...(trait ? [{ label: traitFilter(trait).label, to: without('trait') }] : []),
   ];
 });
 
@@ -255,7 +260,9 @@ const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data
     </li>
   </ul>
 
-  <p v-if="meaning" class="text-[13px] text-ui-muted">{{ meaning }}</p>
+  <p v-for="meaning in meanings" :key="meaning" class="text-[13px] text-ui-muted">
+    {{ meaning }}
+  </p>
 
   <LoadPanel :loader="players">
     <div v-if="rows.length === 0" class="ui-card items-start text-ui-muted">

@@ -97,6 +97,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../features/admin/index.js').then((m) => m.PlayerView),
         props: ({ params, query }) => ({ ...params, query }),
       },
+      {
+        path: 'balancing',
+        component: () => import('../features/admin/index.js').then((m) => m.BalancingView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'feedback',
+        component: () => import('../features/admin/index.js').then((m) => m.FeedbackView),
+        props: ({ query }) => ({ query }),
+      },
     ],
   },
   {

@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useRouter, type LocationQuery } from 'vue-router';
 import type { AdminPlayerAccount } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import AdminBlock from './AdminBlock.vue';
+import FeedbackList from './FeedbackList.vue';
 import { statusLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
+import { pageOf } from './players-query.js';
 
-const { playerId } = defineProps<{ playerId: string }>();
+const { playerId, query } = defineProps<{ playerId: string; query: LocationQuery }>();
+const router = useRouter();
+const feedbackPage = computed(() => pageOf(query));
+const openFeedbackPage = (page: number) => router.push({ query: page > 1 ? { page } : {} });
 const account = useLoader(
   () => playerId,
   (id) => apiClient.get<AdminPlayerAccount>(`/admin/players/${id}/account`)
@@ -39,4 +45,13 @@ const facts = computed(() => {
       </dl>
     </AdminBlock>
   </LoadPanel>
+  <section class="flex flex-col gap-3" aria-label="Feedback">
+    <h2 class="text-[15px] font-semibold text-ui-bright">Feedback</h2>
+    <FeedbackList
+      :player-id="playerId"
+      :page="feedbackPage"
+      empty-text="No feedback from this player."
+      @page="openFeedbackPage"
+    />
+  </section>
 </template>

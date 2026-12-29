@@ -17,8 +17,10 @@ export interface BarRow {
   to?: RouteLocationRaw;
   /** One per series, stacked in this order. */
   values: readonly number[];
-  /** Texts of the last columns, see `extraHeads`. */
-  extras: readonly string[];
+  /** What stands next to the bar instead of the plain values. */
+  cells?: readonly string[];
+  /** Texts of the last columns, see `extraHeads`; a note stands in small letters below. */
+  extras: readonly (string | { text: string; note: string })[];
   /** A remark under the label that calls for attention. */
   mark?: string;
 }
