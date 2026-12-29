@@ -173,7 +173,9 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **Bot rows open nothing,** because Balancing was built before the list of bots.
 - **An economy row opens the players with a full storage,** since a median has no players of its own. Full is 95% at one station.
 - **Progress compares players of different ages as of now,** not the same players over time: past Influence is not stored. The
-  daily rows collect it from now on, for the 7 whole days before each.
+  daily rows collect it from now on. In a row, who counts as active, mining, battles, coming back and the use of transports,
+  attacks, expeditions and warp cover the 7 whole days before it; stocks, full storages, Influence, research, stations, alliance
+  and colony are as of the writing.
 - **"Came back within 7 days" judges attacks whose seven days are over,** for the 7-day view those of the week before. A visit later
   on the day of the attack does not count. Closed accounts are only counted, because their active days are deleted.
 - **Alliance and colony are as of now,** the other features in the period.

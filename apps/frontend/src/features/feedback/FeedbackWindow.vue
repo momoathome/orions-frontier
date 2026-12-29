@@ -35,18 +35,20 @@ onUnmounted(() => {
       <button type="button" class="ui-btn ui-btn-primary" @click="emit('close')">Close</button>
     </div>
     <form v-else class="flex flex-col gap-4" @submit.prevent="send()">
-      <label class="flex flex-col gap-1.5">
-        What do you like, what is missing, what is broken?
-        <textarea
-          v-model="state.body"
-          class="ui-input h-40 py-2"
-          :maxlength="FEEDBACK.BODY_MAX"
-          :readonly="state.sending"
-        />
+      <div class="flex flex-col gap-1.5">
+        <label class="flex flex-col gap-1.5">
+          What do you like, what is missing, what is broken?
+          <textarea
+            v-model="state.body"
+            class="ui-input h-40 py-2"
+            :maxlength="FEEDBACK.BODY_MAX"
+            :readonly="state.sending"
+          />
+        </label>
         <span class="ui-num text-xs text-ui-dim"
           >{{ state.body.length }} / {{ FEEDBACK.BODY_MAX }}</span
         >
-      </label>
+      </div>
       <label class="flex items-center gap-2">
         <input v-model="state.mayAskBack" type="checkbox" :disabled="state.sending" />
         You may ask me back by email

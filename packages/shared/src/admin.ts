@@ -183,7 +183,11 @@ export const DailyTotalsSchema = z.object({
   miners: PlayersAndBotsSchema.optional(),
   /** Fleets stationed at allied stations. */
   garrisons: z.object({ fleets: PlayersAndBotsSchema, ships: PlayersAndBotsSchema }).optional(),
-  /** Battles, trips and visits of the 7 whole days before this one; stocks as of the writing. */
+  /**
+   * Over the 7 whole days before this one: who counts as active, mining, battles, coming back, and
+   * the use of transports, attacks, expeditions and warp. As of the writing: stocks, fill, full
+   * storages, Influence, research, stations, alliance and colony. Signup ages are those of yesterday.
+   */
   balancing: BalancingFiguresSchema.optional(),
 });
 export type DailyTotals = z.infer<typeof DailyTotalsSchema>;

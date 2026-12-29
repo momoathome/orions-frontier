@@ -158,8 +158,8 @@ export function traitFilter({ key, days }: { key: AdminPlayerTrait; days: AdminP
   const period = `last ${days} days`;
   if (key === 'came_back' || key === 'not_back') {
     return {
-      label: `${label} · ${period}`,
-      meaning: `${meaning} Those 7 days ended on one of the ${days} days before today, so battles of the last 7 days are not in it.`,
+      label: `${label} · judged in the ${period}`,
+      meaning: `${meaning} Those 7 days ended on one of the ${days} days before today, so battles of the last 7 days are not in it, nor any from more than 90 days ago.`,
     };
   }
   return {
