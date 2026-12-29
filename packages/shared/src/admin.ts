@@ -184,9 +184,10 @@ export const DailyTotalsSchema = z.object({
   /** Fleets stationed at allied stations. */
   garrisons: z.object({ fleets: PlayersAndBotsSchema, ships: PlayersAndBotsSchema }).optional(),
   /**
-   * Over the 7 whole days before this one: who counts as active, mining, battles, coming back, and
-   * the use of transports, attacks, expeditions and warp. As of the writing: stocks, fill, full
-   * storages, Influence, research, stations, alliance and colony. Signup ages are those of yesterday.
+   * Over the 7 whole days before this one: who counts as active, mining, battles, and the use of
+   * transports, attacks, expeditions and warp. Coming back judges the attacks of 15 to 9 days before
+   * this one, whose 7 days are over. As of the writing: stocks, fill, full storages, Influence,
+   * research, stations, alliance and colony. Signup ages are those of yesterday.
    */
   balancing: BalancingFiguresSchema.optional(),
 });
@@ -491,14 +492,15 @@ export type AdminAction = z.infer<typeof AdminActionSchema>;
 
 export const ADMIN_REASON_MIN = 3;
 export const ADMIN_REASON_MAX = 500;
+export const AdminReasonSchema = z
+  .string()
+  .trim()
+  .min(ADMIN_REASON_MIN)
+  .max(ADMIN_REASON_MAX)
+  // PostgreSQL cannot store it.
+  .refine((text) => !text.includes('\0'), 'Must not contain a null character');
 const actionFields = {
-  reason: z
-    .string()
-    .trim()
-    .min(ADMIN_REASON_MIN)
-    .max(ADMIN_REASON_MAX)
-    // PostgreSQL cannot store it.
-    .refine((text) => !text.includes('\0'), 'Must not contain a null character'),
+  reason: AdminReasonSchema,
   /** The admin's own, again. */
   password: z.string().min(1).max(128),
 };

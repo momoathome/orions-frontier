@@ -16,7 +16,7 @@ const { playerId, query } = defineProps<{
   playerName: string;
   query: LocationQuery;
 }>();
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; stale: [] }>();
 const router = useRouter();
 const feedbackPage = computed(() => pageOf(query));
 const openFeedbackPage = (page: number, replace: boolean) =>
@@ -29,6 +29,11 @@ const account = useLoader(
 function onChanged() {
   emit('changed');
   void account.reload();
+}
+/** The same while a window is open, which has to stay whatever comes back. */
+function onStale() {
+  emit('stale');
+  void account.refresh();
 }
 const facts = computed(() => {
   const data = account.state.data;
@@ -63,6 +68,7 @@ const facts = computed(() => {
         :status="data.status"
         :actions="data.actions"
         @changed="onChanged"
+        @stale="onStale"
       />
     </div>
   </LoadPanel>

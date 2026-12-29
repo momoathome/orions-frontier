@@ -3,12 +3,15 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
 import {
   ADMIN_REASON_MAX,
   ADMIN_REASON_MIN,
+  USERNAME_MAX,
+  USERNAME_MIN,
   type AdminAction,
   type AdminActionEntry,
   type UserStatus,
 } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import UiModal from '../../shared/ui/UiModal.vue';
+import { checkAction, mayBeStale, type FieldErrors } from './action-form.js';
 import AdminBlock from './AdminBlock.vue';
 import { formatDateTime } from './format.js';
 
@@ -19,7 +22,8 @@ const { playerId, playerName, status, actions } = defineProps<{
   /** Newest first. */
   actions: readonly AdminActionEntry[];
 }>();
-const emit = defineEmits<{ changed: [] }>();
+/** `stale`: the page may show an old state, but the window with the failure is still open. */
+const emit = defineEmits<{ changed: []; stale: [] }>();
 
 const NOT_TOLD =
   'The player is not told automatically: write to the email address on this tab yourself.';
@@ -63,8 +67,13 @@ const form = reactive({ name: '', reason: '', password: '' });
 const open = ref<AdminAction | null>(null);
 const sending = ref(false);
 const error = ref<string | null>(null);
+const fieldErrors = ref<FieldErrors>({});
+/** Closing the window loads the page again, now with an error if that fails. */
+const reloadOnClose = ref(false);
 /** How the last action ended, for when its window is closed. */
 const outcome = ref<{ text: string; failed: boolean } | null>(null);
+const nameField = useTemplateRef('nameField');
+const reasonField = useTemplateRef('reasonField');
 const passwordField = useTemplateRef('passwordField');
 const result = useTemplateRef('result');
 const text = computed(() => open.value && TEXTS[open.value]);
@@ -72,20 +81,28 @@ const text = computed(() => open.value && TEXTS[open.value]);
 function start(action: AdminAction) {
   Object.assign(form, { name: playerName, reason: '', password: '' });
   error.value = null;
+  fieldErrors.value = {};
   outcome.value = null;
   open.value = action;
 }
 function close() {
   form.password = '';
   open.value = null;
+  if (reloadOnClose.value) emit('changed');
+  reloadOnClose.value = false;
 }
 
 async function send() {
   const action = open.value;
   if (!action || sending.value) return;
   const { name, reason, password } = form;
-  sending.value = true;
   error.value = null;
+  fieldErrors.value = checkAction(action, form, playerName);
+  if (fieldErrors.value.name ?? fieldErrors.value.reason) {
+    (fieldErrors.value.name ? nameField : reasonField).value?.focus();
+    return;
+  }
+  sending.value = true;
   try {
     await apiClient.post(`/admin/players/${playerId}/actions`, {
       action,
@@ -93,16 +110,21 @@ async function send() {
       password,
       ...(action === 'rename' ? { name } : {}),
     });
+    reloadOnClose.value = true;
     close();
     outcome.value = { text: TEXTS[action].done, failed: false };
-    emit('changed');
   } catch (cause) {
     form.password = '';
     const message = apiErrorMessage(cause, 'The server did not answer');
-    if (open.value) error.value = message;
-    else outcome.value = { text: `${TEXTS[action].button}: ${message}`, failed: true };
-    // An attempt whose mail failed is in the log as well.
-    if (action === 'password_link') emit('changed');
+    const stale = mayBeStale(cause);
+    if (open.value) {
+      error.value = message;
+      reloadOnClose.value ||= stale;
+      if (stale) emit('stale');
+    } else {
+      outcome.value = { text: `${TEXTS[action].button}: ${message}`, failed: true };
+      if (stale) emit('changed');
+    }
   } finally {
     sending.value = false;
   }
@@ -165,13 +187,17 @@ const entries = computed(() =>
         <tr v-for="entry in entries" :key="entry.id" class="border-t border-ui-line align-baseline">
           <td class="whitespace-nowrap py-1.5 pr-6 text-ui-soft">{{ entry.time }}</td>
           <td class="py-1.5 pr-6">
-            {{ entry.label }}
-            <span v-if="entry.previousName" class="block text-ui-muted">
-              was {{ entry.previousName }}
-            </span>
+            <div class="w-48 wrap-anywhere">
+              {{ entry.label }}
+              <span v-if="entry.previousName" class="block text-ui-muted">
+                was {{ entry.previousName }}
+              </span>
+            </div>
           </td>
           <td class="w-full whitespace-pre-wrap py-1.5 pr-6 wrap-anywhere">{{ entry.reason }}</td>
-          <td class="whitespace-nowrap py-1.5">{{ entry.admin }}</td>
+          <td class="py-1.5">
+            <div class="w-32 wrap-anywhere">{{ entry.admin }}</div>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -183,24 +209,38 @@ const entries = computed(() =>
         <label v-if="open === 'rename'" class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">New name</span>
           <input
+            ref="nameField"
             v-model="form.name"
             type="text"
             class="ui-input"
             required
-            minlength="3"
-            maxlength="50"
+            :minlength="USERNAME_MIN"
+            :maxlength="USERNAME_MAX"
             autocomplete="off"
+            :aria-invalid="fieldErrors.name !== undefined"
+            aria-describedby="action-name-error"
+            @input="fieldErrors.name = undefined"
           />
+          <span id="action-name-error" class="text-[13px] text-ui-red" role="alert">{{
+            fieldErrors.name
+          }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Reason, for the log</span>
           <textarea
+            ref="reasonField"
             v-model="form.reason"
             class="ui-input h-24 resize-y py-2"
             required
             :minlength="ADMIN_REASON_MIN"
             :maxlength="ADMIN_REASON_MAX"
+            :aria-invalid="fieldErrors.reason !== undefined"
+            aria-describedby="action-reason-error"
+            @input="fieldErrors.reason = undefined"
           />
+          <span id="action-reason-error" class="text-[13px] text-ui-red" role="alert">{{
+            fieldErrors.reason
+          }}</span>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ui-soft">Your password</span>

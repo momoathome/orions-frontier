@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import type { AuthenticatedUser } from '@orions-frontier/shared';
+import { ErrorCode, type AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
+import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import {
@@ -15,6 +16,7 @@ import {
   parseFlightQuery,
   toFlightQuery,
 } from '../../src/features/admin/world-query';
+import { ApiError } from '../../src/shared/api/api-client';
 import { positionFromQuery } from '../../src/features/map/position-query';
 import { router } from '../../src/router/index';
 
@@ -172,4 +174,47 @@ test('the filters of the flight list survive the address, what does not fit is d
     profile: 'warlord',
     goal: 'none',
   });
+});
+
+test('input the server would refuse is named at its field before sending', () => {
+  const check = (name: string, reason: string) => checkAction('rename', { name, reason }, 'Nova');
+  expect(check('Vega', 'Insults')).toEqual({});
+  expect(check(' ab ', ' x ')).toEqual({
+    name: 'The name needs at least 3 characters',
+    reason: 'The reason needs at least 3 characters',
+  });
+  expect(check('orion-bot-1', 'x'.repeat(501))).toEqual({
+    name: 'This name is reserved',
+    reason: 'The reason can have at most 500 characters',
+  });
+  expect(check(' Nova ', 'Insults').name).toBe('The account already has this name');
+  expect(check('nova', 'Insults')).toEqual({});
+  // Only a rename has a name.
+  expect(checkAction('lock', { name: '', reason: 'Insults' }, 'Nova')).toEqual({});
+});
+
+test('the page is loaded again after a failure, unless nothing can have changed', () => {
+  const failure = (status: number, code: ErrorCode) =>
+    new ApiError(status, { error: { code, message: 'x' } }, 'x');
+  expect(mayBeStale(failure(401, ErrorCode.INVALID_CREDENTIALS))).toBe(false);
+  expect(mayBeStale(failure(400, ErrorCode.VALIDATION_ERROR))).toBe(false);
+  expect(mayBeStale(failure(400, ErrorCode.INVALID_INPUT))).toBe(true);
+  expect(mayBeStale(failure(500, ErrorCode.INTERNAL_ERROR))).toBe(true);
+  expect(mayBeStale(new TypeError('Failed to fetch'))).toBe(true);
+});
+
+test('a refresh that fails keeps the page, a reload shows the error', async () => {
+  const load = vi.fn<() => Promise<string>>().mockResolvedValueOnce('first');
+  const { state, reload, refresh } = useLoader(() => 'key', load);
+  await vi.waitFor(() => {
+    expect(state.data).toBe('first');
+  });
+  load.mockRejectedValue(new TypeError('Failed to fetch'));
+  await refresh();
+  expect(state).toEqual({ data: 'first', loading: false, error: null });
+  await reload();
+  expect(state.error).not.toBeNull();
+  load.mockResolvedValue('second');
+  await refresh();
+  expect(state).toEqual({ data: 'second', loading: false, error: null });
 });
