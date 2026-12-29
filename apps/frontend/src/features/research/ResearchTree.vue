@@ -98,7 +98,10 @@ const inFocus = (id: string) => !focus.value || focus.value.has(id);
 const steps = computed(() => {
   const id = selected.value;
   if (!id) return new Map<string, number>();
-  const missing = [...prerequisiteLevels(id)]
+  const next = research.state.research?.technologies.find(
+    (tech) => tech.definition.key === id
+  )?.next;
+  const missing = [...prerequisiteLevels(id, next?.level)]
     .filter(([key, level]) => (research.levels[key] ?? 0) < level)
     .map(([key]) => key)
     .sort((a, b) => {

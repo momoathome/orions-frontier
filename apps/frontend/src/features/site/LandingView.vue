@@ -664,7 +664,12 @@ const awayHaul = stock.map((res) => ({
   width: 20px;
   height: 20px;
   translate: -50% -50%;
-  animation: haul 7.2s linear infinite both;
+  /* Longhands, so the [animation-delay:…] utility on each icon still applies. */
+  animation-name: haul;
+  animation-duration: 7.2s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
 }
 @keyframes haul {
   from {

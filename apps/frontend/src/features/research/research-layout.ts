@@ -3,6 +3,7 @@ import {
   getResearchDefinition,
   RESEARCH_TIERS,
   researchDefinitions,
+  researchRequirements,
   spacecrafts,
   type DefenseUpgradeSeedDefinition,
   type SpacecraftSeedDefinition,
@@ -222,27 +223,24 @@ export function wireRouter() {
   };
 }
 
-/** Every research a node needs before it, tier gates included, with the level each asks for. */
-export function prerequisiteLevels(key: string): Map<ResearchKey, number> {
+/** Every research `level` of a node needs before it, tier gates included, with the level asked. */
+export function prerequisiteLevels(key: string, level = 1): Map<ResearchKey, number> {
   const needed = new Map<ResearchKey, number>();
   const visit = (requirements: Requirements | undefined) => {
     for (const [from, level] of entriesOf(requirements?.research ?? {})) {
       if ((needed.get(from) ?? 0) >= level) continue;
       needed.set(from, level);
-      visit(definitionOf(from)?.requirements);
-      visit(tierRequirements(from));
+      visit(researchRequirements(from, level));
     }
   };
-  const definition = researchDefinitions.find((entry) => entry.key === key);
-  const leaf = leaves.find((entry) => entry.id === key);
-  visit(definition?.requirements ?? leaf?.requirements);
-  if (definition) visit(RESEARCH_TIERS[definition.tier].requirements);
+  const definition = getResearchDefinition(key);
+  visit(
+    definition
+      ? researchRequirements(definition.key, level)
+      : leaves.find((entry) => entry.id === key)?.requirements
+  );
   return needed;
 }
-const tierRequirements = (key: ResearchKey) => {
-  const tier = definitionOf(key)?.tier;
-  return tier ? RESEARCH_TIERS[tier].requirements : undefined;
-};
 
 /** Every research that needs this one, directly or further down the tree. */
 export function dependents(key: string): Set<ResearchKey> {
