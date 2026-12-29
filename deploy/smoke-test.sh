@@ -8,6 +8,8 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 16)" JWT_SECRET="$(openssl rand -h
 export WORLD_SEED="$(openssl rand -hex 16)" ADMIN_EMAIL=admin@smoke.test
 export ADMIN_PASSWORD="$(openssl rand -hex 16)"
 export SMTP_URL=smtp://localhost:25 MAIL_FROM=smoke@smoke.test
+# Docker picks free ports, because 443 is sometimes taken on GitHub's runners.
+export HTTP_PORT=0 HTTPS_PORT=0
 # Only the shape matters here, no notification is sent.
 export VAPID_PUBLIC_KEY="$(printf 'B%.0s' $(seq 87))" VAPID_PRIVATE_KEY="$(printf 'A%.0s' $(seq 43))"
 compose="docker compose -f compose.prod.yaml -p orions-frontier-smoke --env-file /dev/null"
@@ -36,6 +38,13 @@ trap cleanup EXIT
 
 $compose up -d --no-build --pull missing --wait --wait-timeout 180
 
+port="$($compose port web 443)"
+port="${port##*:}"
+# The addresses stay the real ones without a port, only the connection goes to the port above.
+curl() {
+  command curl --connect-to "::127.0.0.1:$port" "$@"
+}
+
 curl -fsSk "$base/api/health" >/dev/null || fail "api through Caddy"
 curl -fsSk "$base/api/auth/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" >/dev/null || fail "admin login"
@@ -43,6 +52,7 @@ curl -fsSkI "$base/" | grep -qi '^content-security-policy: .*wss://localhost;' |
 curl -fsSkI "$base/" | grep -qi '^cross-origin-opener-policy: same-origin' || fail "app without COOP"
 curl -fsSk "$base/" | grep -q 'https://localhost/og.jpg' || fail "link preview without full address"
 curl -fsSkI "$base/og.jpg" | grep -qi '^content-type: image/jpeg' || fail "link preview image"
+curl -fsSkI "$base/" | grep -qi '^cache-control: no-cache' || fail "pages cached across deploys"
 curl -fsSkI "$base/map" | grep -qi '^x-frame-options: DENY' || fail "app route headers"
 curl -fsSk "$base/login" | grep -q 'content="noindex"' || fail "login page open to search engines"
 curl -fsSk "$base/de" | grep -q '<link rel="canonical" href="https://localhost/de"' ||
@@ -56,7 +66,7 @@ echo "$missing" | grep -qi '^x-frame-options: DENY' || fail "404 headers"
 echo "$missing" | grep -q '<div id="app">' || fail "404 without the app"
 target="$(curl -sSk -o /dev/null -w '%{redirect_url}' "$base/de/")"
 [ "$target" = "$base/de" ] || fail "trailing slash leads to '$target'"
-target="$(curl -sSk --resolve www.localhost:443:127.0.0.1 -o /dev/null -w '%{redirect_url}' https://www.localhost/de)"
+target="$(curl -sSk -o /dev/null -w '%{redirect_url}' https://www.localhost/de)"
 [ "$target" = "$base/de" ] || fail "www leads to '$target'"
 curl -fsSkI "$base/" | grep -qi '^strict-transport-security:' || fail "app without HSTS"
 
