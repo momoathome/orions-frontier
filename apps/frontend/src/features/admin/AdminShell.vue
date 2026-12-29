@@ -30,11 +30,11 @@ const pageKey = (id: string | string[] | undefined) => String(id ?? '');
           v-for="area in AREAS"
           :key="area.path"
           :to="area.path"
-          class="rounded-md border px-3 py-2 text-ui-soft transition hover:text-ui-bright"
+          class="rounded-md border px-3 py-2 transition"
           :class="
             area.path === activeArea
-              ? 'border-[#2b8a99] bg-[#10333c] text-[#9ae8f2]'
-              : 'border-transparent hover:border-ui-line-strong'
+              ? 'ui-tab-active'
+              : 'border-transparent text-ui-soft hover:border-ui-line-strong hover:text-ui-bright'
           "
           :aria-current="area.path === activeArea ? 'page' : undefined"
         >

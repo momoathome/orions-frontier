@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { BarRow, BarSeries } from './chart.js';
+import { barSegments, type BarRow, type BarSeries } from './chart.js';
 
 // Horizontal stacked bars as a table: every value stands next to its bar, a row can be a link.
 const {
   rows,
   series,
   labelHead,
-  extraHead = '',
+  extraHeads = [],
 } = defineProps<{
   rows: readonly BarRow[];
   series: readonly BarSeries[];
   /** What a row is, e.g. "Mission". */
   labelHead: string;
-  extraHead?: string;
+  extraHeads?: readonly string[];
 }>();
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -24,19 +24,11 @@ const bars = computed(() => {
   const longest = Math.max(1, ...rows.map((row) => sum(row.values)));
   return rows.map((row) => ({
     ...row,
-    segments: series.flatMap(({ label, color }, index) => {
-      const value = row.values[index] ?? 0;
-      if (value === 0) return [];
-      const start = sum(row.values.slice(0, index));
-      return [
-        {
-          label,
-          color,
-          x: `${(start / longest) * 100}%`,
-          width: `${(value / longest) * 100}%`,
-        },
-      ];
-    }),
+    segments: barSegments(row.values, longest).map(({ index, style }) => ({
+      index,
+      style,
+      color: series[index]?.color,
+    })),
     cells: row.values.map((value) => value.toLocaleString('en-US')),
   }));
 });
@@ -59,8 +51,13 @@ const bars = computed(() => {
           </svg>
           {{ item.label }}
         </th>
-        <th v-if="extraHead" class="whitespace-nowrap pb-1 pl-3 text-right font-normal" scope="col">
-          {{ extraHead }}
+        <th
+          v-for="head in extraHeads"
+          :key="head"
+          class="whitespace-nowrap pb-1 pl-3 text-right font-normal"
+          scope="col"
+        >
+          {{ head }}
         </th>
       </tr>
     </thead>
@@ -75,16 +72,13 @@ const bars = computed(() => {
         </th>
         <td class="py-1.5" aria-hidden="true">
           <svg class="block h-3 w-full">
-            <!-- The stroke in the card's color leaves a gap between neighbours. -->
             <rect
               v-for="segment in row.segments"
-              :key="segment.label"
-              :x="segment.x"
-              :width="segment.width"
+              :key="segment.index"
+              :style="segment.style"
               height="12"
               rx="3"
               :fill="segment.color"
-              class="stroke-ui-card stroke-2"
             />
           </svg>
         </td>
@@ -95,8 +89,12 @@ const bars = computed(() => {
         >
           {{ cell }}
         </td>
-        <td v-if="extraHead" class="whitespace-nowrap py-1.5 pl-3 text-right text-ui-soft">
-          {{ row.extra }}
+        <td
+          v-for="(extra, index) in row.extras"
+          :key="index"
+          class="whitespace-nowrap py-1.5 pl-3 text-right text-ui-soft"
+        >
+          {{ extra }}
         </td>
       </tr>
     </tbody>

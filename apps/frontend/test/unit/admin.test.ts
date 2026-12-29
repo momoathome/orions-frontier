@@ -4,7 +4,11 @@ import type { AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
-import { parsePlayerQuery, toPlayerQuery } from '../../src/features/admin/players-query';
+import {
+  parseHistoryQuery,
+  parsePlayerQuery,
+  toPlayerQuery,
+} from '../../src/features/admin/players-query';
 import { positionFromQuery } from '../../src/features/map/position-query';
 import { router } from '../../src/router/index';
 
@@ -84,6 +88,14 @@ test('the address keeps filters and sorting, and what does not fit is left out',
     filters: {},
     page: 1,
   });
+});
+
+test('the address keeps the type and page of a history', () => {
+  expect(parseHistoryQuery({ type: 'combat_resolved', page: '2' })).toEqual({
+    type: 'combat_resolved',
+    page: 2,
+  });
+  expect(parseHistoryQuery({ type: 'nonsense', page: '0' })).toEqual({ type: undefined, page: 1 });
 });
 
 test('a late answer never replaces a newer one', async () => {

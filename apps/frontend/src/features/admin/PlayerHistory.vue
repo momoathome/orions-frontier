@@ -1,31 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import {
-  LogbookEntryTypeSchema,
-  type AdminHistoryEntry,
-  type LogbookEntryType,
-} from '@orions-frontier/shared';
+import { computed } from 'vue';
+import { useRouter, type LocationQuery } from 'vue-router';
+import { LogbookEntryTypeSchema, type AdminHistoryEntry } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { formatDateTime, typeLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
 import PagerBar from './PagerBar.vue';
-import { playerPath } from './players-query.js';
+import { parseHistoryQuery, playerPath } from './players-query.js';
 
-const { playerId } = defineProps<{ playerId: string }>();
+const { playerId, query } = defineProps<{ playerId: string; query: LocationQuery }>();
+const router = useRouter();
 const PAGE_SIZE = 50;
 const TYPES = LogbookEntryTypeSchema.options.map((type) => ({ type, label: typeLabel(type) }));
 
-const shown = ref<{ type: LogbookEntryType | ''; page: number }>({ type: '', page: 1 });
+const shown = computed(() => parseHistoryQuery(query));
+const show = (type: string | undefined, page = 1) =>
+  router.push({ query: { type, page: page > 1 ? page : undefined } });
 const type = computed({
-  get: () => shown.value.type,
-  set: (value) => {
-    shown.value = { type: value, page: 1 };
-  },
+  get: () => shown.value.type ?? '',
+  set: (value) => void show(value || undefined),
 });
-const openPage = (page: number) => {
-  shown.value = { type: shown.value.type, page };
-};
+const openPage = (page: number) => show(shown.value.type, page);
 const history = useLoader(
   () => ({ id: playerId, ...shown.value }),
   ({ id, type: only, page }) =>
@@ -52,6 +48,7 @@ const entries = computed(() =>
     },
   }))
 );
+const emptyText = computed(() => (shown.value.page > 1 ? 'No older entries.' : 'No entries.'));
 const hasNext = computed(() => entries.value.length === PAGE_SIZE);
 </script>
 
@@ -67,7 +64,7 @@ const hasNext = computed(() => entries.value.length === PAGE_SIZE);
       </select>
     </label>
     <LoadPanel :loader="history">
-      <p v-if="entries.length === 0" class="ui-card text-ui-muted">No entries.</p>
+      <p v-if="entries.length === 0" class="ui-card text-ui-muted">{{ emptyText }}</p>
       <div v-else class="ui-card">
         <table class="w-full border-collapse text-left text-[13px]">
           <thead class="text-xs text-ui-muted">

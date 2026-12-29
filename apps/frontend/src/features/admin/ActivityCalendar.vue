@@ -2,13 +2,21 @@
 import { computed } from 'vue';
 import type { AdminPlayerProgress } from '@orions-frontier/shared';
 import { calendarDays, type CalendarDayState } from './calendar.js';
+import { PLAYERS_COLOR } from './chart.js';
 import { formatDate, formatDay } from './format.js';
 
 const { progress } = defineProps<{ progress: AdminPlayerProgress }>();
 
 // One column per week from Monday. Active days are filled and bold, uncounted ones have no number.
-const STATES: Record<CalendarDayState, { label: string; style: string }> = {
-  active: { label: 'active', style: 'border-[#2a9db0] bg-[#2a9db0] font-bold text-ui-bg' },
+const STATES: Record<
+  CalendarDayState,
+  { label: string; style: string; fill?: { backgroundColor: string } }
+> = {
+  active: {
+    label: 'active',
+    style: 'border-transparent font-bold text-ui-bg',
+    fill: { backgroundColor: PLAYERS_COLOR },
+  },
   inactive: { label: 'not active', style: 'border-ui-line-strong text-ui-muted' },
   uncounted: { label: 'not counted', style: 'border-dashed border-ui-line text-ui-dim' },
 };
@@ -26,6 +34,7 @@ const weeks = computed(() => {
     text: state === 'uncounted' ? '·' : String(Number(day.slice(8))),
     title: `${formatDate(day)}: ${STATES[state].label}`,
     style: STATES[state].style,
+    fill: STATES[state].fill,
   }));
   const start = days[0]?.weekday ?? 0;
   return Array.from({ length: Math.ceil((days.length + start) / 7) }, (_, week) => {
@@ -55,6 +64,7 @@ const weeks = computed(() => {
               v-if="week.cells[weekday]"
               class="ui-num block h-6 rounded border leading-[22px]"
               :class="week.cells[weekday].style"
+              :style="week.cells[weekday].fill"
               :title="week.cells[weekday].title"
               :aria-label="week.cells[weekday].title"
               role="img"
@@ -69,6 +79,7 @@ const weeks = computed(() => {
         <span
           class="ui-num block h-6 w-8 rounded border text-center text-xs leading-[22px]"
           :class="item.style"
+          :style="item.fill"
           aria-hidden="true"
           >{{ item.sample }}</span
         >

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter, type LocationQuery } from 'vue-router';
 import type {
   AdminPlayerFilters,
@@ -14,8 +14,10 @@ import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
 import PagerBar from './PagerBar.vue';
 import {
+  lastList,
   parsePlayerQuery,
   playerPath,
+  searchInHistory,
   toPlayerQuery,
   type PlayerListQuery,
 } from './players-query.js';
@@ -25,8 +27,16 @@ const router = useRouter();
 const PAGE_SIZE = 50;
 
 const list = computed(() => parsePlayerQuery(query));
-const typed = ref('');
-const searched = ref('');
+const typed = ref(searchInHistory());
+const searched = ref(searchInHistory());
+// Every address of the list has its own search text, so "back" brings it along.
+watch(
+  () => query,
+  () => {
+    typed.value = searchInHistory();
+    searched.value = typed.value;
+  }
+);
 const players = useLoader(
   () => ({ list: list.value, text: searched.value }),
   ({ list: { sort, descending, filters, page }, text }) => {
@@ -43,28 +53,66 @@ const players = useLoader(
 );
 
 const linkTo = (change: Partial<PlayerListQuery>) => ({
+  path: '/admin/players',
   query: toPlayerQuery({ ...list.value, page: 1, ...change }),
+  state: { search: typed.value.trim() },
 });
+watch(
+  [list, searched],
+  () => {
+    lastList.value = { ...linkTo({ page: list.value.page }), state: { search: searched.value } };
+  },
+  { immediate: true }
+);
 const openPage = (page: number) => router.push(linkTo({ page }));
 
-const applySearch = debounced(async () => {
-  // A search starts on the first page, before it changes what is loaded.
-  if (list.value.page > 1) await router.replace(linkTo({}));
+const applySearch = debounced(() => {
+  // A search starts on the first page; the new address brings the text with it.
+  if (list.value.page > 1) {
+    void router.replace(linkTo({}));
+    return;
+  }
   searched.value = typed.value.trim();
+  window.history.replaceState({ ...window.history.state, search: searched.value }, '');
 }, 300);
 onBeforeUnmount(applySearch.cancel);
 
-const READY_FILTERS: readonly { label: string; filters: AdminPlayerFilters }[] = [
-  { label: 'New this week', filters: { signedUpWithin: 7 } },
-  { label: 'Gone for 7 days', filters: { situation: 'gone' } },
-  { label: 'Stuck in the beginner missions', filters: { situation: 'stuck' } },
-  { label: 'Attacked and gone', filters: { situation: 'attacked' } },
+const READY_FILTERS: readonly { label: string; filters: AdminPlayerFilters; meaning: string }[] = [
+  {
+    label: 'New this week',
+    filters: { signedUpWithin: 7 },
+    meaning: 'Signed up today or on the 6 days before.',
+  },
+  {
+    label: 'Gone for 7 days',
+    filters: { situation: 'gone' },
+    meaning: 'The last visit, or the signup if they never came back, is more than 7 days ago.',
+  },
+  {
+    label: 'Stuck in the beginner missions',
+    filters: { situation: 'stuck' },
+    meaning:
+      'Beginner missions neither finished nor hidden, and none claimed for at least 3 days. Players who left are included.',
+  },
+  {
+    label: 'Attacked and gone',
+    filters: { situation: 'attacked' },
+    meaning:
+      'Gone for 7 days, and a battle was fought at one of their stations at most 7 days before or after the last visit.',
+  },
 ];
 const readyFilters = computed(() =>
-  READY_FILTERS.map(({ label, filters }) => {
+  READY_FILTERS.map(({ label, filters, meaning }) => {
     const active = JSON.stringify(filters) === JSON.stringify(list.value.filters);
-    return { label, active, to: linkTo({ filters: active ? {} : filters }) };
+    return { label, meaning, active, to: linkTo({ filters: active ? {} : filters }) };
   })
+);
+
+const meaning = computed(
+  () =>
+    READY_FILTERS.find(
+      ({ filters }) => filters.situation === list.value.filters.situation && filters.situation
+    )?.meaning
 );
 
 /** What is filtered now, each to be taken away on its own. */
@@ -154,6 +202,8 @@ const range = computed(() => {
     ? count
     : `${start + 1}–${start + rows.value.length} of ${count}`;
 });
+/** An old link can name a page the list no longer has. */
+const lastPage = computed(() => Math.ceil((players.state.data?.total ?? 0) / PAGE_SIZE));
 const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data?.total ?? 0));
 </script>
 
@@ -182,6 +232,7 @@ const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data
       :to="filter.to"
       class="ui-tab flex items-center"
       :class="{ 'ui-tab-active': filter.active }"
+      :title="filter.meaning"
       :aria-current="filter.active ? 'true' : undefined"
     >
       {{ filter.label }}
@@ -204,9 +255,17 @@ const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data
     </li>
   </ul>
 
+  <p v-if="meaning" class="text-[13px] text-ui-muted">{{ meaning }}</p>
+
   <LoadPanel :loader="players">
-    <div v-if="rows.length === 0" class="ui-card text-ui-muted">
-      <p v-if="isNarrowed">No player matches this search and these filters.</p>
+    <div v-if="rows.length === 0" class="ui-card items-start text-ui-muted">
+      <template v-if="lastPage > 0">
+        <p>This list has only {{ range }}, so there is no page {{ list.page }}.</p>
+        <button type="button" class="ui-btn" @click="openPage(lastPage)">
+          Go to the last page
+        </button>
+      </template>
+      <p v-else-if="isNarrowed">No player matches this search and these filters.</p>
       <p v-else>No players here yet.</p>
     </div>
     <div v-else class="flex flex-col gap-3">

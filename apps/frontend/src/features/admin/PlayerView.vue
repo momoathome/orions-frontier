@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { LocationQuery } from 'vue-router';
 import type { AdminPlayer } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import {
@@ -15,9 +16,13 @@ import PlayerAccount from './PlayerAccount.vue';
 import PlayerEmpire from './PlayerEmpire.vue';
 import PlayerHistory from './PlayerHistory.vue';
 import PlayerProgress from './PlayerProgress.vue';
-import { playerPath } from './players-query.js';
+import { lastList, playerPath } from './players-query.js';
 
-const { id, tab = 'progress' } = defineProps<{ id: string; tab?: string }>();
+const { id, tab = 'progress' } = defineProps<{
+  id: string;
+  tab?: string;
+  query: LocationQuery;
+}>();
 
 const TABS = [
   { key: 'progress', label: 'Progress', view: PlayerProgress },
@@ -50,8 +55,8 @@ const facts = computed(() => {
 </script>
 
 <template>
-  <router-link to="/admin/players" class="self-start text-[13px] text-ui-muted hover:text-ui-text">
-    ← All players
+  <router-link :to="lastList" class="self-start text-[13px] text-ui-muted hover:text-ui-text">
+    ← Back to the list
   </router-link>
   <LoadPanel v-slot="{ data }" :loader="player" missing="No such player.">
     <div class="flex flex-col gap-4">
@@ -84,7 +89,8 @@ const facts = computed(() => {
           {{ item.label }}
         </router-link>
       </nav>
-      <component :is="activeTab.view" :player-id="id" />
+      <PlayerHistory v-if="activeTab.key === 'history'" :player-id="id" :query="query" />
+      <component :is="activeTab.view" v-else :player-id="id" />
     </div>
   </LoadPanel>
 </template>

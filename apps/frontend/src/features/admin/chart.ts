@@ -17,10 +17,38 @@ export interface BarRow {
   to?: RouteLocationRaw;
   /** One per series, stacked in this order. */
   values: readonly number[];
-  /** Text of the last column, see `extraHead`. */
-  extra?: string;
+  /** Texts of the last columns, see `extraHeads`. */
+  extras: readonly string[];
   /** A remark under the label that calls for attention. */
   mark?: string;
+}
+
+/** Room of the smallest segment in pixels, the gap to the next one included. */
+const MIN_SEGMENT = 6;
+const GAP = 2;
+
+/**
+ * Where the stacked segments of a bar stand, as CSS lengths in a row in which `longest` fills the
+ * width. Every value above zero stays visible, however small its share is.
+ */
+export function barSegments(values: readonly number[], longest: number) {
+  const scale = `(100% - ${MIN_SEGMENT * values.length}px)`;
+  const spans = values.map((value) =>
+    value === 0 ? '0px' : `max(${MIN_SEGMENT}px, ${value / longest} * ${scale})`
+  );
+  return values.flatMap((value, index) =>
+    value === 0
+      ? []
+      : [
+          {
+            index,
+            style: {
+              x: `calc(${['0px', ...spans.slice(0, index)].join(' + ')})`,
+              width: `calc(${spans[index]} - ${GAP}px)`,
+            },
+          },
+        ]
+  );
 }
 
 /** The next 1, 2 or 5 times a power of ten that is at least `value`, so that axis labels are round. */

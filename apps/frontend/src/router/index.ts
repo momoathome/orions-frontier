@@ -95,7 +95,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'players/:id/:tab(progress|empire|history|account)?',
         component: () => import('../features/admin/index.js').then((m) => m.PlayerView),
-        props: true,
+        props: ({ params, query }) => ({ ...params, query }),
       },
     ],
   },

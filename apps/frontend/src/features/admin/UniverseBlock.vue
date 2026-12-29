@@ -19,7 +19,7 @@ const flights = computed(() =>
       key: kind,
       label: flightLabel(kind),
       values: [count.players, count.bots],
-      extra: `${formatCount(ships.players)} / ${formatCount(ships.bots)}`,
+      extras: [`${formatCount(ships.players)} / ${formatCount(ships.bots)}`],
     };
   })
 );
@@ -39,8 +39,10 @@ const shareRows = (
   ].map(({ value, ...row }) => ({
     ...row,
     values: [value],
-    extra: total > 0 ? `${((value / total) * 100).toFixed(1)}%` : '–',
+    extras: [total > 0 ? `${((value / total) * 100).toFixed(1)}%` : '–'],
   }));
+const SHIPS_HEAD = ['Ships'];
+const SHARE_HEAD = ['Share'];
 const ASTEROID_SERIES = [{ label: 'Asteroids', color: NEUTRAL_COLOR }];
 const SECTOR_SERIES = [{ label: 'Sectors', color: NEUTRAL_COLOR }];
 const asteroidRows = computed(() => shareRows(universe.asteroids, 'Nobody'));
@@ -55,7 +57,12 @@ const mined = computed(() => universe.asteroids.total - universe.asteroids.neith
       :title="`Flights under way: ${formatCount(flightCount)}`"
       note="Out and back; ships as players / bots."
     >
-      <BarChart :rows="flights" :series="FLIGHT_SERIES" label-head="Kind" extra-head="Ships" />
+      <BarChart
+        :rows="flights"
+        :series="FLIGHT_SERIES"
+        label-head="Kind"
+        :extra-heads="SHIPS_HEAD"
+      />
     </AdminBlock>
     <AdminBlock
       :title="`Asteroids mined: ${formatCount(mined)} of ${formatCount(universe.asteroids.total)}`"
@@ -65,7 +72,7 @@ const mined = computed(() => universe.asteroids.total - universe.asteroids.neith
         :rows="asteroidRows"
         :series="ASTEROID_SERIES"
         label-head="Mined by"
-        extra-head="Share"
+        :extra-heads="SHARE_HEAD"
       />
     </AdminBlock>
     <AdminBlock
@@ -76,7 +83,7 @@ const mined = computed(() => universe.asteroids.total - universe.asteroids.neith
         :rows="sectorRows"
         :series="SECTOR_SERIES"
         label-head="Stations of"
-        extra-head="Share"
+        :extra-heads="SHARE_HEAD"
       />
     </AdminBlock>
   </div>
