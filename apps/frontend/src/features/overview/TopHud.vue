@@ -2,6 +2,7 @@
 import { LegalLinks } from '../legal/index.js';
 import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useAuthStore } from '../auth/index.js';
+import { FeedbackIcon } from '../feedback/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { EnvelopeIcon, useMessagesStore } from '../messages/index.js';
 import { useRankingStore } from '../ranking/index.js';
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   ranking: [];
   alliance: [];
   achievements: [];
+  feedback: [];
   settings: [];
   open: [stationId: string];
 }>();
@@ -179,6 +181,10 @@ const runningResearch = computed(() => {
             <path d="M8.5 15.5L7 22l5-2.5L17 22l-1.5-6.5" />
           </svg>
           <span class="sr-only min-[1680px]:not-sr-only">Achievements</span>
+        </button>
+        <button type="button" class="ui-btn" title="Feedback" @click="emit('feedback')">
+          <FeedbackIcon class="size-4" />
+          <span class="sr-only min-[1680px]:not-sr-only">Feedback</span>
         </button>
       </div>
       <!-- Settings and logout share one menu; a click outside or Escape closes it. -->

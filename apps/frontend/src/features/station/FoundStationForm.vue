@@ -4,6 +4,8 @@ import type { SlotMapResponse, SlotView } from '@orions-frontier/shared';
 import { ApiError, apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { mapBounds, pickInitialSlot, sectorBounds } from '../../shared/lib/slot-map';
 
+const emit = defineEmits<{ feedback: [] }>();
+
 const name = ref('Frontier Station');
 const error = ref<string | null>(null);
 const creating = ref(false);
@@ -64,79 +66,88 @@ onMounted(() =>
 </script>
 
 <template>
-  <div class="absolute inset-0 z-30 flex items-center justify-center overflow-auto bg-ui-bg p-4">
-    <form class="ui-card w-full max-w-2xl gap-4 p-6" @submit.prevent="create">
-      <h1 class="text-xl font-semibold text-ui-bright">Found your first station</h1>
-      <p class="text-ui-soft">Pick a free slot.</p>
-      <svg
-        v-if="map"
-        :viewBox="viewBox"
-        class="aspect-square w-full rounded border border-ui-line bg-ui-panel"
-        role="group"
-        aria-label="Station slots"
-      >
-        <rect
-          v-for="sector in map.sectors"
-          :key="`${sector.sectorX},${sector.sectorY}`"
-          v-bind="sectorBounds(sector, map.sectorSize)"
-          class="fill-none stroke-ui-line"
-          stroke-width="20"
-        />
-        <circle
-          v-for="(rock, index) in map.asteroids"
-          :key="index"
-          :cx="rock.x"
-          :cy="rock.y"
-          :r="ROCK_RADIUS[rock.size]"
-          :class="rock.size === 'massive' ? 'fill-ui-text' : 'fill-ui-dim'"
-        />
-        <g v-for="slot in map.slots" :key="slot.id">
-          <circle
-            v-if="slot.state === 'free'"
-            :cx="slot.x"
-            :cy="slot.y"
-            :r="slot.id === selectedId ? 260 : 170"
-            :class="slot.id === selectedId ? 'fill-ui-cyan' : 'fill-ui-green'"
-            class="cursor-pointer"
-            role="button"
-            tabindex="0"
-            :aria-label="slotLabel(slot)"
-            :aria-pressed="slot.id === selectedId"
-            @click="selectedId = slot.id"
-            @keydown.enter.prevent="selectedId = slot.id"
-            @keydown.space.prevent="selectedId = slot.id"
+  <div class="absolute inset-0 z-30 flex overflow-auto bg-ui-bg p-4">
+    <div class="m-auto flex w-full max-w-2xl flex-col items-center gap-3">
+      <form class="ui-card w-full gap-4 p-6" @submit.prevent="create">
+        <h1 class="text-xl font-semibold text-ui-bright">Found your first station</h1>
+        <p class="text-ui-soft">Pick a free slot.</p>
+        <svg
+          v-if="map"
+          :viewBox="viewBox"
+          class="aspect-square w-full rounded border border-ui-line bg-ui-panel"
+          role="group"
+          aria-label="Station slots"
+        >
+          <rect
+            v-for="sector in map.sectors"
+            :key="`${sector.sectorX},${sector.sectorY}`"
+            v-bind="sectorBounds(sector, map.sectorSize)"
+            class="fill-none stroke-ui-line"
+            stroke-width="20"
           />
           <circle
-            v-else
-            :cx="slot.x"
-            :cy="slot.y"
-            r="150"
-            :class="slot.state === 'reserved' ? 'fill-ui-amber' : 'fill-ui-muted'"
+            v-for="(rock, index) in map.asteroids"
+            :key="index"
+            :cx="rock.x"
+            :cy="rock.y"
+            :r="ROCK_RADIUS[rock.size]"
+            :class="rock.size === 'massive' ? 'fill-ui-text' : 'fill-ui-dim'"
+          />
+          <g v-for="slot in map.slots" :key="slot.id">
+            <circle
+              v-if="slot.state === 'free'"
+              :cx="slot.x"
+              :cy="slot.y"
+              :r="slot.id === selectedId ? 260 : 170"
+              :class="slot.id === selectedId ? 'fill-ui-cyan' : 'fill-ui-green'"
+              class="cursor-pointer"
+              role="button"
+              tabindex="0"
+              :aria-label="slotLabel(slot)"
+              :aria-pressed="slot.id === selectedId"
+              @click="selectedId = slot.id"
+              @keydown.enter.prevent="selectedId = slot.id"
+              @keydown.space.prevent="selectedId = slot.id"
+            />
+            <circle
+              v-else
+              :cx="slot.x"
+              :cy="slot.y"
+              r="150"
+              :class="slot.state === 'reserved' ? 'fill-ui-amber' : 'fill-ui-muted'"
+            >
+              <title>{{ slot.state === 'reserved' ? 'Colony on its way' : slotLabel(slot) }}</title>
+            </circle>
+          </g>
+        </svg>
+        <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ui-muted" aria-label="Legend">
+          <li v-for="item in legend" :key="item.label" class="flex items-center gap-1.5">
+            <span class="size-2.5 rounded-full" :class="item.dot" aria-hidden="true" />
+            {{ item.label }}
+          </li>
+        </ul>
+        <p class="text-sm text-ui-muted">
+          {{ freeCount }} free slots.
+          <span v-if="selected"
+            >Selected: sector {{ selected.sectorX }}, {{ selected.sectorY }}.</span
           >
-            <title>{{ slot.state === 'reserved' ? 'Colony on its way' : slotLabel(slot) }}</title>
-          </circle>
-        </g>
-      </svg>
-      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ui-muted" aria-label="Legend">
-        <li v-for="item in legend" :key="item.label" class="flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full" :class="item.dot" aria-hidden="true" />
-          {{ item.label }}
-        </li>
-      </ul>
-      <p class="text-sm text-ui-muted">
-        {{ freeCount }} free slots.
-        <span v-if="selected"
-          >Selected: sector {{ selected.sectorX }}, {{ selected.sectorY }}.</span
-        >
-      </p>
-      <label class="flex flex-col gap-1 text-sm text-ui-muted">
-        Station name
-        <input v-model.trim="name" required maxlength="128" class="ui-input" />
-      </label>
-      <p v-if="error" class="text-ui-red" role="alert">{{ error }}</p>
-      <button type="submit" :disabled="creating || !selectedId" class="ui-btn ui-btn-primary">
-        {{ creating ? 'Founding…' : 'Start here' }}
+        </p>
+        <label class="flex flex-col gap-1 text-sm text-ui-muted">
+          Station name
+          <input v-model.trim="name" required maxlength="128" class="ui-input" />
+        </label>
+        <p v-if="error" class="text-ui-red" role="alert">{{ error }}</p>
+        <button type="submit" :disabled="creating || !selectedId" class="ui-btn ui-btn-primary">
+          {{ creating ? 'Founding…' : 'Start here' }}
+        </button>
+      </form>
+      <button
+        type="button"
+        class="text-[13px] text-ui-muted hover:text-ui-text hover:underline"
+        @click="emit('feedback')"
+      >
+        Feedback
       </button>
-    </form>
+    </div>
   </div>
 </template>

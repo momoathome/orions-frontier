@@ -7,7 +7,7 @@ import { operator } from './operator.js';
 <template>
   <LegalPage
     title="Datenschutzerklärung"
-    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, the operator can look at a single account to help or against abuse, there is no advertising and no analytics service of others, and you can delete your account in the settings."
+    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, the operator can look at a single account to help or against abuse, the operator reads the feedback you send, there is no advertising and no analytics service of others, and you can delete your account in the settings."
   >
     <h2>Verantwortlich</h2>
     <address class="not-italic">
@@ -41,8 +41,10 @@ import { operator } from './operator.js';
       Beispiel welche Anfängermissionen Spieler abschließen oder überspringen. So sehen wir, wo das
       Spiel zu schwer oder unklar ist (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die
       einzelnen Tage löschen wir nach 90 Tagen und mit deinem Konto. Danach bleibt nur, wie viele
-      Spieler eines Registrierungstags an einem Tag gespielt haben, ohne Namen oder Konto. Das alles
-      geschieht auf unserem eigenen Server, private Nachrichten werten wir nicht aus.
+      Spieler eines Registrierungstags an einem Tag gespielt haben, ohne Namen oder Konto. Außerdem
+      bewahren wir Tageswerte über alle Spieler auf, zum Beispiel wie voll die Lager im Mittel sind,
+      ebenfalls ohne Namen. Das alles geschieht auf unserem eigenen Server, private Nachrichten
+      werten wir nicht aus.
     </p>
 
     <h2>Einblick in einzelne Konten</h2>
@@ -50,16 +52,27 @@ import { operator } from './operator.js';
       Der Betreiber kann sich ein einzelnes Konto ansehen, um einem Spieler zu helfen, um Missbrauch
       zu verhindern und um das Spiel zu verbessern. Sichtbar sind dabei deine E-Mail-Adresse, der
       Zeitpunkt deiner Registrierung und deines letzten Besuchs, die Tage, an denen du gespielt
-      hast, dein Spielstand, dein Logbuch, deine Kämpfe und ob Benachrichtigungen eingeschaltet
-      sind. Private Nachrichten und Allianz-Beiträge werden dort nicht angezeigt. Nichts davon geht
-      an andere. Bittest du uns um Hilfe, gehört das zum Spiel (Art. 6 Abs. 1 lit. b DSGVO), sonst
-      ist es unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
+      hast, dein Spielstand, dein Logbuch, deine Kämpfe, dein Feedback und ob Benachrichtigungen
+      eingeschaltet sind. Private Nachrichten und Allianz-Beiträge werden dort nicht angezeigt.
+      Nichts davon geht an andere. Bittest du uns um Hilfe, gehört das zum Spiel (Art. 6 Abs. 1 lit.
+      b DSGVO), sonst ist es unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
     </p>
 
     <h2>Nachrichten</h2>
     <p>
       Private Nachrichten und Allianz-Beiträge speichern wir auf dem Server, damit die Empfänger sie
       lesen können. Sie sind nicht Ende-zu-Ende-verschlüsselt.
+    </p>
+
+    <h2>Feedback</h2>
+    <p>
+      Schickst du uns über „Feedback“ eine Nachricht, speichern wir den Text, den Zeitpunkt, dein
+      Konto und ob wir nachfragen dürfen. Der Betreiber liest sie zusammen mit deinem Spielernamen,
+      um das Spiel zu verbessern und dir zu helfen (berechtigtes Interesse, Art. 6 Abs. 1 lit. f
+      DSGVO). Per E-Mail fragen wir nur nach, wenn du das Kästchen dafür ankreuzt (Einwilligung,
+      Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
+      Nachricht bleibt gespeichert, bis du dein Konto löschst, auf Anfrage löschen wir sie früher.
+      Sie geht an niemanden sonst.
     </p>
 
     <h2>Server-Protokolle und Fehlerberichte</h2>
@@ -96,7 +109,7 @@ import { operator } from './operator.js';
       <li>Hosting: {{ operator.hosting }}</li>
       <li>
         E-Mail-Versand: {{ operator.mail }}. Eine E-Mail bekommst du nur, wenn du ein neues Passwort
-        anforderst.
+        anforderst oder wir zu deinem Feedback nachfragen dürfen.
       </li>
     </ul>
     <p>Beide verarbeiten die Daten nur in unserem Auftrag (Art. 28 DSGVO).</p>
@@ -104,7 +117,7 @@ import { operator } from './operator.js';
     <h2>Löschen</h2>
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
-      Passwort-Hash, Nachrichten, Beiträge, Logbuch und Spielstand sind dann sofort weg.
+      Passwort-Hash, Nachrichten, Beiträge, Feedback, Logbuch und Spielstand sind dann sofort weg.
       Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted
       commander“. In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen
       stehen bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten
