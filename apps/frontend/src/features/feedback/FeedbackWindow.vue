@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted } from 'vue';
+import { nextTick, onUnmounted, useTemplateRef, watch } from 'vue';
 import { FEEDBACK } from '@orions-frontier/game-config';
 import UiModal from '../../shared/ui/UiModal.vue';
 import { useFeedbackStore } from './store.js';
@@ -7,14 +7,30 @@ import { useFeedbackStore } from './store.js';
 const emit = defineEmits<{ close: [] }>();
 const { state, send } = useFeedbackStore();
 
+const thanks = useTemplateRef('thanks');
+watch(
+  () => state.sent,
+  async () => {
+    // The button with the focus is gone.
+    await nextTick();
+    thanks.value?.focus();
+  }
+);
 onUnmounted(() => {
   state.sent = false;
+  state.error = null;
 });
 </script>
 
 <template>
   <UiModal title="Feedback" @close="emit('close')">
-    <div v-if="state.sent" class="flex flex-col items-start gap-4" role="status">
+    <div
+      v-if="state.sent"
+      ref="thanks"
+      class="flex flex-col items-start gap-4 outline-none"
+      role="status"
+      tabindex="-1"
+    >
       <p>Thank you! Your message has arrived.</p>
       <button type="button" class="ui-btn ui-btn-primary" @click="emit('close')">Close</button>
     </div>
@@ -27,6 +43,9 @@ onUnmounted(() => {
           :maxlength="FEEDBACK.BODY_MAX"
           :readonly="state.sending"
         />
+        <span class="ui-num text-xs text-ui-dim"
+          >{{ state.body.length }} / {{ FEEDBACK.BODY_MAX }}</span
+        >
       </label>
       <label class="flex items-center gap-2">
         <input v-model="state.mayAskBack" type="checkbox" :disabled="state.sending" />

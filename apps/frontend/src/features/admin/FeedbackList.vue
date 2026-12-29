@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { AdminFeedbackPage, FeedbackState } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { formatCount, formatDateTime } from './format.js';
@@ -16,7 +16,8 @@ const { state, playerId, page, emptyText } = defineProps<{
   page: number;
   emptyText: string;
 }>();
-const emit = defineEmits<{ page: [page: number] }>();
+/** `replace`: the page in the address does not exist, so it should not stay in the history. */
+const emit = defineEmits<{ page: [page: number, replace: boolean] }>();
 const PAGE_SIZE = 25;
 
 const feedback = useLoader(
@@ -46,11 +47,12 @@ watch(
   () => feedback.state.data,
   (data) => {
     if (data && data.total > 0 && data.entries.length === 0) {
-      emit('page', Math.ceil(data.total / PAGE_SIZE));
+      emit('page', Math.ceil(data.total / PAGE_SIZE), true);
     }
   }
 );
 
+const list = useTemplateRef('list');
 const busyId = ref<string | null>(null);
 const failed = ref<{ id: string; message: string } | null>(null);
 async function mark(id: string, done: boolean) {
@@ -64,51 +66,61 @@ async function mark(id: string, done: boolean) {
   } finally {
     busyId.value = null;
   }
+  // The clicked button was disabled or left with its message, which drops the focus.
+  await nextTick();
+  if (document.activeElement === document.body) {
+    const button = list.value?.querySelector<HTMLElement>(`[data-entry="${id}"] button`);
+    (button ?? list.value)?.focus();
+  }
 }
 </script>
 
 <template>
-  <LoadPanel :loader="feedback">
-    <p v-if="total === 0" class="ui-card text-ui-muted">{{ emptyText }}</p>
-    <div v-else class="flex flex-col gap-3">
-      <p class="text-[13px] text-ui-muted">
-        {{ formatCount(total) }} {{ total === 1 ? 'message' : 'messages' }}, newest first.
-      </p>
-      <article v-for="entry in entries" :key="entry.id" class="ui-card">
-        <header class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ui-muted">
-          <router-link
-            v-if="entry.to"
-            :to="entry.to"
-            class="text-sm font-semibold text-ui-cyan hover:underline"
-          >
-            {{ entry.author.name }}
-          </router-link>
-          <span v-else class="text-sm font-semibold text-ui-text">{{ entry.author.name }}</span>
-          <span>{{ entry.sent }}</span>
-          <span :class="{ 'text-ui-amber': entry.mayAskBack }">
-            {{ entry.mayAskBack ? 'May be asked back' : 'No questions back' }}
-          </span>
-          <span v-if="entry.done"><span class="text-ui-green">✓</span> Done {{ entry.done }}</span>
-          <button
-            type="button"
-            class="ui-btn ml-auto h-8 px-3 text-xs"
-            :disabled="busyId !== null"
-            @click="mark(entry.id, !entry.done)"
-          >
-            {{ entry.done ? 'Reopen' : 'Mark as done' }}
-          </button>
-        </header>
-        <p class="max-w-[90ch] whitespace-pre-wrap wrap-anywhere">{{ entry.body }}</p>
-        <p v-if="failed?.id === entry.id" class="ui-error" role="alert">
-          Not changed: {{ failed.message }}
+  <div ref="list" class="outline-none" tabindex="-1" role="group" aria-label="Messages">
+    <LoadPanel :loader="feedback">
+      <p v-if="total === 0" class="ui-card text-ui-muted">{{ emptyText }}</p>
+      <div v-else class="flex flex-col gap-3">
+        <p class="text-[13px] text-ui-muted">
+          {{ formatCount(total) }} {{ total === 1 ? 'message' : 'messages' }}, newest first.
         </p>
-      </article>
-      <PagerBar
-        :page="page"
-        :has-next="hasNext"
-        :busy="feedback.state.loading"
-        @change="(next) => emit('page', next)"
-      />
-    </div>
-  </LoadPanel>
+        <article v-for="entry in entries" :key="entry.id" class="ui-card" :data-entry="entry.id">
+          <header class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ui-muted">
+            <router-link
+              v-if="entry.to"
+              :to="entry.to"
+              class="text-sm font-semibold text-ui-cyan hover:underline"
+            >
+              {{ entry.author.name }}
+            </router-link>
+            <span v-else class="text-sm font-semibold text-ui-text">{{ entry.author.name }}</span>
+            <span>{{ entry.sent }}</span>
+            <span :class="{ 'text-ui-amber': entry.mayAskBack }">
+              {{ entry.mayAskBack ? 'May be asked back' : 'No questions back' }}
+            </span>
+            <span v-if="entry.done"
+              ><span class="text-ui-green">✓</span> Done {{ entry.done }}</span
+            >
+            <button
+              type="button"
+              class="ui-btn ml-auto h-8 px-3 text-xs"
+              :disabled="busyId !== null"
+              @click="mark(entry.id, !entry.done)"
+            >
+              {{ entry.done ? 'Reopen' : 'Mark as done' }}
+            </button>
+          </header>
+          <p class="max-w-[90ch] whitespace-pre-wrap wrap-anywhere">{{ entry.body }}</p>
+          <p v-if="failed?.id === entry.id" class="ui-error" role="alert">
+            Not changed: {{ failed.message }}
+          </p>
+        </article>
+        <PagerBar
+          :page="page"
+          :has-next="hasNext"
+          :busy="feedback.state.loading"
+          @change="(next) => emit('page', next, false)"
+        />
+      </div>
+    </LoadPanel>
+  </div>
 </template>

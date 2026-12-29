@@ -34,6 +34,12 @@ const keys = computed(() =>
   )
 );
 
+/** Everything a column says, also what it has no room for. */
+function cellTitle({ name, amount, capacity, rate }: ReturnType<typeof cells>[number]): string {
+  const stock = `${name}: ${formatAmount(amount)} of ${formatAmount(capacity)}`;
+  return rate > 0 ? `${stock}, +${formatAmount(Math.round(rate))}/h expected mining` : stock;
+}
+
 function cells(id: string) {
   const detail = stationStore.state.details[id];
   const summary = detail?.resources;
@@ -210,7 +216,7 @@ onUnmounted(() => {
           v-for="cell in current?.cells ?? []"
           :key="cell.key"
           class="@container flex min-w-0 flex-1 basis-0 flex-col justify-center gap-1 px-2.5"
-          :title="`${cell.name}: ${formatAmount(cell.amount)} of ${formatAmount(cell.capacity)}`"
+          :title="cellTitle(cell)"
         >
           <span class="flex min-w-0 items-center gap-1">
             <img :src="cell.image" :alt="cell.name" class="h-4 w-4 shrink-0 object-contain" />
