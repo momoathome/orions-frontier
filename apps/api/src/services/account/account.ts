@@ -85,6 +85,8 @@ export async function deleteAccount(
       passwordHash: '',
       status: 'inactive',
       lastSeenAt: null,
+      awaySince: null,
+      awayUntil: null,
       // Stays the time of the deletion, so closed accounts can be counted per day.
       updatedAt: context.now,
     });

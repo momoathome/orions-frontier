@@ -59,7 +59,7 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     await expect(amount).toHaveValue('1');
     // One Merlin without research: the fleet total equals the ship's own values. Defense does not
     // count in an attack.
-    const total = modal.locator('section').filter({ hasText: 'Fleet total' }).last();
+    const total = modal.getByRole('group', { name: 'Fleet total' });
     await expect(total).toContainText(/Attack\s*15\s*Speed\s*120\s*Cargo\s*50/);
     const arrival = modal.locator('dl > div').filter({ hasText: 'Arrival' });
     await expect(arrival).toContainText(/\d{2}:\d{2}/);

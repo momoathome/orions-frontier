@@ -23,11 +23,12 @@ const sections = computed(() =>
     })
   )
 );
-const GRID = 'grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3';
+const GRID =
+  'grid gap-2.5 @min-[600px]/window:grid-cols-2 @min-[940px]/window:grid-cols-3 @min-[1300px]/window:grid-cols-4';
 </script>
 
 <template>
-  <UiModal title="Achievements" full @close="emit('close')">
+  <UiModal title="Achievements" size="xl" steady flush @close="emit('close')">
     <div class="flex h-full flex-col">
       <div class="flex shrink-0 flex-col gap-4 border-b border-ui-line px-5 py-4">
         <div>
@@ -43,7 +44,7 @@ const GRID = 'grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3';
           </div>
         </div>
         <!-- Room for the scrollbar on narrow screens. -->
-        <nav class="-mb-2 flex gap-1 overflow-x-auto pb-2" aria-label="Category">
+        <nav class="flex flex-wrap gap-1" aria-label="Category">
           <button
             v-for="name in TABS"
             :key="name"
@@ -57,7 +58,7 @@ const GRID = 'grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3';
           </button>
         </nav>
       </div>
-      <p v-if="store.lines.length === 0" class="m-auto text-ui-muted" role="status">
+      <p v-if="store.lines.length === 0" class="ui-late m-auto text-ui-muted" role="status">
         Loading achievements…
       </p>
       <!-- A new tab starts at the top. -->

@@ -129,7 +129,8 @@ export async function handleMiningReturnArrival(
   if (trip.cargoManifest) {
     const requested = { ...trip.cargoManifest };
     const credited = await creditStationResources(tx, trip.toId, requested);
-    await updateTripCargo(tx, trip.id, credited);
+    const discarded = discardedResources(requested, credited);
+    await updateTripCargo(tx, trip.id, credited, discarded);
     if (station) {
       delivery = {
         type: 'mining_delivery_completed',
@@ -141,7 +142,7 @@ export async function handleMiningReturnArrival(
         asteroidId: null,
         requested,
         credited,
-        discarded: discardedResources(requested, credited),
+        discarded,
         targetVisibilityVerified: true,
         asteroidExhausted: false,
         assignmentEnded: false,

@@ -21,6 +21,7 @@ export {
   listTravelingTripsInBounds,
   listTravelingTripsWithTargetByUser,
   recordTripSettleFailure,
+  sumArrivedCargo,
   sumMinedByUser,
   sumMiningLoads,
   sumWorkingMiners,

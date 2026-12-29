@@ -9,7 +9,7 @@ const messages = useMessagesStore();
 <template>
   <button
     type="button"
-    class="inline-flex size-6 items-center justify-center rounded text-ui-muted align-middle hover:bg-ui-line hover:text-cyan-200"
+    class="ui-touch inline-flex size-6 items-center justify-center rounded text-ui-muted align-middle hover:bg-ui-line hover:text-cyan-200"
     :aria-label="`Message ${username}`"
     :title="`Message ${username}`"
     @click.stop="messages.openView({ userId, username })"

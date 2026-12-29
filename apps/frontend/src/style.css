@@ -23,6 +23,9 @@
   --color-ui-purple: #c27cff;
 }
 
+/* Low laptop screens: tighter spacing, the same content. */
+@custom-variant low (@media (max-height: 720px));
+
 @layer base {
   :root {
     font-family: var(--font-sans);
@@ -99,8 +102,14 @@
   .ui-modal {
     animation: ui-fade-in var(--ui-in) var(--ui-ease);
   }
+  /* Content adapts to the window it stands in, not to the screen: `@container window (…)`. */
   .ui-modal-window {
+    container: window / inline-size;
     animation: ui-window-in var(--ui-in) var(--ui-ease);
+  }
+  .ui-modal-window * {
+    scrollbar-color: #4d6a8c transparent;
+    scrollbar-width: thin;
   }
   .ui-modal-leaving {
     pointer-events: none;
@@ -153,6 +162,10 @@
     opacity: 1;
   }
 
+  /* A loading text shows up only when the wait gets long enough to notice, so it never flashes. */
+  .ui-late {
+    animation: ui-fade-in 200ms ease-out 400ms backwards;
+  }
   .ui-label {
     @apply text-xs uppercase tracking-[0.08em] text-ui-muted;
   }
@@ -177,6 +190,10 @@
   }
   .ui-btn-danger {
     @apply border-[#6b2f2c] text-ui-red hover:border-ui-red hover:text-ui-red;
+  }
+  /* The one action that starts a fight. */
+  .ui-btn-attack {
+    @apply border-[#b8524d] bg-[#6d2624] text-[#ffe9e7] hover:border-ui-red hover:bg-[#853230] hover:text-white;
   }
   .ui-btn-icon {
     @apply h-9 w-9 px-0;
@@ -269,5 +286,17 @@
   }
   .ui-bar {
     @apply h-1.5 overflow-hidden rounded-full bg-ui-line;
+  }
+
+  /* Fingers need more room than a mouse: every control in a window is at least 40 px high.
+     `ui-touch` marks plain links and icons, which have no size of their own. */
+  @media (pointer: coarse) {
+    .ui-modal-window :is(.ui-btn, .ui-tab, .ui-input, .ui-touch),
+    .ui-modal-window label:has(input:is([type='checkbox'], [type='radio'])) {
+      min-height: 40px;
+    }
+    .ui-modal-window :is(.ui-btn, .ui-tab, .ui-touch) {
+      min-width: 40px;
+    }
   }
 }

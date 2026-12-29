@@ -6,16 +6,21 @@ export function defensePower(
   stationDefense: number,
   defenderResearch: Pick<ResearchModifiers, 'shipDefense' | 'stationDefense'>
 ) {
-  const ships = defenderFleets.reduce(
-    (sum, fleet) =>
-      sum +
-      Math.max(0, fleet.amount - fleet.lockedAmount) *
-        requireSpacecraft(fleet.spacecraftKey).defense *
-        (fleet.shipDefense ?? defenderResearch.shipDefense),
-    0
-  );
+  /** Per ship type, the own ships and all garrisons together. */
+  const byShip: Record<string, number> = {};
+  let ships = 0;
+  for (const fleet of defenderFleets) {
+    const docked = Math.max(0, fleet.amount - fleet.lockedAmount);
+    if (docked === 0) continue;
+    const defense =
+      docked *
+      requireSpacecraft(fleet.spacecraftKey).defense *
+      (fleet.shipDefense ?? defenderResearch.shipDefense);
+    byShip[fleet.spacecraftKey] = (byShip[fleet.spacecraftKey] ?? 0) + defense;
+    ships += defense;
+  }
   const station = stationDefense * defenderResearch.stationDefense;
-  return { station, ships, total: station + ships };
+  return { station, ships, byShip, total: station + ships };
 }
 
 /**
@@ -23,7 +28,7 @@ export function defensePower(
  * plus docked ships' defense). The stronger side wins; the loser loses every ship in the fight and
  * the winner loses `(loser ÷ winner)^COMBAT.LOSS_EXPONENT` of each group, rounded down. Station
  * defense is never destroyed, and a ship's defense only counts at home. Returns the losses per
- * attacking group key and per defending fleet row id.
+ * attacking group key and per defending fleet row id, and what each ship type brought into the fight.
  */
 export function resolveBattle(
   groups: readonly { key: string; amount: number; spacecraft: { attack: number } }[],
@@ -43,11 +48,15 @@ export function resolveBattle(
     id: fleet.id,
     docked: Math.max(0, fleet.amount - fleet.lockedAmount),
   }));
-  const defenderPower = defensePower(defenderFleets, stationDefense, defenderResearch).total;
-  const attackerPower = groups.reduce(
-    (sum, group) => sum + group.amount * group.spacecraft.attack * attackerResearch.attack,
-    0
-  );
+  const defense = defensePower(defenderFleets, stationDefense, defenderResearch);
+  const defenderPower = defense.total;
+  const attackByShip: Record<string, number> = {};
+  let attackerPower = 0;
+  for (const group of groups) {
+    const attack = group.amount * group.spacecraft.attack * attackerResearch.attack;
+    attackByShip[group.key] = attack;
+    attackerPower += attack;
+  }
 
   const winner: 'attacker' | 'defender' = attackerPower > defenderPower ? 'attacker' : 'defender';
   // Below 1 for the winner, so each of its groups keeps at least one ship.
@@ -70,7 +79,15 @@ export function resolveBattle(
     const losses = Math.floor(fleet.docked * defenderShare);
     if (losses > 0) defenderLosses.set(fleet.id, losses);
   }
-  return { attackerLosses, defenderLosses, winner, attackerPower, defenderPower };
+  return {
+    attackerLosses,
+    defenderLosses,
+    winner,
+    attackerPower,
+    defenderPower,
+    attackByShip,
+    defenseByShip: defense.byShip,
+  };
 }
 
 /**

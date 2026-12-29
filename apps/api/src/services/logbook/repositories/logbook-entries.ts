@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lte } from 'drizzle-orm';
 import type { LogbookEntryType } from '@orions-frontier/shared';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { logbookEntries } from '../../../lib/db/schema/logbook-entries.js';
@@ -27,6 +27,28 @@ export function listLogbookEntriesByUser(
     .orderBy(desc(logbookEntries.occurredAt), desc(logbookEntries.eventId))
     .limit(page.limit)
     .offset(page.offset);
+}
+
+export function listLogbookEntriesInPeriod(
+  db: QueryDb,
+  userId: string,
+  period: { since: Date; until: Date },
+  types: LogbookEntryType[],
+  limit: number
+) {
+  return db
+    .select()
+    .from(logbookEntries)
+    .where(
+      and(
+        eq(logbookEntries.userId, userId),
+        inArray(logbookEntries.type, types),
+        gt(logbookEntries.occurredAt, period.since),
+        lte(logbookEntries.occurredAt, period.until)
+      )
+    )
+    .orderBy(desc(logbookEntries.occurredAt), desc(logbookEntries.eventId))
+    .limit(limit);
 }
 
 export async function deleteLogbookOfUser(tx: Tx, userId: string) {

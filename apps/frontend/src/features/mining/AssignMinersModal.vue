@@ -16,7 +16,7 @@ import type {
   MiningPreview,
   StationSpacecraftWithDefinition,
 } from '@orions-frontier/shared';
-import { ShipAmountRow, WarpOption } from '../fleet/index.js';
+import { FleetPlan, planWindow, ShipPickCard, WarpOption } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { joinedDepletionHours } from './miner-groups';
@@ -95,6 +95,19 @@ watch(
   },
   { immediate: true }
 );
+
+// The preselected miner is no input worth protecting.
+const edited = ref(false);
+const pick = (ship: StationSpacecraftWithDefinition, amount: number) => {
+  amounts.value[ship.definition.key] = amount;
+  edited.value = true;
+};
+const selectAll = () => {
+  for (const ship of miners.value ?? []) pick(ship, idle(ship));
+};
+const clear = () => {
+  for (const ship of miners.value ?? []) pick(ship, 0);
+};
 
 const selected = computed(() => (miners.value ?? []).filter((ship) => amountOf(ship) > 0));
 const total = computed(() => selected.value.reduce((sum, ship) => sum + amountOf(ship), 0));
@@ -184,6 +197,16 @@ const forecast = computed(() => {
         : joinedDepletionHours(remaining, ownHours, currentExtractionPerHour),
   };
 });
+const phases = computed(() => {
+  const slowest = forecast.value?.slowest;
+  return slowest
+    ? [
+        { label: 'Flight', hours: slowest.oneWayTravelHours },
+        { label: 'Mining', hours: slowest.miningHours },
+        { label: 'Round trip', hours: slowest.roundTripHours },
+      ]
+    : [];
+});
 const normalFlightHours = computed(() =>
   forecast.value ? unwarped(forecast.value.slowest) : null
 );
@@ -246,9 +269,15 @@ async function submit() {
 </script>
 
 <template>
-  <UiModal :title="title" xwide @close="emit('close')">
-    <span v-if="miners === null" class="animate-pulse text-ui-muted">Loading hangar…</span>
-    <div v-else-if="miners.length === 0" class="flex flex-col gap-1">
+  <UiModal
+    :title="title"
+    v-bind="miners && miners.length > 0 ? planWindow(miners.length) : { size: 'sm' }"
+    flush
+    :dirty="edited && total > 0"
+    @close="emit('close')"
+  >
+    <span v-if="miners === null" class="ui-late px-5 py-4 text-ui-muted">Loading hangar…</span>
+    <div v-else-if="miners.length === 0" class="flex flex-col gap-1 px-5 py-4">
       <span class="font-semibold text-ui-bright">{{ emptyTitle }}</span>
       <span class="text-ui-soft">
         <template v-if="asteroidKind === 'asteroid'">
@@ -262,109 +291,102 @@ async function submit() {
       </span>
     </div>
 
-    <div v-else class="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
-      <section class="flex min-w-0 flex-col gap-3">
-        <h3 class="ui-label">Idle at the station</h3>
-        <ShipAmountRow
-          v-for="ship in miners"
-          :key="ship.definition.key"
-          :model-value="amountOf(ship)"
-          :ship-key="ship.definition.key"
-          :name="ship.definition.name"
-          :role="ship.definition.role"
-          :image="ship.definition.image"
-          :available="idle(ship)"
-          :note="`${idle(ship)} idle`"
-          :stats="statsOf(ship)"
-          verb="assign"
-          @update:model-value="amounts[ship.definition.key] = $event"
-        />
-      </section>
+    <FleetPlan
+      v-else
+      label="Idle at the station"
+      :types="miners.length"
+      :picked="total > 0"
+      @all="selectAll"
+      @clear="clear"
+    >
+      <ShipPickCard
+        v-for="ship in miners"
+        :key="ship.definition.key"
+        :model-value="amountOf(ship)"
+        :ship-key="ship.definition.key"
+        :name="ship.definition.name"
+        :role="ship.definition.role"
+        :image="ship.definition.image"
+        :available="idle(ship)"
+        :note="`${idle(ship)} idle`"
+        :stats="statsOf(ship)"
+        verb="assign"
+        @update:model-value="pick(ship, $event)"
+      />
 
-      <aside class="flex min-w-0 flex-col gap-3 self-start md:sticky md:top-0">
-        <h3 class="ui-label">Forecast</h3>
-        <span v-if="previewError" class="text-ui-red">{{ previewError }}</span>
-        <dl
-          v-else-if="forecast"
-          class="grid grid-cols-3 gap-2 transition-opacity"
-          :class="{ 'opacity-60': previewLoading }"
-          :aria-busy="previewLoading"
-        >
-          <!-- The whole target, as the panel's Yield shows it, before and after these ships join. -->
-          <div class="ui-card col-span-3 gap-0.5 p-3">
-            <dt class="text-xs text-ui-muted">Yield here</dt>
-            <dd class="flex flex-wrap items-baseline gap-x-2">
-              <template v-if="currentYieldPerHour > 0">
-                <span class="ui-num text-ui-soft">~{{ formatRate(currentYieldPerHour) }}/h</span>
-                <span class="text-ui-dim" aria-label="becomes">→</span>
-              </template>
-              <span class="ui-num text-2xl font-semibold text-ui-cyan"
-                >~{{ formatRate(forecast.total) }}/h</span
-              >
-            </dd>
-            <dd v-if="currentYieldPerHour > 0" class="text-xs text-ui-muted">
-              <span class="ui-num text-ui-green">+{{ formatRate(forecast.delivery) }}/h</span> from
-              these {{ crew }}s
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs text-ui-muted">Flight</dt>
-            <dd class="ui-num text-ui-bright">
-              {{ formatDuration(forecast.slowest.oneWayTravelHours) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs text-ui-muted">Mining</dt>
-            <dd class="ui-num text-ui-bright">
-              {{ formatDuration(forecast.slowest.miningHours) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs text-ui-muted">Round trip</dt>
-            <dd class="ui-num text-ui-bright">
-              {{ formatDuration(forecast.slowest.roundTripHours) }}
-            </dd>
-          </div>
-          <div class="col-span-3">
-            <dt class="text-xs text-ui-muted">Empty in</dt>
-            <dd class="flex flex-wrap items-baseline gap-x-2">
-              <template v-if="forecast.currentDepletion !== null">
-                <span class="ui-num text-ui-soft">{{
-                  formatDuration(forecast.currentDepletion)
+      <template #aside>
+        <div class="flex flex-col gap-2.5">
+          <h3 class="font-semibold text-ui-soft">Forecast</h3>
+          <p v-if="previewError" class="text-ui-red">{{ previewError }}</p>
+          <dl
+            v-else-if="forecast"
+            class="grid grid-cols-2 gap-x-4 gap-y-2.5 transition-opacity"
+            :class="{ 'opacity-60': previewLoading }"
+            :aria-busy="previewLoading"
+          >
+            <div v-for="phase in phases" :key="phase.label">
+              <dt class="text-xs text-ui-muted">{{ phase.label }}</dt>
+              <dd class="ui-num text-base text-ui-bright">{{ formatDuration(phase.hours) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-ui-muted">Empty in</dt>
+              <dd class="flex flex-wrap items-baseline gap-x-2 text-base">
+                <template v-if="forecast.currentDepletion !== null">
+                  <span class="ui-num text-ui-soft">{{
+                    formatDuration(forecast.currentDepletion)
+                  }}</span>
+                  <span class="text-ui-dim" aria-label="becomes">→</span>
+                </template>
+                <span class="ui-num text-ui-amber">{{
+                  forecast.depletion === null ? 'Unknown' : formatDuration(forecast.depletion)
                 }}</span>
-                <span class="text-ui-dim" aria-label="becomes">→</span>
-              </template>
-              <span class="ui-num text-ui-amber">{{
-                forecast.depletion === null ? 'Unknown' : formatDuration(forecast.depletion)
-              }}</span>
-            </dd>
-          </div>
-        </dl>
-        <span v-else-if="previewLoading" class="animate-pulse text-ui-muted">Calculating…</span>
-        <span v-else class="text-ui-soft">Pick {{ crew }}s to see their forecast.</span>
-        <p v-if="previews.length > 1" class="text-xs text-ui-muted">
-          Times of the slowest type; delivery of all of them.
-        </p>
+              </dd>
+            </div>
+          </dl>
+          <p v-else-if="previewLoading" class="ui-late text-ui-muted">Calculating…</p>
+          <p v-else class="text-ui-soft">Pick {{ crew }}s to see their forecast.</p>
+          <p v-if="previews.length > 1" class="text-[13px] text-ui-muted">
+            Times of the slowest type; delivery of all of them.
+          </p>
+        </div>
 
         <WarpOption
           v-model="warp"
           :flight-hours="normalFlightHours"
           :cost="warpFuel"
           :station-id="stationId"
-          round-trip
           :per-hour="warpFuelPerHour"
         />
-      </aside>
-    </div>
+      </template>
+    </FleetPlan>
 
     <template #footer>
-      <p v-if="assignError" class="ui-error mr-auto" role="alert">{{ assignError }}</p>
+      <!-- The whole target, as the panel's Yield shows it, before and after these ships join. -->
+      <dl v-if="miners && miners.length > 0" class="mr-auto" aria-live="polite">
+        <dt class="text-xs text-ui-muted">Yield here</dt>
+        <dd class="flex flex-wrap items-baseline gap-x-2">
+          <template v-if="currentYieldPerHour > 0">
+            <span class="ui-num text-lg text-ui-soft"
+              >~{{ formatRate(currentYieldPerHour) }}/h</span
+            >
+            <span class="text-ui-dim" aria-label="becomes">→</span>
+          </template>
+          <span class="ui-num text-[26px] leading-tight text-ui-cyan">{{
+            forecast ? `~${formatRate(forecast.total)}/h` : '—'
+          }}</span>
+          <span v-if="forecast && currentYieldPerHour > 0" class="text-[13px] text-ui-muted">
+            <span class="ui-num text-ui-green">+{{ formatRate(forecast.delivery) }}/h</span> from
+            these {{ crew }}s
+          </span>
+        </dd>
+      </dl>
+      <p v-if="assignError" class="ui-error" role="alert">{{ assignError }}</p>
       <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         v-if="miners && miners.length > 0"
         type="button"
         :disabled="assigning || total === 0"
-        class="ui-btn ui-btn-primary"
+        class="ui-btn ui-btn-primary h-11 px-5"
         @click="submit"
       >
         {{ submitLabel }}

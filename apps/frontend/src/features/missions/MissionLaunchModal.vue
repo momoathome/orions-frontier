@@ -5,8 +5,10 @@ import {
   defaultColonyCargo,
   missionCraft,
   requireSpacecraft,
+  resources,
   SETTLER_KEY,
   VOYAGER_DRONE,
+  WARP,
   warpCost,
 } from '@orions-frontier/game-config';
 import { entriesOf, type ResourceMap, type SectorMapResponse } from '@orions-frontier/shared';
@@ -60,6 +62,7 @@ const travelHours = computed(() =>
 );
 
 const warp = ref(false);
+const shownHours = computed(() => (travelHours.value ?? 0) / (warp.value ? WARP.SPEED : 1));
 // One-way flights; the crewless drone warps like one crew place, as on the server.
 const warpFuel = computed(() =>
   launch.kind === 'drone'
@@ -102,73 +105,123 @@ async function send() {
 <template>
   <UiModal
     :title="launch.kind === 'drone' ? 'Launch voyager drone' : 'Found a colony'"
+    size="md"
+    flush
+    :dirty="name !== ''"
     @close="emit('close')"
   >
-    <div class="space-y-4">
-      <img
-        v-if="craft.image"
-        :src="craft.image"
-        alt=""
-        class="aspect-2/1 w-full rounded-md object-cover"
-      />
-      <template v-if="launch.kind === 'drone'">
-        <p class="text-ui-muted">
-          The drone flies one way to the unknown sector
-          <span class="ui-num text-ui-text"
-            >{{ launch.target.sectorX }}, {{ launch.target.sectorY }}</span
-          >
-          and charts it on arrival.
-        </p>
-        <CostList :costs="droneCosts" :stock="stock" />
-      </template>
-      <template v-else>
-        <p class="text-ui-muted">
-          A settler carries the cargo to a free slot in sector
-          <span class="ui-num text-ui-text"
-            >{{ launch.slot.sectorX }}, {{ launch.slot.sectorY }}</span
-          >
-          and becomes the new station.
-        </p>
-        <input
-          v-model="name"
-          maxlength="128"
-          aria-label="Colony name"
-          placeholder="Colony name"
-          class="ui-input w-full"
+    <div class="mission">
+      <div class="picture">
+        <img
+          v-if="craft.image"
+          :src="craft.image"
+          alt=""
+          class="absolute inset-0 h-full w-full object-cover"
         />
-        <div class="grid grid-cols-2 gap-2">
-          <label v-for="key in cargoKeys" :key="key" class="flex flex-col gap-1 text-xs">
-            <span class="text-ui-muted"
-              >{{ resourceName(key) }} ·
-              <span class="ui-num">{{ (stock[key] ?? 0).toLocaleString('en-US') }}</span></span
+        <div
+          class="absolute inset-0 bg-linear-to-t from-ui-panel/95 via-ui-panel/50 via-40% to-transparent to-75%"
+        />
+        <p class="relative text-ui-text text-shadow-[0_1px_4px_#000]">
+          <template v-if="launch.kind === 'drone'">
+            The drone flies one way to the unknown sector
+            <span class="ui-num text-ui-bright"
+              >{{ launch.target.sectorX }}, {{ launch.target.sectorY }}</span
             >
-            <input v-model.number="cargo[key]" type="number" min="0" step="1" class="ui-input" />
+            and charts it on arrival.
+          </template>
+          <template v-else>
+            A settler carries the cargo to a free slot in sector
+            <span class="ui-num text-ui-bright"
+              >{{ launch.slot.sectorX }}, {{ launch.slot.sectorY }}</span
+            >
+            and becomes the new station.
+          </template>
+        </p>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-4 px-5 py-4 low:gap-3">
+        <section v-if="launch.kind === 'drone'" class="flex flex-col gap-2">
+          <h3 class="ui-label">Cost</h3>
+          <CostList :costs="droneCosts" :stock="stock" />
+        </section>
+        <template v-else>
+          <label class="flex flex-col gap-1.5">
+            <span class="ui-label">Colony name</span>
+            <input v-model="name" maxlength="128" class="ui-input w-full" />
           </label>
-        </div>
-      </template>
-      <p class="text-xs text-ui-muted">
-        Travel time
-        <span class="ui-num text-ui-text">{{
-          travelHours === null ? 'no ship available' : formatDuration(travelHours)
-        }}</span>
-      </p>
-      <WarpOption
-        v-model="warp"
-        :flight-hours="travelHours"
-        :cost="warpFuel"
-        :reserved="launchHydrogenium"
-        :station-id="stationId"
-      />
-      <p v-if="blocker" class="text-xs text-ui-amber">{{ blocker }}</p>
-      <p v-if="error" class="ui-error">{{ error }}</p>
+          <section class="flex flex-col gap-1.5" aria-label="Cargo">
+            <h3 class="ui-label">Cargo</h3>
+            <label v-for="key in cargoKeys" :key="key" class="flex items-center gap-3">
+              <img :src="resources[key].image" alt="" class="h-5 w-5 object-contain" />
+              <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                {{ resourceName(key) }}
+                <span class="ui-num text-xs text-ui-muted"
+                  >{{ Math.floor(stock[key] ?? 0).toLocaleString('en-US') }} in stock</span
+                >
+              </span>
+              <input
+                v-model.number="cargo[key]"
+                type="number"
+                min="0"
+                step="1"
+                class="ui-input ui-num w-28 text-right"
+              />
+            </label>
+          </section>
+        </template>
+        <dl class="mt-auto">
+          <dt class="text-xs text-ui-muted">Flight</dt>
+          <dd class="ui-num text-base text-ui-bright">
+            {{ travelHours === null ? 'No ship available' : formatDuration(shownHours) }}
+          </dd>
+        </dl>
+        <WarpOption
+          v-model="warp"
+          :flight-hours="travelHours"
+          :cost="warpFuel"
+          :reserved="launchHydrogenium"
+          :station-id="stationId"
+        />
+      </div>
+    </div>
+
+    <template #footer>
+      <p v-if="error" class="ui-error mr-auto" role="alert">{{ error }}</p>
+      <p v-else-if="blocker" class="mr-auto text-[13px] text-ui-amber">{{ blocker }}</p>
+      <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         type="button"
-        class="ui-btn ui-btn-primary w-full"
+        class="ui-btn ui-btn-primary h-11 px-5"
         :disabled="sending || blocker !== null || travelHours === null"
         @click="send"
       >
         {{ launch.kind === 'drone' ? 'Launch drone' : 'Send settler' }}
       </button>
-    </div>
+    </template>
   </UiModal>
 </template>
+
+<style scoped>
+.mission {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  overflow-y: auto;
+}
+.picture {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 300px;
+  padding: 16px 20px;
+}
+@container window (max-width: 600px) {
+  .mission {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picture {
+    min-height: 180px;
+  }
+}
+</style>

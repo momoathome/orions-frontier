@@ -379,7 +379,7 @@ export async function handleTransportReturnArrival(
   const home = await findStationForUpdate(tx, trip.toId);
   if (trip.cargoManifest && home && !home.destroyedAt) {
     const credited = await creditStationResources(tx, trip.toId, { ...trip.cargoManifest });
-    await updateTripCargo(tx, trip.id, credited);
+    await updateTripCargo(tx, trip.id, credited, discardedResources(trip.cargoManifest, credited));
   }
   const route = trip.routeId ? await findTransportRouteForUpdate(tx, trip.routeId) : undefined;
   const target = route ? await findActiveStation(tx, route.toStationId) : undefined;

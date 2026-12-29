@@ -56,7 +56,7 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
 </script>
 
 <template>
-  <section class="flex flex-col gap-2">
+  <section class="ui-card">
     <h4 class="ui-label">Diplomacy</h4>
     <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
     <p v-if="store.state.relations.length === 0" class="text-ui-muted">No relations yet.</p>
@@ -123,13 +123,13 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
       class="flex flex-wrap items-center gap-2"
       @submit.prevent="propose"
     >
-      <select v-model="target" class="ui-input min-w-0 flex-1" aria-label="Other alliance">
+      <select v-model="target" class="ui-input min-w-44 flex-1" aria-label="Other alliance">
         <option value="" disabled>Choose an alliance</option>
         <option v-for="a in candidates" :key="a.id" :value="a.id">
           [{{ a.tag }}] {{ a.name }}
         </option>
       </select>
-      <select v-model="kind" class="ui-input w-52" aria-label="Relation">
+      <select v-model="kind" class="ui-input min-w-44 flex-1" aria-label="Relation">
         <option value="ally">Alliance pact</option>
         <option value="nap">Non-aggression pact</option>
         <option value="war">Declare war</option>

@@ -95,6 +95,7 @@ test('API tokens read the game, and every GET route left out is left out on purp
       '/api/auth/me',
       '/api/me/alliance',
       '/api/me/api-tokens/',
+      '/api/me/away-report',
       '/api/me/blocks/',
       '/api/me/conversations/',
       '/api/me/conversations/{userId}',

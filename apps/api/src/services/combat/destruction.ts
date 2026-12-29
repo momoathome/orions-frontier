@@ -23,6 +23,7 @@ import {
   interpolateWorldPosition,
   type Coordinate,
 } from '../../lib/travel.js';
+import { discardedResources } from '../../lib/completion-events.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { applyTravelSpeed } from '../research/index.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
@@ -247,7 +248,7 @@ export async function destroyStation(
 export async function handleRelocateArrival(tx: Tx, trip: Trip): Promise<void> {
   if (trip.cargoManifest) {
     const credited = await creditStationResources(tx, trip.toId, { ...trip.cargoManifest });
-    await updateTripCargo(tx, trip.id, credited);
+    await updateTripCargo(tx, trip.id, credited, discardedResources(trip.cargoManifest, credited));
   }
   await releaseSpacecraftClamped(tx, trip.stationSpacecraftId, trip.groupSize);
 }

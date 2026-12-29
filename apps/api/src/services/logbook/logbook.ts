@@ -25,6 +25,7 @@ import { getDb, type QueryDb } from '../../lib/db/index.js';
 import {
   insertLogbookEntries,
   listLogbookEntriesByUser,
+  listLogbookEntriesInPeriod,
   type NewLogbookEntry,
 } from './repositories/logbook-entries.js';
 import type { PlaytestCompletionEvent } from '../../lib/completion-events.js';
@@ -298,28 +299,41 @@ const forTools = (row: LogbookRow): LogbookRow => {
   return offer ? { ...row, summary: 'Diplomatic offer', data: null } : row;
 };
 
+function toLogbookEntry(row: LogbookRow): LogbookEntry {
+  const shown = {
+    id: row.id,
+    type: row.type,
+    stationId: row.stationId,
+    summary: row.summary,
+    occurredAt: row.occurredAt.toISOString(),
+    // Combat event ids are `kind:missionId:stage` (completionEventId), so the entry links its report.
+    combatId: COMBAT_ENTRY_TYPES.has(row.type) ? (row.eventId.split(':')[1] ?? null) : null,
+  };
+  // Data written before its schema changed must not break the whole page.
+  return (
+    LogbookEntrySchema.safeParse({ ...shown, data: row.data }).data ?? {
+      ...shown,
+      data: null,
+    }
+  );
+}
+
 export async function getLogbook(
   userId: string,
   page: { limit: number; offset: number; type?: LogbookEntryType },
   forTool = false
 ): Promise<LogbookEntry[]> {
   const rows = await listLogbookEntriesByUser(getDb(), userId, page);
-  return (forTool ? rows.map(forTools) : rows).map((row) => {
-    const shown = {
-      id: row.id,
-      type: row.type,
-      stationId: row.stationId,
-      summary: row.summary,
-      occurredAt: row.occurredAt.toISOString(),
-      // Combat event ids are `kind:missionId:stage` (completionEventId), so the entry links its report.
-      combatId: COMBAT_ENTRY_TYPES.has(row.type) ? (row.eventId.split(':')[1] ?? null) : null,
-    };
-    // Data written before its schema changed must not break the whole page.
-    return (
-      LogbookEntrySchema.safeParse({ ...shown, data: row.data }).data ?? {
-        ...shown,
-        data: null,
-      }
-    );
-  });
+  return (forTool ? rows.map(forTools) : rows).map(toLogbookEntry);
+}
+
+/** Entries of these types that happened in the period, newest first. */
+export async function getLogbookOfPeriod(
+  userId: string,
+  period: { since: Date; until: Date },
+  types: LogbookEntryType[],
+  limit: number
+): Promise<LogbookEntry[]> {
+  const rows = await listLogbookEntriesInPeriod(getDb(), userId, period, types, limit);
+  return rows.map(toLogbookEntry);
 }

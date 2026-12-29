@@ -30,6 +30,7 @@ const report: CombatReport = {
   side: 'attacker',
   attackerFleet: { merlin: 4 },
   attackerAmount: 4,
+  attackerShipAttack: null,
   attacker: null,
   defender: { userName: 'P', allianceTag: null, stationName: 'S', x: 0, y: 0 },
   attackerLosses: 0,

@@ -84,6 +84,7 @@ export * from './research.js';
 export * from './type-guards.js';
 export * from './realtime.js';
 export * from './logbook.js';
+export * from './away-report.js';
 export * from './alliance.js';
 export * from './onboarding.js';
 export * from './messages.js';

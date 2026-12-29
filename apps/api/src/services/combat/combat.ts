@@ -79,6 +79,12 @@ import {
 
 type Trip = TripRow;
 
+/** One decimal, so a report's ship types add up to a total that explains a close fight. */
+const roundedPower = (byShip: Record<string, number>) =>
+  Object.fromEntries(
+    Object.entries(byShip).map(([key, power]) => [key, Math.round(power * 10) / 10])
+  );
+
 type CombatMissionListRow = Awaited<ReturnType<typeof listCombatMissionsByUser>>[number];
 
 /**
@@ -115,6 +121,7 @@ const toReport = (
     side: viewerUserId === row.userId ? 'attacker' : 'defender',
     attackerFleet: hidden ? null : row.attackerFleet,
     attackerAmount: hidden ? null : row.attackerAmount,
+    attackerShipAttack: hidden ? null : row.attackerShipAttack,
     attacker: hidden ? null : attacker,
     defender,
     attackerLosses: row.attackerLosses,
@@ -398,6 +405,7 @@ interface CombatOutcome {
   defenderIntegrity: number | null;
   stationDestroyed: boolean;
   scouting: CombatScouting | null;
+  attackerShipAttack: Record<string, number> | null;
   defenderShipLosses: Record<string, number> | null;
 }
 
@@ -588,6 +596,7 @@ async function resolveOutboundCombat(
     defenderIntegrity: null,
     stationDestroyed: false,
     scouting: null,
+    attackerShipAttack: null,
     defenderShipLosses: null,
   };
   let debrisResources: ResourceMap = {};
@@ -613,6 +622,7 @@ async function resolveOutboundCombat(
       defenderResearch
     );
     outcome.winner = battle.winner;
+    outcome.attackerShipAttack = roundedPower(battle.attackByShip);
     // Stored for both sides; the report shows it to the attacker only if a ship flew home.
     outcome.scouting = {
       stationDefense: Math.round(stationDefense * defenderResearch.stationDefense),
@@ -621,6 +631,7 @@ async function resolveOutboundCombat(
         if (amount > 0) docked[row.spacecraftKey] = (docked[row.spacecraftKey] ?? 0) + amount;
         return docked;
       }, {}),
+      shipDefense: roundedPower(battle.defenseByShip),
     };
     const defenderShipLosses: Record<string, number> = {};
     outcome.defenderShipLosses = defenderShipLosses;
@@ -740,7 +751,8 @@ async function resolveCombatReturn(tx: Tx, trip: Trip): Promise<PlaytestCompleti
   if (!mission) return [];
   const requested = { ...trip.cargoManifest };
   const credited = await creditStationResources(tx, mission.attackerStationId, requested);
-  await updateTripCargo(tx, trip.id, credited);
+  const discarded = discardedResources(requested, credited);
+  await updateTripCargo(tx, trip.id, credited, discarded);
   for (const group of await attackerGroups(
     tx,
     mission.attackerStationId,
@@ -759,7 +771,7 @@ async function resolveCombatReturn(tx: Tx, trip: Trip): Promise<PlaytestCompleti
       missionId: mission.id,
       requested,
       credited,
-      discarded: discardedResources(requested, credited),
+      discarded,
     },
   ];
 }

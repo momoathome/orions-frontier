@@ -48,6 +48,9 @@ export const findUserById = async (id: string) => {
 
 const LAST_SEEN_THROTTLE_MS = 10 * 60 * 1_000;
 
+/** A shorter gap is no absence: the active play style looks in every 10 to 30 minutes. */
+const AWAY_MS = 30 * 60 * 1_000;
+
 const ACTIVITY_KEPT_MS = 90 * 24 * 60 * 60 * 1_000;
 
 /**
@@ -64,7 +67,8 @@ export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void
     return;
   }
   await getDb().transaction(async (tx) => {
-    if (!(await touchActiveUser(tx, user.id, now)) || user.role !== 'player') return;
+    const awayBefore = new Date(now.getTime() - AWAY_MS);
+    if (!(await touchActiveUser(tx, user.id, now, awayBefore)) || user.role !== 'player') return;
     if (await insertActiveDay(tx, user.id, day)) {
       await countActivePlayer(tx, utcDay(user.createdAt), day);
     }

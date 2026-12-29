@@ -4,8 +4,8 @@ import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../ach
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
 import { FeedbackWindow } from '../feedback/index.js';
-import { LogbookTab, useLogbookStore } from '../logbook/index.js';
-import { MessagesTab, useMessagesStore } from '../messages/index.js';
+import { LogbookWindow, useLogbookStore } from '../logbook/index.js';
+import { MessagesWindow, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
 import { MissionLaunchModal, type MissionLaunch } from '../missions/index.js';
 import { targetFromQuery, useNotificationStore } from '../notifications/index.js';
@@ -17,7 +17,7 @@ import {
   TopHud,
   useOverviewStore,
 } from '../overview/index.js';
-import { RankingTab } from '../ranking/index.js';
+import { RankingWindow } from '../ranking/index.js';
 import {
   AllianceTab,
   RELATION_LABEL,
@@ -850,17 +850,16 @@ watch(canBypassScanner, (allowed) => {
       @close="missionLaunch = null"
       @launched="onMissionLaunched"
     />
-    <UiModal
+    <LogbookWindow
       v-if="accountModal === 'logbook' && stationId"
-      title="Logbook"
-      wide
+      :station-id="stationId"
       @close="accountModal = null"
-    >
-      <LogbookTab :station-id="stationId" />
-    </UiModal>
-    <UiModal v-if="accountModal === 'ranking'" title="Ranking" wide @close="accountModal = null">
-      <RankingTab @focus="focusFromRanking" />
-    </UiModal>
+    />
+    <RankingWindow
+      v-if="accountModal === 'ranking'"
+      @close="accountModal = null"
+      @focus="focusFromRanking"
+    />
     <AchievementsWindow v-if="accountModal === 'achievements'" @close="accountModal = null" />
     <CelebrationHost @overview="openAccountModal('achievements')" />
     <FeedbackWindow v-if="accountModal === 'feedback'" @close="accountModal = null" />
@@ -868,34 +867,40 @@ watch(canBypassScanner, (allowed) => {
     <UiModal
       v-if="accountModal === 'battle'"
       title="Combat report"
-      wide
+      size="lg"
       @close="accountModal = null"
     >
       <CombatReportDetail :combat-id="battleId" />
     </UiModal>
-    <UiModal v-if="messages.state.viewOpen" title="Messages" xwide @close="messages.closeView()">
-      <MessagesTab />
-    </UiModal>
-    <UiModal v-if="accountModal === 'alliance'" title="Alliance" full @close="accountModal = null">
+    <MessagesWindow v-if="messages.state.viewOpen" />
+    <UiModal
+      v-if="accountModal === 'alliance'"
+      title="Alliance"
+      :size="allianceStore.state.mine?.alliance ? 'xl' : 'lg'"
+      flush
+      @close="accountModal = null"
+    >
       <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"
       title="Research"
-      full
+      size="xl"
+      steady
+      flush
       @close="research.closeView()"
     >
-      <div class="relative flex h-full max-sm:flex-col">
+      <div class="relative flex h-full @max-[860px]/window:flex-col">
         <ResearchTree v-model:selected="researchSelected" class="min-w-0 flex-1" />
-        <!-- Side panel on desktop; on phones a strip below, a bottom sheet once a node is picked. -->
+        <!-- Side panel; in a narrow window a strip below, a bottom sheet once a node is picked. -->
         <ResearchDetail
           :node-id="researchSelected"
           :station-id="stationId"
           :stations="stationStore.state.stations"
           :details="stationStore.state.details"
-          class="w-[360px] shrink-0 border-l max-sm:w-full max-sm:border-l-0"
+          class="w-[360px] shrink-0 border-l @max-[1000px]/window:w-[320px] @max-[860px]/window:w-full @max-[860px]/window:border-l-0"
           :class="{
-            'max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[65%] max-sm:rounded-t-xl max-sm:border-t':
+            '@max-[860px]/window:absolute @max-[860px]/window:inset-x-0 @max-[860px]/window:bottom-0 @max-[860px]/window:max-h-[65%] @max-[860px]/window:rounded-t-xl @max-[860px]/window:border-t':
               researchSelected,
           }"
           @build="openFromResearch"

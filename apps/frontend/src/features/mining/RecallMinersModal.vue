@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { requireSpacecraft } from '@orions-frontier/game-config';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import UiModal from '../../shared/ui/UiModal.vue';
-import { ShipAmountRow } from '../fleet/index.js';
+import { FleetPlan, planWindow, ShipPickCard } from '../fleet/index.js';
 import type { OperationGroup } from './miner-groups';
 
 const { title, asteroidId, ownGroups } = defineProps<{
@@ -37,6 +37,10 @@ watch(
     }
   }
 );
+
+const selectAll = () => {
+  for (const group of ownGroups) amounts.value[group.key] = group.activeAmount;
+};
 
 const total = computed(() => ownGroups.reduce((sum, group) => sum + amountOf(group), 0));
 const cargoLost = computed(() =>
@@ -85,59 +89,72 @@ async function submit() {
 </script>
 
 <template>
-  <UiModal :title="title" wide @close="emit('close')">
-    <div class="flex flex-col gap-3">
-      <p v-if="rows.length === 0" class="text-ui-soft">No active miner groups assigned.</p>
-      <template v-else>
-        <h3 class="ui-label">Mining here</h3>
-        <ShipAmountRow
-          v-for="row in rows"
-          :key="row.group.key"
-          :model-value="amountOf(row.group)"
-          :ship-key="row.definition?.key"
-          :name="row.group.spacecraftName"
-          :role="row.definition?.role ?? 'miner'"
-          :image="row.definition?.image ?? null"
-          :available="row.group.activeAmount"
-          :note="`${row.group.activeAmount} mining`"
-          :stats="[
-            { label: 'Cargo', value: formatNumber(row.cargo) },
-            { label: 'Mining', value: formatNumber(row.miningRate) },
-          ]"
-          verb="recall"
-          @update:model-value="amounts[row.group.key] = $event"
-        />
+  <UiModal
+    :title="title"
+    v-bind="rows.length > 0 ? planWindow(rows.length) : { size: 'sm' }"
+    flush
+    :dirty="total > 0"
+    @close="emit('close')"
+  >
+    <p v-if="rows.length === 0" class="px-5 py-4 text-ui-soft">No active miner groups assigned.</p>
+    <FleetPlan
+      v-else
+      label="Mining here"
+      :types="rows.length"
+      :picked="total > 0"
+      @all="selectAll"
+      @clear="amounts = {}"
+    >
+      <ShipPickCard
+        v-for="row in rows"
+        :key="row.group.key"
+        :model-value="amountOf(row.group)"
+        :ship-key="row.definition?.key"
+        :name="row.group.spacecraftName"
+        :role="row.definition?.role ?? 'miner'"
+        :image="row.definition?.image ?? null"
+        :available="row.group.activeAmount"
+        :note="`${row.group.activeAmount} mining`"
+        :stats="[
+          { label: 'Cargo', value: formatNumber(row.cargo) },
+          { label: 'Mining', value: formatNumber(row.miningRate) },
+        ]"
+        verb="recall"
+        @update:model-value="amounts[row.group.key] = $event"
+      />
 
-        <section class="ui-card gap-2">
-          <h3 class="ui-label">Recall</h3>
-          <dl class="flex flex-wrap items-end gap-x-7 gap-y-2">
-            <div>
-              <dt class="text-xs text-ui-muted">Miners</dt>
-              <dd class="ui-num text-2xl text-ui-amber">{{ total > 0 ? total : '—' }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-ui-muted">Cargo per trip</dt>
-              <dd class="ui-num text-lg text-ui-bright">
-                {{ total > 0 ? `−${formatNumber(cargoLost)}` : '—' }}
-              </dd>
-            </div>
-          </dl>
-          <p class="text-xs text-ui-muted">
-            Recalled miners finish their current round trip and then stay at the station. The rest
-            keeps mining.
-          </p>
-        </section>
+      <template #aside>
+        <h3 class="font-semibold text-ui-soft">What happens</h3>
+        <p class="text-ui-soft">
+          Recalled miners finish their current round trip and bring its cargo home. Then they stay
+          at the station.
+        </p>
+        <p class="text-ui-soft">The rest keeps mining.</p>
       </template>
-    </div>
+    </FleetPlan>
 
     <template #footer>
-      <p v-if="error" class="ui-error mr-auto" role="alert">{{ error }}</p>
+      <dl v-if="rows.length > 0" class="mr-auto flex items-end gap-x-6">
+        <div>
+          <dt class="text-xs text-ui-muted">Miners</dt>
+          <dd class="ui-num text-[26px] leading-tight text-ui-amber">
+            {{ total > 0 ? total : '—' }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-ui-muted">Cargo per trip</dt>
+          <dd class="ui-num text-lg leading-tight text-ui-bright">
+            {{ total > 0 ? `−${formatNumber(cargoLost)}` : '—' }}
+          </dd>
+        </div>
+      </dl>
+      <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
       <button type="button" class="ui-btn" @click="emit('close')">Cancel</button>
       <button
         v-if="rows.length > 0"
         type="button"
         :disabled="recalling || total === 0"
-        class="ui-btn ui-btn-danger"
+        class="ui-btn ui-btn-danger h-11 px-5"
         @click="submit"
       >
         {{ submitLabel }}

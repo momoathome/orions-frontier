@@ -60,6 +60,8 @@ export const spacecraftTrips = pgTable(
     arrivesAt: timestamp('arrives_at').notNull(),
     purpose: tripPurposeEnum('purpose').notNull(),
     cargoManifest: jsonb('cargo_manifest').$type<CargoManifest>(),
+    /** What found no room in storage on delivery; null if everything fitted. */
+    cargoLost: jsonb('cargo_lost').$type<CargoManifest>(),
     status: tripStatusEnum('status').notNull().default('traveling'),
     /** Flew at warp speed; the outbound leg paid for the way back too. */
     warp: boolean('warp').notNull().default(false),

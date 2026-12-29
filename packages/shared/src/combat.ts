@@ -9,6 +9,9 @@ export const CombatScoutingSchema = z
       .number()
       .describe("Station defense the wave faced, with the defender's research."),
     dockedShips: ShipCountsSchema.describe('Docked ships per spacecraft key before the battle.'),
+    shipDefense: ShipCountsSchema.optional().describe(
+      'Defense the docked ships of each spacecraft key brought together, research included; missing in older reports.'
+    ),
   })
   .meta({
     id: 'CombatScouting',
@@ -43,6 +46,9 @@ export const CombatReportSchema = z
       'Sent fleet; null for the defender while the attack is still incoming.'
     ),
     attackerAmount: z.number().nullable(),
+    attackerShipAttack: ShipCountsSchema.nullable().describe(
+      'Attack the sent ships of each spacecraft key brought together, research included; null before the battle and for older reports.'
+    ),
     attacker: CombatPartySchema.nullable().describe(
       'Null for the defender until the battle, like the fleet; Signature Analysis reveals it early.'
     ),

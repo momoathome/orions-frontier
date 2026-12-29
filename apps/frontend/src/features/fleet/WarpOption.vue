@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue';
-import { WARP } from '@orions-frontier/game-config';
+import { resources, WARP } from '@orions-frontier/game-config';
 import { formatDuration } from '../../shared/lib/format';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
@@ -11,7 +11,6 @@ const {
   cost,
   stationId,
   reserved = 0,
-  roundTrip,
   perHour = null,
 } = defineProps<{
   /** One-way flight time without warp; null while unknown. */
@@ -21,9 +20,7 @@ const {
   stationId: string;
   /** Hydrogenium the launch spends anyway (cargo, launch cost); warp must fit on top. */
   reserved?: number;
-  /** The cost covers the way out and the way back. */
-  roundTrip?: boolean;
-  /** Hydrogenium per hour when the cost repeats every mining cycle. */
+  /** Hydrogenium per hour when the cost repeats every mining cycle; shown instead of the cost. */
   perHour?: number | null;
 }>();
 const warp = defineModel<boolean>({ required: true });
@@ -34,6 +31,8 @@ const available = computed(
   () => (stationStore.state.details[stationId]?.resources?.resources.hydrogenium ?? 0) - reserved
 );
 const affordable = computed(() => available.value >= cost);
+const fuel = computed(() => perHour ?? cost);
+const formatFuel = (amount: number) => Math.round(amount).toLocaleString('en-US');
 const long = computed(() => flightHours !== null && flightHours * 60 >= WARP.AUTO_MINUTES);
 
 // Long flights warp by default; the player may untick. Short of fuel, the flight goes normally.
@@ -45,28 +44,31 @@ onMounted(decide);
 
 <template>
   <div v-if="research.modifiers.warpDrive" class="flex flex-col gap-1">
-    <label class="flex items-start gap-2" :class="{ 'opacity-60': !affordable }">
-      <input v-model="warp" type="checkbox" class="mt-1" :disabled="!affordable" />
-      <span class="flex flex-col gap-0.5">
-        <span class="text-ui-bright">
-          Warp:
-          <span class="ui-num">{{ formatDuration((flightHours ?? 0) / WARP.SPEED) }}</span> instead
-          of <span class="ui-num">{{ formatDuration(flightHours ?? 0) }}</span
-          >{{ roundTrip ? ' each way' : '' }}
-        </span>
-        <span class="text-xs text-ui-soft">
-          <span class="ui-num">{{ cost.toLocaleString('en-US') }}</span> Hydrogenium
-          <template v-if="perHour !== null">
-            per cycle, about
-            <span class="ui-num">{{ Math.round(perHour).toLocaleString('en-US') }}</span> per hour
-          </template>
-          <template v-else-if="roundTrip">for both ways</template>
-        </span>
+    <label
+      class="flex flex-wrap items-center gap-x-2 gap-y-0.5"
+      :class="{ 'opacity-60': !affordable }"
+    >
+      <input v-model="warp" type="checkbox" :disabled="!affordable" />
+      <span class="text-ui-bright">Warp</span>
+      <!-- One way, like the "Flight" figure of every window that offers warp. -->
+      <span v-if="flightHours !== null" class="flex items-baseline gap-1.5 text-[13px]">
+        <span class="text-ui-muted">Flight</span>
+        <span class="ui-num text-ui-soft">{{ formatDuration(flightHours) }}</span>
+        <span class="text-ui-dim" aria-label="becomes">→</span>
+        <span class="ui-num text-ui-green">{{ formatDuration(flightHours / WARP.SPEED) }}</span>
+      </span>
+      <span v-if="fuel > 0" class="ml-auto flex items-center gap-1 text-[13px] text-ui-soft">
+        <img
+          :src="resources.hydrogenium.image"
+          alt="Hydrogenium"
+          title="Hydrogenium"
+          class="h-4 w-4 object-contain"
+        />
+        <span class="ui-num">{{ formatFuel(fuel) }}{{ perHour === null ? '' : '/h' }}</span>
       </span>
     </label>
     <span v-if="!affordable" class="text-xs text-ui-amber">
-      Not enough Hydrogenium ({{ Math.max(0, Math.floor(available)).toLocaleString('en-US') }}
-      available): the ships fly at normal speed.
+      Needs {{ formatFuel(cost) }} Hydrogenium, {{ formatFuel(Math.max(0, available)) }} available
     </span>
   </div>
 </template>

@@ -10,37 +10,54 @@ import {
 // The one window every feature uses. A native modal dialog: the browser keeps the focus inside,
 // gives it back on close, blocks the page behind and closes only the topmost window on Escape.
 
-// `full` is for content that needs the whole screen, like the research graph; it brings no padding.
-const { title, image, wide, xwide, full } = defineProps<{
+const {
+  title,
+  size = 'sm',
+  back,
+  dirty,
+} = defineProps<{
   title: string;
-  /** Fills the header, with the title on its faded lower edge. */
-  image?: string | null;
-  wide?: boolean;
-  xwide?: boolean;
-  full?: boolean;
+  /** sm: one question or form; md: one list; lg: two areas; xl: planning and whole pages. */
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  /** One height whatever the content, for tabs and lists, so the centered window never jumps. */
+  steady?: boolean;
+  /** No padding and no scrolling: the content lays out the whole body itself. */
+  flush?: boolean;
+  /** Names the view before this one and shows the button that leads there. */
+  back?: string | null;
+  /** Something is entered: a click beside the window no longer throws it away. */
+  dirty?: boolean;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; back: [] }>();
 const slots = defineSlots<{
   default(): unknown;
   /** Lines below the title. */
   subtitle?(): unknown;
   /** Navigation that stays visible while the content scrolls. */
   nav?(): unknown;
-  /** Actions that stay visible while the content scrolls. */
+  /** Actions and the figures behind them; they stay visible while the content scrolls. */
   footer?(): unknown;
 }>();
-const sectionClass = computed(() => {
-  if (full) return 'h-full overflow-hidden sm:h-[92vh] sm:max-w-[1440px] sm:rounded-xl';
-  if (xwide) return 'max-h-[85vh] max-w-[900px] rounded-xl';
-  return ['max-h-[85vh] rounded-xl', wide ? 'max-w-[720px]' : 'max-w-[520px]'];
-});
+
+const WIDTH = {
+  sm: 'max-w-[560px]',
+  md: 'max-w-[880px]',
+  lg: 'max-w-[1200px]',
+  xl: 'sm:max-w-[1600px]',
+};
+const STEADY_HEIGHT = { sm: 'h-[680px]', md: 'h-[720px]', lg: 'h-[800px]', xl: 'sm:h-[980px]' };
+// On phones an xl window is the whole screen.
+const phoneFull = computed(() => size === 'xl');
 
 const dialog = shallowRef<HTMLDialogElement | null>(null);
 // Opens as soon as the element is in the page, not in onMounted: the content's own onMounted runs
 // earlier and measures or scrolls, which a closed dialog has no size for.
 function openDialog(element: Element | ComponentPublicInstance | null) {
   dialog.value = element instanceof HTMLDialogElement ? element : null;
-  if (dialog.value && !dialog.value.open) dialog.value.showModal();
+  if (!dialog.value || dialog.value.open) return;
+  // The window below has darkened the page already.
+  if (document.querySelector('dialog.ui-modal:modal')) dialog.value.dataset['stacked'] = '';
+  dialog.value.showModal();
 }
 let leaving: HTMLDialogElement | null = null;
 let scrolled: { element: Element; top: number }[] = [];
@@ -83,7 +100,18 @@ const onPointerDown = (event: PointerEvent) => {
   pressedBackdrop = event.target === dialog.value && !dropdownOpen;
 };
 const onBackdropClick = () => {
-  if (pressedBackdrop) emit('close');
+  if (!pressedBackdrop) return;
+  if (!dirty) {
+    emit('close');
+    return;
+  }
+  // Shows that the click was noticed and the window stays on purpose.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    dialog.value?.firstElementChild?.animate(
+      { transform: ['none', 'scale(1.008)', 'none'] },
+      { duration: 180, easing: 'ease-out' }
+    );
+  }
 };
 </script>
 
@@ -93,8 +121,8 @@ const onBackdropClick = () => {
     <dialog
       :ref="openDialog"
       :aria-label="title"
-      class="ui-modal fixed inset-0 z-50 h-dvh max-h-none w-screen max-w-none items-center justify-center bg-[#02050b]/70 backdrop-blur-sm open:flex"
-      :class="full ? 'sm:p-4' : 'p-4'"
+      class="ui-modal fixed inset-0 z-50 h-dvh max-h-none w-screen max-w-none items-center justify-center bg-[#02050b]/70 backdrop-blur-sm open:flex data-stacked:bg-[#02050b]/60 data-stacked:backdrop-blur-none sm:p-6"
+      :class="{ 'p-4': !phoneFull }"
       @cancel.self.prevent="emit('close')"
       @close.self="emit('close')"
       @pointerdown="onPointerDown"
@@ -104,34 +132,32 @@ const onBackdropClick = () => {
       <section
         tabindex="-1"
         autofocus
-        class="ui-modal-window flex outline-none w-full flex-col border border-ui-line-strong bg-ui-panel text-left text-sm text-ui-text shadow-2xl shadow-black/50"
-        :class="sectionClass"
+        class="ui-modal-window flex max-h-full w-full outline-none flex-col border border-ui-line-strong bg-ui-panel text-left text-sm text-ui-text shadow-2xl shadow-black/50"
+        :class="[
+          WIDTH[size],
+          steady && STEADY_HEIGHT[size],
+          phoneFull ? 'max-sm:h-full sm:rounded-xl' : 'rounded-xl',
+        ]"
       >
         <header
-          class="relative flex shrink-0 items-start justify-between gap-4 px-5 py-4"
-          :class="
-            image ? 'h-44 overflow-hidden rounded-t-[11px] sm:h-52' : 'border-b border-ui-line'
-          "
+          class="flex shrink-0 items-start justify-between gap-4 border-b border-ui-line px-5 py-4 low:py-2.5"
         >
-          <template v-if="image">
-            <img :src="image" alt="" class="absolute inset-0 h-full w-full object-cover" />
-            <div
-              class="absolute inset-0 bg-gradient-to-t from-ui-panel from-10% via-ui-panel/60 via-45% to-transparent to-80%"
-            />
-          </template>
-          <div class="relative min-w-0 flex-1" :class="{ 'self-end': image }">
-            <h2
-              class="font-semibold text-ui-bright wrap-anywhere"
-              :class="image ? 'text-2xl' : 'text-xl'"
-            >
-              {{ title }}
-            </h2>
+          <button
+            v-if="back"
+            type="button"
+            class="ui-btn h-9 px-3"
+            :aria-label="`Back to ${back}`"
+            @click="emit('back')"
+          >
+            ←<span class="max-sm:hidden">{{ back }}</span>
+          </button>
+          <div class="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
+            <h2 class="text-xl font-semibold text-ui-bright wrap-anywhere">{{ title }}</h2>
             <slot name="subtitle" />
           </div>
           <button
             type="button"
             class="ui-btn ui-btn-icon"
-            :class="{ 'absolute top-4 right-5 bg-ui-panel/80 text-ui-text': image }"
             aria-label="Close"
             @click="emit('close')"
           >
@@ -141,12 +167,15 @@ const onBackdropClick = () => {
         <div v-if="slots.nav" class="shrink-0 border-b border-ui-line px-5 pb-3">
           <slot name="nav" />
         </div>
-        <div class="min-h-0 flex-1" :class="full ? 'overflow-hidden' : 'overflow-y-auto px-5 py-4'">
+        <div
+          class="min-h-0 flex-1"
+          :class="flush ? 'flex flex-col overflow-hidden' : 'overflow-y-auto px-5 py-4'"
+        >
           <slot />
         </div>
         <footer
           v-if="slots.footer"
-          class="flex justify-end gap-2 border-t border-ui-line px-5 py-3"
+          class="flex shrink-0 flex-wrap items-center justify-end gap-x-2 gap-y-3 border-t border-ui-line px-5 py-3 low:py-2"
         >
           <slot name="footer" />
         </footer>
