@@ -1,7 +1,8 @@
 # Admin panel
 
-Status (2026-12-29): slices 1 and 2 are built, slices 3 to 7 are open. [Deviations](#deviations-in-slices-1-and-2) lists where
-the built part differs from the plan.
+Status (2026-12-29): slices 1 to 4 are built, slices 5 to 7 are open. The deviations [in slices 1 and
+2](#deviations-in-slices-1-and-2) and [in slices 3 and 4](#deviations-in-slices-3-and-4) list where the built part differs from
+the plan.
 
 ## Goal
 
@@ -106,7 +107,7 @@ same costs, and nobody has needed them so far.
 
 ## Technology
 
-- **Server:** Module `admin` in layer 8. It owns `admin_actions`, `daily_stats` and `feedback`, and gets everything else through the
+- **Server:** Module `admin` in layer 8. It owns `admin_actions` and `daily_stats`, and gets everything else through the
   `index.ts` of the owning modules, as the rules in `services/README.md` demand. New reads are aggregates in the repositories of
   the owners.
 - **Access:** The panel is not public. One hook `authenticateAdmin` guards all routes under `/admin` on the server; the two
@@ -132,8 +133,8 @@ Each one can go live alone.
 1. **Foundation and overview (done):** page, access, `daily_stats` including the totals of the world, key figures, return rate, beginner
    missions, and a row with flights, mined asteroids and unlocked sectors.
 2. **Players (done):** list, filters and the page of one player, reading only.
-3. **Feedback:** button in the game (free text, optional "may we ask back?"), rate limit, area in the panel with open and done.
-4. **Balancing:** the four groups, with the jump into the player list.
+3. **Feedback (done):** button in the game (free text, optional "may we ask back?"), rate limit, area in the panel with open and done.
+4. **Balancing (done):** the four groups, with the jump into the player list.
 5. **World and bots:** the live figures with their lists, goals and last actions of the bots. The wreck menu of the map stays where
    it is.
 6. **Actions:** lock, password link, rename, with the log.
@@ -159,6 +160,23 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **The history is the logbook** with side, opponent and stations added to combats. Attacks still flying are in the Empire tab.
 - **Offers of pacts are hidden as well as circulars,** because the existing filter for tools does both.
 
+## Deviations in slices 3 and 4
+
+- **Feedback has a module of its own in layer 1,** not in `admin`: deleting an account runs in layer 6 and may not call layer 8.
+- **Feedback is deleted with the account,** because the text itself can say who wrote it. Until then it has no end.
+- **"May we ask back?" means by email.** The operator writes from their own mailbox; the panel sends nothing.
+- **The button stands in the top bar and below the form that founds a station,** which is all a player without a station sees.
+- **5 messages per account and hour,** counted in memory like every limit here, so a restart resets it.
+- **Balancing counts only players active in the period,** otherwise those who left pull every median towards 0. All bots count.
+  Combat counts every battle, whoever fought it.
+- **Bot rows open nothing,** because the panel has no list of bots.
+- **An economy row opens the players with a full storage,** since a median has no players of its own. Full is 95% at one station.
+- **Progress compares players of different ages as of now,** not the same players over time: past Influence is not stored. The
+  daily rows collect it from now on.
+- **"Came back within 7 days" judges attacks whose seven days are over,** for the 7-day view those of the week before. A visit later
+  on the day of the attack does not count. Closed accounts are only counted, because their active days are deleted.
+- **Alliance and colony are as of now,** the other features in the period.
+
 ## Checks
 
 - Integration: the public API docs name no route under `/admin`.
@@ -177,3 +195,7 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - Accounts closed before slice 1 went live have no reliable closing date.
 - Beginner missions leave out closed accounts, because their claims are deleted.
 - The list computes all players in memory, at most once in five minutes. With thousands of players it needs a stored Influence.
+- In the first weeks "active in the period" covers only the days since counting began.
+- Mining per day reads every mining trip of the period; it needs daily sums per account once the 90 days are slow.
+- The player list and Balancing are cached separately, so their numbers can differ for a few minutes.
+- Expeditions and colony ships do not store whether they fly at warp, so they are missing in that share.

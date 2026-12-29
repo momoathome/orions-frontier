@@ -37,9 +37,10 @@ rules here.
 | `missions`      | Frontier: expeditions, colonies, salvaging debris fields                                           |
 | `transport`     | Transports between your own stations: once or as a route                                           |
 | `onboarding`    | Beginner missions: briefing card, claiming, chapter overview                                       |
+| `feedback`      | Window for a message to the operator, opened from the HUD and while founding a station             |
 | `overview`      | Situation overview across all features: trips, warnings, running work, HUD, station panel          |
 | `map`           | Map page (`MapView`) and Pixi renderer (`world/`); puts all features together                      |
-| `admin`         | Admin panel: overview of all players and the page of one player, as a chunk of its own             |
+| `admin`         | Admin panel: overview, players, balancing and feedback, as a chunk of its own                      |
 
 `overview` holds the sync of the game screen: `start()` loads stations, trips, combats, logbook and
 ranking, and reloads after ticks, completions and reconnects. `station` itself only listens to events
