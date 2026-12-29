@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { entriesOf, type ResearchLevels, type ResourceMap } from '@orions-frontier/shared';
 import { getDb } from '../../src/lib/db/index.js';
+import { adminActions } from '../../src/lib/db/schema/admin-actions.js';
 import { allianceMembers, alliances } from '../../src/lib/db/schema/alliances.js';
 import { asteroids } from '../../src/lib/db/schema/asteroids.js';
 import { combatMissions, stationGarrisons } from '../../src/lib/db/schema/combat-missions.js';
@@ -217,5 +218,8 @@ export async function deleteTestData({
           .where(inArray(allianceMembers.userId, userIds))
       )
     );
+  await db
+    .delete(adminActions)
+    .where(or(inArray(adminActions.userId, userIds), inArray(adminActions.adminId, userIds)));
   await db.delete(users).where(inArray(users.id, userIds));
 }

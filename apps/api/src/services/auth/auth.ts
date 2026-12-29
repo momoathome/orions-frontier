@@ -88,8 +88,12 @@ export const loginUser = async (email: string, password: string): Promise<Sessio
     throw new AppError(ErrorCode.INVALID_CREDENTIALS, 'Invalid email or password');
   }
 
+  // Only a locked one gets here: no password matches a closed account.
   if (user.status !== 'active') {
-    throw new AppError(ErrorCode.FORBIDDEN, 'Account is not active');
+    throw new AppError(
+      ErrorCode.FORBIDDEN,
+      'This account is locked. Write to the address in the imprint.'
+    );
   }
 
   return { ...toAuthenticatedUser(user), tokenVersion: user.tokenVersion };

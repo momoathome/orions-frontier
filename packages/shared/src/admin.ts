@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { AchievementKeySchema } from './achievements.js';
 import { AllianceRoleSchema } from './alliance.js';
-import { AsteroidKindSchema } from './asteroid.js';
-import { UserRoleSchema, UserStatusSchema } from './auth.js';
+import { AsteroidKindSchema, AsteroidSizeSchema } from './asteroid.js';
+import { UsernameSchema, UserRoleSchema, UserStatusSchema } from './auth.js';
+import { BotProfileSchema, GoalTypeSchema } from './bot.js';
 import { BuildingKeySchema, QueuedJobKindSchema } from './building.js';
 import { DefenseUpgradeKeySchema } from './defense.js';
 import { logbookDataSchemas } from './logbook.js';
 import { OnboardingMissionKeySchema } from './onboarding.js';
 import { ResourceKeySchema, resourceKeys } from './resource.js';
+import { VisitLangSchema, VisitPageSchema } from './visit.js';
 
 // Schemas of the admin panel. None carries `.meta({ id })`: a named schema would become a
 // component of the public API docs, also when its route is hidden.
@@ -41,11 +43,11 @@ export const flightKinds = [
 export const FlightKindSchema = z.enum(flightKinds);
 export type FlightKind = z.infer<typeof FlightKindSchema>;
 
+const FlightCountSchema = z.object({ flights: PlayersAndBotsSchema, ships: PlayersAndBotsSchema });
+export type FlightCount = z.infer<typeof FlightCountSchema>;
+
 /** Out and back count alike; groups working at their asteroid are no flights. */
-export const FlightsByKindSchema = z.record(
-  FlightKindSchema,
-  z.object({ flights: PlayersAndBotsSchema, ships: PlayersAndBotsSchema })
-);
+export const FlightsByKindSchema = z.record(FlightKindSchema, FlightCountSchema);
 export type FlightsByKind = z.infer<typeof FlightsByKindSchema>;
 
 // Balancing
@@ -177,6 +179,10 @@ export const DailyTotalsSchema = z.object({
   slots: z.object({ free: z.number(), taken: PlayersAndBotsSchema }),
   /** Running totals since counting began. */
   minedOut: z.record(AsteroidKindSchema, z.object({ asteroids: z.number(), units: z.number() })),
+  /** Ships assigned to asteroids, debris and wrecks. */
+  miners: PlayersAndBotsSchema.optional(),
+  /** Fleets stationed at allied stations. */
+  garrisons: z.object({ fleets: PlayersAndBotsSchema, ships: PlayersAndBotsSchema }).optional(),
   /** For the 7 days up to this one. */
   balancing: BalancingFiguresSchema.optional(),
 });
@@ -220,6 +226,27 @@ export const AdminFeedbackPageSchema = z.object({
 export type AdminFeedbackPage = z.infer<typeof AdminFeedbackPageSchema>;
 
 // Overview
+
+/** Visits of the public pages: page loads, not people. */
+const AdminVisitorsSchema = z.object({
+  /** Null before the first visit was counted. */
+  firstCountedDay: DaySchema.nullable(),
+  /** The full days of the period after the first counted one; null without any. */
+  counted: z
+    .object({
+      from: DaySchema,
+      to: DaySchema,
+      visits: z.number(),
+      /** On the same days; who came from which page is not known. */
+      signups: z.number(),
+      /** By the page a visit started on, most visits first. */
+      pages: z.array(
+        z.object({ page: VisitPageSchema, lang: VisitLangSchema, visits: z.number() })
+      ),
+    })
+    .nullable(),
+});
+export type AdminVisitors = z.infer<typeof AdminVisitorsSchema>;
 
 /** `previous` is null when active days were not counted yet for the whole period before. */
 const ComparisonSchema = z.object({ value: z.number(), previous: z.number().nullable() });
@@ -288,6 +315,7 @@ export const AdminOverviewSchema = z.object({
       })
     ),
   }),
+  visitors: AdminVisitorsSchema,
   /** The newest open messages; unlike the rest never older than the request. */
   openFeedback: AdminFeedbackPageSchema,
 });
@@ -453,11 +481,232 @@ export const AdminHistoryEntrySchema = z.object({
 });
 export type AdminHistoryEntry = z.infer<typeof AdminHistoryEntrySchema>;
 
+export const adminActions = ['lock', 'unlock', 'password_link', 'rename'] as const;
+export const AdminActionSchema = z.enum(adminActions);
+export type AdminAction = z.infer<typeof AdminActionSchema>;
+
+export const ADMIN_REASON_MIN = 3;
+export const ADMIN_REASON_MAX = 500;
+const actionFields = {
+  reason: z
+    .string()
+    .trim()
+    .min(ADMIN_REASON_MIN)
+    .max(ADMIN_REASON_MAX)
+    // PostgreSQL cannot store it.
+    .refine((text) => !text.includes('\0'), 'Must not contain a null character'),
+  /** The admin's own, again. */
+  password: z.string().min(1).max(128),
+};
+export const AdminActionRequestSchema = z.discriminatedUnion('action', [
+  z.object({ action: AdminActionSchema.exclude(['rename']), ...actionFields }),
+  z.object({ action: z.literal('rename'), name: UsernameSchema, ...actionFields }),
+]);
+export type AdminActionRequest = z.infer<typeof AdminActionRequestSchema>;
+
+const AdminActionEntrySchema = z.object({
+  id: z.string(),
+  action: AdminActionSchema,
+  reason: z.string(),
+  admin: z.string(),
+  /** Only of a rename. */
+  previousName: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
+
 export const AdminPlayerAccountSchema = z.object({
   email: z.string(),
   status: UserStatusSchema,
   alliance: z.object({ tag: z.string(), name: z.string(), role: AllianceRoleSchema }).nullable(),
   /** At least one browser gets push notifications. */
   notifications: z.boolean(),
+  /** What admins did to this account, newest first. */
+  actions: z.array(AdminActionEntrySchema),
 });
 export type AdminPlayerAccount = z.infer<typeof AdminPlayerAccountSchema>;
+
+// World and bots
+
+const PositionSchema = z.object({ x: z.number(), y: z.number() });
+const PlaceSchema = PositionSchema.extend({ name: z.string() });
+/** Only players have a page in the panel. */
+const OwnerSchema = z.object({ id: z.string(), name: z.string(), role: UserRoleSchema });
+export type AdminOwner = z.infer<typeof OwnerSchema>;
+
+const MinedObjectsSchema = OwnerShareSchema.extend({
+  unitsLeft: z.number(),
+  unitsAtStart: z.number(),
+});
+export type MinedObjects = z.infer<typeof MinedObjectsSchema>;
+
+export const adminBotGoals = [...GoalTypeSchema.options, 'none'] as const;
+export const AdminBotGoalSchema = z.enum(adminBotGoals);
+export type AdminBotGoal = z.infer<typeof AdminBotGoalSchema>;
+
+export const minerPhases = ['out', 'working', 'back'] as const;
+export type MinerPhase = (typeof minerPhases)[number];
+
+/** The admin's own account is in no figure but the problems. */
+export const AdminWorldSchema = z.object({
+  computedAt: z.iso.datetime(),
+  flights: z.record(
+    FlightKindSchema,
+    z.object({ out: FlightCountSchema, back: FlightCountSchema })
+  ),
+  asteroids: z.object({
+    sizes: z.record(AsteroidSizeSchema, MinedObjectsSchema),
+    total: MinedObjectsSchema,
+    /** Since counting began. */
+    minedOut: z.object({ asteroids: z.number(), units: z.number() }),
+  }),
+  salvage: z.record(AsteroidKindSchema.exclude(['asteroid']), MinedObjectsSchema),
+  miners: z.object({
+    /** Assigned ships. */
+    onAsteroids: PlayersAndBotsSchema,
+    onSalvage: PlayersAndBotsSchema,
+    /** What the assigned ships do now. */
+    phases: z.record(z.enum(minerPhases), PlayersAndBotsSchema),
+    /** Units on board, which are also those of groups still working. */
+    loads: z.record(ResourceKeySchema, PlayersAndBotsSchema),
+  }),
+  sectors: z.object({
+    inhabitants: OwnerShareSchema,
+    /** The last 13 weeks by their Monday, oldest first. */
+    unlocked: z.array(z.object({ week: DaySchema, sectors: z.number() })),
+    slots: z.object({ free: z.number(), taken: PlayersAndBotsSchema }),
+    /** How many sectors have this many active stations, from 0 on. */
+    byStations: z.array(z.object({ stations: z.number(), sectors: z.number() })),
+  }),
+  stations: z.object({
+    active: PlayersAndBotsSchema,
+    /** Those of closed accounts included. */
+    destroyed: PlayersAndBotsSchema,
+    /** Attacks on their way out, by whom they are aimed at. */
+    attacked: PlayersAndBotsSchema,
+    garrisons: z.object({ fleets: PlayersAndBotsSchema, ships: PlayersAndBotsSchema }),
+  }),
+  bots: z.object({
+    total: z.number(),
+    profiles: z.record(BotProfileSchema, z.number()),
+    /** Of the home station. */
+    goals: z.record(AdminBotGoalSchema, z.number()),
+  }),
+  problems: z.object({
+    /** Flights with at least one failed settlement, the admin's included. */
+    failing: z.number(),
+    needRepair: z.number(),
+  }),
+});
+export type AdminWorld = z.infer<typeof AdminWorldSchema>;
+
+export const flightOwners = ['players', 'bots'] as const;
+export const FlightOwnerSchema = z.enum(flightOwners);
+export type FlightOwner = z.infer<typeof FlightOwnerSchema>;
+
+/** Every filter given must match. */
+export interface AdminFlightFilters {
+  kind?: FlightKind | undefined;
+  owner?: FlightOwner | undefined;
+  /** The flight starts or lands there. */
+  sectorId?: string | undefined;
+  /** At least one failed settlement; then flights of the admin are in the list as well. */
+  failing?: boolean | undefined;
+}
+
+export const AdminFlightSchema = z.object({
+  id: z.string(),
+  kind: FlightKindSchema,
+  leg: z.enum(['out', 'back']),
+  owner: OwnerSchema,
+  origin: PlaceSchema,
+  target: PlaceSchema,
+  ships: z.number(),
+  departedAt: z.iso.datetime(),
+  arrivesAt: z.iso.datetime(),
+  failures: z.number(),
+  /** Null before the first failure. */
+  retryAt: z.iso.datetime().nullable(),
+});
+export type AdminFlight = z.infer<typeof AdminFlightSchema>;
+
+/** Next arrival first. */
+export const AdminFlightPageSchema = z.object({
+  total: z.number(),
+  /** The sector of the filter. */
+  sector: z.object({ sectorX: z.number(), sectorY: z.number() }).nullable(),
+  flights: z.array(AdminFlightSchema),
+});
+export type AdminFlightPage = z.infer<typeof AdminFlightPageSchema>;
+
+export const AdminSectorSchema = z.object({
+  id: z.string(),
+  sectorX: z.number(),
+  sectorY: z.number(),
+  /** Its middle. */
+  position: PositionSchema,
+  unlockedAt: z.iso.datetime(),
+  /** Active ones. */
+  stations: PlayersAndBotsSchema,
+  slots: z.object({ free: z.number(), total: z.number() }),
+  asteroids: z.object({ mined: z.number(), total: z.number() }),
+});
+export type AdminSector = z.infer<typeof AdminSectorSchema>;
+
+/** Newest first. */
+export const AdminSectorPageSchema = z.object({
+  total: z.number(),
+  sectors: z.array(AdminSectorSchema),
+});
+export type AdminSectorPage = z.infer<typeof AdminSectorPageSchema>;
+
+export const AdminSectorDetailSchema = AdminSectorSchema.extend({
+  activeStations: z.array(PlaceSchema.extend({ id: z.string(), owner: OwnerSchema })),
+});
+export type AdminSectorDetail = z.infer<typeof AdminSectorDetailSchema>;
+
+/** What a goal aims at; every part is null where the goal has none or it is gone. */
+const BotTargetSchema = z.object({
+  name: z.string().nullable(),
+  position: PositionSchema.nullable(),
+  /** Of a station of somebody else. */
+  owner: OwnerSchema.nullable(),
+  topic: z
+    .object({
+      kind: z.enum(['building', 'research', 'mission']),
+      key: z.string(),
+      level: z.number().nullable(),
+    })
+    .nullable(),
+});
+export type AdminBotTarget = z.infer<typeof BotTargetSchema>;
+
+export const AdminBotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Null for a bot that found no free slot and so never plays. */
+  profile: BotProfileSchema.nullable(),
+  /** Null before the first decision. */
+  lastAction: z.object({ action: z.string(), reason: z.string(), at: z.iso.datetime() }).nullable(),
+  /** The active ones, the home station first. */
+  stations: z.array(
+    PlaceSchema.extend({
+      id: z.string(),
+      goal: z
+        .object({
+          type: GoalTypeSchema,
+          target: BotTargetSchema,
+          startedAt: z.iso.datetime().nullable(),
+          lastProgressAt: z.iso.datetime().nullable(),
+          /** Blocked decisions in a row; at 5 the goal is dropped. */
+          blocked: z.number(),
+        })
+        .nullable(),
+    })
+  ),
+});
+export type AdminBot = z.infer<typeof AdminBotSchema>;
+
+/** Most blocked first, then the longest without progress. */
+export const AdminBotPageSchema = z.object({ total: z.number(), bots: z.array(AdminBotSchema) });
+export type AdminBotPage = z.infer<typeof AdminBotPageSchema>;

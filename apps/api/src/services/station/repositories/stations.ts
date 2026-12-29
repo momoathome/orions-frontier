@@ -1,4 +1,16 @@
-import { and, asc, between, count, eq, isNull, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  between,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
@@ -352,12 +364,40 @@ export function listActiveStationsWithSectorByUser(db: QueryDb, userId: string) 
     .orderBy(asc(stations.id));
 }
 
-/** Standing stations of players and bots. */
-export async function countActiveStations(db: QueryDb) {
+const countStations = async (db: QueryDb, condition: SQL) => {
   const [row] = await db
     .select(playersAndBots())
     .from(stations)
     .innerJoin(users, eq(users.id, stations.userId))
-    .where(isNull(stations.destroyedAt));
+    .where(condition);
   return required(row, 'station count');
+};
+/** Standing stations of players and bots. */
+export const countActiveStations = (db: QueryDb) => countStations(db, isNull(stations.destroyedAt));
+/** Those of closed accounts included. */
+export const countDestroyedStations = (db: QueryDb) =>
+  countStations(db, isNotNull(stations.destroyedAt));
+
+const selectStationsWithOwner = (db: QueryDb) =>
+  db
+    .select({
+      id: stations.id,
+      name: stations.name,
+      x: stations.x,
+      y: stations.y,
+      owner: { id: users.id, name: users.username, role: users.role },
+    })
+    .from(stations)
+    .innerJoin(users, eq(users.id, stations.userId));
+
+/** Oldest first. */
+export function listActiveStationsInSectorWithOwner(db: QueryDb, sectorId: string) {
+  return selectStationsWithOwner(db)
+    .where(and(eq(stations.sectorId, sectorId), isNull(stations.destroyedAt)))
+    .orderBy(asc(stations.createdAt), asc(stations.id));
+}
+
+/** Destroyed ones included. */
+export function listStationsWithOwnerByIds(db: QueryDb, ids: string[]) {
+  return selectStationsWithOwner(db).where(inArray(stations.id, ids));
 }

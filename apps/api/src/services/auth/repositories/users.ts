@@ -1,7 +1,8 @@
-import { and, between, count, eq, gt, lte, max, ne, sql } from 'drizzle-orm';
+import { and, between, count, eq, gt, inArray, lte, max, ne, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
+import { isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
 import { playerActivity } from '../../../lib/db/schema/player-activity.js';
 import { users } from '../../../lib/db/schema/users.js';
@@ -11,6 +12,13 @@ export type UserRow = typeof users.$inferSelect;
 export async function findUser(db: QueryDb, id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return row;
+}
+
+export function listUsersByIds(db: QueryDb, ids: string[]) {
+  return db
+    .select({ id: users.id, name: users.username, role: users.role })
+    .from(users)
+    .where(inArray(users.id, ids));
 }
 
 export async function findUserForUpdate(tx: Tx, id: string) {
@@ -103,6 +111,17 @@ export async function updateUser(
   values: Partial<typeof users.$inferInsert>
 ) {
   await tx.update(users).set(values).where(eq(users.id, id));
+}
+
+/** False if another account has the name, ignoring case. */
+export async function renameUser(tx: Tx, id: string, username: string): Promise<boolean> {
+  try {
+    await tx.update(users).set({ username }).where(eq(users.id, id));
+    return true;
+  } catch (error) {
+    if (isUniqueViolation(error)) return false;
+    throw error;
+  }
 }
 
 const isOpen = ne(users.status, 'inactive');

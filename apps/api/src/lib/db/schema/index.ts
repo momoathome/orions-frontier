@@ -25,3 +25,5 @@ export * from './api-tokens.js';
 export * from './player-activity.js';
 export * from './daily-stats.js';
 export * from './mined-out-asteroids.js';
+export * from './admin-actions.js';
+export * from './page-visits.js';

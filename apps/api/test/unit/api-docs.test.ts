@@ -70,6 +70,7 @@ test('every $ref points at a component, and only authenticated routes require a 
   assert.equal(secured('/api/auth/me', 'get'), true);
   assert.equal(secured('/api/auth/login', 'post'), false);
   assert.equal(secured('/api/health', 'get'), false);
+  assert.equal(secured('/api/visits', 'post'), false);
 });
 
 test('API tokens read the game, and every GET route left out is left out on purpose', () => {

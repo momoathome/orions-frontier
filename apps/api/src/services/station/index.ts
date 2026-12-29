@@ -87,6 +87,7 @@ export {
 export {
   countActiveStations,
   countActiveStationsByUser,
+  countDestroyedStations,
   findActiveStation,
   findMiningRoute,
   findOwnedStation,
@@ -100,12 +101,14 @@ export {
   listActiveStationOwners,
   listActiveStationPositionsInSector,
   listActiveStationSectorIdsByUser,
+  listActiveStationsInSectorWithOwner,
   listActiveStationsByUser,
   listActiveStationsWithSectorByUser,
   listBotUserIdsInSector,
   listOtherActiveStationPositionsByUser,
   listStationIdsByUser,
   listStationsInChunks,
+  listStationsWithOwnerByIds,
   lockStationCreation,
   updateStation,
 } from './repositories/stations.js';

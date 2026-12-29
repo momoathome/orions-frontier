@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { combatMissions } from '../../../lib/db/schema/combat-missions.js';
 import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
@@ -378,4 +379,16 @@ export function listLatestAttackDays(db: QueryDb, from: string, to: string) {
     .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
     .where(and(foughtOnDays(from, to), eq(defenderUsers.role, 'player')))
     .groupBy(defenderUsers.id);
+}
+
+/** Attacks on their way out by whom they are aimed at; those of the admin are left out. */
+export async function countAttacksByDefender(db: QueryDb) {
+  const [row] = await db
+    .select(playersAndBots())
+    .from(combatMissions)
+    .innerJoin(attackerUsers, eq(attackerUsers.id, combatMissions.userId))
+    .innerJoin(stations, eq(stations.id, combatMissions.defenderStationId))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(and(eq(combatMissions.status, 'traveling'), ne(attackerUsers.role, 'admin')));
+  return required(row, 'attack count');
 }

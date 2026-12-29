@@ -9,7 +9,7 @@ import { users } from '../../../lib/db/schema/users.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
 
 /** A colony ship flying to the slot holds it. */
-const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
+export const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;

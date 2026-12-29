@@ -1,24 +1,8 @@
+import type { BotProfile, GoalType } from '@orions-frontier/shared';
 import { index, integer, jsonb, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
-export const botProfiles = ['industrialist', 'pioneer', 'technocrat', 'warlord'] as const;
-export type BotProfile = (typeof botProfiles)[number];
-
-export const goalTypes = [
-  'stabilize_station',
-  'increase_income',
-  'increase_capacity',
-  'research_technology',
-  'explore_sector',
-  'establish_colony',
-  'fortify_station',
-  'build_strike_force',
-  'raid',
-  'retaliate',
-  'salvage',
-  'onboarding_mission',
-] as const;
-export type GoalType = (typeof goalTypes)[number];
+export { botProfiles, goalTypes, type BotProfile, type GoalType } from '@orions-frontier/shared';
 
 /** The goal of a station other than the home station, which keeps its goal in the columns. */
 export interface StoredGoalSlot {

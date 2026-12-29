@@ -190,6 +190,9 @@ const loadAll = cached(async (_: 'all') => {
   return { now, entries: await loadPlayers(now) };
 });
 
+/** The next search loads the list anew. */
+export const forgetPlayers = loadAll.clear;
+
 /** Searches the list of at most five minutes ago, so paging and sorting stay cheap. */
 export async function searchPlayers(search: AdminPlayerSearch): Promise<AdminPlayerPage> {
   const { trait } = search.filters;

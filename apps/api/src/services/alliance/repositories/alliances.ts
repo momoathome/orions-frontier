@@ -1,6 +1,7 @@
 import type { AllianceRequestKind, AllianceRole } from '@orions-frontier/shared';
 import { and, asc, count, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
+import { isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import {
   allianceMembers,
   alliancePosts,
@@ -64,16 +65,6 @@ export async function updateAlliance(
     });
   return row;
 }
-
-// Drizzle wraps driver errors; the Postgres code sits on the error or its cause.
-const pgCode = (error: unknown): unknown =>
-  typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-const isUniqueViolation = (error: unknown): boolean =>
-  pgCode(error) === '23505' ||
-  (typeof error === 'object' &&
-    error !== null &&
-    'cause' in error &&
-    pgCode(error.cause) === '23505');
 
 export async function deleteAlliance(tx: Tx, id: string) {
   await tx.delete(alliances).where(eq(alliances.id, id));
