@@ -51,6 +51,7 @@ const rows = computed(() =>
       :series="SERIES"
       label-head="Mission"
       :extra-heads="EXTRA_HEADS"
+      long-labels
     />
   </AdminBlock>
 </template>

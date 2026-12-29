@@ -8,12 +8,15 @@ const {
   series,
   labelHead,
   extraHeads = [],
+  longLabels,
 } = defineProps<{
   rows: readonly BarRow[];
   series: readonly BarSeries[];
   /** What a row is, e.g. "Mission". */
   labelHead: string;
   extraHeads?: readonly string[];
+  /** Keeps room for the labels and lets the extra heads wrap instead. */
+  longLabels?: boolean;
 }>();
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -38,7 +41,9 @@ const bars = computed(() => {
   <table class="w-full border-collapse text-left text-[13px]">
     <thead class="text-xs text-ui-muted">
       <tr>
-        <th class="pb-1 pr-3 font-normal" scope="col">{{ labelHead }}</th>
+        <th class="pb-1 pr-3 font-normal" :class="{ 'min-w-44': longLabels }" scope="col">
+          {{ labelHead }}
+        </th>
         <th class="w-1/4 pb-1" aria-hidden="true"></th>
         <th
           v-for="item in series"
@@ -54,7 +59,8 @@ const bars = computed(() => {
         <th
           v-for="head in extraHeads"
           :key="head"
-          class="whitespace-nowrap pb-1 pl-3 text-right font-normal"
+          class="pb-1 pl-3 text-right font-normal"
+          :class="{ 'whitespace-nowrap': !longLabels }"
           scope="col"
         >
           {{ head }}

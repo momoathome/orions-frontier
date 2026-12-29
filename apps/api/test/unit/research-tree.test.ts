@@ -194,6 +194,28 @@ test('research blockers report tier gate, prerequisites, lab cap and max level',
   ]);
 });
 
+test('Fabrication Lines, Parallel Shipyards and Shields rise with their prerequisite', () => {
+  const buildings = { laboratory: 5, shipyard: 10, warehouse: 3 };
+  for (const [key, prerequisite] of [
+    ['fabrication_lines', 'construction_robotics'],
+    ['parallel_shipyards', 'construction_robotics'],
+    ['shields', 'armor'],
+  ] as const) {
+    const { maxLevel } = researchDefinitions.find((definition) => definition.key === key)!;
+    for (let level = 1; level <= maxLevel; level++) {
+      const at = (reached: number) =>
+        researchBlockers(key, { [key]: level - 1, [prerequisite]: reached }, buildings);
+      assert.deepEqual(at(level - 1), [
+        { type: 'research', key: prerequisite, level, current: level - 1 },
+      ]);
+      assert.deepEqual(at(level), []);
+    }
+  }
+  assert.deepEqual(researchBlockers('hardened_storage', {}, buildings), [
+    { type: 'research', key: 'cargo_compression', level: 1, current: 0 },
+  ]);
+});
+
 test('kyber and astatine are never needed before the research that reveals them', () => {
   const spectral = resourcesNeeded(closure('spectral_analysis'));
   assert.ok(!spectral.has('kyber_crystal') && !spectral.has('astatine'), [...spectral].join());
