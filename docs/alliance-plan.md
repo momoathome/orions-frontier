@@ -330,6 +330,8 @@ Confirmed on 2026-11-30.
 ## Not in this plan
 
 - Alliance bonuses, alliance research, alliance bank, resource donations or transfers between players.
+  Planned exception since 2026-12-29: alliance help, backlog item 17 in the
+  [design compass](./design-compass.md#backlog).
 - Freely configurable ranks and rights, alliance forum with subforums.
 - Real-time chat, private messages (backlog 6, own plan).
 - Moving whole stations between alliances, takeover, merging two alliances.

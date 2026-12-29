@@ -183,8 +183,8 @@ long as other documents refer to it.
    hall of fame of the greatest battles, a player profile with avatar and description. Hall of fame
    and titles first: [implementation plan](./hall-of-fame-plan.md). Achievements in five tiers are
    built: [plan and catalog](./achievements-plan.md).
-5. **Daily contracts** from a galactic authority, to be claimed, and expiring. Draft with open
-   decisions: [spec](./daily-contracts.md).
+5. **Daily contracts** from a galactic authority, to be claimed, and expiring. Confirmed as wanted on
+   2026-12-29. Draft with open decisions: [spec](./daily-contracts.md).
 6. **Bounties:** only on players who attacked you themselves, no free choice of target.
 7. **Meteor shower:** New debris and asteroid fields appear at regular intervals to resupply the
    world. [Concept](./meteor-shower.md).
@@ -212,6 +212,23 @@ long as other documents refer to it.
     [implementation plan](./notifications-plan.md).
 14. **Phones:** Make the game usable on narrow screens. First the top bar, where the station name,
     icons and resources overlap.
+15. **Return report:** done. After at least 30 minutes away the game sums up the absence: battles, what
+    was delivered, what was lost to full storage, what stalled and what was completed, each with a
+    button to the next step: [implementation plan](./return-report-plan.md).
+16. **Fleet templates:** Save fleet compositions under a name, pick them when launching, and repeat
+    the last attack. To be settled: what happens when some of the ships are missing.
+17. **Alliance help:** A member asks for help with a build or research they cannot afford yet, for
+    example an upgrade for 2,500, 3,500 and 4,000. Help with resources, not a shorter build time. A
+    deliberate exception to the [alliance plan](./alliance-plan.md), which rules out resources
+    between players. Decided on 2026-12-29:
+    - Several members can help with the same request, each gives as much as they like, up to what is
+      missing.
+    - The resources come out of the helper's storage and arrive at once, for now without a flight.
+    - Against feeding a main account from second accounts: a limit per player and day, both for
+      asking and for helping. The numbers are still open.
+18. **Weekly alliance goal:** One shared goal per week that every play style can contribute to, for
+    example mining, building or combat. Proposal: the reward is fame, not resources, so that large
+    alliances do not grow even stronger. Open: kinds of goal and how it scales with the member count.
 
 ### Later, only when the need is proven
 
