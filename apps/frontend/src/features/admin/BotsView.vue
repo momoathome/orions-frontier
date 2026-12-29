@@ -159,7 +159,7 @@ const rows = computed(() =>
             {{ bot.name }} <span class="font-normal text-ui-muted">(bot)</span>
             <span class="block font-normal text-ui-muted">{{ bot.profileText }}</span>
           </th>
-          <td v-if="index === 0" class="px-2 py-2" :rowspan="bot.rows.length">
+          <td v-if="index === 0" class="min-w-48 px-2 py-2" :rowspan="bot.rows.length">
             <template v-if="bot.lastAction">
               {{ bot.lastAction.action }}
               <span class="block text-ui-soft wrap-anywhere">{{ bot.lastAction.reason }}</span>

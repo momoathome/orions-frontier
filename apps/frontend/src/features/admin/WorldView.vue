@@ -7,6 +7,7 @@ import LoadPanel from './LoadPanel.vue';
 import WorldBots from './WorldBots.vue';
 import WorldObjects from './WorldObjects.vue';
 import WorldPlaces from './WorldPlaces.vue';
+import WorldSummary from './WorldSummary.vue';
 
 const world = useLoader(
   () => null,
@@ -24,6 +25,7 @@ const world = useLoader(
   </header>
   <LoadPanel v-slot="{ data }" :loader="world">
     <div class="flex flex-col gap-4">
+      <WorldSummary :world="data" />
       <WorldObjects :world="data" />
       <WorldPlaces :sectors="data.sectors" :stations="data.stations" />
       <WorldBots :bots="data.bots" :problems="data.problems" />

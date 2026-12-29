@@ -22,12 +22,12 @@ const failingLink = flightsLink({ failing: true });
       <p>
         <span class="text-ui-orange" aria-hidden="true">⚠</span>
         Flights that keep failing to settle and need a repair: {{ attention.count }}.
-        <span v-if="attention.count > attention.oldest.length" class="text-ui-muted">
-          The {{ attention.oldest.length }} oldest:
-        </span>
         <router-link :to="failingLink" class="text-ui-cyan hover:underline">
           All failing flights
         </router-link>
+        <span v-if="attention.count > attention.oldest.length" class="text-ui-muted">
+          The {{ attention.oldest.length }} oldest:
+        </span>
       </p>
       <table class="w-full border-collapse text-left text-[13px]">
         <thead class="text-xs text-ui-muted">

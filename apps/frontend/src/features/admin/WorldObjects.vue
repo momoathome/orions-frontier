@@ -98,6 +98,7 @@ const loads = computed(() =>
     />
   </AdminBlock>
   <AdminBlock
+    id="world-asteroids"
     :title="`Asteroids mined: ${formatCount(mined)} of ${formatCount(world.asteroids.total.total)}`"
     note="By who has miners assigned to them, on their way included."
   >
