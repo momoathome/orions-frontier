@@ -14,6 +14,7 @@ import PeriodTabs from './PeriodTabs.vue';
 import { parsePeriod } from './players-query.js';
 import ReturnRateBlock from './ReturnRateBlock.vue';
 import UniverseBlock from './UniverseBlock.vue';
+import VisitorsBlock from './VisitorsBlock.vue';
 
 const { query } = defineProps<{ query: LocationQuery }>();
 const days = computed(() => parsePeriod(query));
@@ -42,6 +43,7 @@ const overview = useLoader(
         <ReturnRateBlock :weeks="data.returnRate" />
       </div>
       <MissionsBlock :missions="data.missions" :days="data.days" />
+      <VisitorsBlock :visitors="data.visitors" :days="data.days" />
     </div>
   </LoadPanel>
 </template>

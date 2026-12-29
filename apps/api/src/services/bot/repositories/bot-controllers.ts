@@ -1,6 +1,12 @@
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, lte, sql, type SQLWrapper } from 'drizzle-orm';
 import type { QueryDb } from '../../../lib/db/index.js';
-import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
+import {
+  botControllers,
+  type BotProfile,
+  type GoalType,
+} from '../../../lib/db/schema/bot-controllers.js';
+import { stations } from '../../../lib/db/schema/stations.js';
+import { users } from '../../../lib/db/schema/users.js';
 
 export { goalTypes } from '../../../lib/db/schema/bot-controllers.js';
 
@@ -49,4 +55,130 @@ export async function claimBotDecision(
     .where(and(eq(botControllers.userId, userId), lte(botControllers.nextDecisionAt, now)))
     .returning();
   return claimed;
+}
+
+/** The home station is the oldest standing one; its goal is in the controller's columns. */
+const isHome = sql<boolean>`row_number() over (partition by ${stations.userId} order by ${stations.createdAt}, ${stations.id}) = 1`;
+
+/** The active stations of open bots with their goal; every goal field is null without one. */
+function botStations(db: QueryDb) {
+  const slot = sql`${botControllers.stationGoals} -> ${stations.id}::text`;
+  const goalOf = <T>(home: SQLWrapper, further: SQLWrapper) =>
+    sql<T>`case when ${isHome} then ${home} else ${further} end`;
+  const time = (home: SQLWrapper, key: string) =>
+    goalOf<Date | null>(home, sql`(${slot} ->> ${key}::text)::timestamp`).mapWith(
+      (value: string): Date | null => new Date(`${value}+0000`)
+    );
+  return db
+    .select({
+      userId: stations.userId,
+      id: sql<string>`${stations.id}`.as('station_id'),
+      name: stations.name,
+      x: stations.x,
+      y: stations.y,
+      home: isHome.as('home'),
+      foundedAt: sql<Date>`${stations.createdAt}`.as('founded_at'),
+      goalType: goalOf<GoalType | null>(
+        botControllers.activeGoalType,
+        sql`${slot} ->> 'goalType'`
+      ).as('goal_type'),
+      targetRef: goalOf<string | null>(
+        botControllers.activeGoalTarget,
+        sql`${slot} ->> 'targetRef'`
+      ).as('target_ref'),
+      startedAt: time(botControllers.goalStartedAt, 'goalStartedAt').as('started_at'),
+      lastProgressAt: time(botControllers.lastProgressAt, 'lastProgressAt').as('progress_at'),
+      blocked: goalOf<number>(
+        botControllers.blockedCount,
+        sql`coalesce((${slot} ->> 'blockedCount')::int, 0)`
+      )
+        .mapWith(Number)
+        .as('blocked'),
+    })
+    .from(stations)
+    .innerJoin(users, eq(users.id, stations.userId))
+    .leftJoin(botControllers, eq(botControllers.userId, stations.userId))
+    .where(and(eq(users.role, 'bot'), eq(users.status, 'active'), isNull(stations.destroyedAt)))
+    .as('bot_stations');
+}
+
+/** Per bot, what the order of the list and the figures need. */
+function botSummaries(db: QueryDb) {
+  const own = botStations(db);
+  return db
+    .select({
+      userId: own.userId,
+      homeGoal: sql<GoalType | null>`max(${own.goalType}) filter (where ${own.home})`.as(
+        'home_goal'
+      ),
+      blocked: sql`max(${own.blocked})`.as('most_blocked'),
+      /** Of the station that waits longest; a goal without progress counts from its start. */
+      waitingSince:
+        sql`min(coalesce(${own.lastProgressAt}, ${own.startedAt})) filter (where ${own.goalType} is not null)`.as(
+          'waiting_since'
+        ),
+    })
+    .from(own)
+    .groupBy(own.userId)
+    .as('summaries');
+}
+
+/** Every open bot account per profile and goal of the home station. */
+export function countBotsByProfileAndGoal(db: QueryDb) {
+  const summaries = botSummaries(db);
+  return db
+    .select({ profile: botControllers.profile, goal: summaries.homeGoal, bots: count() })
+    .from(users)
+    .leftJoin(botControllers, eq(botControllers.userId, users.id))
+    .leftJoin(summaries, eq(summaries.userId, users.id))
+    .where(and(eq(users.role, 'bot'), eq(users.status, 'active')))
+    .groupBy(botControllers.profile, summaries.homeGoal);
+}
+
+export interface BotFilter {
+  profile?: BotProfile | undefined;
+  /** Of the home station. */
+  goal?: GoalType | 'none' | undefined;
+}
+
+/** Open bots: most blocked first, then the longest without progress. */
+export function listBots(
+  db: QueryDb,
+  { profile, goal }: BotFilter,
+  page: { limit: number; offset: number }
+) {
+  const summaries = botSummaries(db);
+  return db
+    .select({
+      id: users.id,
+      name: users.username,
+      profile: botControllers.profile,
+      lastAction: botControllers.lastAction,
+      lastReason: botControllers.lastReason,
+      decidedAt: botControllers.updatedAt,
+    })
+    .from(users)
+    .leftJoin(botControllers, eq(botControllers.userId, users.id))
+    .leftJoin(summaries, eq(summaries.userId, users.id))
+    .where(
+      and(
+        eq(users.role, 'bot'),
+        eq(users.status, 'active'),
+        profile && eq(botControllers.profile, profile),
+        goal === 'none' ? isNull(summaries.homeGoal) : goal && eq(summaries.homeGoal, goal)
+      )
+    )
+    .orderBy(
+      sql`${summaries.blocked} desc nulls last`,
+      sql`${summaries.waitingSince} asc nulls last`,
+      asc(users.id)
+    )
+    .limit(page.limit)
+    .offset(page.offset);
+}
+
+/** The home station first, then the oldest. */
+export function listStationsOfBots(db: QueryDb, userIds: string[]) {
+  const own = botStations(db);
+  return db.select().from(own).where(inArray(own.userId, userIds)).orderBy(own.foundedAt, own.id);
 }

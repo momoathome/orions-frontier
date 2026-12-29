@@ -1,14 +1,17 @@
 /** Spacecraft trips in flight: the movement every travelling module shares. */
 export {
+  type FlightFilter,
   type TripRow,
   cancelTrip,
   claimTripArrival,
+  countFlights,
   countFlightsByPurpose,
   countStuckTrips,
   findNextTripDueAt,
   insertTrip,
   listDeparturesByUser,
   listDueTripsWithOwner,
+  listFlights,
   listMiningDeliveriesSince,
   listStuckTrips,
   listTravelingTripsByAsteroid,
@@ -19,6 +22,9 @@ export {
   listTravelingTripsWithTargetByUser,
   recordTripSettleFailure,
   sumMinedByUser,
+  sumMiningLoads,
+  sumWorkingMiners,
+  tripPurposes,
   updateTripCargo,
 } from './repositories/spacecraft-trips.js';
 export {

@@ -7,7 +7,7 @@ import { operator } from './operator.js';
 <template>
   <LegalPage
     title="Datenschutzerklärung"
-    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, the operator can look at a single account to help or against abuse, the operator reads the feedback you send, there is no advertising and no analytics service of others, and you can delete your account in the settings."
+    note="Privacy policy, in German. Short version: we store what the game needs and on which days you play, the operator can look at a single account to help or against abuse, the operator reads the feedback you send, we count how often the public pages are opened without recognising anybody, there is no advertising and no analytics service of others, and you can delete your account in the settings."
   >
     <h2>Verantwortlich</h2>
     <address class="not-italic">
@@ -58,6 +58,19 @@ import { operator } from './operator.js';
       b DSGVO), sonst ist es unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
     </p>
 
+    <h2>Maßnahmen gegen Missbrauch</h2>
+    <p>
+      Der Betreiber kann ein Konto sperren, einen unzumutbaren Spielernamen ändern und dir einen
+      Link für ein neues Passwort schicken. Dazu speichern wir die Maßnahme, den Grund, den
+      Zeitpunkt und bei einer Namensänderung den bisherigen Namen, bis das Konto gelöscht wird. Das
+      dient dem Schutz des Spiels und der anderen Spieler (berechtigtes Interesse, Art. 6 Abs. 1
+      lit. f DSGVO). Hast du uns um Hilfe gebeten, gehört es zum Spiel (Art. 6 Abs. 1 lit. b DSGVO).
+    </p>
+    <p>
+      Ist dein Konto gesperrt, kannst du dich nicht anmelden, und deine API-Tokens funktionieren
+      nicht. Deine Stationen bleiben im Spiel.
+    </p>
+
     <h2>Nachrichten</h2>
     <p>
       Private Nachrichten und Allianz-Beiträge speichern wir auf dem Server, damit die Empfänger sie
@@ -73,6 +86,17 @@ import { operator } from './operator.js';
       Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
       Nachricht bleibt gespeichert, bis du dein Konto löschst, auf Anfrage löschen wir sie früher.
       Sie geht an niemanden sonst.
+    </p>
+
+    <h2>Besuche der öffentlichen Seiten</h2>
+    <p>
+      Wir zählen pro Tag, Seite und Sprache, wie oft ein Besuch auf einer öffentlichen Seite
+      beginnt, zum Beispiel auf der Startseite oder der Anleitung. So sehen wir, ob Besucher das
+      Spiel ausprobieren (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Dafür setzen wir
+      keine Cookies und legen nichts in deinem Browser ab. Zu der Zählung speichern wir weder deine
+      IP-Adresse noch deine Browserkennung, deshalb können wir niemanden wiedererkennen. Die
+      Browserkennung prüfen wir nur beim Aufruf, um Suchmaschinen auszulassen. Gezählt wird auf
+      unserem eigenen Server, ein anderer Dienst ist nicht beteiligt.
     </p>
 
     <h2>Server-Protokolle und Fehlerberichte</h2>
@@ -109,7 +133,8 @@ import { operator } from './operator.js';
       <li>Hosting: {{ operator.hosting }}</li>
       <li>
         E-Mail-Versand: {{ operator.mail }}. Eine E-Mail bekommst du nur, wenn du ein neues Passwort
-        anforderst oder wir zu deinem Feedback nachfragen dürfen.
+        anforderst, der Betreiber dir einen Link dafür schickt oder wir zu deinem Feedback
+        nachfragen dürfen.
       </li>
     </ul>
     <p>Beide verarbeiten die Daten nur in unserem Auftrag (Art. 28 DSGVO).</p>
@@ -117,11 +142,15 @@ import { operator } from './operator.js';
     <h2>Löschen</h2>
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
-      Passwort-Hash, Nachrichten, Beiträge, Feedback, Logbuch und Spielstand sind dann sofort weg.
-      Kampfberichte anderer Spieler bleiben erhalten und nennen statt deines Namens „Deleted
-      commander“. In Logbüchern anderer Spieler kann dein früherer Spielername in alten Einträgen
-      stehen bleiben; auf Anfrage entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten
-      noch bis zu 14 Tage.
+      Passwort-Hash, Nachrichten, Beiträge, Feedback, Logbuch, Spielstand und die gespeicherten
+      Maßnahmen zu deinem Konto sind dann sofort weg. Kampfberichte anderer Spieler bleiben erhalten
+      und nennen statt deines Namens „Deleted commander“. In Logbüchern anderer Spieler kann dein
+      früherer Spielername in alten Einträgen stehen bleiben; auf Anfrage entfernen wir ihn. In
+      Sicherungskopien bleiben gelöschte Daten noch bis zu 14 Tage.
+    </p>
+    <p>
+      Ist dein Konto gesperrt, schreib an die Adresse oben. Wir entsperren es dann, damit du es
+      löschen kannst.
     </p>
 
     <h2>Deine Rechte</h2>

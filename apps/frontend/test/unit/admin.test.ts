@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import type { AuthenticatedUser } from '@orions-frontier/shared';
+import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
+import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import {
@@ -10,6 +11,13 @@ import {
   parsePlayerQuery,
   toPlayerQuery,
 } from '../../src/features/admin/players-query';
+import { countFlights, countMined } from '../../src/features/admin/world-figures';
+import {
+  parseBotQuery,
+  parseFlightQuery,
+  toFlightQuery,
+} from '../../src/features/admin/world-query';
+import { ApiError } from '../../src/shared/api/api-client';
 import { positionFromQuery } from '../../src/features/map/position-query';
 import { router } from '../../src/router/index';
 
@@ -146,4 +154,90 @@ test('the map opens at the position in its address', () => {
   expect(positionFromQuery('')).toBeNull();
   expect(positionFromQuery('?x=1&y=far')).toBeNull();
   expect(positionFromQuery('?x=&y=')).toBeNull();
+});
+
+test('the filters of the flight list survive the address, what does not fit is dropped', () => {
+  const filters = {
+    kind: 'attack',
+    owner: 'bots',
+    sectorId: '38a95411-7f4f-44b8-b333-50aa94736346',
+    failing: true,
+  } as const;
+  const { query } = router.resolve({ path: '/x', query: toFlightQuery(filters, 3) });
+  expect(parseFlightQuery(query)).toEqual({ filters, page: 3 });
+
+  const none = { kind: undefined, owner: undefined, sectorId: undefined, failing: undefined };
+  expect(router.resolve({ path: '/x', query: toFlightQuery(none) }).fullPath).toBe('/x');
+  expect(
+    parseFlightQuery({ kind: 'walk', owner: 'admin', sector: '7', failing: 'no', page: '-1' })
+  ).toEqual({ filters: none, page: 1 });
+  expect(parseBotQuery({ profile: 'warlord', goal: 'none' }).filters).toEqual({
+    profile: 'warlord',
+    goal: 'none',
+  });
+});
+
+test('input the server would refuse is named at its field before sending', () => {
+  const check = (name: string, reason: string) => checkAction('rename', { name, reason }, 'Nova');
+  expect(check('Vega', 'Insults')).toEqual({});
+  expect(check(' ab ', ' x ')).toEqual({
+    name: 'The name needs at least 3 characters',
+    reason: 'The reason needs at least 3 characters',
+  });
+  expect(check('orion-bot-1', 'x'.repeat(501))).toEqual({
+    name: 'This name is reserved',
+    reason: 'The reason can have at most 500 characters',
+  });
+  expect(check(' Nova ', 'Insults').name).toBe('The account already has this name');
+  expect(check('nova', 'Insults')).toEqual({});
+  // Only a rename has a name.
+  expect(checkAction('lock', { name: '', reason: 'Insults' }, 'Nova')).toEqual({});
+});
+
+test('the page is loaded again after a failure, unless nothing can have changed', () => {
+  const failure = (status: number, code: ErrorCode) =>
+    new ApiError(status, { error: { code, message: 'x' } }, 'x');
+  expect(mayBeStale(failure(401, ErrorCode.INVALID_CREDENTIALS))).toBe(false);
+  expect(mayBeStale(failure(400, ErrorCode.VALIDATION_ERROR))).toBe(false);
+  expect(mayBeStale(failure(400, ErrorCode.INVALID_INPUT))).toBe(true);
+  expect(mayBeStale(failure(500, ErrorCode.INTERNAL_ERROR))).toBe(true);
+  expect(mayBeStale(new TypeError('Failed to fetch'))).toBe(true);
+});
+
+test('a refresh that fails keeps the page, a reload shows the error', async () => {
+  const load = vi.fn<() => Promise<string>>().mockResolvedValueOnce('first');
+  const { state, reload, refresh } = useLoader(() => 'key', load);
+  await vi.waitFor(() => {
+    expect(state.data).toBe('first');
+  });
+  load.mockRejectedValue(new TypeError('Failed to fetch'));
+  await refresh();
+  expect(state).toEqual({ data: 'first', loading: false, error: null });
+  await reload();
+  expect(state.error).not.toBeNull();
+  load.mockResolvedValue('second');
+  await refresh();
+  expect(state).toEqual({ data: 'second', loading: false, error: null });
+});
+
+test('the world counts flights of every kind and leg, and asteroids somebody mines', () => {
+  const none = { flights: { players: 0, bots: 0 }, ships: { players: 0, bots: 0 } };
+  const idle = { out: none, back: none };
+  const flights = {
+    mining: {
+      out: { flights: { players: 1, bots: 20 }, ships: { players: 900, bots: 900 } },
+      back: { flights: { players: 300, bots: 4_000 }, ships: { players: 900, bots: 900 } },
+    },
+    transport: idle,
+    attack: { out: { ...none, flights: { players: 50_000, bots: 0 } }, back: none },
+    support: idle,
+    expedition: idle,
+    colonization: idle,
+    relocation: idle,
+  };
+  expect(Object.keys(flights)).toEqual(FlightKindSchema.options);
+  expect(countFlights({ flights })).toBe(54_321);
+
+  const total = { total: 10, playersOnly: 2, botsOnly: 3, both: 1, neither: 4 };
+  expect(countMined({ total: { ...total, unitsLeft: 5, unitsAtStart: 9 } })).toBe(6);
 });

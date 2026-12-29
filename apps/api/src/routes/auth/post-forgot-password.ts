@@ -1,10 +1,9 @@
 import { ForgotPasswordRequestSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
-import { appUrl, sendMail } from '../../lib/mail.js';
+import { errorCode } from '../../lib/error-code.js';
+import { sendResetMail } from '../../lib/reset-mail.js';
 import { AUTH_RATE_LIMIT, defineRoute, errorResponses } from '../../lib/route.js';
 import { findResettableUser } from '../../services/auth/index.js';
-
-const LINK_LIFETIME = '30m';
 
 export default defineRoute(async (app) => {
   // Per address on top of the per-IP limit, so nobody can flood a player's inbox.
@@ -27,23 +26,10 @@ export default defineRoute(async (app) => {
       const limit = await perEmail(request);
       const user = await findResettableUser(request.body.email);
       if (user && !(!limit.isAllowed && limit.isExceeded)) {
-        const token = app.jwt.sign(
-          { userId: user.id, role: user.role, tokenVersion: user.tokenVersion },
-          { key: app.resetTokenKey, expiresIn: LINK_LIFETIME }
-        );
         // Not awaited: the response time must not tell whether the account exists.
-        void sendMail({
-          to: user.email,
-          subject: "Reset your Orion's Frontier password",
-          // Behind #, so the token never reaches a server log.
-          text: [
-            `Hello ${user.username},`,
-            'open this link to choose a new password. It works once and for 30 minutes:',
-            `${appUrl()}/reset-password#${token}`,
-            'If you did not ask for this, ignore this mail; your password stays as it is.',
-          ].join('\n\n'),
-        }).catch((error: unknown) => {
-          request.log.error({ err: error }, 'Password reset mail failed');
+        void sendResetMail(app, user).catch((error: unknown) => {
+          // The rest of the mail server's error can name the address.
+          request.log.error({ code: errorCode(error) }, 'Password reset mail failed');
         });
       }
       return reply.status(204).send(null);

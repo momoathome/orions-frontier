@@ -40,7 +40,7 @@ rules here.
 | `feedback`      | Window for a message to the operator, opened from the HUD and while founding a station             |
 | `overview`      | Situation overview across all features: trips, warnings, running work, HUD, station panel          |
 | `map`           | Map page (`MapView`) and Pixi renderer (`world/`); puts all features together                      |
-| `admin`         | Admin panel: overview, players, balancing and feedback, as a chunk of its own                      |
+| `admin`         | Admin panel: overview, players, balancing, world and bots, feedback, as a chunk of its own         |
 
 `overview` holds the sync of the game screen: `start()` loads stations, trips, combats, logbook and
 ranking, and reloads after ticks, completions and reconnects. `station` itself only listens to events
@@ -53,6 +53,10 @@ build writes them through `prerender.ts` as finished HTML to `dist`, plus `sitem
 shell with `noindex` for all other routes except those of the admin panel; Caddy answers addresses without a file with 404. The markup
 must come out the same on the server and in the browser (no `window` in setup), and the CSP forbids
 `style` attributes in it. Add new pages only for a topic of their own, not for search terms.
+
+`shared/lib/visits.ts` counts the page a visit starts on, if it is one of these or the registration:
+`main.ts` calls it once per page load, and it sends nothing while a login is stored. It uses no
+cookie, storage or token. A new public page needs its key in `visitPages` of `packages/shared`.
 
 ## Admin panel
 

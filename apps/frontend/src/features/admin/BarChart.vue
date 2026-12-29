@@ -78,7 +78,7 @@ const bars = computed(() => {
       <tr v-for="row in bars" :key="row.key" class="border-t border-ui-line">
         <th class="py-1.5 pr-3 font-normal text-ui-text" scope="row">
           <router-link v-if="row.to" :to="row.to" class="hover:text-ui-cyan hover:underline">
-            {{ row.label }} <span class="text-ui-muted" aria-hidden="true">›</span>
+            {{ row.label }}&nbsp;<span class="text-ui-muted" aria-hidden="true">›</span>
           </router-link>
           <template v-else>{{ row.label }}</template>
           <span v-if="row.mark" class="block text-xs text-ui-orange">▼ {{ row.mark }}</span>

@@ -36,18 +36,25 @@ const NewPasswordSchema = z.string().min(12).max(128);
 export const DELETED_EMAIL_DOMAIN = '@deleted.invalid';
 export const DELETED_NAME_PREFIX = 'Deleted commander';
 
-export const RegisterRequestSchema = z.object({
+export const USERNAME_MIN = 3;
+export const USERNAME_MAX = 50;
+/** A player's name, at the registration and when the operator changes it. */
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .min(USERNAME_MIN)
+  .max(USERNAME_MAX)
+  // PostgreSQL cannot store it.
+  .refine((name) => !name.includes('\0'), 'Must not contain a null character')
   // Legacy bot names; a bot is identified by its @system.invalid email, not its name.
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(50)
-    .refine((name) => !name.toLowerCase().startsWith('orion-bot-'), 'Username is reserved')
-    .refine(
-      (name) => !name.toLowerCase().startsWith(DELETED_NAME_PREFIX.toLowerCase()),
-      'Username is reserved'
-    ),
+  .refine((name) => !name.toLowerCase().startsWith('orion-bot-'), 'This name is reserved')
+  .refine(
+    (name) => !name.toLowerCase().startsWith(DELETED_NAME_PREFIX.toLowerCase()),
+    'This name is reserved'
+  );
+
+export const RegisterRequestSchema = z.object({
+  username: UsernameSchema,
   // Lowercased, so Bob@x.com and bob@x.com are one account.
   email: z
     .email()

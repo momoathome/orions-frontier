@@ -14,18 +14,24 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { required, type ResourceKey, type ResourceMap } from '@orions-frontier/shared';
+import {
+  required,
+  type ResourceKey,
+  type ResourceMap,
+  type UserRole,
+} from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments, asteroids } from '../../../lib/db/schema/asteroids.js';
 import { botControllers } from '../../../lib/db/schema/bot-controllers.js';
 import { combatMissions, stationGarrisons } from '../../../lib/db/schema/combat-missions.js';
-import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
+import { spacecraftTrips, tripPurposeEnum } from '../../../lib/db/schema/spacecraft-trips.js';
 import { stationSpacecrafts } from '../../../lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../../lib/db/schema/stations.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type TripRow = typeof spacecraftTrips.$inferSelect;
+export const tripPurposes = tripPurposeEnum.enumValues;
 
 /** Returns the new trip's id. */
 export async function insertTrip(tx: Tx, values: typeof spacecraftTrips.$inferInsert) {
@@ -382,4 +388,134 @@ export function listTravelingTripsWithTargetByUser(db: QueryDb, userId: string) 
     )
     .where(and(eq(stations.userId, userId), eq(spacecraftTrips.status, 'traveling')))
     .orderBy(asc(spacecraftTrips.arrivesAt), asc(spacecraftTrips.id));
+}
+
+/** Ships of groups still working at their asteroid, debris field or wreck. */
+export async function sumWorkingMiners(db: QueryDb, now: Date) {
+  const [row] = await db
+    .select(playersAndBots(spacecraftTrips.groupSize))
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(
+      and(
+        eq(spacecraftTrips.purpose, 'mining_return'),
+        eq(spacecraftTrips.status, 'traveling'),
+        gt(spacecraftTrips.departedAt, now)
+      )
+    );
+  return required(row, 'working miners');
+}
+
+/** Units per resource in the loads of miners at work or on their way home. */
+export function sumMiningLoads(db: QueryDb) {
+  const resourceKey = sql<ResourceKey>`cargo.key`;
+  return db
+    .select({ resourceKey, ...playersAndBots(sql`cargo.amount::bigint`) })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .crossJoinLateral(sql`jsonb_each_text(${spacecraftTrips.cargoManifest}) as cargo(key, amount)`)
+    .where(
+      and(eq(spacecraftTrips.purpose, 'mining_return'), eq(spacecraftTrips.status, 'traveling'))
+    )
+    .groupBy(resourceKey);
+}
+
+/** Every filter given must match. */
+export interface FlightFilter {
+  purposes?: TripRow['purpose'][] | undefined;
+  roles?: UserRole[] | undefined;
+  /** Starts or lands there; the upper borders belong to the next area. */
+  area?: { minX: number; maxX: number; minY: number; maxY: number } | undefined;
+  departedBy?: Date | undefined;
+  minFailures?: number | undefined;
+}
+
+const originStations = alias(stations, 'origin_stations');
+const originAsteroids = alias(asteroids, 'origin_asteroids');
+const targetAsteroids = alias(asteroids, 'target_asteroids');
+
+const matchesFlight = ({ purposes, roles, area, departedBy, minFailures }: FlightFilter) => {
+  const inArea = (x: SQLWrapper, y: SQLWrapper) =>
+    area &&
+    sql`(${x} >= ${area.minX} and ${x} < ${area.maxX} and ${y} >= ${area.minY} and ${y} < ${area.maxY})`;
+  return and(
+    eq(spacecraftTrips.status, 'traveling'),
+    purposes && inArray(spacecraftTrips.purpose, purposes),
+    roles && inArray(users.role, roles),
+    or(
+      inArea(spacecraftTrips.fromX, spacecraftTrips.fromY),
+      inArea(spacecraftTrips.toX, spacecraftTrips.toY)
+    ),
+    departedBy && lte(spacecraftTrips.departedAt, departedBy),
+    minFailures === undefined ? undefined : gte(spacecraftTrips.settleFailures, minFailures)
+  );
+};
+
+export async function countFlights(db: QueryDb, filter: FlightFilter) {
+  const [row] = await db
+    .select({ flights: count() })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(matchesFlight(filter));
+  return required(row, 'flight count').flights;
+}
+
+/** Trips under way with owner, origin and target, next arrival first. */
+export function listFlights(db: QueryDb, filter: FlightFilter, limit: number) {
+  return db
+    .select({
+      id: spacecraftTrips.id,
+      purpose: spacecraftTrips.purpose,
+      owner: { id: users.id, name: users.username, role: users.role },
+      from: { x: spacecraftTrips.fromX, y: spacecraftTrips.fromY },
+      fromStation: originStations.name,
+      fromAsteroid: {
+        x: originAsteroids.x,
+        y: originAsteroids.y,
+        kind: originAsteroids.kind,
+        size: originAsteroids.size,
+      },
+      to: { x: spacecraftTrips.toX, y: spacecraftTrips.toY },
+      toStation: targetStations.name,
+      toAsteroid: {
+        x: targetAsteroids.x,
+        y: targetAsteroids.y,
+        kind: targetAsteroids.kind,
+        size: targetAsteroids.size,
+      },
+      ships: spacecraftTrips.groupSize,
+      departedAt: spacecraftTrips.departedAt,
+      arrivesAt: spacecraftTrips.arrivesAt,
+      failures: spacecraftTrips.settleFailures,
+      retryAt: spacecraftTrips.retryAt,
+    })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .leftJoin(
+      originStations,
+      and(eq(spacecraftTrips.fromType, 'station'), eq(originStations.id, spacecraftTrips.fromId))
+    )
+    .leftJoin(
+      originAsteroids,
+      and(eq(spacecraftTrips.fromType, 'asteroid'), eq(originAsteroids.id, spacecraftTrips.fromId))
+    )
+    .leftJoin(
+      targetStations,
+      and(eq(spacecraftTrips.toType, 'station'), eq(targetStations.id, spacecraftTrips.toId))
+    )
+    .leftJoin(
+      targetAsteroids,
+      and(eq(spacecraftTrips.toType, 'asteroid'), eq(targetAsteroids.id, spacecraftTrips.toId))
+    )
+    .where(matchesFlight(filter))
+    .orderBy(asc(spacecraftTrips.arrivesAt), asc(spacecraftTrips.id))
+    .limit(limit);
 }

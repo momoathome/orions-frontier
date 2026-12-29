@@ -29,7 +29,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 
 | Module          | Tables                                                                                                                |
 | --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `auth`          | `users`, `api_tokens`, `player_activity`, `activity_totals`                                                           |
+| `auth`          | `users`, `api_tokens`, `player_activity`, `activity_totals`, `admin_actions`                                          |
 | `research`      | `user_research`                                                                                                       |
 | `map`           | `sectors`, `asteroids`, `asteroid_veins`, `asteroid_assignments`, `spawn_slots`, `mined_out_asteroids`                |
 | `logbook`       | `logbook_entries`                                                                                                     |
@@ -44,7 +44,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | `achievements`  | `user_counters`, `user_achievements`                                                                                  |
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
 | `feedback`      | `feedback`                                                                                                            |
-| `admin`         | `daily_stats`                                                                                                         |
+| `admin`         | `daily_stats`, `page_visits`                                                                                          |
 
 The owner is the lowest module that needs the table, so that all others can reach it through the
 layers. That is why trips live in `fleet` (layer 1) and not in `transport`: mining, combat, station

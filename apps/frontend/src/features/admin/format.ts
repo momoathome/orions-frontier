@@ -1,4 +1,9 @@
-import type { AdminMissionState, FlightKind, UserStatus } from '@orions-frontier/shared';
+import type {
+  AdminBotGoal,
+  AdminMissionState,
+  FlightKind,
+  UserStatus,
+} from '@orions-frontier/shared';
 import { MISSION_TEXT } from '../onboarding/index.js';
 
 /** Below this many players a percentage alone misleads. */
@@ -50,6 +55,9 @@ export const flightLabel = (kind: FlightKind): string => capitalized(kind);
 
 /** "building_completed" as "Building completed". */
 export const typeLabel = (type: string): string => capitalized(type.replaceAll('_', ' '));
+
+export const goalLabel = (goal: AdminBotGoal): string =>
+  goal === 'none' ? 'No goal' : typeLabel(goal);
 
 export const missionLabel = (state: AdminMissionState): string =>
   state === 'finished' || state === 'hidden' ? capitalized(state) : MISSION_TEXT[state].title;

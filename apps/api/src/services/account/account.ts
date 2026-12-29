@@ -13,6 +13,7 @@ import { deleteAchievementsOfUser } from '../achievements/index.js';
 import { removeDeletedPlayer } from '../alliance/index.js';
 import {
   confirmPassword,
+  deleteAdminActionsOfUser,
   deleteActivityOfUser,
   deleteApiTokensOfUser,
   findUserForUpdate,
@@ -74,6 +75,7 @@ export async function deleteAccount(
     await deleteLogbookOfUser(tx, userId);
     await deleteSubscriptionsOfUser(tx, userId);
     await deleteApiTokensOfUser(tx, userId);
+    await deleteAdminActionsOfUser(tx, userId);
     await deleteAchievementsOfUser(tx, userId);
     await deleteActivityOfUser(tx, userId);
     await updateUser(tx, userId, {

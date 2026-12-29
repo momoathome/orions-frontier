@@ -1,6 +1,6 @@
-import { and, between, count, eq, exists, inArray, ne, or, sql, sum } from 'drizzle-orm';
+import { and, between, eq, exists, inArray, ne, or, sql, sum } from 'drizzle-orm';
 import { required, type ResourceKey } from '@orions-frontier/shared';
-import { ownerFlags, ownerShare } from '../../../lib/db/by-owner.js';
+import { ownerFlags, ownerShare, playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { asteroidAssignments, asteroids, asteroidVeins } from '../../../lib/db/schema/asteroids.js';
 import { minedOutAsteroids } from '../../../lib/db/schema/mined-out-asteroids.js';
@@ -455,41 +455,64 @@ export function listAsteroidVeinsInChunks(
     );
 }
 
-/** Asteroids by who has miners assigned to them; wrecks and debris do not count. */
-export async function countAsteroidsByMiner(db: QueryDb) {
+/**
+ * Asteroids, wrecks and debris fields per kind and size: by who has ships assigned to them, and the
+ * units in their veins now and at the start. Groups without any are missing.
+ * known-limit: scans every standing asteroid; keep daily sums per sector once it is slow.
+ */
+export function countObjectsByMiner(db: QueryDb) {
   const mined = db
-    .select(ownerFlags())
+    .select({ id: asteroids.id, kind: asteroids.kind, size: asteroids.size, ...ownerFlags() })
     .from(asteroids)
     .leftJoin(asteroidAssignments, eq(asteroidAssignments.asteroidId, asteroids.id))
     .leftJoin(stations, eq(stations.id, asteroidAssignments.stationId))
     .leftJoin(users, eq(users.id, stations.userId))
-    .where(eq(asteroids.kind, 'asteroid'))
     .groupBy(asteroids.id)
     .as('mined');
-  const [row] = await db.select(ownerShare(mined)).from(mined);
-  return required(row, 'asteroid count');
-}
-
-/** Units in the veins of all standing asteroids: now, and when they were generated. */
-export async function sumAsteroidUnits(db: QueryDb) {
-  const [row] = await db
+  const units = db
     .select({
-      unitsLeft: sql`coalesce(sum(${asteroidVeins.remainingAmount}), 0)`.mapWith(Number),
-      unitsAtStart: sql`coalesce(sum(${asteroidVeins.initialAmount}), 0)`.mapWith(Number),
+      asteroidId: asteroidVeins.asteroidId,
+      left: sum(asteroidVeins.remainingAmount).as('units_left'),
+      atStart: sum(asteroidVeins.initialAmount).as('units_at_start'),
     })
     .from(asteroidVeins)
-    .innerJoin(asteroids, eq(asteroids.id, asteroidVeins.asteroidId))
-    .where(eq(asteroids.kind, 'asteroid'));
-  return required(row, 'asteroid units');
+    .groupBy(asteroidVeins.asteroidId)
+    .as('units');
+  return db
+    .select({
+      kind: mined.kind,
+      size: mined.size,
+      ...ownerShare(mined),
+      unitsLeft: sql`coalesce(sum(${units.left}), 0)`.mapWith(Number),
+      unitsAtStart: sql`coalesce(sum(${units.atStart}), 0)`.mapWith(Number),
+    })
+    .from(mined)
+    .leftJoin(units, eq(units.asteroidId, mined.id))
+    .groupBy(mined.kind, mined.size);
 }
 
-/** Wrecks and debris fields per kind; kinds without any are missing. */
-export function countSalvageByKind(db: QueryDb) {
+/** Ships assigned to asteroids, wrecks and debris fields per kind; kinds without any are missing. */
+export function sumAssignedShips(db: QueryDb) {
   return db
-    .select({ kind: asteroids.kind, objects: count() })
-    .from(asteroids)
-    .where(ne(asteroids.kind, 'asteroid'))
+    .select({ kind: asteroids.kind, ...playersAndBots(asteroidAssignments.assignedAmount) })
+    .from(asteroidAssignments)
+    .innerJoin(asteroids, eq(asteroids.id, asteroidAssignments.asteroidId))
+    .innerJoin(stations, eq(stations.id, asteroidAssignments.stationId))
+    .innerJoin(users, eq(users.id, stations.userId))
     .groupBy(asteroids.kind);
+}
+
+export function listAsteroidsByIds(db: QueryDb, ids: string[]) {
+  return db
+    .select({
+      id: asteroids.id,
+      x: asteroids.x,
+      y: asteroids.y,
+      kind: asteroids.kind,
+      size: asteroids.size,
+    })
+    .from(asteroids)
+    .where(inArray(asteroids.id, ids));
 }
 
 /** Everything mined out so far per kind; kinds without any are missing. */

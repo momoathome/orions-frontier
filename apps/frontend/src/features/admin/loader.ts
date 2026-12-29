@@ -9,6 +9,8 @@ export interface Loader<T> {
     error: { message: string; missing: boolean } | null;
   };
   reload: () => Promise<void>;
+  /** Like `reload`, but a failure leaves what is there, for a page with an open window. */
+  refresh: () => Promise<void>;
 }
 
 /**
@@ -18,24 +20,25 @@ export interface Loader<T> {
 export function useLoader<K, T>(key: () => K, load: (key: K) => Promise<T>): Loader<T> {
   const state = shallowReactive<Loader<T>['state']>({ data: null, loading: true, error: null });
   let newest = 0;
-  async function reload() {
+  async function run(keepOnError: boolean) {
     newest += 1;
-    const run = newest;
+    const current = newest;
     state.loading = true;
     state.error = null;
     try {
       const data = await load(key());
-      if (run === newest) state.data = data;
+      if (current === newest) state.data = data;
     } catch (error) {
-      if (run !== newest) return;
+      if (current !== newest || (keepOnError && state.data !== null)) return;
       state.error = {
         message: apiErrorMessage(error, 'The server did not answer'),
         missing: error instanceof ApiError && [400, 404].includes(error.status),
       };
     } finally {
-      if (run === newest) state.loading = false;
+      if (current === newest) state.loading = false;
     }
   }
+  const reload = () => run(false);
   watch(key, reload, { immediate: true });
-  return { state, reload };
+  return { state, reload, refresh: () => run(true) };
 }

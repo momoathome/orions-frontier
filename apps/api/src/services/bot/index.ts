@@ -3,3 +3,10 @@ export { type ConflictOpportunitySnapshot } from './goals/conflict.js';
 export { BOT_RESOURCE_PREFERENCE_WEIGHTS } from './goals/salvage.js';
 export { GOAL_BOT_STRATEGY, GOAL_BOT_STRATEGY_VERSION } from './profiles.js';
 export { botCountForPlayer, seedBotsForNewPlayer } from './provision.js';
+
+// Reads other modules may use; the table stays owned by this module.
+export {
+  countBotsByProfileAndGoal,
+  listBots,
+  listStationsOfBots,
+} from './repositories/bot-controllers.js';
