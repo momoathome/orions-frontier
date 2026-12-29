@@ -1,10 +1,13 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
-import { ownerFlags, ownerShare } from '../../../lib/db/by-owner.js';
+import { ownerFlags, ownerShare, playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb } from '../../../lib/db/index.js';
+import { asteroidAssignments, asteroids } from '../../../lib/db/schema/asteroids.js';
 import { sectors } from '../../../lib/db/schema/sectors.js';
+import { spawnSlots } from '../../../lib/db/schema/spawn-slots.js';
 import { stations } from '../../../lib/db/schema/stations.js';
 import { users } from '../../../lib/db/schema/users.js';
+import { reserved } from './spawn-slots.js';
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -126,4 +129,95 @@ export async function countSectorsByInhabitant(db: QueryDb) {
     .as('inhabited');
   const [row] = await db.select(ownerShare(inhabited)).from(inhabited);
   return required(row, 'sector count');
+}
+
+/** Sectors unlocked per week from `since` on, by the Monday (UTC); weeks without any are missing. */
+export function countSectorsPerWeek(db: QueryDb, since: Date) {
+  const week = sql<string>`date_trunc('week', ${sectors.createdAt})::date::text`;
+  return db
+    .select({ week, sectors: count() })
+    .from(sectors)
+    .where(gte(sectors.createdAt, since))
+    .groupBy(week);
+}
+
+/** Active stations of players and bots per sector. */
+const stationsPerSector = (db: QueryDb) =>
+  db
+    .select({
+      sectorId: stations.sectorId,
+      players: playersAndBots().players.as('player_stations'),
+      bots: playersAndBots().bots.as('bot_stations'),
+    })
+    .from(stations)
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(isNull(stations.destroyedAt))
+    .groupBy(stations.sectorId)
+    .as('sector_stations');
+
+/** How many sectors have how many active stations; numbers no sector has are missing. */
+export function countSectorsByStations(db: QueryDb) {
+  const perSector = stationsPerSector(db);
+  const held = sql`coalesce(${perSector.players} + ${perSector.bots}, 0)`.mapWith(Number);
+  return db
+    .select({ stations: held, sectors: count() })
+    .from(sectors)
+    .leftJoin(perSector, eq(perSector.sectorId, sectors.id))
+    .groupBy(held)
+    .orderBy(held);
+}
+
+export async function countSectors(db: QueryDb) {
+  const [row] = await db.select({ sectors: count() }).from(sectors);
+  return required(row, 'sector count').sectors;
+}
+
+/** Sectors with their stations, slots and asteroids. Mined is what players or bots mine. */
+function selectSectorsWithFigures(db: QueryDb) {
+  const held = stationsPerSector(db);
+  const whole = (value: ReturnType<typeof sql>) => sql`coalesce(${value}, 0)`.mapWith(Number);
+  const slot = sql`from ${spawnSlots} where ${spawnSlots.sectorId} = ${sectors.id}`;
+  const asteroid = sql`from ${asteroids} where ${asteroids.sectorId} = ${sectors.id} and ${asteroids.kind} = 'asteroid'`;
+  return db
+    .select({
+      id: sectors.id,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+      unlockedAt: sectors.createdAt,
+      stations: {
+        players: whole(sql`${held.players}`),
+        bots: whole(sql`${held.bots}`),
+      },
+      slots: {
+        free: whole(
+          sql`(select count(*) ${slot} and ${spawnSlots.stationId} is null and not ${reserved})`
+        ),
+        total: whole(sql`(select count(*) ${slot})`),
+      },
+      asteroids: {
+        mined: whole(
+          sql`(select count(*) ${asteroid} and exists (
+            select 1 from ${asteroidAssignments}
+            join ${stations} on ${stations.id} = ${asteroidAssignments.stationId}
+            join ${users} on ${users.id} = ${stations.userId}
+            where ${asteroidAssignments.asteroidId} = ${asteroids.id} and ${users.role} <> 'admin'))`
+        ),
+        total: whole(sql`(select count(*) ${asteroid})`),
+      },
+    })
+    .from(sectors)
+    .leftJoin(held, eq(held.sectorId, sectors.id));
+}
+
+/** Newest first. */
+export function listSectorsWithFigures(db: QueryDb, page: { limit: number; offset: number }) {
+  return selectSectorsWithFigures(db)
+    .orderBy(desc(sectors.createdAt), asc(sectors.id))
+    .limit(page.limit)
+    .offset(page.offset);
+}
+
+export async function findSectorWithFigures(db: QueryDb, id: string) {
+  const [row] = await selectSectorsWithFigures(db).where(eq(sectors.id, id));
+  return row;
 }

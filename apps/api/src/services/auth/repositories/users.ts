@@ -1,7 +1,8 @@
-import { and, between, count, eq, gt, max, ne, sql } from 'drizzle-orm';
+import { and, between, count, eq, gt, inArray, lte, max, ne, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
+import { isDeadlock, isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
 import { playerActivity } from '../../../lib/db/schema/player-activity.js';
 import { users } from '../../../lib/db/schema/users.js';
@@ -11,6 +12,13 @@ export type UserRow = typeof users.$inferSelect;
 export async function findUser(db: QueryDb, id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   return row;
+}
+
+export function listUsersByIds(db: QueryDb, ids: string[]) {
+  return db
+    .select({ id: users.id, name: users.username, role: users.role })
+    .from(users)
+    .where(inArray(users.id, ids));
 }
 
 export async function findUserForUpdate(tx: Tx, id: string) {
@@ -105,6 +113,18 @@ export async function updateUser(
   await tx.update(users).set(values).where(eq(users.id, id));
 }
 
+/** False if another account has the name, ignoring case. */
+export async function renameUser(tx: Tx, id: string, username: string): Promise<boolean> {
+  try {
+    await tx.update(users).set({ username }).where(eq(users.id, id));
+    return true;
+  } catch (error) {
+    // Two renames that swap their names wait for each other: both names are taken.
+    if (isUniqueViolation(error) || isDeadlock(error)) return false;
+    throw error;
+  }
+}
+
 const isOpen = ne(users.status, 'inactive');
 
 /** Accounts that are not closed. */
@@ -126,6 +146,30 @@ export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
     .from(users)
     .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
     .groupBy(signupDay);
+}
+
+/**
+ * Players and bots with an open account who signed up until `now`, and whether they were active on
+ * any of these UTC days; bots never are.
+ */
+export function listOpenAccounts(
+  db: QueryDb,
+  { from, to, now }: { from: string; to: string; now: Date }
+) {
+  return db
+    .select({
+      id: users.id,
+      role: users.role,
+      createdAt: users.createdAt,
+      active: sql<boolean>`count(${playerActivity.day}) > 0`,
+    })
+    .from(users)
+    .leftJoin(
+      playerActivity,
+      and(eq(playerActivity.userId, users.id), between(playerActivity.day, from, to))
+    )
+    .where(and(ne(users.role, 'admin'), isOpen, lte(users.createdAt, now)))
+    .groupBy(users.id);
 }
 
 /** The players who signed up on these UTC days and still have their account. */

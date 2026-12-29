@@ -61,10 +61,10 @@ const facts = computed(() => {
   <LoadPanel v-slot="{ data }" :loader="player" missing="No such player.">
     <div class="flex flex-col gap-4">
       <header class="ui-card">
-        <h1 class="flex items-baseline gap-3 text-xl font-semibold text-ui-bright">
+        <h1 class="flex items-baseline gap-3 text-xl font-semibold text-ui-bright wrap-anywhere">
           {{ data.name }}
           <span
-            class="text-[13px] font-normal"
+            class="shrink-0 text-[13px] font-normal"
             :class="data.status === 'banned' ? 'text-ui-orange' : 'text-ui-muted'"
           >
             {{ statusLabel(data.status) }}
@@ -90,6 +90,14 @@ const facts = computed(() => {
         </router-link>
       </nav>
       <PlayerHistory v-if="activeTab.key === 'history'" :player-id="id" :query="query" />
+      <PlayerAccount
+        v-else-if="activeTab.key === 'account'"
+        :player-id="id"
+        :player-name="data.name"
+        :query="query"
+        @changed="player.reload()"
+        @stale="player.refresh()"
+      />
       <component :is="activeTab.view" v-else :player-id="id" />
     </div>
   </LoadPanel>

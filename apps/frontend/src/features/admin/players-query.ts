@@ -2,11 +2,15 @@ import { shallowRef } from 'vue';
 import { z } from 'zod';
 import type { LocationQuery, LocationQueryRaw, RouteLocationRaw } from 'vue-router';
 import {
+  adminPeriods,
   AdminPlayerFiltersSchema,
   AdminPlayerSortSchema,
+  FeedbackStateSchema,
   LogbookEntryTypeSchema,
+  type AdminPeriod,
   type AdminPlayerFilters,
   type AdminPlayerSort,
+  type FeedbackState,
   type LogbookEntryType,
 } from '@orions-frontier/shared';
 
@@ -21,10 +25,14 @@ export interface PlayerListQuery {
 
 const numberOf = (value: LocationQuery[string] | undefined) => (value ? Number(value) : undefined);
 
-const pageOf = (query: LocationQuery) => {
+export const pageOf = (query: LocationQuery): number => {
   const page = numberOf(query['page']) ?? 1;
   return Number.isInteger(page) && page > 0 ? page : 1;
 };
+
+/** The shortest period unless the address names another one. */
+export const parsePeriod = (query: LocationQuery): AdminPeriod =>
+  adminPeriods.find((period) => String(period) === query['days']) ?? adminPeriods[0];
 
 /** Reads the address; what does not fit is left out. */
 export function parsePlayerQuery(query: LocationQuery): PlayerListQuery {
@@ -35,10 +43,15 @@ export function parsePlayerQuery(query: LocationQuery): PlayerListQuery {
     activeWithin: numberOf(query['active']),
     mission: query['mission'],
   });
+  // On its own, so that a trait of an old link takes no other filter with it.
+  const { data: trait } = AdminPlayerFiltersSchema.shape.trait.safeParse({
+    key: query['trait'],
+    days: numberOf(query['within']),
+  });
   return {
     sort: AdminPlayerSortSchema.safeParse(query['sort']).data ?? 'lastVisitAt',
     descending: query['order'] !== 'asc',
-    filters: filters.data ?? {},
+    filters: { ...filters.data, ...(trait ? { trait } : {}) },
     page: pageOf(query),
   };
 }
@@ -61,6 +74,8 @@ const filterQuery = (filters: AdminPlayerFilters): LocationQueryRaw => ({
   week: filters.signupWeek,
   active: filters.activeWithin,
   mission: filters.mission,
+  trait: filters.trait?.key,
+  within: filters.trait?.days,
 });
 
 /** The list with only these filters. */
@@ -76,6 +91,14 @@ export const parseHistoryQuery = (
   query: LocationQuery
 ): { type: LogbookEntryType | undefined; page: number } => ({
   type: LogbookEntryTypeSchema.safeParse(query['type']).data,
+  page: pageOf(query),
+});
+
+/** Which messages the address names, the open ones unless it says otherwise. */
+export const parseFeedbackQuery = (
+  query: LocationQuery
+): { state: FeedbackState; page: number } => ({
+  state: FeedbackStateSchema.safeParse(query['state']).data ?? 'open',
   page: pageOf(query),
 });
 

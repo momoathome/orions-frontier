@@ -24,8 +24,7 @@ export {
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
   addAssignmentRecallRequest,
-  countAsteroidsByMiner,
-  countSalvageByKind,
+  countObjectsByMiner,
   deleteAsteroidAssignment,
   deleteMinedOutAsteroid,
   deleteStationAssignments,
@@ -38,24 +37,30 @@ export {
   listAsteroidAssignmentsWithOwner,
   listAsteroidPositionsInSector,
   listAsteroidSummariesInChunks,
+  listAsteroidsByIds,
   listAsteroidsWithResourceInChunks,
   listAsteroidVeins,
   listAsteroidVeinsForUpdate,
   listAsteroidVeinsInChunks,
   listStationAssignmentsWithAsteroid,
   sumAsteroidRemainingAmount,
-  sumAsteroidUnits,
+  sumAssignedShips,
   sumMinedOutByKind,
   updateAsteroidAssignment,
   updateAsteroidVeinRemaining,
 } from './repositories/asteroids.js';
 export {
+  countSectors,
   countSectorsByInhabitant,
+  countSectorsByStations,
+  countSectorsPerWeek,
   findSectorByCoordinates,
+  findSectorWithFigures,
   isUnknownFrontierCoordinate,
   listFrontierCoordinates,
   listNearestSectors,
   listSectorCoordinates,
+  listSectorsWithFigures,
   listSectorsWithFeatures,
 } from './repositories/sectors.js';
 export {

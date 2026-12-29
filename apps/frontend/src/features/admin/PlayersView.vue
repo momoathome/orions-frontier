@@ -9,6 +9,8 @@ import type {
 } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { debounced } from '../../shared/lib/debounce.js';
+import ActiveFilters from './ActiveFilters.vue';
+import { traitFilter } from './balancing.js';
 import { formatCount, formatDateTime, formatDay, lastVisitLabel, missionLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
@@ -108,28 +110,26 @@ const readyFilters = computed(() =>
   })
 );
 
-const meaning = computed(
-  () =>
-    READY_FILTERS.find(
-      ({ filters }) => filters.situation === list.value.filters.situation && filters.situation
-    )?.meaning
-);
+const meanings = computed(() => {
+  const { situation, trait } = list.value.filters;
+  return [
+    ...READY_FILTERS.filter(({ filters }) => situation && filters.situation === situation).map(
+      (ready) => ready.meaning
+    ),
+    ...(trait ? [traitFilter(trait).meaning] : []),
+  ];
+});
 
 /** What is filtered now, each to be taken away on its own. */
 const activeFilters = computed(() => {
   const { filters } = list.value;
   const without = (key: keyof AdminPlayerFilters) =>
     linkTo({ filters: { ...filters, [key]: undefined } });
-  const { situation, signedUpWithin, signupWeek, activeWithin, mission } = filters;
+  const { situation, signedUpWithin, signupWeek, activeWithin, mission, trait } = filters;
   return [
-    ...(situation
-      ? [
-          {
-            label: READY_FILTERS.find((ready) => ready.filters.situation === situation)?.label,
-            to: without('situation'),
-          },
-        ]
-      : []),
+    ...READY_FILTERS.filter(({ filters: ready }) => situation && ready.situation === situation).map(
+      ({ label }) => ({ label, to: without('situation') })
+    ),
     ...(signedUpWithin
       ? [{ label: `Signed up in the last ${signedUpWithin} days`, to: without('signedUpWithin') }]
       : []),
@@ -150,6 +150,7 @@ const activeFilters = computed(() => {
         ]
       : []),
     ...(mission ? [{ label: `Mission: ${missionLabel(mission)}`, to: without('mission') }] : []),
+    ...(trait ? [{ label: traitFilter(trait).label, to: without('trait') }] : []),
   ];
 });
 
@@ -238,24 +239,11 @@ const hasNext = computed(() => list.value.page * PAGE_SIZE < (players.state.data
       {{ filter.label }}
     </router-link>
   </div>
-  <ul v-if="activeFilters.length > 0" class="flex flex-wrap gap-2" aria-label="Active filters">
-    <li
-      v-for="filter in activeFilters"
-      :key="filter.label"
-      class="flex items-center gap-2 rounded-md border border-ui-line-strong bg-ui-card py-1 pl-3 pr-1 text-[13px]"
-    >
-      {{ filter.label }}
-      <router-link
-        :to="filter.to"
-        class="rounded px-2 py-0.5 text-ui-muted hover:bg-ui-line hover:text-ui-bright"
-        :aria-label="`Remove filter: ${filter.label}`"
-      >
-        ✕
-      </router-link>
-    </li>
-  </ul>
+  <ActiveFilters :filters="activeFilters" />
 
-  <p v-if="meaning" class="text-[13px] text-ui-muted">{{ meaning }}</p>
+  <p v-for="meaning in meanings" :key="meaning" class="text-[13px] text-ui-muted">
+    {{ meaning }}
+  </p>
 
   <LoadPanel :loader="players">
     <div v-if="rows.length === 0" class="ui-card items-start text-ui-muted">

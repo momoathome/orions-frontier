@@ -137,7 +137,7 @@ Every error has the body \`{ "error": { "code", "message", "details"? } }\`. Dec
 | --- | --- |
 | 400 | \`VALIDATION_ERROR\`, \`INVALID_INPUT\` |
 | 401 | \`UNAUTHORIZED\` (token missing or expired), \`INVALID_CREDENTIALS\` (wrong password; a token stays valid) |
-| 403 | \`FORBIDDEN\` (also an API token on a route that is closed to it) |
+| 403 | \`FORBIDDEN\` (also an API token on a route that is closed to it, and a login to a locked account) |
 | 404 | \`NOT_FOUND\` |
 | 409 | \`ALREADY_EXISTS\` |
 | 429 | \`RATE_LIMITED\` |

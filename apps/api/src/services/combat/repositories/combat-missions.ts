@@ -1,6 +1,23 @@
-import { and, between, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, sum } from 'drizzle-orm';
+import {
+  and,
+  between,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  ne,
+  or,
+  sql,
+  sum,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { required } from '@orions-frontier/shared';
+import { playersAndBots } from '../../../lib/db/by-owner.js';
+import { addDays } from '../../../lib/utc-day.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { combatMissions } from '../../../lib/db/schema/combat-missions.js';
 import { spacecraftTrips } from '../../../lib/db/schema/spacecraft-trips.js';
@@ -293,4 +310,88 @@ export async function listPlayersAttackedAroundLastVisit(db: QueryDb, days: numb
       )
     );
   return rows.map((row) => row.userId);
+}
+
+const battleDay = sql<string>`${spacecraftTrips.arrivesAt}::date::text`;
+/** A battle took place on one of these UTC days, and the admin's own account was on neither side. */
+const foughtOnDays = (from: string, to: string) =>
+  and(
+    isNotNull(combatMissions.winner),
+    // The raw column, so the index on it can be used.
+    gte(spacecraftTrips.arrivesAt, new Date(from)),
+    lt(spacecraftTrips.arrivesAt, new Date(addDays(to, 1))),
+    ne(attackerUsers.role, 'admin'),
+    ne(defenderUsers.role, 'admin')
+  );
+const countWhere = (condition: SQLWrapper) =>
+  sql`count(*) filter (where ${condition})`.mapWith(Number);
+
+/** Battles of these UTC days per attacking account, closed ones included. */
+export function sumBattlesByAttacker(db: QueryDb, from: string, to: string) {
+  return db
+    .select({
+      userId: attackerUsers.id,
+      role: attackerUsers.role,
+      battles: count(),
+      won: countWhere(eq(combatMissions.winner, 'attacker')),
+      shipsSent: sum(combatMissions.attackerAmount).mapWith(Number),
+      shipsLost: sum(combatMissions.attackerLosses).mapWith(Number),
+      stationsDestroyed: countWhere(combatMissions.stationDestroyed),
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    .where(foughtOnDays(from, to))
+    .groupBy(attackerUsers.id);
+}
+
+/** The same per account whose station was attacked; the losses include ships of allies there. */
+export function sumBattlesByDefender(db: QueryDb, from: string, to: string) {
+  return db
+    .select({
+      userId: defenderUsers.id,
+      role: defenderUsers.role,
+      battles: count(),
+      repelled: countWhere(eq(combatMissions.winner, 'defender')),
+      shipsLost: sum(combatMissions.defenderLosses).mapWith(Number),
+      stationsLost: countWhere(combatMissions.stationDestroyed),
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    .where(foughtOnDays(from, to))
+    .groupBy(defenderUsers.id);
+}
+
+/** Players attacked on these UTC days, each with the day of the latest battle. */
+export function listLatestAttackDays(db: QueryDb, from: string, to: string) {
+  return db
+    .select({
+      userId: defenderUsers.id,
+      closed: sql<boolean>`${defenderUsers.status} = 'inactive'`,
+      day: sql<string>`max(${battleDay})`,
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(combatMissions.defenderStationId, stations.id))
+    .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
+    .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
+    .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
+    .where(and(foughtOnDays(from, to), eq(defenderUsers.role, 'player')))
+    .groupBy(defenderUsers.id);
+}
+
+/** Attacks on their way out by whom they are aimed at; those of the admin are left out. */
+export async function countAttacksByDefender(db: QueryDb) {
+  const [row] = await db
+    .select(playersAndBots())
+    .from(combatMissions)
+    .innerJoin(attackerUsers, eq(attackerUsers.id, combatMissions.userId))
+    .innerJoin(stations, eq(stations.id, combatMissions.defenderStationId))
+    .innerJoin(users, eq(users.id, stations.userId))
+    .where(and(eq(combatMissions.status, 'traveling'), ne(attackerUsers.role, 'admin')));
+  return required(row, 'attack count');
 }

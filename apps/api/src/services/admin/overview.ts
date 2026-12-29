@@ -1,9 +1,10 @@
 import { ONBOARDING_MISSIONS } from '@orions-frontier/game-config';
-import type {
-  AdminMissionFigure,
-  AdminOverview,
-  AdminPeriod,
-  Comparison,
+import {
+  required,
+  type AdminMissionFigure,
+  type AdminOverview,
+  type AdminPeriod,
+  type Comparison,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
@@ -19,28 +20,18 @@ import {
   sumActivePlayersPerDay,
 } from '../auth/index.js';
 import { countStuckTrips, listStuckTrips } from '../fleet/index.js';
-import { countAsteroidsByMiner, countSectorsByInhabitant } from '../map/index.js';
+import { countSectorsByInhabitant } from '../map/index.js';
 import { countStuckWorldMissions, listStuckWorldMissions } from '../missions/index.js';
 import { countClaimsPerMission, listClaimedMissionsPerPlayer } from '../onboarding/index.js';
 import { cached } from './cache.js';
+import { getFeedback } from './feedback.js';
 import { missionState } from './players.js';
-import { flightKindOf, loadFlights } from './universe.js';
+import { daysBetween, lastWeeks, sumOf } from './sums.js';
+import { flightKindOf, loadFlights, loadObjects } from './universe.js';
+import { loadVisitors } from './visits.js';
 
-const RETURN_WEEKS = 13;
 const STUCK_SHOWN = 20;
-
-/** Days from `from` to `to`, both included. */
-const daysBetween = (from: string, to: string): string[] => {
-  const days = [];
-  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
-  return days;
-};
-
-const sumOf = <T>(items: T[], value: (item: T) => number) =>
-  items.reduce((sum, item) => sum + value(item), 0);
-
-/** Monday of the day's week. */
-const mondayOf = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
+const FEEDBACK_SHOWN = 5;
 
 /** Each figure for today and `days - 1` days before it, and for the same number of days before those. */
 async function loadKeyFigures(
@@ -97,7 +88,8 @@ async function loadReturnRate(
   today: string,
   firstCountedDay: string | null
 ): Promise<AdminOverview['returnRate']> {
-  const firstWeek = addDays(mondayOf(today), -7 * (RETURN_WEEKS - 1));
+  const weeks = lastWeeks(today);
+  const firstWeek = required(weeks[0], 'first week');
   const [signups, returns] = await Promise.all([
     countSignupsPerDay(db, firstWeek, today),
     listReturningPlayers(db, firstWeek),
@@ -105,28 +97,29 @@ async function loadReturnRate(
   const signedUp = new Map(signups.map((row) => [row.day, row.players]));
   const active = new Map(returns.map((row) => [`${row.signupDay} ${row.day}`, row.players]));
 
-  return Array.from({ length: RETURN_WEEKS }, (_, index) => {
-    const week = addDays(firstWeek, 7 * index);
-    const signupDays = daysBetween(week, addDays(week, 6));
-    const rate = (after: number) => {
-      // The target day must be over, and counted in full: the first counted day began halfway.
-      const judged = signupDays.filter((day) => {
-        const target = addDays(day, after);
-        return target < today && firstCountedDay !== null && target > firstCountedDay;
-      });
-      return {
-        players: sumOf(judged, (day) => signedUp.get(day) ?? 0),
-        active: sumOf(judged, (day) => active.get(`${day} ${addDays(day, after)}`) ?? 0),
+  return weeks
+    .map((week) => {
+      const signupDays = daysBetween(week, addDays(week, 6));
+      const rate = (after: number) => {
+        // The target day must be over, and counted in full: the first counted day began halfway.
+        const judged = signupDays.filter((day) => {
+          const target = addDays(day, after);
+          return target < today && firstCountedDay !== null && target > firstCountedDay;
+        });
+        return {
+          players: sumOf(judged, (day) => signedUp.get(day) ?? 0),
+          active: sumOf(judged, (day) => active.get(`${day} ${addDays(day, after)}`) ?? 0),
+        };
       };
-    };
-    return {
-      week,
-      signups: sumOf(signupDays, (day) => signedUp.get(day) ?? 0),
-      day1: rate(1),
-      day7: rate(7),
-      day30: rate(30),
-    };
-  }).reverse();
+      return {
+        week,
+        signups: sumOf(signupDays, (day) => signedUp.get(day) ?? 0),
+        day1: rate(1),
+        day7: rate(7),
+        day30: rate(30),
+      };
+    })
+    .reverse();
 }
 
 /** The mission that loses the most players compared with the step before; the earliest on a tie. */
@@ -193,21 +186,36 @@ async function loadAttention(db: QueryDb): Promise<AdminOverview['attention']> {
   };
 }
 
-export async function computeOverview(days: AdminPeriod, now: Date): Promise<AdminOverview> {
+/** Everything that may be five minutes old. */
+export async function computeOverview(
+  days: AdminPeriod,
+  now: Date
+): Promise<Omit<AdminOverview, 'openFeedback'>> {
   const db = getDb();
   const today = utcDay(now);
   const firstCountedDay = await findFirstCountedDay(db);
-  const [keyFigures, activePerDay, returnRate, missions, flights, asteroids, sectors, attention] =
-    await Promise.all([
-      loadKeyFigures(db, days, today, firstCountedDay),
-      loadActivePerDay(db, days, today, firstCountedDay),
-      loadReturnRate(db, today, firstCountedDay),
-      loadMissions(db, days, today),
-      loadFlights(db, now),
-      countAsteroidsByMiner(db),
-      countSectorsByInhabitant(db),
-      loadAttention(db),
-    ]);
+  const [
+    keyFigures,
+    activePerDay,
+    returnRate,
+    missions,
+    flights,
+    { total: objects },
+    sectors,
+    attention,
+    visitors,
+  ] = await Promise.all([
+    loadKeyFigures(db, days, today, firstCountedDay),
+    loadActivePerDay(db, days, today, firstCountedDay),
+    loadReturnRate(db, today, firstCountedDay),
+    loadMissions(db, days, today),
+    loadFlights(db, now),
+    loadObjects(db),
+    countSectorsByInhabitant(db),
+    loadAttention(db),
+    loadVisitors(db, days, today),
+  ]);
+  const { unitsLeft: _left, unitsAtStart: _start, ...asteroids } = objects;
   return {
     computedAt: now.toISOString(),
     days,
@@ -218,7 +226,17 @@ export async function computeOverview(days: AdminPeriod, now: Date): Promise<Adm
     missions,
     universe: { flights, asteroids, sectors },
     attention,
+    visitors,
   };
 }
 
-export const getOverview = cached((days: AdminPeriod) => computeOverview(days, gameNow()));
+const loadOverview = cached((days: AdminPeriod) => computeOverview(days, gameNow()));
+
+/** The feedback is always fresh, so a message marked as done disappears at once. */
+export async function getOverview(days: AdminPeriod): Promise<AdminOverview> {
+  const [overview, openFeedback] = await Promise.all([
+    loadOverview(days),
+    getFeedback({ state: 'open', limit: FEEDBACK_SHOWN, offset: 0 }),
+  ]);
+  return { ...overview, openFeedback };
+}

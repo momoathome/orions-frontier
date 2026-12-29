@@ -1,7 +1,8 @@
 # Admin panel
 
-Status (2026-12-29): slices 1 and 2 are built, slices 3 to 7 are open. [Deviations](#deviations-in-slices-1-and-2) lists where
-the built part differs from the plan.
+Status (2026-12-29): all slices are built. The deviations [in slices 1 and 2](#deviations-in-slices-1-and-2), [in slices 3 and
+4](#deviations-in-slices-3-and-4) and [in slices 5 to 7](#deviations-in-slices-5-to-7) list where the built part differs from the
+plan.
 
 ## Goal
 
@@ -106,7 +107,7 @@ same costs, and nobody has needed them so far.
 
 ## Technology
 
-- **Server:** Module `admin` in layer 8. It owns `admin_actions`, `daily_stats` and `feedback`, and gets everything else through the
+- **Server:** Module `admin` in layer 8. It owns `admin_actions` and `daily_stats`, and gets everything else through the
   `index.ts` of the owning modules, as the rules in `services/README.md` demand. New reads are aggregates in the repositories of
   the owners.
 - **Access:** The panel is not public. One hook `authenticateAdmin` guards all routes under `/admin` on the server; the two
@@ -132,12 +133,12 @@ Each one can go live alone.
 1. **Foundation and overview (done):** page, access, `daily_stats` including the totals of the world, key figures, return rate, beginner
    missions, and a row with flights, mined asteroids and unlocked sectors.
 2. **Players (done):** list, filters and the page of one player, reading only.
-3. **Feedback:** button in the game (free text, optional "may we ask back?"), rate limit, area in the panel with open and done.
-4. **Balancing:** the four groups, with the jump into the player list.
-5. **World and bots:** the live figures with their lists, goals and last actions of the bots. The wreck menu of the map stays where
+3. **Feedback (done):** button in the game (free text, optional "may we ask back?"), rate limit, area in the panel with open and done.
+4. **Balancing (done):** the four groups, with the jump into the player list.
+5. **World and bots (done):** the live figures with their lists, goals and last actions of the bots. The wreck menu of the map stays where
    it is.
-6. **Actions:** lock, password link, rename, with the log.
-7. **Visitors:** how many visitors of the public pages sign up. Tool without cookies, to be chosen then.
+6. **Actions (done):** lock, password link, rename, with the log.
+7. **Visitors (done):** how many visitors of the public pages sign up, with a counter of our own (`page_visits`) and no cookies.
 
 Slices 1 to 3 are enough for the first test with 5 to 10 players.
 
@@ -159,6 +160,43 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **The history is the logbook** with side, opponent and stations added to combats. Attacks still flying are in the Empire tab.
 - **Offers of pacts are hidden as well as circulars,** because the existing filter for tools does both.
 
+## Deviations in slices 3 and 4
+
+- **Feedback has a module of its own in layer 1,** not in `admin`: deleting an account runs in layer 6 and may not call layer 8.
+- **Feedback is deleted with the account,** because the text itself can say who wrote it. Until then it has no end.
+- **"May we ask back?" means by email.** The operator writes from their own mailbox; the panel sends nothing.
+- **The button stands in the top bar and below the form that founds a station,** which is all a player without a station sees. The
+  labels of the whole button group show from 1920 px instead of 1680, because five resources lost their capacity in between.
+- **5 messages per account and hour,** counted in memory like every limit here, so a restart resets it.
+- **Balancing counts only players active in the period,** otherwise those who left pull every median towards 0. All bots count.
+  Combat counts every battle, whoever fought it.
+- **Bot rows open nothing,** because Balancing was built before the list of bots.
+- **An economy row opens the players with a full storage,** since a median has no players of its own. Full is 95% at one station.
+- **Progress compares players of different ages as of now,** not the same players over time: past Influence is not stored. The
+  daily rows collect it from now on. In a row, who counts as active, mining, battles and the use of transports, attacks,
+  expeditions and warp cover the 7 whole days before it. Coming back judges the attacks of 15 to 9 days before it. Stocks, full
+  storages, Influence, research, stations, alliance and colony are as of the writing.
+- **"Came back within 7 days" judges attacks whose seven days are over,** for the 7-day view those of the week before. A visit later
+  on the day of the attack does not count. Closed accounts are only counted, because their active days are deleted.
+- **Alliance and colony are as of now,** the other features in the period.
+
+## Deviations in slices 5 to 7
+
+- **The figures are cached for five minutes, the lists are fresh,** so they can differ slightly; the page says so.
+- **"The resource they mine" is shown as current loads,** because one group mines several resources at once.
+- **"Blocked how often" is "blocked in a row",** the only count that is stored.
+- **A sector opens its stations and the flights from and to it.** Only flights have owner, origin, target and arrival.
+- **Problems start at the first failed settlement here,** at the tenth on the overview, which only warns when a repair is needed.
+- **The lock is the existing status `banned`.** It closes the account but not the world: work under way goes on, and the stations can
+  be attacked.
+- **The player is not told automatically** about a lock or a new name; the window reminds the operator to write.
+- **Unlocking revives logins and API tokens** from before the lock. After a stolen account the password link is the right step.
+- **`admin_actions` belongs to `auth`,** not to `admin`: deleting an account runs in layer 6 and may not call layer 8.
+- **The log of a player is deleted with the account** and is shown per player only. A locked player can delete the account after
+  writing to the operator, who unlocks it for that.
+- **Visitors are page loads, not people,** counted by an own small table instead of a tool. The share of signups is a lower
+  estimate, good for comparing weeks. Registration counts as a first page only.
+
 ## Checks
 
 - Integration: the public API docs name no route under `/admin`.
@@ -177,3 +215,14 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - Accounts closed before slice 1 went live have no reliable closing date.
 - Beginner missions leave out closed accounts, because their claims are deleted.
 - The list computes all players in memory, at most once in five minutes. With thousands of players it needs a stored Influence.
+- In the first weeks "active in the period" covers only the days since counting began.
+- Mining per day reads every mining trip of the period; it needs daily sums per account once the 90 days are slow.
+- The player list and Balancing are cached separately, so their numbers can differ for a few minutes.
+- Expeditions and colony ships do not store whether they fly at warp, so they are missing in that share.
+- Withdrawing the consent to be asked back and deleting a single message on request need SQL by hand, both in `feedback`:
+  `may_ask_back = false`, or delete the row.
+- Reloads and players without a stored login count as visits; ad blockers and browsers without JavaScript are missing, and someone
+  with many addresses can inflate the count.
+- Closing the sockets at a lock works within one API process, like all live events.
+- The world figures scan all standing asteroids, at most once in five minutes.
+- A page of the flight list reads all pages before it.

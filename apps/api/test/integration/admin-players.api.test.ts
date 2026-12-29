@@ -433,6 +433,7 @@ test('a player page shows everything but private words, and changes nothing', as
     status: 'active',
     alliance: { tag: allianceTag, name: `Friends ${tag}`, role: 'founder' },
     notifications: false,
+    actions: [],
   });
   for (const tab of TABS) {
     const { body } = await getTab(userId, tab);

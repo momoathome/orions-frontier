@@ -1,4 +1,9 @@
-import type { AdminMissionState, FlightKind, UserStatus } from '@orions-frontier/shared';
+import type {
+  AdminBotGoal,
+  AdminMissionState,
+  FlightKind,
+  UserStatus,
+} from '@orions-frontier/shared';
 import { MISSION_TEXT } from '../onboarding/index.js';
 
 /** Below this many players a percentage alone misleads. */
@@ -7,9 +12,17 @@ const SHOW_COUNTS_BELOW = 50;
 /** "38% (3 of 8)", from 50 players on "38%", without players "–". */
 export function formatShare(part: number, players: number): string {
   if (players === 0) return '–';
-  const percent = `${Math.round((part / players) * 100)}%`;
+  const percent = formatPercent(part / players);
   return players < SHOW_COUNTS_BELOW ? `${percent} (${part} of ${players})` : percent;
 }
+
+/** A median or quartile: whole numbers from 10 on, below with one decimal place. */
+export const formatMedian = (value: number | null): string =>
+  value === null
+    ? '–'
+    : value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 1 : 0 });
+
+export const formatPercent = (share: number): string => `${Math.round(share * 100)}%`;
 
 export const formatCount = (value: number): string => value.toLocaleString('en-US');
 
@@ -42,6 +55,9 @@ export const flightLabel = (kind: FlightKind): string => capitalized(kind);
 
 /** "building_completed" as "Building completed". */
 export const typeLabel = (type: string): string => capitalized(type.replaceAll('_', ' '));
+
+export const goalLabel = (goal: AdminBotGoal): string =>
+  goal === 'none' ? 'No goal' : typeLabel(goal);
 
 export const missionLabel = (state: AdminMissionState): string =>
   state === 'finished' || state === 'hidden' ? capitalized(state) : MISSION_TEXT[state].title;

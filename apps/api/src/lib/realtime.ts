@@ -27,6 +27,9 @@ interface ServerMessage {
 // known-limit: process-local fan-out assumes one API instance; add a broker when horizontally scaling.
 const clients = new Map<string, Set<WebSocket>>();
 
+/** Sockets whose session is being looked up, so a lock in that moment reaches them as well. */
+const authenticating = new Map<WebSocket, string>();
+
 /** One per open tab; more than this is a script, not a player. */
 const MAX_SOCKETS_PER_USER = 10;
 
@@ -43,24 +46,26 @@ export function publishUserEvent<K extends RealtimeEventType>(
   for (const socket of clients.get(userId) ?? []) send(socket, message);
 }
 
-type SessionCheck =
-  { status: 'valid'; userId: string; role: UserRole } | { status: 'invalid' | 'unavailable' };
+type SessionCheck = { status: 'valid'; role: UserRole } | { status: 'invalid' | 'unavailable' };
+
+/** Null once the token is expired or was never ours. */
+function readToken(app: RealtimeApp, token: string): JwtPayload | null {
+  try {
+    return app.jwt.verify<JwtPayload>(token);
+  } catch {
+    return null;
+  }
+}
 
 /** 'invalid' only when the token or account is confirmed bad; a failed lookup is 'unavailable'. */
 async function checkSession(
-  app: RealtimeApp,
   activeRole: ActiveRoleLookup,
-  token: string
+  payload: JwtPayload | null
 ): Promise<SessionCheck> {
-  let payload: JwtPayload;
-  try {
-    payload = app.jwt.verify<JwtPayload>(token);
-  } catch {
-    return { status: 'invalid' };
-  }
+  if (!payload) return { status: 'invalid' };
   try {
     const role = await activeRole(payload);
-    return role ? { status: 'valid', userId: payload.userId, role } : { status: 'invalid' };
+    return role ? { status: 'valid', role } : { status: 'invalid' };
   } catch {
     return { status: 'unavailable' };
   }
@@ -70,6 +75,12 @@ async function checkSession(
 function closeFor(socket: WebSocket, status: 'invalid' | 'unavailable'): void {
   if (status === 'invalid') socket.close(4401, 'Unauthorized');
   else socket.close(1013, 'Session check unavailable');
+}
+
+/** Ends every connection of the user at once; the client drops its token and goes to the login. */
+export function closeUserSockets(userId: string): void {
+  const pending = [...authenticating].filter(([, id]) => id === userId).map(([socket]) => socket);
+  for (const socket of [...(clients.get(userId) ?? []), ...pending]) closeFor(socket, 'invalid');
 }
 
 export function attachRealtimeServer(
@@ -110,20 +121,23 @@ export function attachRealtimeServer(
           }
 
           checking = true;
-          const session = await checkSession(app, activeRole, offered);
+          const claimed = readToken(app, offered);
+          if (claimed) authenticating.set(socket, claimed.userId);
+          const session = await checkSession(activeRole, claimed);
+          authenticating.delete(socket);
           checking = false;
           if (socket.readyState !== WebSocket.OPEN) return;
-          if (session.status !== 'valid') {
-            closeFor(socket, session.status);
+          if (!claimed || session.status !== 'valid') {
+            closeFor(socket, session.status === 'unavailable' ? 'unavailable' : 'invalid');
             return;
           }
-          const userClients = clients.get(session.userId) ?? new Set<WebSocket>();
+          const userClients = clients.get(claimed.userId) ?? new Set<WebSocket>();
           if (userClients.size >= MAX_SOCKETS_PER_USER) {
             socket.close(1013, 'Too many connections');
             return;
           }
           const { role } = session;
-          userId = session.userId;
+          userId = claimed.userId;
           token = offered;
           clearTimeout(authTimeout);
           userClients.add(socket);
@@ -139,7 +153,7 @@ export function attachRealtimeServer(
         if (message.type === 'ping') {
           // Like every HTTP request, each ping rechecks token expiry and account status.
           checking = true;
-          const session = await checkSession(app, activeRole, token);
+          const session = await checkSession(activeRole, readToken(app, token));
           checking = false;
           if (session.status !== 'valid') {
             closeFor(socket, session.status);

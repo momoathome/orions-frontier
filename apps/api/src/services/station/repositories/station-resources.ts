@@ -3,6 +3,7 @@ import { entriesOf, type ResourceKey, type ResourceMap } from '@orions-frontier/
 import { playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { stationResources } from '../../../lib/db/schema/station-resources.js';
+import { stationBuildings } from '../../../lib/db/schema/station-buildings.js';
 import { stations } from '../../../lib/db/schema/stations.js';
 import { users } from '../../../lib/db/schema/users.js';
 
@@ -137,4 +138,26 @@ export function sumStationResources(db: QueryDb) {
     .innerJoin(users, eq(users.id, stations.userId))
     .where(isNull(stations.destroyedAt))
     .groupBy(stationResources.resourceKey);
+}
+
+/** Stock and warehouse level of every standing station, one row per resource. */
+export function listStockOfActiveStations(db: QueryDb) {
+  return db
+    .select({
+      stationId: stations.id,
+      userId: stations.userId,
+      warehouseLevel: stationBuildings.level,
+      resourceKey: stationResources.resourceKey,
+      amount: stationResources.amount,
+    })
+    .from(stations)
+    .innerJoin(stationResources, eq(stationResources.stationId, stations.id))
+    .leftJoin(
+      stationBuildings,
+      and(
+        eq(stationBuildings.stationId, stations.id),
+        eq(stationBuildings.buildingKey, 'warehouse')
+      )
+    )
+    .where(isNull(stations.destroyedAt));
 }

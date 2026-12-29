@@ -14,15 +14,22 @@ import {
   type LogbookEntry,
   type QueuedJob,
   type Station,
+  type UserRole,
+  type UserStatus,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { createRealtimeExecutionContext, gameNow } from '../../lib/game-execution-context.js';
 import { addDays, utcDay } from '../../lib/utc-day.js';
 import { getAchievements } from '../achievements/index.js';
 import { findMembership, getAllianceMemberships } from '../alliance/index.js';
-import { findFirstCountedDay, findUserById, listActiveDays } from '../auth/index.js';
+import {
+  findFirstCountedDay,
+  findUserById,
+  listActiveDays,
+  listAdminActions,
+} from '../auth/index.js';
 import { listCombatPartiesByIds } from '../combat/index.js';
-import { listTravelingTripsWithTargetByUser, type TripRow } from '../fleet/index.js';
+import { listTravelingTripsWithTargetByUser } from '../fleet/index.js';
 import { getLogbook } from '../logbook/index.js';
 import { listMovingWorldMissionsByStations } from '../missions/index.js';
 import { listNotifiableUsers } from '../notifications/index.js';
@@ -39,14 +46,18 @@ import {
   listStationSpacecraftsByStations,
 } from '../station/index.js';
 import { ACTIVITY_DAYS } from './players.js';
-import { flightKindOf } from './universe.js';
+import { flightKindOf, legOf } from './universe.js';
 
 // The tabs of a player's page. They only read: nothing here may change what the player sees.
+
+/** Whether the panel has a page for this account: not for bots, admins and closed accounts. */
+export const hasPage = ({ role, status }: { role: UserRole; status: UserStatus }) =>
+  role === 'player' && status !== 'inactive';
 
 /** The account behind a player's page; 404 for bots, admins and closed accounts. */
 async function requirePlayer(userId: string) {
   const user = await findUserById(userId);
-  if (user?.role !== 'player' || user.status === 'inactive') {
+  if (!user || !hasPage(user)) {
     throw new AppError(ErrorCode.NOT_FOUND, 'No such player');
   }
   return user;
@@ -144,13 +155,6 @@ async function loadStations(db: QueryDb, stations: Station[], now: Date): Promis
   });
 }
 
-const RETURNING: readonly TripRow['purpose'][] = [
-  'mining_return',
-  'combat_return',
-  'support_return',
-  'transport_return',
-];
-
 /** Trips and world missions under way, next arrival first. Attacks are trips too. */
 async function loadUnderWay(
   db: QueryDb,
@@ -166,12 +170,7 @@ async function loadUnderWay(
     ...trips.map((trip) => ({
       id: trip.id,
       kind: flightKindOf(trip.purpose),
-      leg:
-        trip.departedAt > now
-          ? ('working' as const)
-          : RETURNING.includes(trip.purpose)
-            ? ('back' as const)
-            : ('out' as const),
+      leg: trip.departedAt > now ? ('working' as const) : legOf(trip.purpose),
       ships: trip.groupSize,
       target:
         trip.stationName ?? (trip.asteroid ? asteroidName(trip.asteroid) : 'An asteroid now gone'),
@@ -247,7 +246,7 @@ export async function getPlayerHistory(
         opponent: {
           id: opponent.id,
           name: opponent.name,
-          hasPage: opponent.role === 'player' && opponent.status !== 'inactive',
+          hasPage: hasPage(opponent),
         },
         attackerStation: combat.attackerStation,
         defenderStation: combat.defenderStation,
@@ -259,10 +258,11 @@ export async function getPlayerHistory(
 export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccount> {
   const user = await requirePlayer(userId);
   const db = getDb();
-  const [alliances, membership, notifiable] = await Promise.all([
+  const [alliances, membership, notifiable, actions] = await Promise.all([
     getAllianceMemberships(db, [userId]),
     findMembership(db, userId),
     listNotifiableUsers([userId]),
+    listAdminActions(db, userId),
   ]);
   const alliance = alliances.get(userId);
   return {
@@ -273,5 +273,6 @@ export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccou
         ? { tag: alliance.tag, name: alliance.name, role: membership.role }
         : null,
     notifications: notifiable.has(userId),
+    actions: actions.map((entry) => ({ ...entry, createdAt: entry.createdAt.toISOString() })),
   };
 }

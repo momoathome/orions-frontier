@@ -18,6 +18,7 @@ import { listPlayersWithActivity } from '../auth/index.js';
 import { listPlayersAttackedAroundLastVisit } from '../combat/index.js';
 import { listClaimedMissionsPerPlayer } from '../onboarding/index.js';
 import { listInfluence } from '../ranking/index.js';
+import { computeBalancing, loadBalancing, type Balancing } from './balancing.js';
 import { cached } from './cache.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -113,8 +114,14 @@ const SITUATIONS = {
   attacked: (entry: PlayerEntry, now: Date) => isGone(entry, now) && entry.attackedAroundLastVisit,
 };
 
-function matches(entry: PlayerEntry, filters: AdminPlayerFilters, now: Date): boolean {
-  const { situation, signedUpWithin, signupWeek, activeWithin, mission } = filters;
+/** `balancing` is the computation of the trait's period, null without a trait. */
+function matches(
+  entry: PlayerEntry,
+  filters: AdminPlayerFilters,
+  now: Date,
+  balancing: Balancing | null
+): boolean {
+  const { situation, signedUpWithin, signupWeek, activeWithin, mission, trait } = filters;
   const today = utcDay(now);
   const signupDay = utcDay(entry.signedUpAt);
   return (
@@ -122,7 +129,8 @@ function matches(entry: PlayerEntry, filters: AdminPlayerFilters, now: Date): bo
     (!signedUpWithin || signupDay >= addDays(today, 1 - signedUpWithin)) &&
     (!signupWeek || (signupDay >= signupWeek && signupDay <= addDays(signupWeek, 6))) &&
     (!activeWithin || (entry.lastActiveDay ?? '') >= addDays(today, 1 - activeWithin)) &&
-    (!mission || entry.player.mission === mission)
+    (!mission || entry.player.mission === mission) &&
+    (!trait || balancing?.playersWith(trait.key).has(entry.player.id) === true)
   );
 }
 
@@ -154,10 +162,11 @@ const comparePlayers = (sort: AdminPlayerSort, descending: boolean) => {
 };
 
 /** One page of the players that match; `entries` were loaded at `now`. */
-export function pageOf(
+function pageOf(
   entries: PlayerEntry[],
   { text, sort, descending, filters, limit, offset }: AdminPlayerSearch,
-  now: Date
+  now: Date,
+  balancing: Balancing | null
 ): AdminPlayerPage {
   const wanted = text.toLowerCase();
   const hits = entries
@@ -165,7 +174,7 @@ export function pageOf(
       (entry) =>
         (entry.player.name.toLowerCase().includes(wanted) ||
           entry.email.toLowerCase().includes(wanted)) &&
-        matches(entry, filters, now)
+        matches(entry, filters, now, balancing)
     )
     .map((entry) => entry.player)
     .sort(comparePlayers(sort, descending));
@@ -181,15 +190,25 @@ const loadAll = cached(async (_: 'all') => {
   return { now, entries: await loadPlayers(now) };
 });
 
+/** The next search loads the list anew. */
+export const forgetPlayers = loadAll.clear;
+
 /** Searches the list of at most five minutes ago, so paging and sorting stay cheap. */
 export async function searchPlayers(search: AdminPlayerSearch): Promise<AdminPlayerPage> {
-  const { now, entries } = await loadAll('all');
-  return pageOf(entries, search, now);
+  const { trait } = search.filters;
+  const [{ now, entries }, balancing] = await Promise.all([
+    loadAll('all'),
+    trait ? loadBalancing(trait.days) : null,
+  ]);
+  return pageOf(entries, search, now, balancing);
 }
 
 /** Search on fresh data at a given time. */
-export const searchPlayersAt = async (search: AdminPlayerSearch, now: Date) =>
-  pageOf(await loadPlayers(now), search, now);
+export const searchPlayersAt = async (search: AdminPlayerSearch, now: Date) => {
+  const { trait } = search.filters;
+  const balancing = trait ? await computeBalancing(trait.days, now) : null;
+  return pageOf(await loadPlayers(now), search, now, balancing);
+};
 
 /** The head of a player's page, always fresh; 404 for bots, admins and closed accounts. */
 export async function getPlayer(userId: string): Promise<AdminPlayer> {

@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { AppError, ErrorCode } from '@orions-frontier/shared';
 
@@ -38,7 +39,12 @@ export function errorHandler(
     });
   }
 
-  this.log.error(error);
+  // Drizzle's message holds the values of the query, which can be the words of a player.
+  this.log.error(
+    error instanceof DrizzleQueryError
+      ? new Error(`Failed query: ${error.query}`, { cause: error.cause })
+      : error
+  );
   return reply.status(500).send({
     error: {
       code: ErrorCode.INTERNAL_ERROR,
