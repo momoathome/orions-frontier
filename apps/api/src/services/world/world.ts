@@ -255,6 +255,7 @@ function projectTrip(trip: TripRow, viewer: MovementViewer): VisibleWorldMovemen
     arrivesAt: trip.arrivesAt.toISOString(),
     purpose: trip.purpose,
     groupSize: trip.groupSize,
+    warp: trip.warp,
     ...(trip.purpose === 'mining_return' && { miningStartedAt: trip.createdAt.toISOString() }),
     ownerType: trip.botUserId ? 'bot' : 'player',
     spacecraft: { name: spacecraft.name, image: spacecraft.image, role: spacecraft.role },
@@ -299,6 +300,7 @@ function projectMission(mission: MissionRow, viewer: MovementViewer): VisibleWor
     arrivesAt: mission.arrivesAt.toISOString(),
     purpose: mission.purpose,
     groupSize: 1,
+    warp: mission.warp,
     ownerType: mission.botUserId ? 'bot' : 'player',
     spacecraft: { name: spacecraft.name, image: spacecraft.image, role: spacecraft.role },
   };

@@ -205,6 +205,7 @@ export const OwnWorldTripSchema = z
     arrivesAt: z.iso.datetime(),
     purpose: WorldTripPurposeSchema,
     groupSize: z.number().describe('Number of spacecraft flying together on this trip.'),
+    warp: z.boolean().describe('Flies at warp speed.'),
     miningStartedAt: z.iso
       .datetime()
       .optional()
