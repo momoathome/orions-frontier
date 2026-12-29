@@ -121,9 +121,18 @@ const toStationInfo = (station: Station): StationInfo => ({
 const ownStations = computed(() => stationStore.state.stations.map(toStationInfo));
 const combatStore = useCombatStore();
 const allianceStore = useAllianceStore();
-// Not during a battle, and the logbook first: it may open the summary of the time away.
+/** A settled mission's sector or colony loads within this time and then starts its animation. */
+const MISSION_EVENT_MS = 2_500;
+let missionSettledAt = -Infinity;
+// Not over a battle, a discovery or a founding, and the logbook first: it may open the summary of
+// the time away.
 const stopAchievements = useAchievementStore().start(
-  () => stationId.value !== null && logbook.state.loaded && combatStore.state.watched === null
+  () =>
+    stationId.value !== null &&
+    logbook.state.loaded &&
+    combatStore.state.watched === null &&
+    performance.now() - missionSettledAt > MISSION_EVENT_MS &&
+    !renderer?.playingEvent
 );
 const myAllianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 /** Active diplomacy with the alliance that owns the selected station. */
@@ -210,6 +219,7 @@ async function loadTrips(): Promise<void> {
               arrivesAt: new Date(movement.arrivesAt).getTime(),
               purpose: movement.purpose,
               groupSize: movement.groupSize,
+              warp: movement.warp,
               formation: movement.formation,
               fleet: movement.fleet,
               miningStartedAt: movement.miningStartedAt
@@ -438,7 +448,12 @@ const unsubscribers = [
   }),
   wsClient.on('mining_tick_completed', scheduleMiningRefresh),
   // Charted sectors, founded colonies and new limits change the sector layer.
-  wsClient.on('world_mission_completed', () => void loadSectorMap()),
+  wsClient.on('world_mission_completed', () => {
+    missionSettledAt = performance.now();
+    void loadSectorMap();
+    // The asteroids of a sector just charted.
+    scheduleChunkRefresh();
+  }),
   wsClient.on('research_completed', () => void loadSectorMap()),
   // Chunks or trips that failed to load while offline are never retried on their own.
   wsClient.onReconnected(() => {

@@ -13,6 +13,7 @@ import { gameNow } from '../../../shared/lib/live.js';
 import { formatCountdown } from '../../../shared/lib/format.js';
 import { StationLayer } from './StationLayer.js';
 import { SectorLayer } from './SectorLayer.js';
+import { easeOut, WaveLayer } from './WaveLayer.js';
 import type {
   CombatReport,
   FrontierTarget,
@@ -83,6 +84,14 @@ const ALLIED_RADAR_LINE = overBackground(0.35);
 const MAX_FPS = 60;
 /** How long the corners take to close in on a newly selected asteroid. */
 const SELECTION_CLOSE_MS = 450;
+const DISCOVERY_COLOR = 0x35d8ff;
+const DISCOVERY_WAVE_MS = 2_400;
+const FOUNDING_COLOR = 0x9ff0d0;
+const FOUNDING_WAVE_MS = 2_600;
+const FOUNDING_WAVE_REACH = 420;
+/** A new colony's radar opens up after the first flash. */
+const RADAR_DELAY_MS = 500;
+const RADAR_GROW_MS = 2_200;
 
 /** What lies under a pointer position, shared by hover and click. */
 interface Pick {
@@ -143,6 +152,9 @@ export class WorldRenderer {
   private stationRingLabel!: Text;
   /** Scanner circles only change with their stations, not with the camera. */
   private stationRingsDirty = true;
+  private waves = new WaveLayer();
+  /** Colonies whose radar still opens up, with the time of their first frame. */
+  private openingRadars = new Map<string, number | null>();
   private _assignedAsteroids: AssignedAsteroid[] = [];
   /** Accumulates each tick — drives dash animation */
   private _routePhase = 0;
@@ -291,6 +303,7 @@ export class WorldRenderer {
     // Scanner coverage — a soft glow below everything it covers
     this.stationRingsG = new Graphics();
     this.worldContainer.addChild(this.stationRingsG);
+    this.worldContainer.addChild(this.waves.container);
 
     // Asteroid layer lives in world space
     this.worldContainer.addChild(this.asteroidLayer.container);
@@ -410,6 +423,11 @@ export class WorldRenderer {
     this.streamer.scheduleUpdate(this.camera);
   }
 
+  /** True while a discovery or founding plays, so nothing covers it. */
+  get playingEvent(): boolean {
+    return this.waves.playing;
+  }
+
   stopReplay(): void {
     this.battles.stopReplay();
   }
@@ -486,6 +504,20 @@ export class WorldRenderer {
   }
 
   setScannerStations(stations: StationInfo[]): void {
+    // The first station opens the map; every later one is a colony just founded.
+    const known = new Set(this.scannerStations.map((station) => station.id));
+    if (known.size > 0 && !this.reducedMotion.matches) {
+      for (const { id, x, y } of stations.filter((station) => !known.has(station.id))) {
+        this.openingRadars.set(id, null);
+        this.waves.add({
+          x,
+          y,
+          reach: FOUNDING_WAVE_REACH,
+          color: FOUNDING_COLOR,
+          ms: FOUNDING_WAVE_MS,
+        });
+      }
+    }
     this.scannerStations = stations;
     // Keeps the range label current after a scanner upgrade.
     const current = this.stationInfo && stations.find((s) => s.id === this.stationInfo?.id);
@@ -648,7 +680,22 @@ export class WorldRenderer {
     });
   }
 
-  private _drawStationRings() {
+  /** Share of its range a station's radar covers by now; 1 except just after its founding. */
+  private _radarShare(stationId: string, now: number): number {
+    const since = this.openingRadars.get(stationId);
+    if (since === undefined) return 1;
+    this.stationRingsDirty = true;
+    if (since === null) {
+      this.openingRadars.set(stationId, now);
+      return 0;
+    }
+    const t = (now - since - RADAR_DELAY_MS) / RADAR_GROW_MS;
+    if (t < 1) return easeOut(Math.max(0, t));
+    this.openingRadars.delete(stationId);
+    return 1;
+  }
+
+  private _drawStationRings(now: number) {
     const g = this.stationRingsG;
     // The radar stands on its own: a player without stations still sees through the alliance.
     this.alliedRadarG.visible = !this.scannerBypass;
@@ -669,18 +716,20 @@ export class WorldRenderer {
       return;
     }
     if (this.stationRingsDirty) {
+      this.stationRingsDirty = false;
       g.clear();
       for (const station of this.scannerStations) {
         const active = station.id === this.stationInfo.id;
+        const range = station.scannerRange * this._radarShare(station.id, now);
+        if (range <= 0) continue;
         // Stacked discs fade the coverage out over its last few percent instead of a hard line.
         for (let step = 0; step < SCANNER_GLOW_STEPS; step += 1) {
-          g.circle(station.x, station.y, station.scannerRange * (1 - step * 0.02));
+          g.circle(station.x, station.y, range * (1 - step * 0.02));
           g.fill({ color: 0x35d8ff, alpha: active ? 0.014 : 0.008 });
         }
-        g.circle(station.x, station.y, station.scannerRange);
+        g.circle(station.x, station.y, range);
         g.stroke({ color: 0x35d8ff, alpha: active ? 0.35 : 0.18, width: 1.5 });
       }
-      this.stationRingsDirty = false;
     }
 
     const screenPos = this.camera.worldToScreen(
@@ -693,7 +742,18 @@ export class WorldRenderer {
   }
 
   setSectorMap(map: SectorMapResponse) {
-    this.sectorLayer.setMap(map);
+    const animate = !this.reducedMotion.matches;
+    const charted = this.sectorLayer.setMap(map, animate);
+    if (!animate) return;
+    for (const box of charted) {
+      this.waves.add({
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+        reach: Math.hypot(box.width, box.height) / 2,
+        color: DISCOVERY_COLOR,
+        ms: DISCOVERY_WAVE_MS,
+      });
+    }
   }
 
   destroy() {
@@ -756,7 +816,7 @@ export class WorldRenderer {
 
     // Animate in-flight spacecraft dots
     this.tripLayer.setZoom(this.camera.zoom);
-    this.tripLayer.redraw(this._routePhase);
+    this.tripLayer.redraw(this._routePhase, this.reducedMotion.matches);
 
     this.sectorLayer.update(this.camera.x, this.camera.y, this.camera.zoom, now);
     this.asteroidLayer.setZoom(this.camera.zoom);
@@ -770,7 +830,8 @@ export class WorldRenderer {
     this._redrawSelection();
 
     // Draw station rings (world-space) + update label (screen-space)
-    this._drawStationRings();
+    this._drawStationRings(now);
+    this.waves.redraw(now, this.camera.zoom);
   }
 
   private _drawGrid() {

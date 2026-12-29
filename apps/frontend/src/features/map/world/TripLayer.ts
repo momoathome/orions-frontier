@@ -17,6 +17,7 @@ import {
 import { fleetGroups, formationSlots, sampleGroups, shipLength } from './fleet-layout.js';
 import { drawDashedLine } from './RouteLayer.js';
 import { ShipSprites } from './ship-sprites.js';
+import { easeOut } from './WaveLayer.js';
 import { gameNow } from '../../../shared/lib/live.js';
 import type { SilhouetteKey } from '../../../shared/lib/ship-silhouettes.js';
 
@@ -39,6 +40,8 @@ export interface ActiveTrip {
   arrivesAt: number; // ms timestamp
   purpose: WorldTripPurpose;
   groupSize: number;
+  /** Flies at warp speed: a bright trail, and a ring where it jumps off. */
+  warp?: boolean;
   miningStartedAt?: number; // ms timestamp, mining_return only
   /** Fleet legs only: drawn as a wedge of light and capital ships. */
   formation?: FleetFormation;
@@ -97,6 +100,15 @@ const ORBIT_MARGIN = 8;
 const ORBIT_PERIOD_MS = 120_000;
 /** Time a mining group needs to fan out around the orbit after arrival, and to regroup before leaving. */
 const ORBIT_FAN_MS = 4_000;
+const WARP_COLOR = 0xc9f3ff;
+/** Length of the trail in world units; zoomed out it keeps the length on screen. */
+const WARP_TRAIL = 170;
+const WARP_TRAIL_PX = 70;
+const WARP_SEGMENTS = 6;
+/** The ring at the departure, in milliseconds after it and world units. */
+const WARP_LAUNCH_MS = 2_400;
+const WARP_LAUNCH_RADIUS = 110;
+const WARP_LAUNCH_PX = 34;
 /** Unidentified traffic: neutral, but bright enough to read at the widest zoom. */
 const CONTACT_COLOR = 0xc8d2e0;
 /** A wake shows where a contact came from over the last seconds, capped for fast ships. */
@@ -373,6 +385,47 @@ export class TripLayer {
     };
   }
 
+  /** Light streaming back along the flown path, brightest at the ship. */
+  private drawWarpTrail(x: number, y: number, fromX: number, fromY: number) {
+    const dx = fromX - x;
+    const dy = fromY - y;
+    const flown = Math.hypot(dx, dy);
+    if (flown < 1) return;
+    const share = Math.min(1, Math.max(WARP_TRAIL, WARP_TRAIL_PX / this.zoom) / flown);
+    const line = Math.max(1, 1 / this.zoom);
+    for (let segment = 0; segment < WARP_SEGMENTS; segment += 1) {
+      const near = (segment / WARP_SEGMENTS) * share;
+      const far = ((segment + 1) / WARP_SEGMENTS) * share;
+      const strength = 1 - segment / WARP_SEGMENTS;
+      for (const [width, alpha] of [
+        [9, 0.16],
+        [2.5, 0.85],
+      ] as const) {
+        this.graphics.moveTo(x + dx * near, y + dy * near).lineTo(x + dx * far, y + dy * far);
+        this.graphics.stroke({
+          color: WARP_COLOR,
+          alpha: alpha * strength ** 1.5,
+          width: width * strength * line,
+        });
+      }
+    }
+  }
+
+  /** The flash a warping ship leaves where it departed. */
+  private drawWarpLaunch(x: number, y: number, elapsed: number) {
+    if (elapsed >= WARP_LAUNCH_MS) return;
+    const t = elapsed / WARP_LAUNCH_MS;
+    const reach = Math.max(WARP_LAUNCH_RADIUS, WARP_LAUNCH_PX / this.zoom);
+    this.graphics.circle(x, y, reach * 0.45);
+    this.graphics.fill({ color: WARP_COLOR, alpha: 0.25 * (1 - t) ** 2 });
+    this.graphics.circle(x, y, reach * easeOut(t));
+    this.graphics.stroke({
+      color: WARP_COLOR,
+      alpha: 0.9 * (1 - t),
+      width: (1 + 2 * (1 - t)) * Math.max(1, 1 / this.zoom),
+    });
+  }
+
   /** Mining ships drift around the asteroid in whole laps, so they leave where they arrived. */
   private drawOrbit(trip: ActiveTrip, now: number) {
     const approach = this.approachPoint(trip.fromX, trip.fromY, trip.toX, trip.toY);
@@ -506,8 +559,9 @@ export class TripLayer {
   /**
    * Redraws all in-flight ship markers at their interpolated positions.
    * Call this every frame from the PixiJS ticker; `phase` moves the route dashes toward the target.
+   * `calm` leaves out the warp flash, for reduced motion.
    */
-  redraw(phase = 0) {
+  redraw(phase = 0, calm = false) {
     this.graphics.clear();
     this.sprites.begin();
     const now = gameNow();
@@ -517,11 +571,11 @@ export class TripLayer {
       trips.filter((trip) => trip.kind === 'radar_contact'),
       now
     );
-    this.drawOwnTrips(trips, now, phase);
+    this.drawOwnTrips(trips, now, phase, calm);
     this.sprites.end();
   }
 
-  private drawOwnTrips(trips: ActiveMovement[], now: number, phase: number) {
+  private drawOwnTrips(trips: ActiveMovement[], now: number, phase: number, calm: boolean) {
     for (const trip of trips) {
       if (trip.kind === 'radar_contact') continue;
       const miningPhase = getMiningTripPhase(trip, now);
@@ -556,6 +610,11 @@ export class TripLayer {
         : isKeyOf(PURPOSE_COLOR, trip.purpose)
           ? PURPOSE_COLOR[trip.purpose]
           : 0xffffff;
+
+      if (trip.warp) {
+        if (!calm) this.drawWarpLaunch(fromX, fromY, elapsed);
+        this.drawWarpTrail(x, y, fromX, fromY);
+      }
 
       if (miningPhase) {
         this.drawFormation(x, y, color, trip.groupSize);
