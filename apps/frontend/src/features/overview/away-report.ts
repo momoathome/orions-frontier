@@ -72,7 +72,7 @@ function workOf(entry: LogbookEntry): Work | null {
         ...(entry.data && { level: entry.data.newLevel }),
       };
     case 'world_mission_completed':
-      return { label: 'Frontier', section: 'frontier', name: entry.summary };
+      return { label: 'Frontier', section: 'overview', name: entry.summary };
     case 'colony_established':
       return { label: 'Colony', section: 'overview', name: entry.summary };
     default:

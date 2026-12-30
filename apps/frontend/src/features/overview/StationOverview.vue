@@ -14,6 +14,7 @@ import {
 import OverviewCard from './OverviewCard.vue';
 import OverviewDefenseCard from './OverviewDefenseCard.vue';
 import OverviewFleetCard from './OverviewFleetCard.vue';
+import OverviewMissionsCard from './OverviewMissionsCard.vue';
 import OverviewQueueCard from './OverviewQueueCard.vue';
 import { useOverviewStore, type AlertTone } from './store.js';
 import { summarizeStationTrips } from './trips.js';
@@ -66,6 +67,12 @@ const trips = computed(() =>
     stationId,
     stationStore.state.stations.map((s) => s.id),
     live.now
+  )
+);
+// Expeditions and colony flights have their own card at the bottom.
+const fleetsAway = computed(() =>
+  trips.value.missions.filter(
+    ({ purpose }) => purpose !== 'expedition' && purpose !== 'colonization'
   )
 );
 const miningAway = computed(() => {
@@ -198,12 +205,12 @@ onUnmounted(() => {
     />
 
     <OverviewCard
-      v-if="hasShips || miningAway > 0 || trips.missions.length > 0"
+      v-if="hasShips || miningAway > 0 || fleetsAway.length > 0"
       title="Away"
       link="Logistics"
       @open="emit('section', 'logistics')"
     >
-      <p v-if="miningAway === 0 && trips.missions.length === 0" class="text-[13px] text-ui-dim">
+      <p v-if="miningAway === 0 && fleetsAway.length === 0" class="text-[13px] text-ui-dim">
         No fleets away.
       </p>
       <div v-if="miningAway > 0" class="flex items-center justify-between gap-3 text-[13px]">
@@ -223,7 +230,7 @@ onUnmounted(() => {
         >
       </div>
       <div
-        v-for="mission in trips.missions"
+        v-for="mission in fleetsAway"
         :key="mission.purpose"
         class="flex items-center justify-between gap-3 text-[13px]"
       >
@@ -249,5 +256,7 @@ onUnmounted(() => {
       :attacks="attacks"
       @open="emit('section', 'defense')"
     />
+
+    <OverviewMissionsCard :station-id="stationId" />
   </div>
 </template>

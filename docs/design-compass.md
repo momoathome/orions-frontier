@@ -206,7 +206,8 @@ long as other documents refer to it.
       from holding it forever.
 12. **Sound:** Quiet ambience on the map and a few short effects, for example for deliveries,
     departures and hits in the battle replay. Volume and mute in the settings; browsers only allow
-    sound after the first input. Open: style and origin of the sounds, including their license.
+    sound after the first input. Requested by players. The sounds must be license-free and
+    royalty-free, fit space and not sound too synthetic. Open: where they come from.
 13. **Notifications outside the tab:** attack, combat, research, free build slot, full storage and
     messages, each with its own sound. Done for desktop browsers, phones are still open:
     [implementation plan](./notifications-plan.md).

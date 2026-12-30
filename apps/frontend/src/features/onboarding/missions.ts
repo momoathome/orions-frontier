@@ -73,8 +73,8 @@ export const MISSION_TEXT: Record<
   },
   first_expedition: {
     title: 'Send a Voyager drone to an unknown sector',
-    why: 'A charted sector shows its asteroids and opens more space to expand into.',
-    target: { kind: 'station', section: 'frontier' },
+    why: 'Click an unknown sector at the edge of the map. Once charted, it shows its asteroids and opens more space to expand into.',
+    target: { kind: 'station', section: 'overview' },
   },
   colony_logistics: {
     title: 'Research Colony Logistics',
