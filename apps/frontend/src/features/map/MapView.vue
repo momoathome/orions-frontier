@@ -327,12 +327,14 @@ function activateStation(id: string) {
   if (searchResult.value) void runResourceSearch();
 }
 
-/** Opens a station's panel; another own station becomes active first and the map moves to it. */
+/**
+ * Opens a station's panel. The map moves to another own station, which becomes active first, and
+ * to the active one when it is picked as a whole and not for one of its tabs.
+ */
 function openStation(id: string, section: StationSection | null) {
-  if (id !== stationId.value) {
-    activateStation(id);
-    if (stationInfo.value) focusMap(stationInfo.value.x, stationInfo.value.y);
-  }
+  const picked = id !== stationId.value || section === 'overview';
+  if (id !== stationId.value) activateStation(id);
+  if (picked && stationInfo.value) focusMap(stationInfo.value.x, stationInfo.value.y);
   showStationPanel(section);
 }
 

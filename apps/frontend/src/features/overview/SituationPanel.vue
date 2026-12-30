@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useCombatStore } from '../combat/index.js';
-import { forecastStorage } from '../mining/index.js';
 import { NotificationHint } from '../notifications/index.js';
 import { BriefingCard } from '../onboarding/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore, type StationSection } from '../station/index.js';
-import { attentionItems, upcoming, type StationStatus, type UpcomingEvent } from './attention.js';
-import { HORIZONS, attentionPrefs } from './attention-prefs.js';
+import {
+  attackedStations,
+  stationsByTasks,
+  type StationStatus,
+  type StationTask,
+} from './attention.js';
+import { attentionPrefs } from './attention-prefs.js';
 import AwaySummary from './AwaySummary.vue';
-import { useOverviewStore, type AlertTone } from './store.js';
-import { summarizeStationTrips } from './trips.js';
+import ComingUp from './ComingUp.vue';
+import SituationIcon, { type SituationIconName } from './SituationIcon.vue';
+import type { AlertTone } from './store.js';
 import { formatCountdown } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
-import { queuedJobName } from '../../shared/lib/queue.js';
 
 // The map stays the main screen; this column says only where the player is needed and what is next.
 const { activeStationId } = defineProps<{ activeStationId: string }>();
@@ -33,194 +37,85 @@ watch(
   }
 );
 const stationStore = useStationStore();
-const overview = useOverviewStore();
 const combat = useCombatStore();
 const research = useResearchStore();
 
-const now = computed(() => live.now);
-const stations = computed(() => stationStore.state.stations);
-const ids = computed(() => stations.value.map((s) => s.id));
-const attacks = computed(() =>
-  combat.state.combats.filter(
-    (report) => report.status === 'traveling' && ids.value.includes(report.defenderStationId)
-  )
-);
-
 const status = computed<StationStatus[]>(() =>
-  stations.value.map((s) => {
+  stationStore.state.stations.map((s) => {
     const slots = stationStore.state.details[s.id]?.buildSlots;
-    const arrivals = attacks.value
-      .filter((report) => report.defenderStationId === s.id)
-      .map((report) => Date.parse(report.arrivesAt));
     return {
       id: s.id,
       name: s.name,
-      attackAt: arrivals.length > 0 ? Math.min(...arrivals) : null,
-      attacks: arrivals.length,
+      attacks: combat.state.combats
+        .filter((report) => report.status === 'traveling' && report.defenderStationId === s.id)
+        .map((report) => Date.parse(report.arrivesAt))
+        .sort((a, b) => a - b),
       idleMiners: stationStore.stationFleet(s.id).idleMiners,
       storage: stationStore.stationStorage(s.id),
       freeBuildSlots: slots ? Math.max(0, slots.total - slots.used) : 0,
     };
   })
 );
+const attacked = computed(() => attackedStations(status.value));
+const attackCount = computed(() => attacked.value.reduce((sum, s) => sum + s.attacks.length, 0));
+const stations = computed(() => stationsByTasks(status.value));
 
-const researchSlots = computed(() => {
+const freeResearchSlots = computed(() => {
   const value = research.state.research;
-  const slots = value?.slots ?? 0;
-  const running = research.running.length;
   // A free slot only matters while something can be started.
   const orderable = value?.technologies.some((t) => t.next && t.blockers.length === 0) ?? false;
-  return { slots, running, free: orderable ? Math.max(0, slots - running) : 0 };
+  return orderable ? Math.max(0, (value?.slots ?? 0) - research.running.length) : 0;
 });
+
+/** "2 attacks, last 9:41": the big countdown shows the first one. */
+function waves(attacks: number[]): string {
+  const last = attacks.at(-1);
+  if (attacks.length < 2 || last === undefined) return '1 attack';
+  return `${attacks.length} attacks, last ${formatCountdown(last, live.now)}`;
+}
 
 const LONG_WAIT_MS = 30 * 60 * 1_000;
 /** Attacked before, or waiting for something longer than anyone watches a tab. */
-const wouldMissNews = computed(
-  () =>
-    combat.state.combats.some((report) => ids.value.includes(report.defenderStationId)) ||
-    research.running.some((t) => Date.parse(t.completesAt ?? '') - now.value > LONG_WAIT_MS)
-);
-
-const items = computed(() => attentionItems(status.value, researchSlots.value, now.value));
-
-const TONE: Record<AlertTone, { row: string; icon: string; text: string }> = {
-  danger: {
-    row: 'border-[#4a2226] bg-[#1c0f13] shadow-[inset_3px_0_0_var(--color-ui-red)]',
-    icon: 'bg-[#2a1214] text-ui-red',
-    text: 'text-ui-red',
-  },
-  warning: {
-    row: 'border-[#3a2e14] bg-[#141109] shadow-[inset_3px_0_0_var(--color-ui-amber)]',
-    icon: 'bg-[#1d170b] text-ui-amber',
-    text: 'text-ui-amber',
-  },
-  info: {
-    row: 'border-[#18414a] bg-[#0b161d] shadow-[inset_3px_0_0_var(--color-ui-cyan)]',
-    icon: 'bg-[#0c2026] text-ui-cyan',
-    text: 'text-ui-cyan',
-  },
-};
-const ICON = {
-  attack: 'M6 2v5M6 9.5v.5',
-  idle: 'M2 10l5-5M5 3c2-1 4 0 5 2M8 2l2 2',
-  storage: 'M2 3h8v7H2zM2 6h8',
-  build: 'M2 10h8M3 10V5l3-3 3 3v5',
-  research: 'M4.5 2h3M5 2v3L2.5 10h7L7 5V2',
-};
-
-function act(item: { stationId: string | null; section: StationSection | null }) {
-  if (item.stationId) emit('open', item.stationId, item.section);
-  else research.openView();
-}
-
-const events = computed<UpcomingEvent[]>(() => {
-  const list: UpcomingEvent[] = [];
-  for (const report of attacks.value)
-    list.push({
-      key: `attack:${report.id}`,
-      at: Date.parse(report.arrivesAt),
-      title: 'Attack lands',
-      stationId: report.defenderStationId,
-      tone: 'attack',
-    });
-  for (const tech of research.running)
-    list.push({
-      key: `research:${tech.definition.key}`,
-      at: Date.parse(tech.completesAt ?? ''),
-      title: `${tech.definition.name} ${tech.level + 1}`,
-      stationId: null,
-      tone: 'research',
-    });
-  for (const s of stations.value) {
-    const detail = stationStore.state.details[s.id];
-    for (const job of detail?.buildSlots?.running ?? [])
-      list.push({
-        key: `build:${s.id}:${job.key}`,
-        at: Date.parse(job.endsAt),
-        title: `${queuedJobName(job)} ${job.targetLevel}`,
-        stationId: s.id,
-        tone: 'build',
-      });
-    for (const ship of detail?.fleet?.spacecrafts ?? [])
-      for (const order of ship.buildOrders)
-        list.push({
-          key: `ship:${order.id}`,
-          at: Date.parse(order.endsAt),
-          title:
-            order.amount > 1 ? `${ship.definition.name} ×${order.amount}` : ship.definition.name,
-          stationId: s.id,
-          tone: 'build',
-        });
-    const { missions } = summarizeStationTrips(overview.state.trips, s.id, ids.value, now.value);
-    for (const mission of missions)
-      list.push({
-        key: `fleet:${s.id}:${mission.purpose}`,
-        at: mission.nextAt,
-        title: mission.count > 1 ? `${mission.title} ×${mission.count}` : mission.title,
-        stationId: s.id,
-        tone: 'fleet',
-      });
-    if (detail?.resources && detail.income) {
-      const soonest = forecastStorage(
-        detail.resources,
-        detail.income,
-        research.modifiers.visibleResources
-      )
-        .filter((entry) => entry.hoursToFull !== null)
-        .sort((a, b) => (a.hoursToFull ?? 0) - (b.hoursToFull ?? 0))[0];
-      if (soonest?.hoursToFull != null)
-        list.push({
-          key: `storage:${s.id}`,
-          at: now.value + soonest.hoursToFull * 3_600_000,
-          title: `${soonest.name} storage full`,
-          stationId: s.id,
-          tone: 'storage',
-        });
-    }
-  }
-  return list.filter((event) => Number.isFinite(event.at));
+const wouldMissNews = computed(() => {
+  const ids = status.value.map((s) => s.id);
+  return (
+    combat.state.combats.some((report) => ids.includes(report.defenderStationId)) ||
+    research.running.some((t) => Date.parse(t.completesAt ?? '') - live.now > LONG_WAIT_MS)
+  );
 });
-const soon = computed(() => upcoming(events.value, now.value, attentionPrefs.horizon, 6));
-const EVENT_DOT: Record<UpcomingEvent['tone'], string> = {
-  attack: 'bg-ui-red',
-  build: 'bg-ui-cyan',
-  research: 'bg-ui-purple',
-  fleet: 'bg-ui-blue',
-  storage: 'bg-ui-amber',
-};
-const until = (at: number) => {
-  const minutes = Math.max(1, Math.ceil((at - now.value) / 60_000));
-  return minutes < 60
-    ? `${minutes}m`
-    : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
-};
-const where = (stationId: string | null) =>
-  stationId ? stationStore.stationName(stationId) : 'Account';
 
-const empire = computed(() =>
-  status.value.map((s) => {
-    const slots = stationStore.state.details[s.id]?.buildSlots;
-    const miners = (stationStore.state.details[s.id]?.fleet?.spacecrafts ?? [])
-      .filter((ship) => ship.definition.role === 'miner' && ship.definition.miningRate > 0)
-      .reduce((sum, ship) => sum + ship.amount, 0);
-    return {
-      ...s,
-      slots: Array.from({ length: slots?.total ?? 0 }, (_, index) => index < (slots?.used ?? 0)),
-      slotTitle: slots ? `${slots.used} of ${slots.total} build slots busy` : 'Build slots',
-      miners: `${miners - s.idleMiners}/${miners}`,
-      fill: Math.round(Math.min(1, s.storage.fill) * 100),
-    };
-  })
-);
-
-const collapsedIcons = computed(() =>
-  (['danger', 'warning', 'info'] as const).flatMap((tone) => {
-    const group = items.value.filter((item) => item.tone === tone);
-    return group[0]
-      ? [{ tone, count: group.length, path: ICON[group[0].key], title: group[0].title }]
-      : [];
-  })
-);
+const TASK_COLOR: Record<StationTask['key'], string> = {
+  idle: 'text-ui-amber',
+  storage: 'text-ui-amber',
+  build: 'text-ui-cyan',
+};
+const RAIL_COLOR: Record<AlertTone, string> = {
+  danger: 'bg-[#2a1214] text-ui-red',
+  warning: 'bg-[#1d170b] text-ui-amber',
+  info: 'bg-[#0c2026] text-ui-cyan',
+};
+/** The folded column: one icon per urgency with the number of attacks or tasks. */
+const collapsedIcons = computed(() => {
+  const tasks = stations.value.flatMap((entry) => entry.tasks);
+  const warnings = tasks.filter((task) => task.key !== 'build');
+  const builds = tasks.length - warnings.length;
+  const icons: { tone: AlertTone; name: SituationIconName; count: number; title: string }[] = [
+    { tone: 'danger', name: 'attack', count: attackCount.value, title: 'Under attack' },
+    {
+      tone: 'warning',
+      name: warnings[0]?.key ?? 'idle',
+      count: warnings.length,
+      title: warnings[0]?.title ?? '',
+    },
+    {
+      tone: 'info',
+      name: builds > 0 ? 'build' : 'research',
+      count: builds + (freeResearchSlots.value > 0 ? 1 : 0),
+      title: builds > 0 ? 'Build slot free' : 'Research slot free',
+    },
+  ];
+  return icons.filter((icon) => icon.count > 0);
+});
 </script>
 
 <template>
@@ -250,22 +145,11 @@ const collapsedIcons = computed(() =>
         :key="icon.tone"
         type="button"
         class="relative flex h-9 w-9 items-center justify-center rounded-lg"
-        :class="TONE[icon.tone].icon"
+        :class="RAIL_COLOR[icon.tone]"
         :title="icon.title"
         @click="attentionPrefs.collapsed = false"
       >
-        <svg
-          class="h-3.5 w-3.5"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path :d="icon.path" />
-        </svg>
+        <SituationIcon :name="icon.name" />
         <span
           class="ui-num absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-current px-1 text-[10px] font-bold"
           ><span class="text-ui-bg">{{ icon.count }}</span></span
@@ -276,189 +160,130 @@ const collapsedIcons = computed(() =>
     <Transition name="ui-side" @after-enter="expanded = true">
       <aside
         v-if="!attentionPrefs.collapsed"
-        class="absolute inset-y-0 left-0 flex w-80 flex-col gap-5 overflow-y-auto border-r border-ui-line bg-ui-panel p-3.5 text-left text-sm text-ui-text"
+        class="absolute inset-y-0 left-0 flex w-80 flex-col border-r border-ui-line bg-ui-panel text-left text-sm text-ui-text"
         aria-label="Overview"
       >
-        <div class="flex items-center gap-2">
-          <!-- The map's search, from the map view. -->
-          <slot />
-          <button
-            type="button"
-            class="ui-btn ui-btn-icon h-8 w-8 shrink-0 text-base"
-            aria-label="Collapse overview"
-            title="Collapse overview"
-            @click="attentionPrefs.collapsed = true"
-          >
-            «
-          </button>
-        </div>
-
-        <BriefingCard
-          @show="(section) => emit('open', activeStationId, section)"
-          @alliance="emit('alliance')"
-        />
-        <NotificationHint :relevant="wouldMissNews" />
-
-        <section class="flex flex-col gap-1.5" aria-label="Needs you now">
-          <div class="flex items-center justify-between">
-            <h2 class="ui-label">Needs you now</h2>
-            <span v-if="items.length > 0" class="ui-num text-xs text-ui-muted">{{
-              items.length
-            }}</span>
-          </div>
-          <p
-            v-if="items.length === 0"
-            class="rounded-lg border border-dashed border-ui-line-strong px-3 py-2.5 text-[13px] text-ui-muted"
-          >
-            All quiet. Nothing needs you right now.
-          </p>
-          <button
-            v-for="item in items"
-            :key="item.key"
-            type="button"
-            class="flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition hover:brightness-125 active:scale-[0.985]"
-            :class="TONE[item.tone].row"
-            @click="act(item)"
-          >
-            <span
-              class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md"
-              :class="TONE[item.tone].icon"
+        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3.5">
+          <div class="flex items-center gap-2">
+            <!-- The map's search, from the map view. -->
+            <slot />
+            <button
+              type="button"
+              class="ui-btn ui-btn-icon h-8 w-8 shrink-0 text-base"
+              aria-label="Collapse overview"
+              title="Collapse overview"
+              @click="attentionPrefs.collapsed = true"
             >
-              <svg
-                class="h-3 w-3"
-                viewBox="0 0 12 12"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path :d="ICON[item.key]" />
-              </svg>
-            </span>
-            <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[13px] font-semibold text-ui-bright">{{
-                item.title
-              }}</span>
-              <span class="truncate text-xs text-ui-muted">{{ item.detail }}</span>
-            </span>
-            <span class="ui-num text-xs" :class="TONE[item.tone].text">{{ item.badge }}</span>
-          </button>
-        </section>
+              «
+            </button>
+          </div>
 
-        <section class="flex flex-col gap-1.5" aria-label="Coming up">
-          <div class="flex items-center justify-between">
-            <h2 class="ui-label">Coming up</h2>
-            <div class="flex gap-1" role="group" aria-label="Look ahead">
+          <section v-if="attacked.length > 0" class="flex flex-col gap-2" aria-label="Under attack">
+            <div
+              class="flex items-center gap-2 border-b border-[#6b2f2c] pb-1.5 text-xs text-ui-red"
+            >
+              <SituationIcon name="attack" />
+              <h2 class="flex-1 text-sm font-semibold">Under attack</h2>
+              {{ attackCount }} {{ attackCount === 1 ? 'fleet' : 'fleets' }}
+            </div>
+            <button
+              v-for="target in attacked"
+              :key="target.id"
+              type="button"
+              class="group flex items-center gap-2.5 rounded-lg border border-[#6b2f2c] bg-[#2a1214] px-2.5 py-2 text-left transition-colors hover:border-ui-red"
+              @click="emit('open', target.id, 'defense')"
+            >
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-[13px] font-semibold text-ui-bright">{{
+                  target.name
+                }}</span>
+                <span class="truncate text-xs text-ui-muted">{{ waves(target.attacks) }}</span>
+              </span>
+              <span class="ui-num shrink-0 text-[17px] font-semibold text-ui-red">{{
+                formatCountdown(target.attacks[0] ?? 0, live.now)
+              }}</span>
+              <span class="shrink-0 text-xs text-ui-cyan group-hover:text-ui-bright">Defend →</span>
+            </button>
+          </section>
+
+          <BriefingCard
+            @show="(section) => emit('open', activeStationId, section)"
+            @alliance="emit('alliance')"
+          />
+
+          <section class="flex flex-col gap-2" aria-label="Your stations">
+            <div
+              class="flex items-center gap-2 border-b border-ui-line-strong pb-1.5 text-ui-muted"
+            >
+              <SituationIcon name="station" />
+              <h2 class="flex-1 text-sm font-semibold text-ui-bright">Your stations</h2>
+              <span class="ui-num text-xs">{{ stations.length }}</span>
+            </div>
+            <div
+              v-for="{ station, tasks } in stations"
+              :key="station.id"
+              class="shrink-0 overflow-hidden rounded-lg border bg-ui-card"
+              :class="station.id === activeStationId ? 'border-[#2b8a99]' : 'border-ui-line-strong'"
+            >
               <button
-                v-for="hours in HORIZONS"
-                :key="hours"
                 type="button"
-                class="ui-num h-[22px] rounded-[5px] border px-1.5 text-[11px] transition"
+                class="group flex w-full items-center gap-2 px-2.5 py-2 text-left transition-colors"
                 :class="
-                  attentionPrefs.horizon === hours
-                    ? 'border-[#1f5b66] bg-[#0c2026] text-ui-cyan'
-                    : 'border-ui-line-strong text-ui-muted hover:text-ui-text'
+                  station.id === activeStationId
+                    ? 'bg-[#10333c] hover:bg-[#144450]'
+                    : 'bg-[#13203a] hover:bg-[#1a2c4d]'
                 "
-                :aria-pressed="attentionPrefs.horizon === hours"
-                @click="attentionPrefs.horizon = hours"
+                title="Show on the map and open"
+                @click="emit('open', station.id, 'overview')"
               >
-                {{ hours }}h
+                <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-ui-bright">{{
+                  station.name
+                }}</span>
+                <span
+                  v-if="station.id === activeStationId"
+                  class="flex h-[22px] shrink-0 items-center rounded-[5px] bg-[#17434e] px-2 text-xs text-[#9ae8f2]"
+                  >Current</span
+                >
+                <span
+                  v-else
+                  class="flex h-[22px] shrink-0 items-center gap-1.5 rounded-[5px] border border-ui-line-strong px-2 text-xs text-ui-cyan transition-colors group-hover:border-ui-cyan group-hover:text-ui-bright"
+                  ><SituationIcon name="target" /> Go to</span
+                >
+              </button>
+              <button
+                v-for="task in tasks"
+                :key="task.key"
+                type="button"
+                class="group flex min-h-8 w-full items-center gap-2.5 border-t border-ui-line px-2.5 py-1 text-left text-[13px] hover:bg-[#13203a]"
+                @click="emit('open', station.id, task.section)"
+              >
+                <SituationIcon :name="task.key" :class="TASK_COLOR[task.key]" />
+                <span class="min-w-0 flex-1 truncate">{{ task.title }}</span>
+                <span class="shrink-0 text-xs text-ui-cyan group-hover:text-ui-bright"
+                  >{{ task.action }} →</span
+                >
               </button>
             </div>
-          </div>
-          <p v-if="soon.shown.length === 0" class="px-2 text-[13px] text-ui-dim">
-            Nothing in the next {{ attentionPrefs.horizon }} h.
-          </p>
-          <ol class="flex flex-col">
-            <li v-for="event in soon.shown" :key="event.key">
-              <button
-                type="button"
-                class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
-                :title="formatCountdown(event.at, now)"
-                @click="act({ stationId: event.stationId, section: null })"
-              >
-                <span
-                  class="ui-num w-14 shrink-0 text-xs"
-                  :class="event.at - now <= 15 * 60_000 ? 'text-ui-bright' : 'text-ui-muted'"
-                  >{{ until(event.at) }}</span
-                >
-                <span class="h-1.5 w-1.5 shrink-0 rounded-[2px]" :class="EVENT_DOT[event.tone]" />
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-[13px] text-ui-text">{{ event.title }}</span>
-                  <span class="truncate text-[11px] text-ui-dim">{{ where(event.stationId) }}</span>
-                </span>
-              </button>
-            </li>
-          </ol>
-          <span v-if="soon.more > 0" class="px-2 text-xs text-ui-dim"
-            >+{{ soon.more }} more in the next {{ attentionPrefs.horizon }} h</span
-          >
-        </section>
+            <button
+              v-if="freeResearchSlots > 0"
+              type="button"
+              class="group flex min-h-8 items-center gap-2.5 rounded-lg border border-ui-line-strong bg-ui-card px-2.5 py-1 text-left text-[13px] hover:bg-[#13203a]"
+              @click="research.openView()"
+            >
+              <SituationIcon name="research" class="text-ui-purple" />
+              <span class="flex-1">{{
+                freeResearchSlots === 1
+                  ? 'Research slot free'
+                  : `${freeResearchSlots} research slots free`
+              }}</span>
+              <span class="text-xs text-ui-cyan group-hover:text-ui-bright">Start →</span>
+            </button>
+          </section>
 
-        <section class="flex flex-col gap-1" aria-label="Empire">
-          <div class="flex items-center justify-between">
-            <h2 class="ui-label">Empire</h2>
-            <span class="text-xs text-ui-dim"
-              >{{ empire.length }} {{ empire.length === 1 ? 'station' : 'stations' }}</span
-            >
-          </div>
-          <div
-            class="flex gap-2.5 px-2 text-[10px] tracking-[0.08em] text-ui-dim"
-            aria-hidden="true"
-          >
-            <span class="flex-1">STATION</span><span class="w-9 text-center">BUILD</span
-            ><span class="w-11 text-center">MINERS</span
-            ><span class="w-11 text-right">STORAGE</span>
-          </div>
-          <button
-            v-for="row in empire"
-            :key="row.id"
-            type="button"
-            class="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#13203a]"
-            :class="{ 'bg-[#122036]': row.id === activeStationId }"
-            @click="emit('open', row.id, 'overview')"
-          >
-            <span
-              class="h-[7px] w-[7px] shrink-0 rounded-full"
-              :class="row.attackAt !== null ? 'bg-ui-red' : 'bg-ui-green'"
-              :aria-label="row.attackAt !== null ? 'Under attack' : 'Quiet'"
-            />
-            <span class="min-w-0 flex-1 truncate text-[13px] text-ui-text">{{ row.name }}</span>
-            <span class="flex w-9 justify-center gap-[3px]" :title="row.slotTitle">
-              <span
-                v-for="(busy, index) in row.slots"
-                :key="index"
-                class="h-1.5 w-1.5 rounded-[2px]"
-                :class="busy ? 'bg-ui-cyan' : 'bg-ui-line-strong'"
-              />
-            </span>
-            <span
-              class="ui-num w-11 text-center text-xs"
-              :class="row.idleMiners > 0 ? 'text-ui-amber' : 'text-ui-muted'"
-              :title="`${row.miners} miners working`"
-              >{{ row.miners }}</span
-            >
-            <span
-              class="flex w-11 flex-col items-end gap-[3px]"
-              :title="`Fullest storage ${row.fill}%`"
-            >
-              <span
-                class="ui-num text-[11px]"
-                :class="row.fill >= 90 ? 'text-ui-amber' : 'text-ui-muted'"
-                >{{ row.fill }}%</span
-              >
-              <span class="h-[3px] w-11 overflow-hidden rounded-full bg-ui-line">
-                <span
-                  class="block h-full"
-                  :class="row.fill >= 90 ? 'bg-ui-amber' : 'bg-ui-blue'"
-                  :style="{ width: `${row.fill}%` }"
-                />
-              </span>
-            </span>
-          </button>
-        </section>
+          <NotificationHint :relevant="wouldMissNews" />
+        </div>
+
+        <ComingUp @open="(id) => emit('open', id, 'overview')" />
       </aside>
     </Transition>
   </div>

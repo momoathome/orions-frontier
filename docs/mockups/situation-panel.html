@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Situation panel</title>
+    <style>
+      /* Colors are the tokens of apps/frontend/src/style.css. */
+      :root {
+        color-scheme: dark;
+        --bg: #060a12;
+        --panel: #0a101c;
+        --card: #0f1828;
+        --line: #1a2638;
+        --line2: #23344c;
+        --text: #dbe5f0;
+        --soft: #b7c6d6;
+        --bright: #eef4fa;
+        --muted: #93a6bc;
+        --dim: #6f849c;
+        --cyan: #5fd6e6;
+        --amber: #f2bd55;
+        --green: #4fd18b;
+        --red: #f29a9a;
+        --blue: #4aa8ff;
+        --purple: #c27cff;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        padding-bottom: 48px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          13px/1.45 Inter,
+          system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+        text-align: left;
+      }
+      :focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+      p,
+      h2,
+      h3,
+      ol,
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .num {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      .cut {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .try {
+        position: sticky;
+        top: 0;
+        z-index: 9;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 24px;
+        background: #060a12ee;
+        border-bottom: 1px solid var(--line);
+      }
+      .try span {
+        color: var(--muted);
+      }
+      .try button {
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        color: var(--soft);
+        font-weight: 600;
+      }
+      .try button:hover {
+        color: var(--bright);
+        border-color: var(--muted);
+      }
+      .try [aria-pressed='true'] {
+        border-color: #2b8a99;
+        background: #10333c;
+        color: #9ae8f2;
+      }
+      #jump {
+        flex-basis: 100%;
+        min-height: 19px;
+        color: var(--cyan);
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 40px;
+        padding: 24px;
+      }
+      .variant {
+        width: 320px;
+        max-width: 100%;
+      }
+      .variant > h2,
+      .help h2 {
+        font-size: 16px;
+        color: var(--bright);
+      }
+      .variant > p {
+        min-height: 76px;
+        margin-bottom: 10px;
+        color: var(--muted);
+      }
+      /* Same width and padding as the real column. */
+      .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 14px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .grow {
+        flex: 1;
+      }
+      .search {
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 14px;
+        border: 1px solid #1f5b66;
+        border-radius: 8px;
+        background: var(--card);
+      }
+      section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--line2);
+        color: var(--muted);
+      }
+      .head h3 {
+        flex: 1;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--bright);
+      }
+      .head.red,
+      .head.red h3 {
+        color: var(--red);
+        border-color: #6b2f2c;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .red {
+        color: var(--red);
+      }
+      .amber {
+        color: var(--amber);
+      }
+      .cyan {
+        color: var(--cyan);
+      }
+      .purple {
+        color: var(--purple);
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .bright {
+        color: var(--bright);
+        font-weight: 600;
+      }
+
+      /* Incoming attacks. */
+      .attack {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border: 1px solid #6b2f2c;
+        border-radius: 8px;
+        background: #2a1214;
+      }
+      .attack:hover {
+        border-color: var(--red);
+      }
+      .attack .time {
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--red);
+      }
+      .go {
+        flex: none;
+        font-size: 12px;
+        color: var(--cyan);
+      }
+      button:hover > .go {
+        color: var(--bright);
+      }
+
+      /* A: one card per kind, a chip per station. */
+      .need {
+        padding: 9px 10px;
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 7px 0 0 22px;
+      }
+      .chip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--line2);
+        border-radius: 5px;
+        background: var(--panel);
+        font-size: 12px;
+        color: var(--soft);
+      }
+      .chip:hover {
+        border-color: var(--cyan);
+        color: var(--bright);
+      }
+      .hours {
+        display: flex;
+        gap: 4px;
+      }
+      .hours button {
+        height: 22px;
+        padding: 0 6px;
+        border: 1px solid var(--line2);
+        border-radius: 5px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .hours .on {
+        border-color: #1f5b66;
+        background: #0c2026;
+        color: var(--cyan);
+      }
+      .event {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 6px;
+        border-radius: 6px;
+      }
+      .event:hover {
+        background: #13203a;
+      }
+
+      /* Stations: a visible button each, the open one marked. */
+      .station {
+        display: block;
+        width: 100%;
+        padding: 9px 10px;
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        background: var(--card);
+        transition: border-color 0.15s;
+      }
+      .station:hover {
+        border-color: var(--cyan);
+        background: #13203a;
+      }
+      .station.on {
+        border-color: #2b8a99;
+        background: #10262f;
+      }
+      .station.hit {
+        border-color: #6b2f2c;
+      }
+      .tag {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 5px;
+        height: 22px;
+        padding: 0 8px;
+        border: 1px solid var(--line2);
+        border-radius: 5px;
+        font-size: 12px;
+        color: var(--cyan);
+      }
+      button:hover > .row > .tag,
+      button.tag:hover {
+        border-color: var(--cyan);
+        color: var(--bright);
+      }
+      .tag.here {
+        border-color: transparent;
+        background: #17434e;
+        color: #9ae8f2;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.2fr;
+        gap: 10px;
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .facts .num {
+        color: var(--text);
+      }
+      .facts .amber {
+        color: var(--amber);
+      }
+
+      /* B: everything of a station in its card. */
+      .group {
+        overflow: hidden;
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      .group.on {
+        border-color: #2b8a99;
+      }
+      .group.hit {
+        border-color: #a34a4a;
+      }
+      .title {
+        display: block;
+        width: 100%;
+        padding: 9px 10px;
+        background: #13203a;
+      }
+      .on .title {
+        background: #10333c;
+      }
+      .title:hover {
+        background: #1a2c4d;
+      }
+      .task {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        min-height: 32px;
+        padding: 4px 10px;
+        border-top: 1px solid var(--line);
+      }
+      .task:hover {
+        background: #13203a;
+      }
+      .task.alarm {
+        background: #2a1214;
+      }
+      .later {
+        padding: 6px 10px;
+        border-top: 1px solid var(--line);
+      }
+      .calm {
+        padding: 10px 12px;
+        border: 1px dashed var(--line2);
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      /* C: as high as a laptop shows it; the stations scroll, coming up stays. */
+      .fixed {
+        height: 780px;
+        gap: 0;
+        padding: 0;
+      }
+      .scroll {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 16px;
+        padding: 14px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #4d6a8c transparent;
+      }
+      .scroll > * {
+        flex: none;
+      }
+      .dock {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 14px;
+        border-top: 1px solid var(--line2);
+        background: var(--card);
+      }
+      .dock .head {
+        padding: 0;
+        border: 0;
+      }
+      .dock .event {
+        grid-template-columns: 14px auto 1fr auto;
+        gap: 8px;
+        min-height: 26px;
+        padding: 0 6px;
+        margin: 0 -6px;
+        width: calc(100% + 12px);
+      }
+      .help {
+        width: 330px;
+        max-width: 100%;
+      }
+      .help table {
+        width: 100%;
+        margin: 8px 0 18px;
+        border-collapse: collapse;
+      }
+      .help td {
+        padding: 5px 8px 5px 0;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .help td:first-child {
+        width: 24px;
+        padding-top: 7px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="try" id="try">
+      <span>Situation:</span>
+      <button data-s="now">Wie auf deinem Bild</button>
+      <button data-s="attack">Drei Angriffe, zwei Stationen</button>
+      <button data-s="all">Alles auf einmal, sechs Stationen</button>
+      <button data-s="quiet">Alles ruhig</button>
+      <p id="jump" role="status"></p>
+    </div>
+    <main>
+      <div class="variant">
+        <h2>C · Mischung</h2>
+        <p>
+          Angriffe wie in A, Stationen wie in B. „Coming up“ bleibt unten immer sichtbar, darüber
+          scrollen die Stationen. Jede Info steht nur einmal da.
+        </p>
+        <div class="panel fixed" id="c"></div>
+      </div>
+      <div class="variant">
+        <h2>A · Nach Thema</h2>
+        <p>
+          Bleibt beim heutigen Aufbau, aber jeder Abschnitt ist klar getrennt. Angriffe bekommen
+          oben einen eigenen Bereich mit einer Zeile je Station.
+        </p>
+        <div class="panel" id="a"></div>
+      </div>
+      <div class="variant">
+        <h2>B · Nach Station</h2>
+        <p>
+          Eine Karte je Station: was dort zu tun ist und was als Nächstes fertig wird. Die
+          dringendste Station steht oben, ruhige brauchen wenig Platz.
+        </p>
+        <div class="panel" id="b"></div>
+      </div>
+      <div class="help" id="help"></div>
+    </main>
+
+    <script>
+      const PATH = {
+        attack: 'M7 1.5l5 2v3.5c0 3-2 4.7-5 5.5-3-.8-5-2.5-5-5.5V3.500zM7 4.500v3M7 9.500v.1',
+        idle: 'M2 12l6-6M5.500 3c2.500-1 4.500 0 5.500 2.500M9 2.500l2.500 2.500',
+        storage: 'M2 4l5-2.500L12 4v6.500L7 13l-5-2.500zM2 4l5 2.500L12 4M7 6.500V13',
+        build: 'M2 12h10M3.500 12V6L7 3l3.500 3v6M6 12V9h2v3',
+        research: 'M5 1.500h4M5.500 1.500V5L2.500 11.500h9L8.500 5V1.500',
+        fleet: 'M12 2L1.500 6.500l4.500 1.500 1.500 4.500z',
+        clock: 'M7 1.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM7 4v3l2 1.500',
+        todo: 'M2 3.500l1 1L5 2.500M7 3.500h5M2 9.500l1 1 2-2M7 9.500h5',
+        go: 'M7 1v2.500M7 10.500V13M1 7h2.500M10.500 7H13M7 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
+        home: 'M7 1.500l5 3v5l-5 3-5-3v-5zM7 5v4M5 7h4',
+      };
+      const icon = (key, cls = '') =>
+        `<svg class="${cls}" viewBox="0 0 14 14" aria-hidden="true"><path d="${PATH[key]}"/></svg>`;
+      const COLOR = {
+        attack: 'red',
+        build: 'cyan',
+        research: 'purple',
+        fleet: 'blue',
+        storage: 'amber',
+        idle: 'amber',
+      };
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      const until = (m) =>
+        m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+
+      // attacks: seconds to arrival; events: [kind, title, minutes]
+      const station = (name, more) => ({
+        name,
+        attacks: [],
+        idle: 0,
+        miners: 6,
+        used: 1,
+        slots: 1,
+        fill: 40,
+        res: 'Titanium',
+        events: [],
+        ...more,
+      });
+      const HANGAR = ['build', 'Hangar 2', 16];
+      const PRIME = station('Tester Prime', { idle: 1, miners: 1, fill: 47, events: [HANGAR] });
+      const COLONY = station('Tester Colony', { idle: 3, miners: 3, used: 0, fill: 16 });
+      const RESEARCH = ['research', 'Extraction Algorithms 1', 10];
+      const SITUATIONS = {
+        now: { mission: true, research: { free: 0, event: RESEARCH }, stations: [PRIME, COLONY] },
+        attack: {
+          research: { free: 0, event: RESEARCH },
+          stations: [
+            { ...PRIME, attacks: [760] },
+            { ...COLONY, attacks: [372, 581] },
+          ],
+        },
+        all: {
+          research: { free: 1, event: RESEARCH },
+          stations: [
+            { ...PRIME, attacks: [760] },
+            { ...COLONY, attacks: [372, 581] },
+            station('Outpost Vega', {
+              fill: 96,
+              events: [
+                ['fleet', 'Expedition', 34],
+                ['build', 'Merlin ×5', 52],
+              ],
+            }),
+            station('Ironhold', {
+              used: 1,
+              slots: 2,
+              events: [
+                ['build', 'Warehouse 6', 75],
+                ['storage', 'Carbon storage full', 190],
+              ],
+            }),
+            station('Far Reach', {
+              events: [
+                ['build', 'Core 5', 41],
+                ['fleet', 'Freighters returning', 66],
+              ],
+            }),
+            station('Kepler Yard', { events: [['build', 'Scanner 3', 120]] }),
+          ],
+        },
+        quiet: {
+          research: { free: 0, event: RESEARCH },
+          stations: [
+            { ...PRIME, idle: 0 },
+            { ...COLONY, idle: 0, used: 1, events: [['build', 'Warehouse 3', 48]] },
+          ],
+        },
+      };
+
+      let current = 'now';
+      let active = 'Tester Prime';
+      const jump = (name, tab) => `data-go="${name}" data-tab="${tab}"`;
+      const search = `<div class="row"><div class="row search grow">Search</div><div class="search row" style="padding:0 10px">«</div></div>`;
+      const mission = (s) =>
+        s.mission
+          ? `<div class="box"><div class="row small"><span class="grow">CHAPTER 1 · 0/8</span>Hide</div>
+            <span class="bright" style="font-size:14px">Assign a Mole to an asteroid</span>
+            <span class="small">Beginner mission, unchanged</span></div>`
+          : '';
+      const raids = (s) =>
+        s.stations.filter((x) => x.attacks.length).sort((a, b) => a.attacks[0] - b.attacks[0]);
+      const waves = (x) =>
+        x.attacks.length === 1
+          ? '1 attack'
+          : `${x.attacks.length} attacks, last ${clock(x.attacks.at(-1))}`;
+      const goTag = (name) =>
+        name === active
+          ? '<span class="tag here">Open now</span>'
+          : `<span class="tag">${icon('go')} Go to</span>`;
+
+      /* ---- A ---- */
+      const head = (key, title, extra = '', cls = '') =>
+        `<div class="head ${cls}">${icon(key)}<h3>${title}</h3>${extra}</div>`;
+      const need = (key, title, list) =>
+        `<div class="need"><div class="row"><span class="${COLOR[key]}">${icon(key)}</span><span class="bright grow">${title}</span></div>
+        <div class="chips">${list.map(([name, value, tab]) => `<button class="chip" ${jump(name, tab)}>${name}${value ? ` <span class="num ${COLOR[key]}">${value}</span>` : ''}</button>`).join('')}</div></div>`;
+      function variantA(s) {
+        const hit = raids(s);
+        const total = hit.reduce((sum, x) => sum + x.attacks.length, 0);
+        const idle = s.stations.filter((x) => x.idle);
+        const full = s.stations.filter((x) => x.fill >= 90);
+        const free = s.stations.filter((x) => x.used < x.slots);
+        const needs = [
+          idle.length &&
+            need(
+              'idle',
+              `${idle.reduce((n, x) => n + x.idle, 0)} miners idle`,
+              idle.map((x) => [x.name, x.idle, 'Logistics'])
+            ),
+          full.length &&
+            need(
+              'storage',
+              'Storage almost full',
+              full.map((x) => [x.name, `${x.fill}%`, 'Buildings'])
+            ),
+          free.length &&
+            need(
+              'build',
+              `${free.reduce((n, x) => n + x.slots - x.used, 0)} build slots free`.replace(
+                /^1 build slots/,
+                '1 build slot'
+              ),
+              free.map((x) => [x.name, '', 'Buildings'])
+            ),
+          s.research.free &&
+            need('research', 'Research slot free', [['Open research', '', 'Research']]),
+        ].filter(Boolean);
+        const events = [
+          [...s.research.event, 'Account'],
+          ...s.stations.flatMap((x) => x.events.map((e) => [...e, x.name])),
+        ]
+          .filter((e) => e[2] <= 240)
+          .sort((a, b) => a[2] - b[2]);
+        return `${search}
+        ${
+          hit.length
+            ? `<section>${head('attack', 'Under attack', `<span class="small red">${total} ${total === 1 ? 'fleet' : 'fleets'}</span>`, 'red')}
+          ${hit
+            .map(
+              (
+                x
+              ) => `<button class="attack" ${jump(x.name, 'Defense')}><span class="grow"><span class="bright cut" style="display:block">${x.name}</span>
+            <span class="small">${waves(x)}</span></span><span class="time num">${clock(x.attacks[0])}</span><span class="go">Defend →</span></button>`
+            )
+            .join('')}</section>`
+            : ''
+        }
+        ${mission(s)}
+        <section>${head('todo', 'To do', needs.length ? `<span class="num small">${needs.length}</span>` : '')}
+          ${needs.join('') || '<p class="calm">All done. Nothing needs you right now.</p>'}</section>
+        <section>${head('clock', 'Coming up', '<span class="hours num"><button>1h</button><button class="on">4h</button><button>12h</button><button>24h</button></span>')}
+          <ol>${events
+            .slice(0, 6)
+            .map(
+              ([
+                key,
+                title,
+                at,
+                where,
+              ]) => `<li><button class="event" ${jump(where, where === 'Account' ? 'Research' : 'Overview')}>
+            <span class="${COLOR[key]}">${icon(key)}</span><span><span class="cut" style="display:block">${title}</span><span class="small cut" style="display:block">${where}</span></span>
+            <span class="num">${until(at)}</span></button></li>`
+            )
+            .join('')}</ol>
+          ${events.length > 6 ? `<span class="small">+${events.length - 6} more in the next 4 h</span>` : ''}</section>
+        <section>${head('home', 'Your stations', `<span class="num small">${s.stations.length}</span>`)}
+          ${s.stations
+            .map(
+              (
+                x
+              ) => `<button class="station ${x.name === active ? 'on' : ''} ${x.attacks.length ? 'hit' : ''}" ${jump(x.name, 'Overview')}>
+            <span class="row"><span class="bright cut grow">${x.name}</span>${x.attacks.length ? `<span class="red num">${icon('attack')} ${clock(x.attacks[0])}</span>` : ''}${goTag(x.name)}</span>
+            <span class="facts"><span>Build <span class="num">${x.used}/${x.slots}</span></span>
+              <span>Miners <span class="num ${x.idle ? 'amber' : ''}">${x.miners - x.idle}/${x.miners}</span></span>
+              <span>Storage <span class="num ${x.fill >= 90 ? 'amber' : ''}">${x.fill}%</span></span></span></button>`
+            )
+            .join('')}</section>`;
+      }
+
+      /* ---- B ---- */
+      const task = (key, name, text, value, tab, cls = '') =>
+        `<button class="task ${cls}" ${jump(name, tab)}><span class="${COLOR[key]}">${icon(key)}</span><span class="cut">${text}</span><span class="go">${value} →</span></button>`;
+      const soon = (events) => {
+        if (!events.length) return '';
+        const [[key, title, at]] = events;
+        return `<p class="later small row"><span class="${COLOR[key]}">${icon(key)}</span><span class="cut grow">${title}</span>
+          ${events.length > 1 ? `<span>+${events.length - 1}</span>` : ''}<span class="num" style="color:var(--text)">${until(at)}</span></p>`;
+      };
+      const tasks = (x) =>
+        [
+          x.attacks.length &&
+            task(
+              'attack',
+              x.name,
+              `<b class="red num">${clock(x.attacks[0])}</b> ${waves(x)}`,
+              'Defend',
+              'Defense',
+              'alarm'
+            ),
+          x.idle &&
+            task(
+              'idle',
+              x.name,
+              `${x.idle} ${x.idle === 1 ? 'miner' : 'miners'} idle`,
+              'Assign',
+              'Logistics'
+            ),
+          x.fill >= 90 &&
+            task('storage', x.name, `${x.res} storage ${x.fill}%`, 'Upgrade', 'Buildings'),
+          x.used < x.slots && task('build', x.name, 'Build slot free', 'Build', 'Buildings'),
+        ].filter(Boolean);
+      function variantB(s) {
+        const hit = raids(s);
+        const total = hit.reduce((sum, x) => sum + x.attacks.length, 0);
+        const urgency = (x) => (x.attacks.length ? 1e6 - x.attacks[0] : tasks(x).length);
+        const list = [...s.stations].sort((a, b) => urgency(b) - urgency(a));
+        const { free, event } = s.research;
+        return `${search}
+        ${hit.length ? `<button class="attack" ${jump(hit[0].name, 'Defense')}>${icon('attack', 'red')}<span class="grow bright">${total} ${total === 1 ? 'attack' : 'attacks'} on ${hit.length} ${hit.length === 1 ? 'station' : 'stations'}</span><span class="time num">${clock(hit[0].attacks[0])}</span></button>` : ''}
+        ${mission(s)}
+        <section>${head('home', 'Your stations', `<span class="num small">${s.stations.length}</span>`)}
+          ${list
+            .map(
+              (
+                x
+              ) => `<div class="group ${x.name === active ? 'on' : ''} ${x.attacks.length ? 'hit' : ''}">
+            <button class="title" ${jump(x.name, 'Overview')}><span class="row"><span class="bright cut grow">${x.name}</span>${goTag(x.name)}</span></button>
+            ${tasks(x).join('')}${soon(x.events)}</div>`
+            )
+            .join('')}</section>
+        <section>${head('research', 'Research')}
+          <div class="group">${free ? task('research', 'Account', 'Research slot free', 'Start', 'Research') : ''}${soon([event])}</div></section>`;
+      }
+
+      /* ---- C ---- */
+      let wide = false;
+      function variantC(s) {
+        const hit = raids(s);
+        const total = hit.reduce((sum, x) => sum + x.attacks.length, 0);
+        // The attacks stand above, the next finished job below, so the cards hold only tasks.
+        const own = (x) => tasks({ ...x, attacks: [] });
+        const list = [...s.stations].sort((a, b) => own(b).length - own(a).length);
+        const events = [
+          [...s.research.event, 'Account'],
+          ...s.stations.flatMap((x) => x.events.map((e) => [...e, x.name])),
+        ].sort((a, b) => a[2] - b[2]);
+        const shown = wide ? events : events.slice(0, 3);
+        return `<div class="scroll">${search}
+        ${
+          hit.length
+            ? `<section>${head('attack', 'Under attack', `<span class="small red">${total} ${total === 1 ? 'fleet' : 'fleets'}</span>`, 'red')}
+          ${hit
+            .map(
+              (
+                x
+              ) => `<button class="attack" ${jump(x.name, 'Defense')}><span class="grow"><span class="bright cut" style="display:block">${x.name}</span>
+            <span class="small">${waves(x)}</span></span><span class="time num">${clock(x.attacks[0])}</span><span class="go">Defend →</span></button>`
+            )
+            .join('')}</section>`
+            : ''
+        }
+        ${mission(s)}
+        <section>${head('home', 'Your stations', `<span class="num small">${s.stations.length}</span>`)}
+          ${list
+            .map(
+              (x) => `<div class="group ${x.name === active ? 'on' : ''}">
+            <button class="title" ${jump(x.name, 'Overview')}><span class="row"><span class="bright cut grow">${x.name}</span>${goTag(x.name)}</span></button>
+            ${own(x).join('')}</div>`
+            )
+            .join('')}
+          ${s.research.free ? `<div class="group">${task('research', 'Account', 'Research slot free', 'Start', 'Research').replace('class="task ', 'style="border-top:0" class="task ')}</div>` : ''}</section></div>
+        <div class="dock">${head('clock', 'Coming up', events.length > 3 ? `<button class="go" data-wide aria-expanded="${wide}">${wide ? 'Show less' : `+${events.length - 3} more`}</button>` : '')}
+          <ol>${shown
+            .map(
+              ([
+                key,
+                title,
+                at,
+                where,
+              ]) => `<li><button class="event" ${jump(where, where === 'Account' ? 'Research' : 'Overview')}>
+            <span class="${COLOR[key]}">${icon(key)}</span><span class="cut">${title}</span><span class="small cut">${where === 'Account' ? '' : where}</span><span class="num">${until(at)}</span></button></li>`
+            )
+            .join('')}</ol></div>`;
+      }
+
+      const line = (key, text) =>
+        `<tr><td class="${COLOR[key]}">${icon(key)}</td><td>${text}</td></tr>`;
+      document.getElementById('help').innerHTML = `<h2>Was hier stehen kann</h2>
+        <p class="small">Das liefert das Spiel schon heute.</p>
+        <table><tr><td colspan="2" class="bright">Braucht dich jetzt</td></tr>
+        ${line('attack', 'Angriff auf eine deiner Stationen, mit Countdown')}
+        ${line('idle', 'Miner ohne Auftrag')}
+        ${line('storage', 'Lager ab 90 % voll')}
+        ${line('build', 'Freier Bauplatz')}
+        ${line('research', 'Freier Forschungsplatz, wenn etwas erforschbar ist')}</table>
+        <table><tr><td colspan="2" class="bright">Kommt demnächst</td></tr>
+        ${line('attack', 'Angriff trifft ein')}
+        ${line('build', 'Gebäude, Verteidigung oder Schiffe werden fertig')}
+        ${line('research', 'Forschung wird fertig')}
+        ${line('fleet', 'Flotte kommt an oder kehrt heim')}
+        ${line('storage', 'Lager läuft voll')}</table>`;
+
+      function render() {
+        for (const button of document.querySelectorAll('#try button'))
+          button.setAttribute('aria-pressed', button.dataset.s === current);
+        document.getElementById('c').innerHTML = variantC(SITUATIONS[current]);
+        document.getElementById('a').innerHTML = variantA(SITUATIONS[current]);
+        document.getElementById('b').innerHTML = variantB(SITUATIONS[current]);
+      }
+      document.addEventListener('click', ({ target }) => {
+        const button = target.closest('button');
+        if (!button) return;
+        const { s, go, tab } = button.dataset;
+        const note = document.getElementById('jump');
+        if ('wide' in button.dataset) wide = !wide;
+        else if (s) {
+          current = s;
+          active = 'Tester Prime';
+          note.textContent = '';
+        } else if (tab === 'Research') note.textContent = 'Öffnet die Forschung.';
+        else if (go) {
+          active = go;
+          note.textContent = `Karte springt zu ${go}, rechts öffnet sich ${tab}.`;
+        } else return;
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
