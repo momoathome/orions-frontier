@@ -88,7 +88,7 @@ export function listSlotsWithStations(db: QueryDb) {
 
 /**
  * Free station slots, and the taken ones by the owner of the station or of the colony ship on its
- * way. The admin's own slot is in neither.
+ * way.
  */
 export async function countSpawnSlots(db: QueryDb) {
   const [row] = await db

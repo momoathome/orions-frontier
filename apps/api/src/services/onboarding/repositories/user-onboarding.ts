@@ -1,5 +1,6 @@
 import type { OnboardingMissionKey } from '@orions-frontier/shared';
 import { and, eq, max, ne, sql } from 'drizzle-orm';
+import { isPlayer } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { userOnboarding } from '../../../lib/db/schema/user-onboarding.js';
 import { users } from '../../../lib/db/schema/users.js';
@@ -37,7 +38,7 @@ export function listClaimsByUser(db: QueryDb, userId: string) {
   return db.select().from(userOnboarding).where(eq(userOnboarding.userId, userId));
 }
 
-const openPlayers = and(eq(users.role, 'player'), ne(users.status, 'inactive'));
+const openPlayers = and(isPlayer, ne(users.status, 'inactive'));
 
 /** Per player, or for one of them, the claimed missions and the time of the last claim. */
 export function listClaimedMissionsPerPlayer(db: QueryDb, userId?: string) {

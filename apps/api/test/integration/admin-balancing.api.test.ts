@@ -275,16 +275,16 @@ test('the four groups of known accounts', async () => {
   assert.equal(bots.progress['31_up'].stations, 1);
 
   assert.deepEqual(players.combat, {
-    attacker: { battles: 4, won: 2, shipsSent: 23, shipsLost: 11, stationsDestroyed: 1 },
-    defender: { battles: 4, repelled: 1, shipsLost: 13, stationsLost: 1 },
+    attacker: { battles: 6, won: 4, shipsSent: 223, shipsLost: 211, stationsDestroyed: 1 },
+    defender: { battles: 6, repelled: 1, shipsLost: 213, stationsLost: 1 },
     accounts: {
-      attacked_someone: 2,
-      attack_won: 1,
-      attack_losses: 2,
+      attacked_someone: 3,
+      attack_won: 2,
+      attack_losses: 3,
       station_destroyed: 1,
-      was_attacked: 3,
+      was_attacked: 4,
       attack_repelled: 1,
-      defense_losses: 3,
+      defense_losses: 4,
       station_lost: 1,
     },
   });
@@ -410,7 +410,7 @@ test('every row opens as many players as it says, and combines with a search', a
   }
   assert.deepEqual((await open('storage_full_titanium', NOW)).names, ['bob']);
   assert.deepEqual((await open('signup_2_3', NOW)).names, ['bob', 'day2', 'day3']);
-  assert.deepEqual((await open('was_attacked', NOW)).names, ['alice', 'bob', 'idle']);
+  assert.deepEqual((await open('was_attacked', NOW)).names, ['alice', 'bob', 'boss', 'idle']);
   assert.deepEqual((await open('was_attacked', NOW, `ali`)).names, ['alice']);
   assert.deepEqual((await open('uses_expedition', NOW, 'alice')).total, 0);
 });

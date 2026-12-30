@@ -1,22 +1,25 @@
-import { count, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { count, eq, ne, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { users } from './schema/users.js';
 
-// Sums for the admin panel. Both need `users` joined as the owner; the admin's own account counts
-// as neither player nor bot.
+// Sums for the admin panel. Both need `users` joined as the owner.
 
-const sumOf = (amount: SQLWrapper, role: 'player' | 'bot') =>
-  sql`coalesce(sum(${amount}) filter (where ${users.role} = ${role}), 0)`.mapWith(Number);
+/** Everybody but bots: the admin plays too and counts as a player. */
+export const isPlayer = ne(users.role, 'bot');
+const isBot = eq(users.role, 'bot');
+
+const sumOf = (amount: SQLWrapper, owner: SQL) =>
+  sql`coalesce(sum(${amount}) filter (where ${owner}), 0)`.mapWith(Number);
 
 /** The sum of `amount` split by owner; without an amount the number of rows. */
 export const playersAndBots = (amount: SQLWrapper = sql`1`) => ({
-  players: sumOf(amount, 'player'),
-  bots: sumOf(amount, 'bot'),
+  players: sumOf(amount, isPlayer),
+  bots: sumOf(amount, isBot),
 });
 
 /** Whether any player and any bot is among the owners in a group. */
 export const ownerFlags = () => ({
-  byPlayer: sql<boolean>`coalesce(bool_or(${users.role} = 'player'), false)`.as('by_player'),
-  byBot: sql<boolean>`coalesce(bool_or(${users.role} = 'bot'), false)`.as('by_bot'),
+  byPlayer: sql<boolean>`coalesce(bool_or(${isPlayer}), false)`.as('by_player'),
+  byBot: sql<boolean>`coalesce(bool_or(${isBot}), false)`.as('by_bot'),
 });
 
 const countWhere = (condition: SQL) => sql`count(*) filter (where ${condition})`.mapWith(Number);

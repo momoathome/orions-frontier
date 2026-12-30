@@ -229,6 +229,20 @@ long as other documents refer to it.
 18. **Weekly alliance goal:** One shared goal per week that every play style can contribute to, for
     example mining, building or combat. Proposal: the reward is fame, not resources, so that large
     alliances do not grow even stronger. Open: kinds of goal and how it scales with the member count.
+19. **Rename a station:** Players choose the name when founding, but cannot change it afterwards. Idea:
+    part of a paid offer, since it is cosmetic and gives no advantage. Model and price are open.
+    - **Already safe:** combat reports, flights and the logbook point to the station by its id and look
+      the name up when they are opened. After a rename they still mean the right station and show the
+      new name; position and id never change.
+    - **To build:** only the owner renames, with the name rules of founding, checked on the server. Own
+      windows show the new name at once, other players' maps with their next load.
+    - **Recognizing a renamed station:** keep the earlier names, so that a report can say "New name
+      (then: old name)". Otherwise a player looks for an attacker whose name is gone. A waiting time
+      between two renames keeps players from hiding that way.
+    - **Edge cases:** push messages already sent keep the old name. Two stations may share a name, so
+      links always use the id. A destroyed station keeps its last name.
+    - **Moderation:** the operator can change an offensive name for free, with an entry in the log of
+      actions.
 
 ### Later, only when the need is proven
 

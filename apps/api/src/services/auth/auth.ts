@@ -68,7 +68,7 @@ export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void
   }
   await getDb().transaction(async (tx) => {
     const awayBefore = new Date(now.getTime() - AWAY_MS);
-    if (!(await touchActiveUser(tx, user.id, now, awayBefore)) || user.role !== 'player') return;
+    if (!(await touchActiveUser(tx, user.id, now, awayBefore)) || user.role === 'bot') return;
     if (await insertActiveDay(tx, user.id, day)) {
       await countActivePlayer(tx, utcDay(user.createdAt), day);
     }

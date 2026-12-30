@@ -11,6 +11,7 @@ import {
   type BalancingFigures,
   type BalancingGroup,
   type SignupBand,
+  type UserRole,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
@@ -48,6 +49,9 @@ const BAND_END: Record<SignupBand, number> = {
 };
 
 type Role = 'player' | 'bot';
+/** The admin plays too and counts as a player. */
+const countsAs = (role: Role, account: { role: UserRole }) =>
+  (account.role === 'bot') === (role === 'bot');
 
 /** The accounts behind each row, so that a row opens exactly the players it counts. */
 class Members {
@@ -180,8 +184,8 @@ function combatOf(
   members: Members
 ): BalancingGroup['combat'] {
   const openIds = new Set(accounts.map(({ id }) => id));
-  const attacker = attacks.filter((row) => row.role === role);
-  const defender = defenses.filter((row) => row.role === role);
+  const attacker = attacks.filter((row) => countsAs(role, row));
+  const defender = defenses.filter((row) => countsAs(role, row));
   const open = <T extends { userId: string }>(rows: T[], value: (row: T) => number) =>
     rows.filter((row) => value(row) > 0 && openIds.has(row.userId)).map((row) => row.userId);
   const behind = {
@@ -237,7 +241,7 @@ function featuresOf(
 
 function groupOf(basis: Basis, role: Role, members: Members): BalancingGroup {
   const counted = basis.accounts.filter(
-    (account) => account.role === role && (role === 'bot' || account.active)
+    (account) => countsAs(role, account) && (role === 'bot' || account.active)
   );
   return {
     accounts: counted.length,

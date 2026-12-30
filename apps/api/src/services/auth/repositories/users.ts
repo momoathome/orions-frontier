@@ -1,6 +1,6 @@
 import { and, between, count, eq, gt, inArray, lte, max, ne, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
-import { playersAndBots } from '../../../lib/db/by-owner.js';
+import { isPlayer, playersAndBots } from '../../../lib/db/by-owner.js';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { isDeadlock, isUniqueViolation } from '../../../lib/db/unique-violation.js';
 import { apiTokens } from '../../../lib/db/schema/api-tokens.js';
@@ -158,7 +158,7 @@ export function countSignupsPerDay(db: QueryDb, from: string, to: string) {
       players: count(),
     })
     .from(users)
-    .where(and(eq(users.role, 'player'), between(signupDay, from, to)))
+    .where(and(isPlayer, between(signupDay, from, to)))
     .groupBy(signupDay);
 }
 
@@ -182,7 +182,7 @@ export function listOpenAccounts(
       playerActivity,
       and(eq(playerActivity.userId, users.id), between(playerActivity.day, from, to))
     )
-    .where(and(ne(users.role, 'admin'), isOpen, lte(users.createdAt, now)))
+    .where(and(isOpen, lte(users.createdAt, now)))
     .groupBy(users.id);
 }
 
@@ -191,7 +191,7 @@ export function listOpenSignups(db: QueryDb, from: string, to: string) {
   return db
     .select({ id: users.id, hidden: sql<boolean>`${users.onboardingHiddenAt} is not null` })
     .from(users)
-    .where(and(eq(users.role, 'player'), isOpen, between(signupDay, from, to)));
+    .where(and(isPlayer, isOpen, between(signupDay, from, to)));
 }
 
 /** Players who closed their account, by their last change: nothing changes a closed one. */
@@ -199,9 +199,7 @@ export async function countClosedPlayers(db: QueryDb, from: string, to: string) 
   const [row] = await db
     .select({ players: count() })
     .from(users)
-    .where(
-      and(eq(users.role, 'player'), eq(users.status, 'inactive'), between(closingDay, from, to))
-    );
+    .where(and(isPlayer, eq(users.status, 'inactive'), between(closingDay, from, to)));
   return row?.players ?? 0;
 }
 
@@ -224,6 +222,6 @@ export function listPlayersWithActivity(db: QueryDb, since: string, userId?: str
       playerActivity,
       and(eq(playerActivity.userId, users.id), sql`${playerActivity.day} >= ${since}`)
     )
-    .where(and(eq(users.role, 'player'), isOpen, userId ? eq(users.id, userId) : undefined))
+    .where(and(isPlayer, isOpen, userId ? eq(users.id, userId) : undefined))
     .groupBy(users.id);
 }
