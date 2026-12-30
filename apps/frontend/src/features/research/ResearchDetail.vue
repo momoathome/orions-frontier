@@ -40,7 +40,11 @@ const { nodeId, stationId, stations, details } = defineProps<{
     >
   >;
 }>();
-const emit = defineEmits<{ build: [section: 'fleet' | 'defense']; close: [] }>();
+const emit = defineEmits<{
+  build: [section: 'fleet' | 'defense'];
+  building: [key: BuildingKey];
+  close: [];
+}>();
 const research = useResearchStore();
 // Pays from the open station until the player picks another one.
 const chosenStationId = ref<string | null>(null);
@@ -81,7 +85,9 @@ function requirementRows(requirements: Requirements, buildingLevel: (key: Buildi
         : [
             {
               id: key,
-              research: true,
+              open: () => {
+                research.openView(key);
+              },
               label: `${getResearchDefinition(key)?.name ?? key} ${level}`,
               current: research.levels[key] ?? 0,
               level,
@@ -95,7 +101,9 @@ function requirementRows(requirements: Requirements, buildingLevel: (key: Buildi
         : [
             {
               id: key,
-              research: false,
+              open: () => {
+                emit('building', key);
+              },
               label: `${getBuilding(key).name} ${level}`,
               current: buildingLevel(key),
               level,
@@ -327,14 +335,12 @@ const shipStats = computed(() => {
             />
             <span class="sr-only">{{ row.current >= row.level ? 'Met:' : 'Missing:' }}</span>
             <button
-              v-if="row.research"
               type="button"
               class="ui-touch text-left text-ui-text hover:text-ui-cyan hover:underline"
-              @click="research.openView(row.id)"
+              @click="row.open"
             >
               {{ row.label }}
             </button>
-            <span v-else class="text-ui-text">{{ row.label }}</span>
             <span class="ui-num ml-auto text-xs text-ui-dim">now {{ row.current }}</span>
           </li>
         </ul>

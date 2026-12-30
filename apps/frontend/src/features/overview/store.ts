@@ -62,6 +62,10 @@ const scheduleProgress = debounced(
   500
 );
 
+// The player waited for these, so the Influence in the header rises at once. Ships finish too often
+// for that: every load scans all stations.
+const scheduleInfluence = debounced(() => ranking.refreshRanking(true), 500);
+
 /** Soonest attack on any own station. */
 const nextAttackAt = computed(() => {
   const own = new Set(station.state.stations.map((s) => s.id));
@@ -84,11 +88,14 @@ function start(): () => void {
     wsClient.on('mining_tick_completed', scheduleAll),
     wsClient.on('transport_tick_completed', scheduleAll),
     wsClient.on('building_upgrade_completed', scheduleProgress),
+    wsClient.on('building_upgrade_completed', scheduleInfluence),
     wsClient.on('defense_upgrade_completed', scheduleProgress),
+    wsClient.on('defense_upgrade_completed', scheduleInfluence),
     wsClient.on('spacecraft_build_completed', scheduleProgress),
     wsClient.on('world_mission_completed', scheduleAll),
     // Research changes station modifiers, and Parallel Construction starts queued upgrades.
     wsClient.on('research_completed', scheduleAll),
+    wsClient.on('research_completed', scheduleInfluence),
     wsClient.on('incoming_attack', () => void combat.refreshCombats()),
     wsClient.on('message_received', messages.onMessageReceived),
     // Events sent while the socket was down are lost; reload everything once.
@@ -99,6 +106,7 @@ function start(): () => void {
     window.clearInterval(clock);
     scheduleAll.cancel();
     scheduleProgress.cancel();
+    scheduleInfluence.cancel();
     for (const unsubscribe of unsubscribers) unsubscribe();
     document.title = pageTitle();
   };

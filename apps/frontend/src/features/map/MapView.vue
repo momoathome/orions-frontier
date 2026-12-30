@@ -40,6 +40,7 @@ import { CHUNK_SIZE } from './world/constants.js';
 import {
   asteroidName,
   type AdminWreck,
+  type BuildingKey,
   type NotificationTarget,
   type ResourceKey,
   type ResourceSearchResponse,
@@ -359,6 +360,11 @@ function openTarget({ view, id = '' }: NotificationTarget) {
 const stopNotifications = useNotificationStore().start(openTarget);
 
 const focusMap = (x: number, y: number) => renderer?.focusOn(x, y);
+
+function openBuildingFromResearch(key: BuildingKey) {
+  stationStore.state.focusBuilding = key;
+  openFromResearch('buildings');
+}
 
 function openFromResearch(section: StationSection) {
   research.closeView();
@@ -912,6 +918,7 @@ watch(canBypassScanner, (allowed) => {
               researchSelected,
           }"
           @build="openFromResearch"
+          @building="openBuildingFromResearch"
           @close="researchSelected = null"
         />
       </div>

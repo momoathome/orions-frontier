@@ -36,7 +36,7 @@ const unlock = (key: Unlocked[number]['key'], tier: number, seen = false) => ({
   unlockedAt: '2026-12-25T10:00:00.000Z',
 });
 
-test('the highest new unlock is celebrated, each other line counts once', () => {
+test('new unlocks play from the lowest to the highest, each line counts once', () => {
   expect(nextCelebration([unlock('fuel_line', 1, true)])).toBeNull();
   expect(
     nextCelebration([
@@ -46,7 +46,7 @@ test('the highest new unlock is celebrated, each other line counts once', () => 
       unlock('supply_lines', 5, true),
       unlock('payback', 1),
     ])
-  ).toEqual({ unlock: { key: 'first_strike', tier: 4 }, others: 2 });
+  ).toEqual({ unlock: { key: 'fuel_line', tier: 2 }, others: 2 });
 });
 
 test('progress runs to the next tier and an unlocked tier stays', () => {
@@ -102,7 +102,11 @@ test('a celebration waits until nothing is in the way and shows each unlock once
   expect(store.state.celebration).toBeNull();
   page.visibilityState = 'visible';
   await vi.advanceTimersByTimeAsync(3_000);
-  expect(store.state.celebration).toEqual({ unlock: { key: 'fuel_line', tier: 2 }, others: 0 });
+  expect(store.state.celebration).toEqual({
+    unlock: { key: 'fuel_line', tier: 2 },
+    others: 0,
+    position: 1,
+  });
   expect(seenCalls).toEqual([
     JSON.stringify({
       unlocks: [
@@ -112,7 +116,34 @@ test('a celebration waits until nothing is in the way and shows each unlock once
     }),
   ]);
 
-  store.endCelebration();
+  store.advance();
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(store.state.celebration).toBeNull();
+  stop();
+});
+
+test('a series goes on one by one, and skipping it marks the rest as shown', async () => {
+  page.modal = null;
+  page.visibilityState = 'visible';
+  unlocked = [unlock('first_strike', 4), unlock('payback', 1), unlock('fuel_line', 2)];
+  const stop = store.start(() => true);
+  const shownKey = () => store.state.celebration?.unlock.key;
+
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(shownKey()).toBe('fuel_line');
+  // The server still answers from before it knew: what was shown does not come back.
+  await store.refresh();
+  store.advance();
+  expect(store.state.celebration).toEqual({
+    unlock: { key: 'payback', tier: 1 },
+    others: 1,
+    position: 2,
+  });
+  // Nothing counts as shown before its turn.
+  expect(seenCalls.join()).not.toContain('first_strike');
+
+  store.skipAll();
+  expect(seenCalls.at(-1)).toContain('first_strike');
   await vi.advanceTimersByTimeAsync(3_000);
   expect(store.state.celebration).toBeNull();
   stop();

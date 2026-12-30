@@ -174,7 +174,12 @@ function level(event: PointerEvent) {
       </Transition>
     </Teleport>
 
-    <Celebration v-if="playing" :unlock="playing" :others="0" @close="playing = null">
+    <Celebration
+      v-if="playing"
+      :unlock="playing"
+      @close="playing = null"
+      @skip-all="playing = null"
+    >
       <template #actions="{ close }">
         <router-link
           to="/register"

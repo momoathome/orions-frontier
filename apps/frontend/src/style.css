@@ -67,12 +67,14 @@
   --ui-ease: cubic-bezier(0.2, 0, 0, 1);
   --ui-in: 180ms;
   --ui-out: 130ms;
+  --ui-fold: 280ms;
   --ui-shift: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ui-in: 100ms;
     --ui-out: 100ms;
+    --ui-fold: 0ms;
     --ui-shift: 0;
   }
 }
@@ -84,6 +86,11 @@
 @keyframes ui-fade-out {
   to {
     opacity: 0;
+  }
+}
+@keyframes ui-stat-grow {
+  from {
+    transform: scaleX(0);
   }
 }
 @keyframes ui-window-in {
@@ -150,16 +157,64 @@
     opacity: 0;
     transform: translateY(calc(-8px * var(--ui-shift)));
   }
-  /* The account menu is a native details element. */
-  .ui-menu::details-content {
+  /*
+   * A card that opens in place (ShipCard). Transitions, not animations: a quick second click turns
+   * the movement around from where it is.
+   */
+  .ui-fold {
+    display: grid;
+    grid-template-rows: 0fr;
     opacity: 0;
     transition:
-      opacity var(--ui-out) ease-in,
-      content-visibility var(--ui-out);
-    transition-behavior: allow-discrete;
+      grid-template-rows var(--ui-fold) var(--ui-ease),
+      opacity var(--ui-out) ease-in;
   }
-  .ui-menu[open]::details-content {
+  .ui-fold-open {
+    grid-template-rows: 1fr;
     opacity: 1;
+    transition:
+      grid-template-rows var(--ui-fold) var(--ui-ease),
+      opacity var(--ui-in) ease-out calc(60ms * var(--ui-shift));
+  }
+  .ui-fold-head {
+    transition: height var(--ui-fold) var(--ui-ease);
+  }
+  .ui-fold-thumb {
+    transition:
+      width var(--ui-fold) var(--ui-ease),
+      opacity var(--ui-out) ease-out;
+  }
+  .ui-fold-arrow {
+    transition:
+      rotate var(--ui-fold) var(--ui-ease),
+      color var(--ui-out);
+  }
+  .ui-picture-enter-active,
+  .ui-picture-leave-active {
+    transition: opacity var(--ui-in) ease-out;
+  }
+  .ui-picture-enter-active img {
+    transition: scale 500ms var(--ui-ease);
+  }
+  .ui-picture-enter-from,
+  .ui-picture-leave-to {
+    opacity: 0;
+  }
+  .ui-picture-enter-from img {
+    scale: calc(1 + 0.08 * var(--ui-shift));
+  }
+  .ui-stat-bar {
+    transform-origin: left;
+    animation: ui-stat-grow 450ms var(--ui-ease) 100ms backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-stat-bar {
+      animation: none;
+    }
+  }
+
+  .ui-menu-item {
+    @apply flex h-9 w-full cursor-pointer items-center gap-2.5 rounded px-2.5 text-left text-[13px] font-medium text-ui-soft transition-colors hover:bg-ui-card hover:text-ui-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-cyan pointer-coarse:h-10;
   }
 
   /* A loading text shows up only when the wait gets long enough to notice, so it never flashes. */

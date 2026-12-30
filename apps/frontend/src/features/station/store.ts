@@ -5,6 +5,7 @@ import {
   QUEUE_LIMIT,
   summarizeStationIncome,
   type AsteroidDetail,
+  type BuildingKey,
   type ResourceMap,
   type BuildSlots,
   type Station,
@@ -51,9 +52,11 @@ export const stationSectionLabels: Record<StationSection, string> = {
 interface StationState {
   stations: Station[];
   details: Record<string, StationDetail>;
+  /** The building the Buildings tab scrolls to and marks next; the tab clears it. */
+  focusBuilding: BuildingKey | null;
 }
 
-const state = reactive<StationState>({ stations: [], details: {} });
+const state = reactive<StationState>({ stations: [], details: {}, focusBuilding: null });
 const research = useResearchStore();
 
 const stationName = (id: string) => state.stations.find((s) => s.id === id)?.name ?? 'Station';

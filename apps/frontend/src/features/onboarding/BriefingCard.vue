@@ -7,7 +7,13 @@ import {
   researchRequirements,
   resources,
 } from '@orions-frontier/game-config';
-import { buildingKeys, isOneOf, researchKeys, resourceKeys } from '@orions-frontier/shared';
+import {
+  buildingKeys,
+  isOneOf,
+  researchKeys,
+  resourceKeys,
+  type BuildingKey,
+} from '@orions-frontier/shared';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore, type StationSection } from '../station/index.js';
 import { CHAPTER_TITLES, MISSION_TEXT } from './missions.js';
@@ -68,7 +74,9 @@ const requirements = computed(() => {
       return [
         {
           key,
-          research: true,
+          open: () => {
+            research.openView(key);
+          },
           label: `${name} ${level}`,
           met: (research.levels[key] ?? 0) >= level,
         },
@@ -78,7 +86,16 @@ const requirements = computed(() => {
       const level = needs.buildings?.[key];
       if (level === undefined) return [];
       const label = `${getBuilding(key).name} ${level}`;
-      return [{ key, research: false, label, met: highestBuilding(key) >= level }];
+      return [
+        {
+          key,
+          open: () => {
+            openBuilding(key);
+          },
+          label,
+          met: highestBuilding(key) >= level,
+        },
+      ];
     }),
   ];
 });
@@ -106,13 +123,20 @@ function hide() {
   void onboarding.hide();
 }
 
+function openBuilding(key: BuildingKey) {
+  stationStore.state.focusBuilding = key;
+  emit('show', 'buildings');
+}
+
 function show() {
-  const target = text.value?.target;
   const open = requirements.value.find((row) => !row.met);
-  if (open) {
-    if (open.research) research.openView(open.key);
-    else emit('show', 'buildings');
-  } else if (target?.kind === 'research') research.openView(target.focus);
+  if (open) open.open();
+  else openTarget();
+}
+
+function openTarget() {
+  const target = text.value?.target;
+  if (target?.kind === 'research') research.openView(target.focus);
   else if (target?.kind === 'alliance') emit('alliance');
   else if (target) emit('show', target.section);
 }
@@ -193,7 +217,15 @@ async function claim() {
       </button>
     </div>
     <div class="flex flex-col gap-1">
-      <h2 class="font-semibold text-ui-bright">{{ text.title }}</h2>
+      <h2 class="font-semibold text-ui-bright">
+        <button
+          type="button"
+          class="text-left hover:text-ui-cyan hover:underline"
+          @click="openTarget"
+        >
+          {{ text.title }}
+        </button>
+      </h2>
       <p class="text-[13px] text-ui-soft">{{ text.why }}</p>
       <p v-if="protectionLeft" class="text-[13px] text-ui-amber">
         Attack protection ends in <span class="ui-num">{{ protectionLeft }}</span>
@@ -207,7 +239,14 @@ async function claim() {
           :aria-label="row.met ? 'Done' : 'Open'"
           >{{ row.met ? '✓' : '○' }}</span
         >
-        <span :class="row.met ? 'text-ui-muted' : 'text-ui-text'">{{ row.label }}</span>
+        <button
+          type="button"
+          class="text-left hover:text-ui-cyan hover:underline"
+          :class="row.met ? 'text-ui-muted' : 'text-ui-text'"
+          @click="row.open"
+        >
+          {{ row.label }}
+        </button>
       </li>
     </ul>
     <div v-if="mission.progress" class="flex items-center gap-2">

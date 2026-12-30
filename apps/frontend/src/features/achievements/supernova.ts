@@ -5,6 +5,8 @@ import type { MedalPalette } from './medals.js';
 
 /** The words stand and a click no longer skips but closes. */
 export const SETTLED_AT = 2.5;
+/** So long the settled medal stands before the next one of a series starts. */
+export const REST_SECONDS = 3;
 const EXPLODES_AT = 1.45;
 const REST_SCALE = 0.46;
 const TAU = Math.PI * 2;
@@ -80,7 +82,8 @@ export interface CelebrationPlayer {
 
 export function playCelebration(
   elements: CelebrationElements,
-  { palette, intensity, reducedMotion }: CelebrationLook
+  { palette, intensity, reducedMotion }: CelebrationLook,
+  onRested: () => void
 ): CelebrationPlayer {
   const { medal, spinner, dim, flash, words } = elements;
   const back = context(elements.back);
@@ -299,11 +302,17 @@ export function playCelebration(
   };
 
   let frame = 0;
+  let rested = false;
   const draw = (now: number) => {
     const passed = last ? Math.min(0.05, (now - last) / 1_000) : 0;
     last = now;
     time += passed;
     const t = time;
+    // On the clock of the effect, which stands still while the tab is hidden.
+    if (!rested && t >= SETTLED_AT + REST_SECONDS) {
+      rested = true;
+      onRested();
+    }
     for (const pen of [back, front]) {
       pen.globalCompositeOperation = 'source-over';
       pen.clearRect(0, 0, width, height);

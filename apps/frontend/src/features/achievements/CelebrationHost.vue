@@ -7,7 +7,7 @@ const emit = defineEmits<{ overview: [] }>();
 const Celebration = defineAsyncComponent(() => import('./Celebration.vue'));
 const store = useAchievementStore();
 function openOverview() {
-  store.endCelebration();
+  store.skipAll();
   emit('overview');
 }
 </script>
@@ -15,9 +15,12 @@ function openOverview() {
 <template>
   <Celebration
     v-if="store.state.celebration"
+    :key="`${store.state.celebration.unlock.key}:${store.state.celebration.unlock.tier}`"
     :unlock="store.state.celebration.unlock"
     :others="store.state.celebration.others"
-    @close="store.endCelebration()"
+    :position="store.state.celebration.position"
+    @close="store.advance()"
+    @skip-all="store.skipAll()"
     @overview="openOverview"
   />
 </template>

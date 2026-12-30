@@ -52,7 +52,7 @@ export const almostThere = (lines: LineProgress[], count = 3): LineProgress[] =>
 const rank = ({ key, tier }: AchievementUnlock) =>
   definitionOf(key).category === 'Feats' ? 3 : tier;
 
-/** Everything not shown yet as one celebration: the highest unlock, and how many others came with it. */
+/** The next unlock to celebrate and how many follow it; the highest comes last, as the finale. */
 export function nextCelebration(
   unlocked: AchievementState['unlocked']
 ): { unlock: AchievementUnlock; others: number } | null {
@@ -61,6 +61,6 @@ export function nextCelebration(
   for (const { key, tier, seen } of unlocked) {
     if (!seen && tier > (highest.get(key)?.tier ?? 0)) highest.set(key, { key, tier });
   }
-  const [unlock, ...others] = [...highest.values()].sort((a, b) => rank(b) - rank(a));
+  const [unlock, ...others] = [...highest.values()].sort((a, b) => rank(a) - rank(b));
   return unlock ? { unlock, others: others.length } : null;
 }

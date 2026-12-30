@@ -1,5 +1,8 @@
 import type { SpacecraftRole } from '@orions-frontier/shared';
 
+/** Combat and work values a ship card compares across the fleet. */
+export type ShipStat = 'attack' | 'defense' | 'speed' | 'cargo' | 'miningRate';
+
 type RoleTheme = Record<'topBar' | 'badge' | 'badgeText' | 'statValue' | 'amount', string>;
 
 export const roleThemes: Record<SpacecraftRole, RoleTheme> = {

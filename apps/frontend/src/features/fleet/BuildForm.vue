@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import type { StationSpacecraftWithDefinition } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { formatBuildTime } from '../../shared/lib/format';
@@ -7,17 +7,14 @@ import { useStationStore } from '../station/index.js';
 import CostList from '../../shared/ui/CostList.vue';
 import { RequirementChips } from '../research/index.js';
 
-const { hangar, ship, stationId, productionSlots, buildTimeFactor } = defineProps<{
+const { hangar, ship, stationId, buildTimeFactor } = defineProps<{
   stationId: string;
   ship: StationSpacecraftWithDefinition;
   hangar: { used: number; capacity: number };
-  /** Ships the shipyard builds at once; one order runs in one slot, its ships one after another. */
-  productionSlots: number;
   /** Server factor from the Shipyard bonus and Fabrication Lines. */
   buildTimeFactor: number;
 }>();
 
-const emit = defineEmits<{ built: [] }>();
 const stationStore = useStationStore();
 
 const buildAmount = ref(1);
@@ -26,15 +23,6 @@ const buildError = ref<string | null>(null);
 const buildSuccess = ref(false);
 const playerResources = computed(
   () => stationStore.state.details[stationId]?.resources?.resources ?? null
-);
-
-// Reset state when the selected ship changes; refreshes pass a new object for the same ship.
-watch(
-  () => ship.definition.key,
-  () => {
-    buildError.value = null;
-    buildSuccess.value = false;
-  }
 );
 
 const maxBuildable = computed(() => {
@@ -104,7 +92,8 @@ async function submitBuild() {
       orders: [{ spacecraftKey: ship.definition.key, amount: Math.floor(buildAmount.value) }],
     });
     buildSuccess.value = true;
-    emit('built');
+    // Not left to the card around it: that may be closed by now.
+    void stationStore.refreshStation(stationId);
     setTimeout(() => {
       buildSuccess.value = false;
     }, 3000);
@@ -120,9 +109,7 @@ async function submitBuild() {
 </script>
 
 <template>
-  <section class="ui-card" aria-label="Build spacecraft">
-    <h3 class="ui-label">Build {{ ship.definition.name }}</h3>
-
+  <section class="flex flex-col gap-2.5" :aria-label="`Build ${ship.definition.name}`">
     <template v-if="locked">
       <p class="text-[13px] text-ui-soft">Unlocks with:</p>
       <RequirementChips :blockers="ship.blockers" />
@@ -200,9 +187,6 @@ async function submitBuild() {
         </div>
       </div>
 
-      <span class="text-xs text-ui-muted"
-        >Production slots <span class="ui-num text-ui-bright">{{ productionSlots }}</span></span
-      >
       <p v-if="blocker" class="text-xs text-ui-amber">{{ blocker }}</p>
       <p v-if="buildError" class="text-xs text-ui-red">{{ buildError }}</p>
     </template>

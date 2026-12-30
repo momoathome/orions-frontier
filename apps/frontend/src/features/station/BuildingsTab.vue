@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watchEffect } from 'vue';
 import type { BuildingKey } from '@orions-frontier/shared';
 import { formatBuildingEffect } from '../../shared/lib/format';
 import BuildingLevelsModal from './BuildingLevelsModal.vue';
@@ -13,6 +13,24 @@ const error = ref<string | null>(null);
 const levelsKey = ref<BuildingKey | null>(null);
 
 const detail = computed(() => stationStore.state.details[stationId] ?? null);
+
+// A link to a building elsewhere leads here: show its card at the top and light it up briefly.
+const list = useTemplateRef<HTMLElement>('list');
+watchEffect(
+  () => {
+    const key = stationStore.state.focusBuilding;
+    if (!key || !list.value || !detail.value) return;
+    stationStore.state.focusBuilding = null;
+    const card = list.value.querySelector(`[data-building="${key}"]`);
+    if (!card) return;
+    // Not scrollIntoView: the panel may still slide in, and that would scroll the map as well.
+    list.value.scrollTop +=
+      card.getBoundingClientRect().top - list.value.getBoundingClientRect().top - 14;
+    const glow = '0 0 0 2px var(--color-ui-cyan)';
+    card.animate({ boxShadow: [glow, glow, '0 0 0 2px transparent'] }, 2_000);
+  },
+  { flush: 'post' }
+);
 
 const cards = computed(() =>
   (detail.value?.buildings ?? []).map((building) => {
@@ -39,7 +57,7 @@ const cards = computed(() =>
 
 <template>
   <div class="flex flex-col">
-    <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5">
+    <div ref="list" class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-[18px] py-3.5">
       <p v-if="!detail" class="animate-pulse text-ui-muted">Loading buildings…</p>
       <p v-else-if="detail.buildings.length === 0" class="text-ui-soft">No buildings found.</p>
       <p v-if="error" class="ui-error">{{ error }}</p>
@@ -49,6 +67,7 @@ const cards = computed(() =>
         :key="card.building.definition.key"
         :station-id="stationId"
         :item="card.building"
+        :data-building="card.building.definition.key"
         class="cursor-pointer transition hover:border-ui-cyan/40"
         @error="error = $event"
         @click="levelsKey = card.building.definition.key"

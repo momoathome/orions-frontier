@@ -243,6 +243,8 @@ long as other documents refer to it.
       links always use the id. A destroyed station keeps its last name.
     - **Moderation:** the operator can change an offensive name for free, with an entry in the log of
       actions.
+20. **Ship cards in the Fleet tab:** A click on a ship opens its card in place, with building on top and the
+    stats below, so nobody has to scroll to build. Player feedback: [implementation plan](./fleet-cards-plan.md).
 
 ### Later, only when the need is proven
 
