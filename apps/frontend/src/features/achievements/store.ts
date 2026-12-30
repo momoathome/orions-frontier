@@ -17,7 +17,10 @@ const CLEAR_CHECKS = 2;
 
 interface Celebration {
   unlock: AchievementUnlock;
+  /** How many follow in this series. */
   others: number;
+  /** Place in the series, from 1. */
+  position: number;
 }
 
 const state = reactive<{
@@ -33,30 +36,43 @@ const state = reactive<{
 
 const lines = computed(() => (state.achievements ? lineProgress(state.achievements) : []));
 
+/** Shown on this page; an answer from before the server knew must not bring them back as new. */
+const shown = new Set<string>();
+const idOf = ({ key, tier }: AchievementUnlock) => `${key}:${tier}`;
+
 let request = 0;
 const refresh = () =>
   guarded(async () => {
     const current = ++request;
     const achievements = await apiClient.get<AchievementState>('/me/achievements');
-    if (current === request) state.achievements = achievements;
+    if (current !== request) return;
+    for (const unlock of achievements.unlocked) if (shown.has(idOf(unlock))) unlock.seen = true;
+    state.achievements = achievements;
   });
 
-/** Starts with what the player has not been shown and remembers it as shown. */
-function celebrate(): void {
-  const unlocked = state.achievements?.unlocked ?? [];
-  const next = nextCelebration(unlocked);
-  if (!next) return;
-  const unseen = unlocked.filter(({ seen }) => !seen);
-  for (const unlock of unseen) unlock.seen = true;
-  // An answer to an older load would bring them back as new.
-  request += 1;
-  state.celebration = next;
+/** Remembers new unlocks as shown: all of them, or one line with its lower tiers. */
+function markShown(key?: AchievementUnlock['key']): void {
+  const unseen = (state.achievements?.unlocked ?? []).filter(
+    (unlock) => !unlock.seen && (key === undefined || unlock.key === key)
+  );
+  if (unseen.length === 0) return;
+  for (const unlock of unseen) {
+    unlock.seen = true;
+    shown.add(idOf(unlock));
+  }
   // Fails offline: then the next visit shows it again.
   void apiClient
     .post('/me/achievements/seen', {
       unlocks: unseen.slice(0, 200).map(({ key, tier }) => ({ key, tier })),
     } satisfies AchievementsSeenRequest)
     .catch(() => undefined);
+}
+
+/** Shows the next new unlock. Each counts as shown only when it starts, so a reload loses none. */
+function celebrate(position = 1): void {
+  const next = nextCelebration(state.achievements?.unlocked ?? []);
+  state.celebration = next && { ...next, position };
+  if (next) markShown(next.unlock.key);
 }
 
 /** Loads the progress and celebrates new unlocks whenever `mayInterrupt` allows it. */
@@ -82,12 +98,26 @@ function start(mayInterrupt: () => boolean): () => void {
     window.clearInterval(timer);
     reload.cancel();
     state.celebration = null;
+    shown.clear();
     for (const unsubscribe of unsubscribers) unsubscribe();
   };
 }
 
-const replay = (unlock: AchievementUnlock) => (state.celebration = { unlock, others: 0 });
-const endCelebration = () => (state.celebration = null);
+const replay = (unlock: AchievementUnlock) =>
+  (state.celebration = { unlock, others: 0, position: 1 });
+
+/** Goes on with the series, or ends it after the last one. */
+function advance(): void {
+  const current = state.celebration;
+  if (current && current.others > 0) celebrate(current.position + 1);
+  else state.celebration = null;
+}
+
+/** Ends the series; what was left of it counts as shown. */
+function skipAll(): void {
+  if (state.celebration && state.celebration.others > 0) markShown();
+  state.celebration = null;
+}
 
 function setVolume(volume: number): void {
   state.volume = volume;
@@ -100,7 +130,8 @@ const achievementStore = reactive({
   refresh,
   start,
   replay,
-  endCelebration,
+  advance,
+  skipAll,
   setVolume,
 });
 

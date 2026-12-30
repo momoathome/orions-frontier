@@ -147,8 +147,8 @@ The supernova was chosen. The options were:
 
 **Rules so that it does not annoy:**
 
-- After an absence only the effect of the highest new tier runs. Below it stands “and 4 more” with a link to the overview. If a line jumps across several tiers, only the
-  highest counts.
+- Several new achievements play one after another, the highest last. Each settled badge stands for 3 seconds, then the next one starts. “Next” goes on at once, “Skip all” or
+  Escape ends the series. If a line jumps across several tiers, only the highest counts.
 - The effect waits until the tab is visible, no window is open and no combat is being played.
 - An achievement counts as shown only when the effect begins. Whoever reloads before that misses nothing.
 - Particles, light and sound grow with the tier.
@@ -225,7 +225,7 @@ progress is visible and correct.
 
 ### 2. The moment
 
-The chosen effect with sound, queue, summary after an absence and reduced motion.
+The chosen effect with sound, queue, series after an absence and reduced motion.
 
 ### 3. Combat, alliance and feats
 

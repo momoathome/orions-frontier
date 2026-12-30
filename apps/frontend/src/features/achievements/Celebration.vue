@@ -10,8 +10,18 @@ import { useAchievementStore } from './store.js';
 import { playCelebration, type CelebrationPlayer } from './supernova.js';
 
 /** A new achievement flies out of the middle of the screen; on top of everything, also windows. */
-const { unlock, others } = defineProps<{ unlock: AchievementUnlock; others: number }>();
-const emit = defineEmits<{ close: []; overview: [] }>();
+const {
+  unlock,
+  others = 0,
+  position = 1,
+} = defineProps<{
+  unlock: AchievementUnlock;
+  /** How many follow; then this one closes by itself. */
+  others?: number;
+  /** Place in a series, from 1. */
+  position?: number;
+}>();
+const emit = defineEmits<{ close: []; skipAll: []; overview: [] }>();
 defineSlots<{ actions?: (props: { close: () => void }) => unknown }>();
 
 const store = useAchievementStore();
@@ -52,6 +62,9 @@ onMounted(() => {
       palette: palette.value,
       intensity,
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    },
+    () => {
+      if (others > 0) close();
     }
   );
   stopSound = playCelebrationSound(intensity, store.state.volume);
@@ -74,6 +87,11 @@ const close = () => {
     emit('close');
   });
 };
+const skipAll = () => {
+  leave(() => {
+    emit('skipAll');
+  });
+};
 const openOverview = () => {
   leave(() => {
     emit('overview');
@@ -94,7 +112,7 @@ const onClick = () => {
       :class="{ 'opacity-0': leaving }"
       :style="{ '--medal': palette.color, '--medal-light': palette.light }"
       aria-label="Achievement unlocked"
-      @cancel.prevent="close"
+      @cancel.prevent="skipAll"
       @click="onClick"
       @keydown.enter.self="onClick"
       @keydown.space.self.prevent="onClick"
@@ -137,19 +155,28 @@ const onClick = () => {
               class="ui-btn h-11 border-(--medal) bg-ui-card/90 px-6 text-ui-bright hover:border-(--medal-light) hover:text-ui-bright"
               @click.stop="close"
             >
-              Continue
+              {{ others > 0 ? `Next (${others} more)` : 'Continue' }}
             </button>
             <button
-              v-if="others > 0"
+              v-if="others === 0 && position > 1"
               type="button"
               class="ui-btn h-11 bg-ui-card/90 text-ui-soft"
               @click.stop="openOverview"
             >
-              and {{ others }} more
+              All achievements
             </button>
           </slot>
         </div>
       </div>
+      <!-- In reach from the start, unlike the buttons that come with the words. -->
+      <button
+        v-if="others > 0"
+        type="button"
+        class="ui-btn absolute top-4 right-4 bg-ui-card/90 text-ui-soft"
+        @click.stop="skipAll"
+      >
+        Skip all
+      </button>
     </dialog>
   </Teleport>
 </template>
