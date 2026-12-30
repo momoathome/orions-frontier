@@ -214,6 +214,7 @@ test('every main window fits on desktops, laptops and tablets', async ({ page })
     await modal.getByRole('button', { name: /Attack succeeded/ }).click();
     await checkWindow(page, 'report');
     for (const name of ['Research', 'Messages', 'Ranking', 'Achievements', 'Feedback']) {
+      if (!['Research', 'Messages'].includes(name)) await bar(/^Account/).click();
       await bar(new RegExp(`^${name}`)).click();
       await checkWindow(page, name.toLowerCase());
     }
@@ -236,12 +237,12 @@ test('every main window fits on desktops, laptops and tablets', async ({ page })
     await checkWindow(page, 'conversation');
 
     for (const area of ['Game', 'Notifications', 'Account']) {
-      await page.getByRole('banner').locator('summary').click();
+      await bar(/^Account/).click();
       await page.getByRole('button', { name: 'Settings' }).click();
       await modal.getByRole('button', { name: new RegExp(`^${area}`) }).click();
       await checkWindow(page, `settings-${area.toLowerCase()}`);
     }
-    await page.getByRole('banner').locator('summary').click();
+    await bar(/^Account/).click();
     await page.getByRole('button', { name: 'Settings' }).click();
     await modal.getByRole('button', { name: /^Account/ }).click();
     await modal.getByRole('button', { name: 'Change', exact: true }).click();

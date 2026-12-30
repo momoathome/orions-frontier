@@ -157,18 +157,6 @@
     opacity: 0;
     transform: translateY(calc(-8px * var(--ui-shift)));
   }
-  /* The account menu is a native details element. */
-  .ui-menu::details-content {
-    opacity: 0;
-    transition:
-      opacity var(--ui-out) ease-in,
-      content-visibility var(--ui-out);
-    transition-behavior: allow-discrete;
-  }
-  .ui-menu[open]::details-content {
-    opacity: 1;
-  }
-
   /*
    * A card that opens in place (ShipCard). Transitions, not animations: a quick second click turns
    * the movement around from where it is.
@@ -223,6 +211,10 @@
     .ui-stat-bar {
       animation: none;
     }
+  }
+
+  .ui-menu-item {
+    @apply flex h-9 w-full cursor-pointer items-center gap-2.5 rounded px-2.5 text-left text-[13px] font-medium text-ui-soft transition-colors hover:bg-ui-card hover:text-ui-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-cyan pointer-coarse:h-10;
   }
 
   /* A loading text shows up only when the wait gets long enough to notice, so it never flashes. */

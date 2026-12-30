@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { LegalLinks } from '../legal/index.js';
-import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
-import { useAuthStore } from '../auth/index.js';
-import { FeedbackIcon } from '../feedback/index.js';
+import { computed } from 'vue';
 import { useLogbookStore } from '../logbook/index.js';
 import { EnvelopeIcon, useMessagesStore } from '../messages/index.js';
-import { useRankingStore } from '../ranking/index.js';
 import { useAllianceCombats, useAllianceStore } from '../alliance/index.js';
 import { useResearchStore } from '../research/index.js';
+import AccountMenu from './AccountMenu.vue';
 import StationSwitcher from './StationSwitcher.vue';
 import { formatCountdown } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
@@ -24,37 +21,12 @@ const emit = defineEmits<{
 }>();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
-const rankingStore = useRankingStore();
 const allianceStore = useAllianceStore();
 void allianceStore.refreshAlliance();
 const allianceTag = computed(() => allianceStore.state.mine?.alliance?.tag ?? null);
 const { incoming: memberAttacks } = useAllianceCombats();
 const research = useResearchStore();
 
-const rank = computed(() => rankingStore.state.ranking?.me ?? null);
-
-const accountMenu = useTemplateRef<HTMLDetailsElement>('accountMenu');
-// Pointer, not focus: Safari does not focus a clicked button, so focusout would close too early.
-const closeOutside = (event: Event) => {
-  if (!(event.target instanceof Node && accountMenu.value?.contains(event.target))) {
-    accountMenu.value?.removeAttribute('open');
-  }
-};
-const closeOnEscape = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') accountMenu.value?.removeAttribute('open');
-};
-onMounted(() => {
-  document.addEventListener('pointerdown', closeOutside);
-  document.addEventListener('keydown', closeOnEscape);
-});
-onUnmounted(() => {
-  document.removeEventListener('pointerdown', closeOutside);
-  document.removeEventListener('keydown', closeOnEscape);
-});
-function pick(action: () => void) {
-  accountMenu.value?.removeAttribute('open');
-  action();
-}
 const runningResearch = computed(() => {
   const tech = research.running[0];
   return tech?.completesAt
@@ -150,115 +122,13 @@ const runningResearch = computed(() => {
             {{ memberAttacks.length }}<span class="sr-only"> members under attack</span>
           </span>
         </button>
-        <button
-          type="button"
-          class="ui-btn"
-          :title="
-            rank ? `Rank ${rank.rank} of ${rankingStore.state.ranking?.totalPlayers}` : 'Ranking'
-          "
-          @click="emit('ranking')"
-        >
-          <span
-            class="ui-mask-icon size-5 mask-[url(/assets/navigation/ranking.webp)]"
-            aria-hidden="true"
-          />
-          <span class="sr-only min-[1920px]:not-sr-only">Ranking</span>
-          <span v-if="rank" class="ui-num text-ui-bright">#{{ rank.rank }}</span>
-        </button>
-        <button type="button" class="ui-btn" title="Achievements" @click="emit('achievements')">
-          <svg
-            class="size-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 2l6.5 3.75v7.5L12 17l-6.5-3.75v-7.5z" />
-            <path d="M12 6.4l1 2.1 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3z" />
-            <path d="M8.5 15.5L7 22l5-2.5L17 22l-1.5-6.5" />
-          </svg>
-          <span class="sr-only min-[1920px]:not-sr-only">Achievements</span>
-        </button>
-        <button type="button" class="ui-btn" title="Feedback" @click="emit('feedback')">
-          <FeedbackIcon class="size-4" />
-          <span class="sr-only min-[1920px]:not-sr-only">Feedback</span>
-        </button>
       </div>
-      <!-- Settings and logout share one menu; a click outside or Escape closes it. -->
-      <details ref="accountMenu" class="ui-menu relative">
-        <summary
-          class="ui-btn w-10 cursor-pointer list-none justify-center px-0 [&::-webkit-details-marker]:hidden"
-          aria-label="Account"
-          title="Account"
-        >
-          <svg
-            class="size-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21a8 8 0 0 1 16 0" />
-          </svg>
-        </summary>
-        <div
-          class="absolute right-0 z-50 mt-1 flex w-44 flex-col gap-1 rounded-lg border border-ui-line-strong bg-ui-panel p-1 shadow-xl shadow-black/40"
-        >
-          <p class="truncate px-2 py-1 text-xs text-ui-dim">{{ useAuthStore().user?.username }}</p>
-          <button
-            type="button"
-            class="ui-btn justify-start gap-2"
-            @click="pick(() => emit('settings'))"
-          >
-            <svg
-              class="size-4 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-              />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            Settings
-          </button>
-          <!-- App.vue sends the player to the login once the token is cleared. -->
-          <button
-            type="button"
-            class="ui-btn justify-start gap-2"
-            @click="pick(() => useAuthStore().logout())"
-          >
-            <svg
-              class="size-4 shrink-0"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3" />
-              <path d="M10.5 11 13.5 8l-3-3" />
-              <path d="M13.5 8h-7" />
-            </svg>
-            Log out
-          </button>
-          <LegalLinks new-tab class="px-2 py-1 text-xs" />
-        </div>
-      </details>
+      <AccountMenu
+        @ranking="emit('ranking')"
+        @achievements="emit('achievements')"
+        @feedback="emit('feedback')"
+        @settings="emit('settings')"
+      />
     </nav>
   </header>
 </template>

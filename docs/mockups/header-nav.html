@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Header navigation</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Colors are the tokens of apps/frontend/src/style.css. */
+      :root {
+        color-scheme: dark;
+        --bg: #060a12;
+        --panel: #0a101c;
+        --card: #0f1828;
+        --line: #1a2638;
+        --line2: #23344c;
+        --text: #dbe5f0;
+        --soft: #b7c6d6;
+        --bright: #eef4fa;
+        --muted: #93a6bc;
+        --cyan: #5fd6e6;
+        --amber: #f2bd55;
+        --green: #4fd18b;
+        --red: #f29a9a;
+        --ease: cubic-bezier(0.2, 0, 0, 1);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        padding: 0 0 48px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 Inter,
+          system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .num {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      .try {
+        position: sticky;
+        top: 0;
+        z-index: 90;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 20px;
+        background: #060a12ee;
+        border-bottom: 1px solid var(--line);
+      }
+      .try span {
+        color: var(--muted);
+        margin-right: 4px;
+      }
+      .try button {
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        color: var(--soft);
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .try button:hover {
+        border-color: var(--muted);
+        color: var(--bright);
+      }
+      .try .up {
+        border-color: #2b8a99;
+        background: #10333c;
+        color: #9ae8f2;
+      }
+      section {
+        padding: 28px 20px 0;
+      }
+      section > h2 {
+        margin: 0;
+        font-size: 16px;
+        color: var(--bright);
+      }
+      section > p {
+        margin: 2px 0 12px;
+        color: var(--muted);
+        max-width: 80ch;
+      }
+      /* The frame shows the header with a strip of map, so open menus have room. */
+      .frame {
+        height: 322px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background:
+          radial-gradient(circle at 62% 70%, #12384a66, transparent 32%),
+          radial-gradient(1px 1px at 20% 60%, #fff8, transparent),
+          radial-gradient(1px 1px at 44% 80%, #fff6, transparent),
+          radial-gradient(1px 1px at 81% 52%, #fff6, transparent), #070d18;
+      }
+      header {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 72px;
+        padding: 0 20px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+        border-radius: 8px 8px 0 0;
+      }
+      .logo {
+        flex: none;
+        width: 84px;
+        font-size: 11px;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: 0.2em;
+        color: #6f849c;
+      }
+      .station {
+        display: flex;
+        flex: 0 1 620px;
+        align-items: center;
+        gap: 20px;
+        height: 56px;
+        padding: 0 16px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      .station b {
+        display: block;
+        color: var(--bright);
+        white-space: nowrap;
+      }
+      .station small {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .station > div:first-child {
+        flex: none;
+      }
+      .res {
+        flex: 1 1 90px;
+      }
+      .res .num {
+        color: var(--bright);
+        font-weight: 600;
+      }
+      .res i {
+        display: block;
+        height: 2px;
+        margin-top: 2px;
+        background: linear-gradient(90deg, var(--c) var(--w), var(--line) var(--w));
+      }
+      nav {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 12px;
+        margin-left: auto;
+      }
+      .group {
+        display: flex;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+      }
+      .group > * + * {
+        border-left: 1px solid var(--line2);
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        transition:
+          color 0.15s,
+          background 0.15s;
+      }
+      .btn:hover,
+      [aria-expanded='true'].btn {
+        color: var(--bright);
+        background: #0f1828;
+      }
+      .badge {
+        padding: 1px 6px;
+        border-radius: 99px;
+        background: #10333c;
+        color: var(--cyan);
+        font-size: 12px;
+      }
+      .amber {
+        color: var(--amber);
+        font-size: 12px;
+      }
+      .tag {
+        color: #c4b5fd;
+      }
+      .has-menu {
+        position: relative;
+      }
+      .menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        z-index: 20;
+        width: 236px;
+        padding: 4px;
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 16px 32px #0008;
+        visibility: hidden;
+        opacity: 0;
+        transform: translateY(-8px);
+        transition:
+          opacity 0.13s,
+          transform 0.13s,
+          visibility 0.13s;
+      }
+      .open > .menu {
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        transition-duration: 0.18s;
+        transition-timing-function: var(--ease);
+      }
+      .menu button {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 5px;
+        color: var(--soft);
+        font-weight: 500;
+        text-align: left;
+      }
+      .menu button:hover {
+        background: var(--card);
+        color: var(--bright);
+      }
+      .menu button > :last-child:not(svg):not(.label) {
+        margin-left: auto;
+      }
+      .menu hr {
+        margin: 4px 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      /* Influence: counts up, lights up, and the gain rises out of it. */
+      .influence {
+        position: relative;
+        display: inline-block;
+        color: var(--bright);
+        font-weight: 700;
+      }
+      .gain {
+        position: absolute;
+        right: 0;
+        top: 100%;
+        z-index: 10;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--green);
+        white-space: nowrap;
+        pointer-events: none;
+        animation: rise 1.5s var(--ease) forwards;
+      }
+      .gain.down {
+        color: var(--red);
+        animation-name: sink;
+      }
+      /* Starts below the header, clear of every label, and flies into the number. */
+      @keyframes rise {
+        0% {
+          opacity: 0;
+          transform: translateY(52px) scale(0.8);
+        }
+        20%,
+        60% {
+          opacity: 1;
+          transform: translateY(32px);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(0) scale(0.7);
+        }
+      }
+      @keyframes sink {
+        0% {
+          opacity: 0;
+          transform: none;
+        }
+        25%,
+        55% {
+          opacity: 1;
+          transform: translateY(32px);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(56px);
+        }
+      }
+      .lit .influence {
+        animation: lit 1.3s ease-out;
+      }
+      @keyframes lit {
+        20% {
+          color: var(--amber);
+          text-shadow: 0 0 18px #f2bd55cc;
+        }
+      }
+      .rank {
+        color: var(--amber);
+        font-weight: 700;
+      }
+      .promoted .rank {
+        animation: flip 0.7s var(--ease);
+      }
+      @keyframes flip {
+        0% {
+          transform: rotateX(90deg) scale(1.5);
+          text-shadow: 0 0 22px var(--amber);
+        }
+      }
+      .promoted .glow {
+        animation: burst 1.2s ease-out;
+      }
+      @keyframes burst {
+        15% {
+          border-color: var(--amber);
+          box-shadow:
+            0 0 0 3px #f2bd5533,
+            0 0 28px #f2bd5588;
+        }
+      }
+      .bar {
+        height: 3px;
+        border-radius: 9px;
+        background: var(--line2);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--amber);
+        transform-origin: left;
+        transition: transform 0.9s var(--ease);
+      }
+
+      /* A */
+      .pill {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 40px;
+        padding: 0 12px 0 4px;
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        background: var(--card);
+        text-align: left;
+        transition: border-color 0.15s;
+      }
+      .pill:hover {
+        border-color: var(--muted);
+      }
+      .pill .plate {
+        display: grid;
+        place-items: center;
+        min-width: 38px;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 5px;
+        background: #2a200b;
+      }
+      .pill small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .pill .influence {
+        font-size: 15px;
+        line-height: 1.15;
+      }
+      .pill > svg,
+      .ringed > svg:last-child {
+        width: 14px;
+        color: var(--muted);
+        transition: rotate 0.2s;
+      }
+      .open > .pill > svg,
+      .open > .ringed > svg:last-child {
+        rotate: 180deg;
+      }
+
+      /* B */
+      .score {
+        display: grid;
+        gap: 3px;
+        width: 186px;
+        padding: 6px 12px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        text-align: left;
+      }
+      .score:hover {
+        background: var(--card);
+      }
+      .score .top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .score .influence {
+        font-size: 20px;
+        line-height: 1.1;
+      }
+      .score .rank {
+        font-size: 15px;
+        display: inline-block;
+      }
+      .score small {
+        font-size: 11px;
+        line-height: 1.2;
+        color: var(--muted);
+      }
+
+      /* C */
+      .ringed {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 56px;
+        padding: 0 10px 0 4px;
+        border: 1px solid transparent;
+        border-radius: 99px;
+        text-align: left;
+      }
+      .ringed:hover {
+        background: var(--card);
+      }
+      .ring {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+      }
+      .ring svg {
+        position: absolute;
+        inset: 0;
+        width: 48px;
+        height: 48px;
+        rotate: -90deg;
+        stroke-width: 3;
+      }
+      .ring circle:first-child {
+        stroke: var(--line2);
+      }
+      .ring circle:last-child {
+        stroke: var(--amber);
+        stroke-dasharray: 100;
+        transition: stroke-dashoffset 0.9s var(--ease);
+      }
+      .ringed .influence {
+        font-size: 17px;
+        line-height: 1.2;
+      }
+      .ringed small {
+        display: block;
+        font-size: 11px;
+        line-height: 1.2;
+        color: var(--muted);
+      }
+      @media (max-width: 1250px) {
+        .res:last-child {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before {
+          animation-duration: 0.01s !important;
+          transition-duration: 0.01s !important;
+        }
+        .gain {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="try">
+      <span>Ausprobieren:</span>
+      <button class="up" data-change="60">Ausbau fertig +60</button>
+      <button class="up" data-change="260">Forschung fertig +260</button>
+      <button data-change="-150">Flotte verloren −150</button>
+      <button data-reset>Zurücksetzen</button>
+    </div>
+    <main></main>
+    <script>
+      const ICON = {
+        research:
+          '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/>',
+        logbook:
+          '<path d="M5 4a1 1 0 0 1 1-1h13v18H6a1 1 0 0 1-1-1zM9 3v18M12.5 8h3.5M12.5 12h3.5"/>',
+        messages: '<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>',
+        alliance:
+          '<circle cx="12" cy="4" r="2"/><circle cx="4.5" cy="18.5" r="2"/><circle cx="19.500" cy="18.500" r="2"/><path d="M11 6 5.500 16.500M13 6l5.500 10.500M7 18.500h10"/>',
+        ranking: '<path d="M4 21v-8h5v8M9 21V5h6v16M15 21v-11h5v11"/>',
+        achievements:
+          '<path d="M12 2l6.500 3.750v7.500L12 17l-6.500-3.750v-7.500zM8.500 15.500 7 22l5-2.500 5 2.500-1.500-6.500"/>',
+        feedback: '<path d="M4 4h16v12H10l-5 4v-4H4z"/>',
+        settings:
+          '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+        logout: '<path d="M10 4H5v16h5M15 16l4-4-4-4M19 12H9"/>',
+        account: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        down: '<path d="m6 9 6 6 6-6"/>',
+      };
+      const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+      const button = (name, label, extra = '') =>
+        `<button class="btn" title="${label}" aria-label="${label}">${icon(name)}${extra}</button>`;
+      const row = (name, label, extra = '') =>
+        `<button>${icon(name)}<span class="label">${label}</span>${extra}</button>`;
+      const badge = (count) => `<span class="badge num">${count}</span>`;
+      const influence = '<span class="influence num"><span data-influence></span></span>';
+
+      const station = `<div class="logo">ORION'S<br />FRONTIER</div>
+        <div class="station">
+          <div><b>Snowowl Station</b><small>1/2 · all quiet</small></div>
+          ${[
+            ['Carbon', '3.0k', '60%', '#d05b5b'],
+            ['Titanium', '2.5k', '50%', '#7f9cc0'],
+            ['Hydrogenium', '1.5k', '30%', '#35b8e0'],
+          ]
+            .map(
+              ([n, v, w, c]) =>
+                `<div class="res"><small>${n}</small><div class="num">${v}</div><i style="--c:${c};--w:${w}"></i></div>`
+            )
+            .join('')}
+        </div>`;
+      const research = button('research', 'Research', '<span class="amber num">12:40</span>');
+      const alliance = button('alliance', 'Alliance', '<span class="tag num">[OWL]</span>');
+      const four = `<div class="group">${research}${button('logbook', 'Logbook', badge(3))}${button('messages', 'Messages', badge(1))}${alliance}</div>`;
+      const rest = `${row('achievements', 'Achievements', '<span class="num" style="color:var(--muted)">14/42</span>')}
+        ${row('feedback', 'Feedback')}<hr />${row('settings', 'Settings')}${row('logout', 'Log out')}`;
+      const ranking = row('ranking', 'Ranking', '<span class="rank num" data-rank></span>');
+
+      const VARIANTS = [
+        {
+          title: 'A: Influence im Account-Knopf',
+          text: 'Rang als Plakette, daneben Name und Influence. Ein Klick öffnet das Menü mit Ranking, Achievements und Feedback.',
+          nav: `${four}<div class="has-menu"><button class="pill glow" data-menu aria-expanded="false" aria-label="Account">
+              <span class="plate rank num" data-rank></span>
+              <span><small>Snowowl</small>${influence}</span>${icon('down')}</button>
+            <div class="menu">${ranking}${rest}</div></div>`,
+        },
+        {
+          title: 'B: Influence als eigene Anzeige',
+          text: 'Die große Zahl steht für sich und zeigt, wie viel bis zum nächsten Rang fehlt. Ein Klick öffnet das Ranking. Der Account bleibt klein.',
+          nav: `<button class="score glow" aria-label="Ranking" title="Ranking"><span class="top">${influence}<span class="rank num" data-rank></span></span>
+              <span class="bar"><i data-bar></i></span><small data-next></small></button>
+            ${four}<div class="has-menu"><div class="group"><button class="btn" data-menu aria-expanded="false" aria-label="Account">${icon('account')}</button></div>
+            <div class="menu">${rest}</div></div>`,
+        },
+        {
+          title: 'C: Rang-Ring und nur drei Knöpfe',
+          text: 'Logbook und Messages teilen sich einen Knopf. Der Ring um den Rang füllt sich bis zum nächsten Platz.',
+          nav: `<div class="group">${research}
+              <div class="has-menu"><button class="btn" data-menu aria-expanded="false" aria-label="Inbox" title="Inbox">${icon('messages')}${badge(4)}</button>
+              <div class="menu">${row('logbook', 'Logbook', badge(3))}${row('messages', 'Messages', badge(1))}</div></div>
+              ${alliance}</div>
+            <div class="has-menu"><button class="ringed" data-menu aria-expanded="false" aria-label="Account">
+              <span class="ring glow"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" /><circle cx="24" cy="24" r="21" pathLength="100" data-ring /></svg><span class="rank num" data-rank></span></span>
+              <span>${influence}<small data-next></small></span>${icon('down')}</button>
+            <div class="menu">${ranking}${rest}</div></div>`,
+        },
+      ];
+      document.querySelector('main').innerHTML = VARIANTS.map(
+        ({ title, text, nav }) =>
+          `<section><h2>${title}</h2><p>${text}</p><div class="frame"><header>${station}<nav>${nav}</nav></header></div></section>`
+      ).join('');
+
+      // Sample figures: what the players ahead hold, from rank 1 down.
+      const AHEAD = [6400, 5520, 5060];
+      const START = 4820;
+      const FLOOR = 4300;
+      let value = START;
+      let shown = START;
+      let rank = 4;
+      let run = 0;
+      const all = (selector) => document.querySelectorAll(selector);
+      const format = (n) => Math.round(n).toLocaleString('en-US');
+      const rankOf = (points) => AHEAD.filter((other) => other > points).length + 1;
+      function restart(name) {
+        document.body.classList.remove(name);
+        void document.body.offsetWidth;
+        document.body.classList.add(name);
+      }
+      function still() {
+        rank = rankOf(value);
+        const next = AHEAD[rank - 2];
+        const from = AHEAD[rank - 1] ?? FLOOR;
+        const share = next ? Math.max(0, Math.min(1, (value - from) / (next - from))) : 1;
+        for (const e of all('[data-rank]')) e.textContent = `#${rank}`;
+        for (const e of all('[data-next]'))
+          e.textContent = next
+            ? `${format(next - value)} to #${rank - 1}`
+            : `${format(value - AHEAD[0])} ahead of #2`;
+        for (const e of all('[data-bar]')) e.style.transform = `scaleX(${share})`;
+        for (const e of all('[data-ring]')) e.style.strokeDashoffset = 100 - share * 100;
+      }
+      const write = () => {
+        for (const e of all('[data-influence]')) e.textContent = format(shown);
+      };
+      function change(by) {
+        const from = shown;
+        value = Math.max(0, value + by);
+        const before = rank;
+        still();
+        if (by > 0) restart('lit');
+        if (rank < before) restart('promoted');
+        for (const e of all('.influence')) {
+          const gain = document.createElement('span');
+          gain.className = by > 0 ? 'gain' : 'gain down';
+          gain.textContent = `${by > 0 ? '+' : '−'}${format(Math.abs(by))}`;
+          e.append(gain);
+          setTimeout(() => gain.remove(), 1500);
+        }
+        const id = ++run;
+        const begin = performance.now();
+        const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
+        const step = (now) => {
+          if (id !== run) return;
+          const t = Math.max(0, Math.min(1, (now - begin) / length));
+          shown = from + (value - from) * (1 - (1 - t) ** 3);
+          write();
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+      const closeMenus = (except) => {
+        for (const box of all('.has-menu.open'))
+          if (box !== except) {
+            box.classList.remove('open');
+            box.querySelector('[data-menu]').setAttribute('aria-expanded', 'false');
+          }
+      };
+      document.addEventListener('click', ({ target }) => {
+        const opener = target.closest('[data-menu]');
+        const box = opener?.closest('.has-menu');
+        closeMenus(box);
+        if (box) opener.setAttribute('aria-expanded', String(box.classList.toggle('open')));
+        const changer = target.closest('[data-change]');
+        if (changer) change(Number(changer.dataset.change));
+        if (target.closest('[data-reset]')) {
+          run++;
+          value = shown = START;
+          still();
+          write();
+        }
+      });
+      document.addEventListener('keydown', ({ key }) => key === 'Escape' && closeMenus());
+      still();
+      write();
+    </script>
+  </body>
+</html>
