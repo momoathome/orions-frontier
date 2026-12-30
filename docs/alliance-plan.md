@@ -182,7 +182,7 @@ each other.
   officer rejected, the founder cannot leave without a handover, the last member dissolves.
 - Red: founder 14 days without a login → at the next read of the alliance the longest-serving officer takes over.
   Evaluated twice at the same time results in exactly one handover.
-- “Without a login” is measured by `users.last_seen_at`, which `authenticate` writes at most every 10 minutes. The
+- “Without a login” is measured by `users.last_seen_at`, which `authenticate` writes at most once a minute. The
   successor is the longest-serving active officer, otherwise the longest-serving active member; if nobody is
   active, the founder stays.
 

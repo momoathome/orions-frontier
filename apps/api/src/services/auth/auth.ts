@@ -46,7 +46,7 @@ export const findUserById = async (id: string) => {
   return user ?? null;
 };
 
-const LAST_SEEN_THROTTLE_MS = 10 * 60 * 1_000;
+const LAST_SEEN_THROTTLE_MS = 60 * 1_000;
 
 /** A shorter gap is no absence: the active play style looks in every 10 to 30 minutes. */
 const AWAY_MS = 30 * 60 * 1_000;
@@ -54,7 +54,7 @@ const AWAY_MS = 30 * 60 * 1_000;
 const ACTIVITY_KEPT_MS = 90 * 24 * 60 * 60 * 1_000;
 
 /**
- * Keeps `lastSeenAt` within ten minutes without a write on every request, and records each day a
+ * Keeps `lastSeenAt` within one minute without a write on every request, and records each day a
  * player is in the game once, for the return rate.
  */
 export const markUserSeen = async (user: UserRow, now = gameNow()): Promise<void> => {

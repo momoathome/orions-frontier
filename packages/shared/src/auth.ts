@@ -102,6 +102,9 @@ export const AuthResponseSchema = z
   .meta({ id: 'AuthResponse' });
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
+/** Set on requests of a game tab in the background; they do not count as a visit of the player. */
+export const BACKGROUND_HEADER = 'x-in-background';
+
 // API tokens
 
 /** Tells an API token from a login token, also for secret scanners. */

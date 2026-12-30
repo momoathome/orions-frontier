@@ -37,6 +37,14 @@ const load = () =>
 void load();
 // A computer that slept comes back with the tab still open.
 onUnmounted(wsClient.onReconnected(() => void load()));
+// A tab in the background counts as away, so coming back to it ends an absence.
+const onVisible = () => {
+  if (!document.hidden) void load();
+};
+document.addEventListener('visibilitychange', onVisible);
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisible);
+});
 
 function close() {
   if (report.value) localStorage.setItem(seenKey(), report.value.until);

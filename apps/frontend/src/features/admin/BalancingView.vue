@@ -41,7 +41,7 @@ const summary = computed(() => {
   const { data } = balancing.state;
   if (!data) return '';
   if (who.value === 'bots') {
-    return `Bots: ${formatCount(data.bots.accounts)}. There is no list of bots, so their rows open nothing.`;
+    return `Bots: ${formatCount(data.bots.accounts)}. Only the rows of players open a list.`;
   }
   const since = data.firstCountedDay
     ? `visits are counted since ${formatDate(data.firstCountedDay)}`
