@@ -2,7 +2,7 @@
 /** A card of the station overview; its header opens the tab with the details. */
 const { title, link } = defineProps<{ title: string; link: string }>();
 const emit = defineEmits<{ open: [] }>();
-defineSlots<{ default?: () => unknown }>();
+defineSlots<{ default?: () => unknown; status?: () => unknown }>();
 </script>
 
 <template>
@@ -12,8 +12,11 @@ defineSlots<{ default?: () => unknown }>();
       class="group flex items-center justify-between gap-3 text-left"
       @click="emit('open')"
     >
-      <h3 class="ui-label">{{ title }}</h3>
-      <span class="text-xs text-ui-cyan group-hover:text-ui-bright">{{ link }} →</span>
+      <span class="flex min-w-0 items-center gap-2.5">
+        <h3 class="ui-label">{{ title }}</h3>
+        <slot name="status" />
+      </span>
+      <span class="shrink-0 text-xs text-ui-cyan group-hover:text-ui-bright">{{ link }} →</span>
     </button>
     <slot />
   </section>

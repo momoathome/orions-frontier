@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import type { SpacecraftRole, StationDefenseResponse } from '@orions-frontier/shared';
+import type { StationDefenseResponse } from '@orions-frontier/shared';
 import { useCombatStore } from '../combat/index.js';
 import { useProductionQueue } from '../fleet/index.js';
 import { forecastStorage } from '../mining/index.js';
@@ -12,6 +12,8 @@ import {
   type StationSection,
 } from '../station/index.js';
 import OverviewCard from './OverviewCard.vue';
+import OverviewDefenseCard from './OverviewDefenseCard.vue';
+import OverviewFleetCard from './OverviewFleetCard.vue';
 import OverviewQueueCard from './OverviewQueueCard.vue';
 import { useOverviewStore, type AlertTone } from './store.js';
 import { summarizeStationTrips } from './trips.js';
@@ -46,6 +48,7 @@ const storage = computed(() => {
   if (!summary || !income) return [];
   return forecastStorage(summary, income, research.modifiers.visibleResources);
 });
+const earning = computed(() => storage.value.some((row) => row.rate > 0));
 const miners = computed(() => {
   const assignments = detail.value?.assignments ?? [];
   return {
@@ -55,24 +58,7 @@ const miners = computed(() => {
   };
 });
 
-const ROLE_LABELS: Record<SpacecraftRole, string> = {
-  miner: 'Miners',
-  fighter: 'Combat',
-  bomber: 'Combat',
-  transport: 'Freighters',
-  salvager: 'Salvagers',
-  colony: 'Colony',
-};
-const fleet = computed(() => {
-  const roles = new Map<string, number>();
-  for (const ship of detail.value?.fleet?.spacecrafts ?? []) {
-    if (ship.amount === 0) continue;
-    const label = ROLE_LABELS[ship.definition.role];
-    roles.set(label, (roles.get(label) ?? 0) + ship.amount);
-  }
-  return { ...stationStore.stationFleet(stationId), roles: [...roles] };
-});
-const hangar = computed(() => detail.value?.fleet?.hangar ?? null);
+const hasShips = computed(() => stationStore.stationFleet(stationId).total > 0);
 
 const trips = computed(() =>
   summarizeStationTrips(
@@ -93,8 +79,8 @@ const attacks = computed(() =>
     .map((report) => Date.parse(report.arrivesAt))
     .sort((a, b) => a - b)
 );
-// known-limit: defense levels load on open and on finished upgrades, like the Defense tab; move
-// them into the station store if more views need them.
+// known-limit: like in the Defense tab, ships that leave or return do not refresh the power; move
+// it into the station store if more views need it.
 const defense = ref<StationDefenseResponse | null>(null);
 async function loadDefense() {
   const id = stationId;
@@ -106,6 +92,10 @@ async function loadDefense() {
 watch(() => stationId, loadDefense, { immediate: true });
 const offDefense = [
   wsClient.on('defense_upgrade_completed', () => void loadDefense()),
+  // The power counts docked ships, allies and research too.
+  wsClient.on('spacecraft_build_completed', () => void loadDefense()),
+  wsClient.on('research_completed', () => void loadDefense()),
+  wsClient.on('incoming_attack', () => void loadDefense()),
   wsClient.onReconnected(() => void loadDefense()),
 ];
 onUnmounted(() => {
@@ -127,6 +117,14 @@ onUnmounted(() => {
       <span class="shrink-0 text-xs text-ui-soft">{{ stationSectionLabels[alert.section] }} →</span>
     </button>
 
+    <!-- Under attack the defense matters most. -->
+    <OverviewDefenseCard
+      v-if="attacks.length > 0"
+      :defense="defense"
+      :attacks="attacks"
+      @open="emit('section', 'defense')"
+    />
+
     <OverviewQueueCard
       v-if="build.slots.value"
       title="Construction"
@@ -134,6 +132,7 @@ onUnmounted(() => {
       :running="build.running.value"
       :queue="build.queue.value"
       link="Buildings"
+      idle-action="build something"
       @open="emit('section', 'buildings')"
     />
     <OverviewQueueCard
@@ -143,6 +142,7 @@ onUnmounted(() => {
       :running="production.running.value"
       :queue="production.queue.value"
       link="Fleet"
+      idle-action="build ships"
       @open="emit('section', 'fleet')"
     />
     <OverviewQueueCard
@@ -152,27 +152,35 @@ onUnmounted(() => {
       :running="researchQueue.running.value"
       :queue="researchQueue.queue.value"
       link="Research"
+      idle-action="start research"
       @open="research.openView()"
     />
 
-    <OverviewCard title="Income per hour" link="Logistics" @open="emit('section', 'logistics')">
-      <ul class="grid grid-cols-5 gap-2">
+    <OverviewCard
+      v-if="hasShips || earning"
+      title="Income per hour"
+      link="Logistics"
+      @open="emit('section', 'logistics')"
+    >
+      <ul class="flex flex-wrap gap-x-5 gap-y-1.5">
         <li
           v-for="row in storage"
           :key="row.key"
-          class="flex min-w-0 flex-col gap-0.5"
+          class="flex items-center gap-1.5"
           :title="row.name"
         >
-          <img :src="row.image" :alt="row.name" class="size-4 object-contain" />
-          <span
-            class="ui-num truncate text-[13px]"
-            :class="row.rate > 0 ? 'text-ui-green' : 'text-ui-dim'"
-            >{{ row.rate > 0 ? `+${formatAmount(Math.round(row.rate))}` : '±0' }}</span
-          >
-          <span v-if="row.full" class="truncate text-[11px] text-ui-amber">full</span>
-          <span v-else-if="row.fullSoon" class="truncate text-[11px] text-ui-amber"
-            >full {{ formatWait(row.hoursToFull ?? 0) }}</span
-          >
+          <img :src="row.image" :alt="row.name" class="size-5 object-contain" />
+          <span class="flex flex-col leading-tight">
+            <span
+              class="ui-num text-sm leading-tight"
+              :class="row.rate > 0 ? 'text-ui-green' : 'text-ui-dim'"
+              >{{ row.rate > 0 ? `+${formatAmount(Math.round(row.rate))}` : '±0' }}</span
+            >
+            <span v-if="row.full" class="text-[11px] text-ui-amber">full</span>
+            <span v-else-if="row.fullSoon" class="text-[11px] text-ui-amber"
+              >full {{ formatWait(row.hoursToFull ?? 0) }}</span
+            >
+          </span>
         </li>
       </ul>
       <p class="text-xs text-ui-muted">
@@ -182,19 +190,19 @@ onUnmounted(() => {
       </p>
     </OverviewCard>
 
-    <OverviewCard title="Fleet" link="Fleet" @open="emit('section', 'fleet')">
-      <p class="ui-num text-[13px] text-ui-text">
-        {{ fleet.total }} ships · {{ fleet.idle }} docked
-        <template v-if="hangar"> · crew {{ hangar.used }}/{{ hangar.capacity }}</template>
-      </p>
-      <p v-if="fleet.roles.length" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-muted">
-        <span v-for="[label, count] in fleet.roles" :key="label"
-          >{{ label }} <span class="ui-num text-ui-text">{{ count }}</span></span
-        >
-      </p>
-    </OverviewCard>
+    <OverviewFleetCard
+      v-if="detail?.fleet"
+      :key="stationId"
+      :fleet="detail.fleet"
+      @open="emit('section', 'fleet')"
+    />
 
-    <OverviewCard title="Away" link="Logistics" @open="emit('section', 'logistics')">
+    <OverviewCard
+      v-if="hasShips || miningAway > 0 || trips.missions.length > 0"
+      title="Away"
+      link="Logistics"
+      @open="emit('section', 'logistics')"
+    >
       <p v-if="miningAway === 0 && trips.missions.length === 0" class="text-[13px] text-ui-dim">
         No fleets away.
       </p>
@@ -235,22 +243,11 @@ onUnmounted(() => {
       </div>
     </OverviewCard>
 
-    <OverviewCard title="Defense" link="Defense" @open="emit('section', 'defense')">
-      <p v-if="attacks[0]" class="text-[13px] font-semibold text-ui-red">
-        {{ attacks.length === 1 ? 'Attack' : `${attacks.length} attacks` }} incoming ·
-        <span class="ui-num">{{ formatCountdown(attacks[0], live.now) }}</span>
-      </p>
-      <p v-else class="text-[13px] text-ui-green">No attack incoming</p>
-      <p v-if="defense" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-muted">
-        <span
-          >Power
-          <span class="ui-num text-ui-text">{{ formatAmount(defense.power.total) }}</span></span
-        >
-        <span v-for="upgrade in defense.upgrades" :key="upgrade.definition.key"
-          >{{ upgrade.definition.name }}
-          <span class="ui-num text-ui-text">{{ upgrade.level }}</span></span
-        >
-      </p>
-    </OverviewCard>
+    <OverviewDefenseCard
+      v-if="attacks.length === 0"
+      :defense="defense"
+      :attacks="attacks"
+      @open="emit('section', 'defense')"
+    />
   </div>
 </template>
