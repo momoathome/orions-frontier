@@ -106,7 +106,7 @@ test('key figures, activity, return rate and missions of known players', async (
   assert.equal(week.computedAt, now.toISOString());
   assert.equal(week.firstCountedDay, '1999-06-03');
   assert.deepEqual(week.keyFigures, {
-    newPlayers: { value: 4, previous: 3 },
+    newPlayers: { value: 5, previous: 3 },
     activeToday: { value: 2, previous: 3 },
     activeIn7Days: { value: 4, previous: 2 },
     closedAccounts: { value: 1, previous: 1 },
@@ -136,9 +136,9 @@ test('key figures, activity, return rate and missions of known players', async (
   assert.deepEqual(week.returnRate.slice(0, 3), [
     {
       week: '1999-06-14',
-      signups: 3,
-      // The day after 15 June is not over yet, so only the signup of 14 June counts.
-      day1: { players: 1, active: 1 },
+      signups: 4,
+      // The day after 15 June is not over yet, so only the two signups of 14 June count.
+      day1: { players: 2, active: 1 },
       day7: { players: 0, active: 0 },
       day30: { players: 0, active: 0 },
     },
@@ -159,7 +159,7 @@ test('key figures, activity, return rate and missions of known players', async (
   ]);
 
   const step = (key: OnboardingMissionKey) => week.missions.steps.find((s) => s.key === key);
-  assert.equal(week.missions.players, 3, 'open players only');
+  assert.equal(week.missions.players, 4, 'open players only, the admin included');
   const [first, second] = week.missions.steps;
   assert.equal(first?.key, 'assign_miner');
   assert.deepEqual(first, {
@@ -169,7 +169,7 @@ test('key figures, activity, return rate and missions of known players', async (
     skipped: 0,
     unknown: 0,
     medianSeconds: 180,
-    current: 0,
+    current: 1,
   });
   assert.equal(second?.done, 1);
   assert.deepEqual([second.current, step('warehouse_2')?.current], [2, 1], 'who is at it now');
@@ -239,7 +239,7 @@ function changes(before: Figures, after: Figures): Record<string, number> {
 const partsOf = ({ playersOnly, botsOnly, both, neither }: AdminOverview['universe']['sectors']) =>
   playersOnly + botsOnly + both + neither;
 
-test('universe now splits flights, asteroids and sectors, without the admin', async () => {
+test('universe now splits flights, asteroids and sectors, with the admin as a player', async () => {
   const before = (await computeOverview(7, new Date())).universe;
 
   const [player, bot, admin] = [
@@ -318,15 +318,17 @@ test('universe now splits flights, asteroids and sectors, without the admin', as
     'flights.mining.ships.players': 3,
     'flights.attack.flights.bots': 2,
     'flights.attack.ships.bots': 9,
-    'flights.expedition.flights.players': 1,
-    'flights.expedition.ships.players': 1,
+    'flights.transport.flights.players': 1,
+    'flights.transport.ships.players': 7,
+    'flights.expedition.flights.players': 2,
+    'flights.expedition.ships.players': 2,
     'asteroids.total': 4,
-    'asteroids.playersOnly': 1,
+    'asteroids.playersOnly': 2,
     'asteroids.both': 1,
-    'asteroids.neither': 2,
+    'asteroids.neither': 1,
     'sectors.total': 2,
     'sectors.both': 1,
-    'sectors.neither': 1,
+    'sectors.playersOnly': 1,
   });
   assert.equal(partsOf(universe.asteroids), universe.asteroids.total);
   assert.equal(partsOf(universe.sectors), universe.sectors.total);
@@ -421,10 +423,10 @@ test('two parallel writes leave one row of daily stats, and a later one changes 
   assert.deepEqual(await rows(), [row]);
   await recordDailyStats(june(21));
   const [next] = await getDb().select().from(dailyStats).where(eq(dailyStats.day, '1999-06-21'));
-  assert.equal(next?.totals.accounts.players, accounts.players + 1);
+  assert.equal(next?.totals.accounts.players, accounts.players + 2);
   assert.deepEqual(next.totals.slots, {
     free: slots.free + 1,
-    taken: { players: slots.taken.players + 2, bots: slots.taken.bots + 1 },
+    taken: { players: slots.taken.players + 3, bots: slots.taken.bots + 1 },
   });
 });
 

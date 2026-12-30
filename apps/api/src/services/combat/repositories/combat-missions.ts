@@ -304,7 +304,7 @@ export async function listPlayersAttackedAroundLastVisit(db: QueryDb, days: numb
     .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
     .where(
       and(
-        eq(defenderUsers.role, 'player'),
+        ne(defenderUsers.role, 'bot'),
         isNotNull(combatMissions.winner),
         between(spacecraftTrips.arrivesAt, sql`${lastVisit} - ${span}`, sql`${lastVisit} + ${span}`)
       )
@@ -313,15 +313,13 @@ export async function listPlayersAttackedAroundLastVisit(db: QueryDb, days: numb
 }
 
 const battleDay = sql<string>`${spacecraftTrips.arrivesAt}::date::text`;
-/** A battle took place on one of these UTC days, and the admin's own account was on neither side. */
+/** A battle took place on one of these UTC days. */
 const foughtOnDays = (from: string, to: string) =>
   and(
     isNotNull(combatMissions.winner),
     // The raw column, so the index on it can be used.
     gte(spacecraftTrips.arrivesAt, new Date(from)),
-    lt(spacecraftTrips.arrivesAt, new Date(addDays(to, 1))),
-    ne(attackerUsers.role, 'admin'),
-    ne(defenderUsers.role, 'admin')
+    lt(spacecraftTrips.arrivesAt, new Date(addDays(to, 1)))
   );
 const countWhere = (condition: SQLWrapper) =>
   sql`count(*) filter (where ${condition})`.mapWith(Number);
@@ -380,18 +378,17 @@ export function listLatestAttackDays(db: QueryDb, from: string, to: string) {
     .innerJoin(attackerUsers, eq(combatMissions.userId, attackerUsers.id))
     .innerJoin(defenderUsers, eq(stations.userId, defenderUsers.id))
     .innerJoin(spacecraftTrips, eq(combatMissions.outboundTripId, spacecraftTrips.id))
-    .where(and(foughtOnDays(from, to), eq(defenderUsers.role, 'player')))
+    .where(and(foughtOnDays(from, to), ne(defenderUsers.role, 'bot')))
     .groupBy(defenderUsers.id);
 }
 
-/** Attacks on their way out by whom they are aimed at; those of the admin are left out. */
+/** Attacks on their way out by whom they are aimed at. */
 export async function countAttacksByDefender(db: QueryDb) {
   const [row] = await db
     .select(playersAndBots())
     .from(combatMissions)
-    .innerJoin(attackerUsers, eq(attackerUsers.id, combatMissions.userId))
     .innerJoin(stations, eq(stations.id, combatMissions.defenderStationId))
     .innerJoin(users, eq(users.id, stations.userId))
-    .where(and(eq(combatMissions.status, 'traveling'), ne(attackerUsers.role, 'admin')));
+    .where(eq(combatMissions.status, 'traveling'));
   return required(row, 'attack count');
 }

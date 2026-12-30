@@ -148,7 +148,7 @@ function changes(from: object, to: object): Record<string, number> {
 const partsOf = ({ playersOnly, botsOnly, both, neither }: Omit<MinedObjects, 'total'>) =>
   playersOnly + botsOnly + both + neither;
 
-test('the figures split the world by owner, add up, and leave out the admin', async () => {
+test('the figures split the world by owner, add up, and count the admin as a player', async () => {
   const now = new Date();
   const before = await computeWorld(now);
   const [player, bot] = [await addUser(), await addUser({ role: 'bot' })];
@@ -236,8 +236,12 @@ test('the figures split the world by owner, add up, and leave out the admin', as
   assert.deepEqual(changes(before, world), {
     'flights.mining.out.flights.players': 1,
     'flights.mining.out.ships.players': 3,
+    'flights.mining.back.flights.players': 1,
+    'flights.mining.back.ships.players': 9,
     'flights.mining.back.flights.bots': 1,
     'flights.mining.back.ships.bots': 4,
+    'flights.transport.out.flights.players': 1,
+    'flights.transport.out.ships.players': 1,
     'flights.expedition.out.flights.players': 1,
     'flights.expedition.out.ships.players': 1,
     'flights.attack.out.flights.players': 1,
@@ -247,34 +251,36 @@ test('the figures split the world by owner, add up, and leave out the admin', as
     'asteroids.sizes.small.unitsLeft': 300,
     'asteroids.sizes.small.unitsAtStart': 2_000,
     'asteroids.sizes.large.total': 1,
-    'asteroids.sizes.large.neither': 1,
+    'asteroids.sizes.large.playersOnly': 1,
     'asteroids.sizes.large.unitsLeft': 300,
     'asteroids.sizes.large.unitsAtStart': 1_000,
     'asteroids.total.total': 2,
     'asteroids.total.both': 1,
-    'asteroids.total.neither': 1,
+    'asteroids.total.playersOnly': 1,
     'asteroids.total.unitsLeft': 600,
     'asteroids.total.unitsAtStart': 3_000,
     'salvage.ruin.total': 1,
     'salvage.ruin.playersOnly': 1,
     'salvage.ruin.unitsLeft': 400,
     'salvage.ruin.unitsAtStart': 1_000,
-    'miners.onAsteroids.players': 5,
+    'miners.onAsteroids.players': 14,
     'miners.onAsteroids.bots': 4,
     'miners.onSalvage.players': 2,
     'miners.phases.out.players': 3,
     'miners.phases.working.players': 2,
+    'miners.phases.back.players': 9,
     'miners.phases.back.bots': 4,
-    'miners.loads.carbon.players': 70,
+    'miners.loads.carbon.players': 1_070,
     'miners.loads.carbon.bots': 11,
     'miners.loads.titanium.players': 5,
     'sectors.inhabitants.total': 1,
     'sectors.inhabitants.both': 1,
     'sectors.unlocked.12.sectors': 1,
-    'sectors.byStations.2.sectors': 1,
+    'sectors.byStations.3.sectors': 1,
+    ...(before.sectors.byStations[3] ? {} : { 'sectors.byStations.3.stations': 3 }),
     ...(before.sectors.byStations[2] ? {} : { 'sectors.byStations.2.stations': 2 }),
     ...(before.sectors.byStations[1] ? {} : { 'sectors.byStations.1.stations': 1 }),
-    'stations.active.players': 1,
+    'stations.active.players': 2,
     'stations.active.bots': 1,
     'stations.destroyed.players': 1,
     'stations.attacked.bots': 1,
@@ -380,13 +386,13 @@ test('the flight list pages over trips and missions without repeating or losing 
 
   const list = (query: string) => read<AdminFlightPage>(`/flights?sectorId=${sector.id}&${query}`);
   const all = await list('');
-  const expected = [starts, lands, lowerBorder, ...missions].map(({ id }) => id).sort();
-  assert.equal(all.total, 6);
+  const expected = [starts, lands, lowerBorder, adminTrip, ...missions].map(({ id }) => id).sort();
+  assert.equal(all.total, 7);
   assert.deepEqual(all.sector, { sectorX, sectorY });
   assert.deepEqual(all.flights.map(({ id }) => id).sort(), expected);
   assert.ok(!all.flights.some(({ id }) => id === nextDoor.id), 'the border is the next sector');
   const paged: AdminFlight[] = [];
-  for (let offset = 0; offset < 6; offset += 2) {
+  for (let offset = 0; offset < 7; offset += 2) {
     paged.push(...(await list(`limit=2&offset=${offset}`)).flights);
   }
   assert.deepEqual(paged, all.flights);
@@ -420,6 +426,7 @@ test('the flight list pages over trips and missions without repeating or losing 
   assert.equal(byId.get(lowerBorder.id)?.retryAt, same.toISOString());
 
   assert.equal((await list('owner=bots')).total, 2);
+  assert.equal((await list('owner=players')).total, 5, 'with the trip of the admin');
   assert.deepEqual(
     (await list('kind=expedition&owner=bots')).flights.map(({ id }) => id),
     [missions[1]!.id]

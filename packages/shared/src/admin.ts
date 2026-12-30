@@ -17,7 +17,7 @@ import { VisitLangSchema, VisitPageSchema } from './visit.js';
 /** Days in UTC as `YYYY-MM-DD`. */
 const DaySchema = z.iso.date();
 
-/** A figure split by owner. The admin's own account counts as neither. */
+/** A figure split by owner. The admin's own account counts as a player. */
 export const PlayersAndBotsSchema = z.object({ players: z.number(), bots: z.number() });
 export type PlayersAndBots = z.infer<typeof PlayersAndBotsSchema>;
 
@@ -524,6 +524,8 @@ export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
 export const AdminPlayerAccountSchema = z.object({
   email: z.string(),
   status: UserStatusSchema,
+  /** Nobody can lock, rename or mail a password link to the admin's own account. */
+  isAdmin: z.boolean(),
   alliance: z.object({ tag: z.string(), name: z.string(), role: AllianceRoleSchema }).nullable(),
   /** At least one browser gets push notifications. */
   notifications: z.boolean(),
@@ -553,7 +555,6 @@ export type AdminBotGoal = z.infer<typeof AdminBotGoalSchema>;
 export const minerPhases = ['out', 'working', 'back'] as const;
 export type MinerPhase = (typeof minerPhases)[number];
 
-/** The admin's own account is in no figure but the problems. */
 export const AdminWorldSchema = z.object({
   computedAt: z.iso.datetime(),
   flights: z.record(

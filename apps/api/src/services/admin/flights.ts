@@ -64,7 +64,7 @@ const fromMission = (mission: WorldFlight): SortableFlight => {
   };
 };
 
-const ROLES = { players: ['player'], bots: ['bot'] } satisfies Record<string, UserRole[]>;
+const ROLES = { players: ['player', 'admin'], bots: ['bot'] } satisfies Record<string, UserRole[]>;
 
 /** A sector reaches half its size to every side of its middle. */
 const areaOf = ({ sectorX, sectorY }: { sectorX: number; sectorY: number }) => {
@@ -79,7 +79,7 @@ const areaOf = ({ sectorX, sectorY }: { sectorX: number; sectorY: number }) => {
 
 /**
  * One page of the trips and world missions under way, next arrival first. The figures leave out
- * the admin and groups at work; flights that keep failing are listed whoever owns them.
+ * groups at work; here flights that keep failing are listed too.
  * known-limit: reads all pages before the asked one from both tables; page in SQL once that is slow.
  */
 export async function getFlights(
@@ -92,7 +92,7 @@ export async function getFlights(
   if (sector === undefined) throw new AppError(ErrorCode.NOT_FOUND, 'No such sector');
 
   const common = {
-    roles: owner ? ROLES[owner] : failing ? undefined : [...ROLES.players, ...ROLES.bots],
+    roles: owner && ROLES[owner],
     area: sector ? areaOf(sector) : undefined,
     minFailures: failing ? 1 : undefined,
   };

@@ -50,11 +50,11 @@ import { flightKindOf, legOf } from './universe.js';
 
 // The tabs of a player's page. They only read: nothing here may change what the player sees.
 
-/** Whether the panel has a page for this account: not for bots, admins and closed accounts. */
+/** Whether the panel has a page for this account: not for bots and closed accounts. */
 export const hasPage = ({ role, status }: { role: UserRole; status: UserStatus }) =>
-  role === 'player' && status !== 'inactive';
+  role !== 'bot' && status !== 'inactive';
 
-/** The account behind a player's page; 404 for bots, admins and closed accounts. */
+/** The account behind a player's page; 404 for bots and closed accounts. */
 async function requirePlayer(userId: string) {
   const user = await findUserById(userId);
   if (!user || !hasPage(user)) {
@@ -268,6 +268,7 @@ export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccou
   return {
     email: user.email,
     status: user.status,
+    isAdmin: user.role === 'admin',
     alliance:
       alliance && membership
         ? { tag: alliance.tag, name: alliance.name, role: membership.role }

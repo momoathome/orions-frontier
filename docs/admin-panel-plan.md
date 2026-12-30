@@ -22,7 +22,7 @@ An own page at `/admin`, not a window on the map. Five areas in a fixed side bar
 | **World, bots** | What is going on in the universe? | Bots with goal and last action, sectors, wrecks, stuck trips         |
 | **Feedback**    | What do players say?              | Messages from the feedback button, later reports of private messages |
 
-One filter bar for Overview and Balancing: period (7, 30, 90 days) and players or bots. Bots and admins never count as players.
+One filter bar for Overview and Balancing: period (7, 30, 90 days) and players or bots. Bots never count as players.
 
 ### Overview
 
@@ -147,8 +147,8 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **No switch "players or bots" in the overview.** Bots have no active days, signups or closed accounts, so most of it would be
   empty. "Universe now" shows both side by side. Balancing can add the switch to the same bar.
 - **Unlocked sectors are split by whose stations stand in them,** because nobody stored who unlocked a sector.
-- **The admin's own station, ships and miners are in no figure.** Only a trip of the admin that is stuck still appears under "Needs
-  attention", because it needs the same repair.
+- **The admin's own account counts as a player** in every figure and list (changed on 2026-12-30), because the operator plays with
+  it. It has a page like every player, but no actions. Its active days count only from this change on.
 - **Mined-out asteroids have a table of their own,** `mined_out_asteroids` in `map`: the settlement runs below the module `admin`.
   `daily_stats` stores its running totals.
 - **`daily_stats` keeps its sums as jsonb,** so later slices add figures without a migration.
@@ -209,7 +209,6 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 ## Known limits
 
 - Activity counts from the day this version goes live; earlier days do not exist.
-- The operator's own playing account counts as a player.
 - Beginner missions claimed before the column existed do not say whether they were skipped.
 - "Active in 7 days" counts distinct players and loses those who closed their account since.
 - Accounts closed before slice 1 went live have no reliable closing date.

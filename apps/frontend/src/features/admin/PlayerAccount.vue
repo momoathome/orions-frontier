@@ -63,6 +63,7 @@ const facts = computed(() => {
         </dl>
       </AdminBlock>
       <ActionsBlock
+        v-if="!data.isAdmin"
         :player-id="playerId"
         :player-name="playerName"
         :status="data.status"

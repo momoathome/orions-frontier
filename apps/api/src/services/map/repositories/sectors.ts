@@ -198,9 +198,7 @@ function selectSectorsWithFigures(db: QueryDb) {
         mined: whole(
           sql`(select count(*) ${asteroid} and exists (
             select 1 from ${asteroidAssignments}
-            join ${stations} on ${stations.id} = ${asteroidAssignments.stationId}
-            join ${users} on ${users.id} = ${stations.userId}
-            where ${asteroidAssignments.asteroidId} = ${asteroids.id} and ${users.role} <> 'admin'))`
+            where ${asteroidAssignments.asteroidId} = ${asteroids.id}))`
         ),
         total: whole(sql`(select count(*) ${asteroid})`),
       },

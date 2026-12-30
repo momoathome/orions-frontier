@@ -40,6 +40,7 @@ const sectorIds: string[] = [];
 /** In every name of this file, so the other players of the shared database stay out. */
 const tag = randomUUID().slice(0, 8);
 let admin: Record<string, string>;
+let adminId: string;
 
 const now = new Date();
 const ago = (days: number, minutes = 0) =>
@@ -59,7 +60,10 @@ const addUser = async (name: string, overrides: Parameters<typeof createTestUser
 before(async () => {
   await runMigrations();
   await initDb();
-  admin = authHeaders(app, await addUser('boss', { role: 'admin' }));
+  // Without the tag: the admin is a player too and would turn up in every search.
+  adminId = (await createTestUser({ role: 'admin' })).id;
+  userIds.push(adminId);
+  admin = authHeaders(app, adminId);
 });
 after(async () => {
   await deleteTestData({ userIds, sectorIds });
@@ -431,6 +435,7 @@ test('a player page shows everything but private words, and changes nothing', as
   assert.deepEqual((await getTab<AdminPlayerAccount>(userId, '/account')).data, {
     email,
     status: 'active',
+    isAdmin: false,
     alliance: { tag: allianceTag, name: `Friends ${tag}`, role: 'founder' },
     notifications: false,
     actions: [],
@@ -443,10 +448,19 @@ test('a player page shows everything but private words, and changes nothing', as
   assert.deepEqual(await account(), [untouched], 'the visit left no trace');
 });
 
-test('bots, admins, closed accounts and unknown ids have no page', async () => {
+test('the admin is a player with a page and active days', async () => {
+  assert.equal((await getTab<AdminPlayerAccount>(adminId, '/account')).data.isAdmin, true);
+  const { username } = (await getDb().select().from(users).where(eq(users.id, adminId)))[0]!;
+  const { players } = await search({ text: username });
+  assert.deepEqual(
+    players.map(({ id, activeDays }) => [id, activeDays]),
+    [[adminId, 1]]
+  );
+});
+
+test('bots, closed accounts and unknown ids have no page', async () => {
   const ids = [
     await addUser('bot', { role: 'bot' }),
-    await addUser('admin2', { role: 'admin' }),
     await addUser('gone', { status: 'inactive' }),
     randomUUID(),
   ];
