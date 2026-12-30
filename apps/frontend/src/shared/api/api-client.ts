@@ -1,4 +1,4 @@
-import { ErrorCode, ErrorResponseSchema } from '@orions-frontier/shared';
+import { BACKGROUND_HEADER, ErrorCode, ErrorResponseSchema } from '@orions-frontier/shared';
 
 export const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`;
 
@@ -39,6 +39,9 @@ export class ApiError extends Error {
 export const apiErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof ApiError ? error.message : fallback;
 
+/** False while the tab is in the background; there is no page in tests and in the prerender. */
+const inBackground = () => typeof document !== 'undefined' && document.hidden;
+
 async function request<T>(method: string, path: string, body?: object, params?: Query): Promise<T> {
   const url = new URL(API_URL + path);
   for (const [key, value] of Object.entries(params ?? {})) {
@@ -51,6 +54,7 @@ async function request<T>(method: string, path: string, body?: object, params?: 
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(inBackground() ? { [BACKGROUND_HEADER]: '1' } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),

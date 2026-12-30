@@ -6,9 +6,10 @@ import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
 import { useAuthStore } from '../auth/index.js';
 
 const { allianceId, role } = defineProps<{ allianceId: string; role: AllianceRole }>();
+/** The unsent text; the window around it asks whether there is one. */
+const body = defineModel<string>('draft', { required: true });
 const auth = useAuthStore();
 const posts = ref<AlliancePost[]>([]);
-const body = ref('');
 const circular = ref(false);
 const busy = ref(false);
 const error = ref<string | null>(null);

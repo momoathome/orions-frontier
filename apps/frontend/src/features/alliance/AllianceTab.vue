@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceMember, AllianceProfile, MyAlliance } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
@@ -11,6 +11,9 @@ import AllianceBoard from './AllianceBoard.vue';
 import AllianceDiplomacy from './AllianceDiplomacy.vue';
 import AllianceSituation from './AllianceSituation.vue';
 import { useAllianceStore } from './store.js';
+
+/** Something is typed that is not sent yet; the window then ignores a click beside it. */
+const dirty = defineModel<boolean>('dirty', { required: true });
 
 defineEmits<{
   support: [station: { x: number; y: number }];
@@ -60,6 +63,20 @@ const act = (call: () => Promise<MyAlliance>) => run(() => store.act(call));
 const found = ref({ tag: '', name: '' });
 const invite = ref('');
 const editing = ref<{ tag: string; name: string; description: string } | null>(null);
+
+const draft = ref('');
+const typed = computed(() => {
+  const current = alliance.value;
+  if (!current) return found.value.tag !== '' || found.value.name !== '';
+  const edit = editing.value;
+  const edited =
+    edit !== null &&
+    (edit.tag !== current.tag ||
+      edit.name !== current.name ||
+      edit.description !== current.description);
+  return edited || draft.value !== '' || invite.value !== '';
+});
+watch(typed, (value) => (dirty.value = value));
 
 const foundAlliance = async () => {
   await act(() => apiClient.post<MyAlliance>('/alliances', found.value));
@@ -441,7 +458,7 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
 
       <div class="flex min-w-0 flex-col gap-4">
         <AllianceDiplomacy v-if="role" :alliance-id="alliance.id" :role="role" />
-        <AllianceBoard v-if="role" :alliance-id="alliance.id" :role="role" />
+        <AllianceBoard v-if="role" v-model:draft="draft" :alliance-id="alliance.id" :role="role" />
       </div>
     </div>
 

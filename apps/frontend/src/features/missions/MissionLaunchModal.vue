@@ -37,6 +37,10 @@ const craft = computed(() =>
 const name = ref('');
 const cargo = reactive<ResourceMap>(defaultColonyCargo());
 const cargoKeys = entriesOf(cargo).map(([key]) => key);
+const suggested = defaultColonyCargo();
+const edited = computed(
+  () => name.value !== '' || cargoKeys.some((key) => cargo[key] !== suggested[key])
+);
 const sending = ref(false);
 const error = ref<string | null>(null);
 
@@ -107,7 +111,7 @@ async function send() {
     :title="launch.kind === 'drone' ? 'Launch voyager drone' : 'Found a colony'"
     size="md"
     flush
-    :dirty="name !== ''"
+    :dirty="edited"
     @close="emit('close')"
   >
     <div class="mission">

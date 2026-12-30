@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
-import type { AwayReport } from '@orions-frontier/shared';
+import { BACKGROUND_HEADER, type AwayReport } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { logbookEntries } from '../../src/lib/db/schema/logbook-entries.js';
@@ -141,6 +141,26 @@ test('a short gap or an uneventful absence gives no report', async () => {
   const brief = await player(new Date(now - 29 * 60_000));
   await logged(brief.userId, brief.stationId, new Date(now - 60_000), 'just now');
   assert.equal(await report(brief.userId), null);
+});
+
+test('a tab in the background is no visit, so the absence lasts until the player looks again', async () => {
+  const left = new Date(now - 5 * HOUR);
+  const { userId, stationId } = await player(left);
+  await logged(userId, stationId, new Date(now - HOUR), 'during');
+
+  const response = await app.inject({
+    url: '/api/stations',
+    headers: { ...authHeaders(app, userId), [BACKGROUND_HEADER]: '1' },
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual((await findUserById(userId))?.lastSeenAt, left);
+
+  const seen = await report(userId);
+  assert.equal(seen?.since, left.toISOString());
+  assert.deepEqual(
+    seen.entries.map((entry) => entry.summary),
+    ['during']
+  );
 });
 
 test('requests at the same moment record one absence, a short gap keeps it', async () => {

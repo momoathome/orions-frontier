@@ -33,9 +33,9 @@ the logbook, and so was everything lost to full storage.
 
 ## Limits
 
-- A game tab left open keeps loading, so it counts as being there and there is no report afterwards. When the computer sleeps, the
-  absence counts.
-- The last request is known to within ten minutes, so the period can begin up to ten minutes too early.
+- A game tab in the background marks its requests (`x-in-background`), and they do not count as a visit; the report appears when
+  the player comes back to the tab. A tab that stays in sight counts as being there, even if nobody sits in front of it.
+- The last request is known to within one minute, so the period can begin up to one minute too early.
 - At most the 200 newest entries are listed. The sums of resources are always complete.
 
 ## Tests

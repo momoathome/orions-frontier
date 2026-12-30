@@ -78,6 +78,9 @@ const detailOpen = computed(
 const accountModal = ref<
   'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings' | 'battle' | null
 >(null);
+/** Something is typed in the alliance window; a new window starts without. */
+const allianceDirty = ref(false);
+watch(accountModal, () => (allianceDirty.value = false));
 /** The report a notification opened. */
 const battleId = ref('');
 const overview = useOverviewStore();
@@ -878,9 +881,14 @@ watch(canBypassScanner, (allowed) => {
       title="Alliance"
       :size="allianceStore.state.mine?.alliance ? 'xl' : 'lg'"
       flush
+      :dirty="allianceDirty"
       @close="accountModal = null"
     >
-      <AllianceTab @support="supportFromAlliance" @focus="focusFromRanking" />
+      <AllianceTab
+        v-model:dirty="allianceDirty"
+        @support="supportFromAlliance"
+        @focus="focusFromRanking"
+      />
     </UiModal>
     <UiModal
       v-if="research.state.viewOpen && stationId"

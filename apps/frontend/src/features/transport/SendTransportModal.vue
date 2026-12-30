@@ -98,7 +98,18 @@ const routeResource = ref<ResourceKey>('carbon');
 const keepAmount = ref(0);
 // A route carries up to this much per trip; one full freighter until the player says otherwise.
 const perTrip = ref(0);
-watch(hold, (value) => (perTrip.value ||= value), { immediate: true });
+const suggestedPerTrip = ref(0);
+watch(
+  hold,
+  (value) => {
+    if (!perTrip.value) perTrip.value = suggestedPerTrip.value = value;
+  },
+  { immediate: true }
+);
+/** Something is entered, for a single trip or for a route. */
+const edited = computed(
+  () => loaded.value > 0 || keepAmount.value > 0 || perTrip.value !== suggestedPerTrip.value
+);
 
 /** Freighters the load needs: every one full but the last. */
 const wanted = computed(() => (mode.value === 'once' ? loaded.value : perTrip.value || 0));
@@ -190,12 +201,7 @@ async function send() {
 </script>
 
 <template>
-  <UiModal
-    title="Send cargo"
-    size="lg"
-    :dirty="mode === 'once' && loaded > 0"
-    @close="emit('close')"
-  >
+  <UiModal title="Send cargo" size="lg" :dirty="edited" @close="emit('close')">
     <div class="transport">
       <!-- The lane: this station, the flight, the target. -->
       <section

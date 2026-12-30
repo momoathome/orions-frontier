@@ -49,7 +49,7 @@ export function shownGroup(who: Who, days: AdminPeriod, figures: BalancingFigure
       };
 }
 
-/** The players behind a row, for the part of a row that is a link; bots have no list. */
+/** The players behind a row, for the part of a row that is a link; rows of bots open nothing. */
 export const rowLink = (
   { who, days }: Pick<ShownGroup, 'who' | 'days'>,
   key: AdminPlayerTrait,

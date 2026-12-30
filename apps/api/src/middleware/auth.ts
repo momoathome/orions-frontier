@@ -4,7 +4,13 @@ import type {
   FastifyRequest,
   onRequestAsyncHookHandler,
 } from 'fastify';
-import { API_TOKEN_PREFIX, AppError, ErrorCode, type JwtPayload } from '@orions-frontier/shared';
+import {
+  API_TOKEN_PREFIX,
+  AppError,
+  BACKGROUND_HEADER,
+  ErrorCode,
+  type JwtPayload,
+} from '@orions-frontier/shared';
 import { findApiTokenUser, findSessionUser, markUserSeen } from '../services/auth/index.js';
 
 declare module '@fastify/jwt' {
@@ -76,7 +82,8 @@ export const authenticate = async (
     throw new AppError(ErrorCode.UNAUTHORIZED, 'Authentication required');
   }
   request.user.role = user.role;
-  await markUserSeen(user);
+  // A tab nobody looks at keeps loading, but its player is away.
+  if (!request.headers[BACKGROUND_HEADER]) await markUserSeen(user);
 };
 
 /** For every route under `/api/admin`: the login of an admin, never an API token. */
