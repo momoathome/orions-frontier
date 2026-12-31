@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import type {
   AllianceProfile,
   AllianceRelation,
@@ -29,6 +29,12 @@ const refreshAlliance = () =>
       : [];
   });
 
+/** Requests waiting for this player's answer: invitations, or applications to their alliance. */
+const pendingRequests = computed(() => {
+  const kind = state.mine?.alliance ? 'application' : 'invitation';
+  return state.mine?.requests.filter((request) => request.kind === kind).length ?? 0;
+});
+
 /** The active relation of the own alliance with the alliance carrying this tag. */
 const relationTo = (tag: string | null): AllianceRelationKind | null =>
   state.relations.find((r) => r.tag === tag && r.status === 'active')?.kind ?? null;
@@ -49,6 +55,7 @@ const setProfile = (profile: AllianceProfile) => {
 
 const allianceStore = reactive({
   state,
+  pendingRequests,
   refreshAlliance,
   refreshList,
   act,

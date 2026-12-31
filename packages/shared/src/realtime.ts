@@ -38,6 +38,9 @@ export const realtimeEventSchemas = {
   message_received: z
     .object({ messageId: z.string(), fromUserId: z.string(), fromUsername: z.string() })
     .describe('Another player wrote to you.'),
+  alliance_requests_changed: z
+    .record(z.string(), z.never())
+    .describe('An invitation or application of yours or of your alliance came, or was settled.'),
   achievement_unlocked: z
     .record(z.string(), z.never())
     .describe('Load `/me/achievements` for what the player has not been shown.'),
