@@ -3,8 +3,10 @@ import { computed, ref, watch } from 'vue';
 import { requireSpacecraft } from '@orions-frontier/game-config';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import UiModal from '../../shared/ui/UiModal.vue';
+import { formatCountdown } from '../../shared/lib/format';
+import { live } from '../../shared/lib/live.js';
 import { FleetPlan, planWindow, ShipPickCard } from '../fleet/index.js';
-import type { OperationGroup } from './miner-groups';
+import { planRecall, type Homecoming, type OperationGroup } from './miner-groups';
 
 const { title, asteroidId, ownGroups } = defineProps<{
   title: string;
@@ -46,6 +48,19 @@ const total = computed(() => ownGroups.reduce((sum, group) => sum + amountOf(gro
 const cargoLost = computed(() =>
   rows.value.reduce((sum, row) => sum + row.cargo * amountOf(row.group), 0)
 );
+const plan = computed(() =>
+  ownGroups.flatMap((group) => planRecall(group, amountOf(group), live.now))
+);
+const homecomings = computed(() =>
+  plan.value
+    .flatMap((part) => part.home ?? [])
+    .sort((left, right) => left.arrivesAt - right.arrivesAt)
+);
+const firstHome = computed(() => homecomings.value[0]);
+const lastHome = computed(() => homecomings.value.at(-1));
+const homeIn = (home: Homecoming) =>
+  `${home.estimated ? '~' : ''}${formatCountdown(home.arrivesAt, live.now)}`;
+
 const recalling = ref(false);
 const error = ref<string | null>(null);
 const submitLabel = computed(() => {
@@ -60,17 +75,9 @@ async function submit() {
   recalling.value = true;
   error.value = null;
   try {
-    // A group spans several assignments; recall from them in order until the amount is reached.
-    const recalls = ownGroups.flatMap((group) => {
-      let remaining = amountOf(group);
-      return group.members.flatMap((member) => {
-        const amount = Math.min(remaining, member.availableAmount);
-        remaining -= amount;
-        return amount > 0
-          ? [apiClient.delete(`/asteroids/${asteroidId}/assignments/${member.id}?amount=${amount}`)]
-          : [];
-      });
-    });
+    const recalls = plan.value.map(({ assignment, amount }) =>
+      apiClient.delete(`/asteroids/${asteroidId}/assignments/${assignment.id}?amount=${amount}`)
+    );
     const failed = (await Promise.allSettled(recalls)).find(
       (result): result is PromiseRejectedResult => result.status === 'rejected'
     );
@@ -126,10 +133,25 @@ async function submit() {
       <template #aside>
         <h3 class="font-semibold text-ui-soft">What happens</h3>
         <p class="text-ui-soft">
-          Recalled miners finish their current round trip and bring its cargo home. Then they stay
-          at the station.
+          Recalled miners finish their current trip, then stay at the station. Those mining or
+          flying home bring their cargo; those still on the way out return empty.
         </p>
         <p class="text-ui-soft">The rest keeps mining.</p>
+        <!-- Always there, so the window does not grow under the pointer while picking. -->
+        <dl class="flex flex-col gap-1 text-ui-soft">
+          <div class="flex items-baseline justify-between gap-3">
+            <dt>First home in</dt>
+            <dd class="ui-num font-semibold text-ui-bright">
+              {{ firstHome ? homeIn(firstHome) : '—' }}
+            </dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-3">
+            <dt>All home in</dt>
+            <dd class="ui-num font-semibold text-ui-bright">
+              {{ lastHome ? homeIn(lastHome) : '—' }}
+            </dd>
+          </div>
+        </dl>
       </template>
     </FleetPlan>
 

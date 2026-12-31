@@ -19,11 +19,14 @@ import {
 import AssignMinersModal from './AssignMinersModal.vue';
 import RecallMinersModal from './RecallMinersModal.vue';
 import {
+  cargoList,
   groupAssignments,
   phaseDeadline as phaseDeadlineAt,
   phaseDescription as phaseDescriptionAt,
   phaseLabel as phaseLabelAt,
+  recalledHomecomings,
   type Assignment,
+  type Homecoming,
   type OperationGroup,
 } from './miner-groups';
 import { resourceColor, resourceName } from '../../shared/lib/resources';
@@ -209,6 +212,55 @@ const totalDeliveryPerHour = computed(
     ) ?? 0
 );
 
+/** Assignments of any of the player's stations; other players' stations stay hidden. */
+const ownAssignments = computed(() =>
+  (asteroid.value?.assignments ?? []).filter((assignment) => assignment.stationId !== null)
+);
+const recalledCount = computed(() =>
+  ownAssignments.value.reduce((sum, item) => sum + item.recallRequestedAmount, 0)
+);
+/** Every own miner is recalled: the rate is gone, only the last loads still arrive. */
+const allRecalled = computed(
+  () =>
+    ownAssignments.value.length > 0 &&
+    ownAssignments.value.every((assignment) => activeMiners(assignment) === 0)
+);
+const lastLoads = computed(() => {
+  const sums: Record<string, number> = {};
+  for (const assignment of ownAssignments.value) {
+    for (const { resourceKey, amount } of cargoList(assignment.activeTrip?.cargoManifest)) {
+      sums[resourceKey] = (sums[resourceKey] ?? 0) + amount;
+    }
+  }
+  return cargoList(sums);
+});
+/** Own delivery rate that the running recalls take away. */
+const recalledPerHour = computed(
+  () =>
+    ownAssignments.value.reduce((sum, item) => {
+      const before = estimateAssignmentCycle(
+        { ...item, recallRequestedAmount: 0 },
+        totalRemaining.value
+      );
+      return sum + (before?.deliveryPerHourPerMiner ?? 0) * item.recallRequestedAmount;
+    }, 0) * research.modifiers.yield
+);
+
+const homecomings = (group: OperationGroup) => recalledHomecomings(group.assignments, now.value);
+const homeIn = (home: Homecoming) =>
+  `${home.estimated ? '~' : ''}${formatCountdown(home.arrivesAt, now.value)}`;
+const totalAmount = (list: readonly { amount: number }[]) =>
+  list.reduce((sum, entry) => sum + entry.amount, 0);
+/** "home in 1:31", or "first home in 1:31, all in 2:51" when they land at different times. */
+function homeSummary(homes: readonly Homecoming[]): string | null {
+  const first = homes[0];
+  const last = homes.at(-1);
+  if (!first || !last) return null;
+  return first.arrivesAt === last.arrivesAt
+    ? `home in ${homeIn(last)}`
+    : `first home in ${homeIn(first)}, all in ${homeIn(last)}`;
+}
+
 /** Each cargo is split by remaining vein amounts, so a vein's yield is its share of the total. */
 function veinYield(vein: AsteroidVein): number {
   return totalRemaining.value > 0
@@ -241,14 +293,12 @@ const nextDelivery = computed(() => {
     .sort((left, right) => Date.parse(left.arrivesAt) - Date.parse(right.arrivesAt));
   return returning[0] ?? null;
 });
-const nextDeliveryCargo = computed(() =>
-  Object.entries(nextDelivery.value?.cargoManifest ?? {})
-    .filter(([, amount]) => amount > 0)
-    .map(([resourceKey, amount]) => ({ resourceKey, amount }))
-);
+const nextDeliveryCargo = computed(() => cargoList(nextDelivery.value?.cargoManifest));
 
 const nextEvent = computed(() => {
   const events = (asteroid.value?.assignments ?? []).flatMap((assignment) => {
+    // Their card already lists when recalled miners are home.
+    if (activeMiners(assignment) === 0) return [];
     const deadline = phaseDeadline(assignment);
     const shownAsDelivery =
       phaseLabel(assignment) === 'RETURNING' &&
@@ -431,7 +481,19 @@ const PHASES = [
             </template>
             <span v-else class="text-[13px] text-ui-soft">Cargo not loaded yet</span>
           </div>
-          <div class="ui-card gap-1">
+          <div v-if="allRecalled" class="ui-card gap-1">
+            <span class="text-xs text-ui-muted">Still coming</span>
+            <template v-if="lastLoads.length > 0">
+              <span class="ui-num text-lg font-semibold text-ui-cyan">{{
+                totalAmount(lastLoads).toLocaleString('en-US')
+              }}</span>
+              <CostList :costs="lastLoads" aria-label="Last loads" />
+            </template>
+            <span v-else class="text-[13px] text-ui-soft"
+              >Nothing, your {{ crew }} return empty</span
+            >
+          </div>
+          <div v-else class="ui-card gap-1">
             <span class="text-xs text-ui-muted">Yield</span>
             <!-- Mixed asteroids break the yield down per vein in the reserve list. -->
             <span class="ui-num flex items-center gap-1.5 text-lg font-semibold text-ui-cyan">
@@ -445,73 +507,115 @@ const PHASES = [
             <span class="text-xs text-ui-muted"
               >{{ formatRate(totalExtractionPerHour) }}/h extraction</span
             >
+            <span v-if="recalledPerHour > 0" class="text-xs text-ui-amber"
+              >was ~{{ formatRate(totalDeliveryPerHour + recalledPerHour) }}/h before recall</span
+            >
           </div>
         </div>
 
         <section class="flex flex-col gap-2">
-          <h3 class="ui-label">Assigned {{ crew }} ({{ activeMinerCount }})</h3>
+          <h3 class="ui-label">
+            Assigned {{ crew }} ({{ activeMinerCount }})<template v-if="recalledCount > 0">
+              · {{ recalledCount }} recalled</template
+            >
+          </h3>
           <article v-for="group in operationGroups" :key="group.key" class="ui-card">
             <div class="flex items-baseline justify-between gap-2">
               <span class="font-semibold text-ui-bright">
-                {{ group.activeAmount }}× {{ group.spacecraftName }}
+                {{ group.activeAmount || group.totalAmount }}× {{ group.spacecraftName }}
               </span>
               <span v-if="!group.isOwn" class="text-xs text-ui-dim">other station</span>
               <span v-else-if="group.recallRequestedAmount" class="text-xs text-ui-amber">
-                {{ group.recallRequestedAmount }} recalled
+                {{
+                  group.activeAmount === 0 ? 'Recalled' : `${group.recallRequestedAmount} recalled`
+                }}
               </span>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              <template v-for="phase in PHASES" :key="phase.key">
-                <span
-                  v-if="phaseCount(group, phase.key) > 0"
-                  class="ui-num rounded px-2 py-0.5 text-xs"
-                  :class="phase.style"
-                  >{{ phaseCount(group, phase.key) }} {{ phase.label }}</span
+            <template v-if="group.activeAmount === 0">
+              <p v-if="homecomings(group).length > 1" class="text-[13px] text-ui-soft">
+                All home in
+                <strong
+                  v-for="home in homecomings(group).slice(-1)"
+                  :key="home.assignment.id"
+                  class="ui-num text-ui-bright"
+                  >{{ homeIn(home) }}</strong
                 >
-              </template>
-            </div>
-            <div
-              v-if="groupRoundTripHours(group) > 0"
-              class="flex h-1.5 overflow-hidden rounded-full bg-ui-line"
-              aria-hidden="true"
-            >
-              <span
-                class="bg-ui-blue"
-                :style="{ width: phaseShare(groupFlightHours(group), group) }"
-              />
-              <span
-                class="bg-ui-amber"
-                :style="{ width: phaseShare(groupMiningHours(group), group) }"
-              />
-              <span
-                class="bg-ui-orange"
-                :style="{ width: phaseShare(groupFlightHours(group), group) }"
-              />
-            </div>
-            <dl class="grid grid-cols-4 gap-2 text-xs text-ui-muted">
-              <div class="flex flex-col gap-0.5">
-                <dt>Flight</dt>
-                <dd class="ui-num text-[13px] text-ui-text">
-                  {{ formatDuration(groupFlightHours(group)) }}
-                </dd>
+              </p>
+              <ul class="flex flex-col gap-1.5 text-[13px]">
+                <li
+                  v-for="home in homecomings(group)"
+                  :key="home.assignment.id"
+                  class="grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-2"
+                >
+                  <span class="text-ui-text">{{ home.amount }} {{ home.phase }}</span>
+                  <span class="text-ui-soft"
+                    >home in <span class="ui-num text-ui-bright">{{ homeIn(home) }}</span></span
+                  >
+                  <span class="text-ui-muted">{{
+                    home.cargo.length > 0
+                      ? `${totalAmount(home.cargo).toLocaleString('en-US')} cargo`
+                      : 'returns empty'
+                  }}</span>
+                </li>
+              </ul>
+            </template>
+            <template v-else>
+              <div class="flex flex-wrap gap-1.5">
+                <template v-for="phase in PHASES" :key="phase.key">
+                  <span
+                    v-if="phaseCount(group, phase.key) > 0"
+                    class="ui-num rounded px-2 py-0.5 text-xs"
+                    :class="phase.style"
+                    >{{ phaseCount(group, phase.key) }} {{ phase.label }}</span
+                  >
+                </template>
               </div>
-              <div class="flex flex-col gap-0.5">
-                <dt>Mining</dt>
-                <dd class="ui-num text-[13px] text-ui-text">
-                  {{ formatDuration(groupMiningHours(group)) }}
-                </dd>
+              <div
+                v-if="groupRoundTripHours(group) > 0"
+                class="flex h-1.5 overflow-hidden rounded-full bg-ui-line"
+                aria-hidden="true"
+              >
+                <span
+                  class="bg-ui-blue"
+                  :style="{ width: phaseShare(groupFlightHours(group), group) }"
+                />
+                <span
+                  class="bg-ui-amber"
+                  :style="{ width: phaseShare(groupMiningHours(group), group) }"
+                />
+                <span
+                  class="bg-ui-orange"
+                  :style="{ width: phaseShare(groupFlightHours(group), group) }"
+                />
               </div>
-              <div class="flex flex-col gap-0.5">
-                <dt>Round trip</dt>
-                <dd class="ui-num text-[13px] text-ui-text">
-                  {{ formatDuration(groupRoundTripHours(group)) }}
-                </dd>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <dt>Load each</dt>
-                <dd class="ui-num text-[13px] text-ui-text">{{ groupLoad(group) }}</dd>
-              </div>
-            </dl>
+              <dl class="grid grid-cols-4 gap-2 text-xs text-ui-muted">
+                <div class="flex flex-col gap-0.5">
+                  <dt>Flight</dt>
+                  <dd class="ui-num text-[13px] text-ui-text">
+                    {{ formatDuration(groupFlightHours(group)) }}
+                  </dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt>Mining</dt>
+                  <dd class="ui-num text-[13px] text-ui-text">
+                    {{ formatDuration(groupMiningHours(group)) }}
+                  </dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt>Round trip</dt>
+                  <dd class="ui-num text-[13px] text-ui-text">
+                    {{ formatDuration(groupRoundTripHours(group)) }}
+                  </dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt>Load each</dt>
+                  <dd class="ui-num text-[13px] text-ui-text">{{ groupLoad(group) }}</dd>
+                </div>
+              </dl>
+              <p v-if="homeSummary(homecomings(group))" class="text-[13px] text-ui-amber">
+                {{ group.recallRequestedAmount }} recalled, {{ homeSummary(homecomings(group)) }}
+              </p>
+            </template>
           </article>
           <p v-if="nextEvent" class="text-[13px] text-ui-soft">
             Next: {{ nextEvent.description }} ({{ nextEvent.assignment.spacecraftName }}) in
