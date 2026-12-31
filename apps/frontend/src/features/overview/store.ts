@@ -6,6 +6,7 @@ import { debounced } from '../../shared/lib/debounce.js';
 import { gameNow, guarded, live } from '../../shared/lib/live.js';
 import { gameTitle, pageTitle } from '../../shared/lib/page-title.js';
 import { resourceName } from '../../shared/lib/resources.js';
+import { useAllianceStore } from '../alliance/index.js';
 import { useCombatStore } from '../combat/index.js';
 import { useLogbookStore } from '../logbook/index.js';
 import { useMessagesStore } from '../messages/index.js';
@@ -29,6 +30,7 @@ const station = useStationStore();
 const combat = useCombatStore();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
+const alliance = useAllianceStore();
 const ranking = useRankingStore();
 
 let tripsRequest = 0;
@@ -98,8 +100,12 @@ function start(): () => void {
     wsClient.on('research_completed', scheduleInfluence),
     wsClient.on('incoming_attack', () => void combat.refreshCombats()),
     wsClient.on('message_received', messages.onMessageReceived),
+    wsClient.on('alliance_requests_changed', () => void alliance.refreshAlliance()),
     // Events sent while the socket was down are lost; reload everything once.
-    wsClient.onReconnected(() => void refreshAll()),
+    wsClient.onReconnected(() => {
+      void refreshAll();
+      void alliance.refreshAlliance();
+    }),
   ];
   return () => {
     stopStations();

@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { DefenseTab } from '../combat/index.js';
 import { FleetTab } from '../fleet/index.js';
 import { LogisticsTab } from '../mining/index.js';
-import { FrontierTab } from '../missions/index.js';
 import { TransportSection } from '../transport/index.js';
 import { useResearchStore } from '../research/index.js';
 import StationOverview from './StationOverview.vue';
@@ -16,8 +15,6 @@ import {
   useStationStore,
   type StationSection,
 } from '../station/index.js';
-import { formatCountdown } from '../../shared/lib/format.js';
-import { live } from '../../shared/lib/live.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
 const section = defineModel<StationSection>('section', { default: 'overview' });
@@ -26,8 +23,6 @@ const stationStore = useStationStore();
 const overview = useOverviewStore();
 const research = useResearchStore();
 
-// Read from the station store so the queue is right before any tab was opened.
-const queue = computed(() => stationStore.stationQueue(stationId));
 const station = computed(() =>
   stationStore.state.stations.find((candidate) => candidate.id === stationId)
 );
@@ -36,6 +31,12 @@ function onTransportSent() {
   void stationStore.refreshStation(stationId);
 }
 const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hangar ?? null);
+const damaged = computed(
+  () => !!station.value && station.value.integrity < station.value.maxIntegrity
+);
+const crewTight = computed(
+  () => !!hangar.value && hangar.value.used >= hangar.value.capacity * 0.9
+);
 </script>
 
 <template>
@@ -45,35 +46,21 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
     wide
     @close="emit('close')"
   >
+    <template #facts>
+      <span
+        >Integrity
+        <span class="ui-num" :class="damaged ? 'text-ui-red' : 'text-ui-green'">{{
+          station ? `${station.integrity}/${station.maxIntegrity}` : '—'
+        }}</span></span
+      >
+      <span title="Crew slots used by ships"
+        >Crew
+        <span class="ui-num" :class="crewTight ? 'text-ui-amber' : 'text-ui-text'">{{
+          hangar ? `${hangar.used}/${hangar.capacity}` : '—'
+        }}</span></span
+      >
+    </template>
     <template #header>
-      <dl class="grid grid-cols-3 gap-2 text-xs text-ui-muted">
-        <div class="flex flex-col gap-0.5">
-          <dt>Integrity</dt>
-          <dd
-            class="ui-num text-[15px]"
-            :class="
-              station && station.integrity < station.maxIntegrity ? 'text-ui-red' : 'text-ui-green'
-            "
-          >
-            {{ station ? `${station.integrity}/${station.maxIntegrity}` : '—' }}
-          </dd>
-        </div>
-        <div class="flex flex-col gap-0.5">
-          <dt>Crew slots</dt>
-          <dd class="ui-num text-[15px] text-ui-bright">
-            {{ hangar ? `${hangar.used} / ${hangar.capacity}` : '—' }}
-          </dd>
-        </div>
-        <div class="flex flex-col gap-0.5">
-          <dt>Queue</dt>
-          <dd class="ui-num text-[15px]" :class="queue.count > 0 ? 'text-ui-amber' : 'text-ui-dim'">
-            <template v-if="queue.count > 0 && queue.nextEndsAt">
-              {{ queue.count }} ({{ formatCountdown(queue.nextEndsAt, live.now) }})
-            </template>
-            <template v-else>Idle</template>
-          </dd>
-        </div>
-      </dl>
       <nav class="flex flex-wrap gap-1" aria-label="Station sections">
         <button
           v-for="tab in stationSections"
@@ -116,11 +103,6 @@ const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hang
         @sent="onTransportSent"
       />
     </LogisticsTab>
-    <FrontierTab
-      v-if="section === 'frontier'"
-      :station-id="stationId"
-      class="flex-1 overflow-hidden"
-    />
     <DefenseTab
       v-if="section === 'defense'"
       :station-id="stationId"

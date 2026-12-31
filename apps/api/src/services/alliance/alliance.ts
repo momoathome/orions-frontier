@@ -17,6 +17,7 @@ import {
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
+import { publishUserEvent } from '../../lib/realtime.js';
 import { findUserById, findUserByUsername, findUserForUpdate, updateUser } from '../auth/index.js';
 import { recordAllianceEntries } from '../logbook/index.js';
 import {
@@ -304,6 +305,16 @@ export async function updateAllianceProfile(
   return getAlliance(allianceId, now);
 }
 
+/** Tells the player concerned and everyone who may answer for the alliance; call after the commit. */
+async function publishRequestChange(allianceId: string, userId: string) {
+  const managers = (await listMembers(getDb(), allianceId)).filter((member) =>
+    canAllianceAction(member.role, 'manage_requests')
+  );
+  for (const id of new Set([userId, ...managers.map((member) => member.userId)])) {
+    publishUserEvent(id, 'alliance_requests_changed', {});
+  }
+}
+
 export async function applyToAlliance(
   userId: string,
   allianceId: string,
@@ -323,6 +334,7 @@ export async function applyToAlliance(
     });
     if (!request) fail(ErrorCode.ALREADY_EXISTS, 'There is already an open request');
   });
+  await publishRequestChange(allianceId, userId);
   return getMyAlliance(userId, now);
 }
 
@@ -333,7 +345,7 @@ export async function invitePlayer(
   message: string,
   now = gameNow()
 ): Promise<MyAlliance> {
-  await getDb().transaction(async (tx) => {
+  const targetId = await getDb().transaction(async (tx) => {
     await lockAlliance(tx, allianceId);
     await requireRight(tx, actorId, allianceId, 'manage_requests');
     const target = await findUserByUsername(tx, username.trim());
@@ -350,7 +362,9 @@ export async function invitePlayer(
       expiresAt: new Date(now.getTime() + ALLIANCE.REQUEST_TTL_MS),
     });
     if (!request) fail(ErrorCode.ALREADY_EXISTS, 'There is already an open request');
+    return target.id;
   });
+  await publishRequestChange(allianceId, targetId);
   return getMyAlliance(actorId, now);
 }
 
@@ -401,6 +415,7 @@ export async function acceptRequest(
       ),
     ]);
   });
+  await publishRequestChange(request.allianceId, request.userId);
   return getMyAlliance(actorId, now);
 }
 
@@ -417,6 +432,7 @@ export async function deleteAllianceRequest(
     await requireRight(db, actorId, request.allianceId, 'manage_requests');
   }
   await db.transaction((tx) => deleteRequest(tx, requestId));
+  await publishRequestChange(request.allianceId, request.userId);
   return getMyAlliance(actorId, now);
 }
 

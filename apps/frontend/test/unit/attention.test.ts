@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
-  attentionItems,
+  attackedStations,
+  stationsByTasks,
   upcoming,
   type StationStatus,
   type UpcomingEvent,
@@ -10,61 +11,47 @@ const NOW = Date.parse('2026-12-09T12:00:00Z');
 const station = (id: string, patch: Partial<StationStatus> = {}): StationStatus => ({
   id,
   name: id,
-  attackAt: null,
-  attacks: 0,
+  attacks: [],
   idleMiners: 0,
   storage: { fill: 0.2, resourceKey: 'carbon' },
   freeBuildSlots: 0,
   ...patch,
 });
-const noResearch = { free: 0, running: 1, slots: 1 };
 
-test('a quiet empire needs nothing', () => {
-  expect(attentionItems([station('a'), station('b')], noResearch, NOW)).toEqual([]);
+test('lists what to do at each station, the busiest first, and keeps quiet ones', () => {
+  const list = stationsByTasks([
+    station('quiet'),
+    station('full', { storage: { fill: 0.967, resourceKey: 'titanium' } }),
+    station('busy', { idleMiners: 3, freeBuildSlots: 2 }),
+    station('over', { storage: { fill: 1.2, resourceKey: 'carbon' } }),
+  ]);
+  expect(list.map(({ station: s, tasks }) => [s.id, tasks.map((task) => task.title)])).toEqual([
+    ['busy', ['3 miners idle', '2 build slots free']],
+    ['full', ['Titanium storage 96%']],
+    ['over', ['Carbon storage full']],
+    ['quiet', []],
+  ]);
 });
 
-test('groups each kind across stations, worst station first, attacks on top', () => {
-  const items = attentionItems(
-    [
-      station('a', { idleMiners: 2, freeBuildSlots: 1 }),
-      station('b', { idleMiners: 3, attackAt: NOW + 6 * 60_000, attacks: 3 }),
-      station('c', { storage: { fill: 0.96, resourceKey: 'titanium' }, freeBuildSlots: 2 }),
-    ],
-    { free: 1, running: 1, slots: 2 },
-    NOW
-  );
-  expect(items.map((item) => item.key)).toEqual(['attack', 'idle', 'storage', 'build', 'research']);
-  expect(items[0]).toMatchObject({
-    title: '3 incoming attacks',
-    stationId: 'b',
-    badge: '6:00',
-    section: 'defense',
-  });
-  expect(items[1]).toMatchObject({
-    title: '5 miners idle',
-    detail: 'b and 1 more',
-    stationId: 'b',
-  });
-  expect(items[2]).toMatchObject({ title: 'Storage almost full', badge: '96%', stationId: 'c' });
-  expect(items[3]).toMatchObject({ title: '3 build slots free', stationId: 'c' });
-  expect(items[4]).toMatchObject({ stationId: null, detail: '1 of 2 running' });
+test('lists every attacked station, the soonest arrival first', () => {
+  const later = station('later', { attacks: [NOW + 700] });
+  const sooner = station('sooner', { attacks: [NOW + 300, NOW + 900] });
+  expect(attackedStations([station('safe'), later, sooner])).toEqual([sooner, later]);
 });
 
-test('coming up keeps the window, sorts and counts what it cuts', () => {
-  const event = (key: string, minutes: number): UpcomingEvent => ({
+test('coming up sorts and drops what is over or has no time', () => {
+  const event = (key: string, at: number): UpcomingEvent => ({
     key,
-    at: NOW + minutes * 60_000,
+    at,
     title: key,
     stationId: null,
     tone: 'build',
   });
   const events = [
-    event('late', 300),
-    event('past', -5),
-    event('b', 30),
-    event('a', 10),
-    event('c', 50),
+    event('late', NOW + 90_000_000),
+    event('past', NOW - 5),
+    event('unknown', NaN),
+    event('soon', NOW + 10),
   ];
-  expect(upcoming(events, NOW, 1, 2)).toEqual({ shown: [events[3], events[2]], more: 1 });
-  expect(upcoming(events, NOW, 12, 10).shown.map((e) => e.key)).toEqual(['a', 'b', 'c', 'late']);
+  expect(upcoming(events, NOW).map((e) => e.key)).toEqual(['soon', 'late']);
 });

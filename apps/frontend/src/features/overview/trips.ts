@@ -20,8 +20,16 @@ export function tripStation(trip: UserTrip, ownStationIds: readonly string[]): s
 }
 
 export interface StationTrips {
+  /** Ships per phase. */
   mining: { outbound: number; mining: number; returning: number; nextDelivery: number | null };
-  missions: { purpose: WorldTripPurpose; title: string; count: number; nextAt: number }[];
+  /** `startedAt` belongs to the trip that arrives next. */
+  missions: {
+    purpose: WorldTripPurpose;
+    title: string;
+    count: number;
+    startedAt: number;
+    nextAt: number;
+  }[];
 }
 
 /**
@@ -49,18 +57,25 @@ export function summarizeStationTrips(
       now
     );
     if (phase) {
-      mining[phase] += 1;
+      mining[phase] += trip.groupSize;
       if (trip.purpose === 'mining_return')
         mining.nextDelivery = Math.min(mining.nextDelivery ?? arrivesAt, arrivesAt);
       continue;
     }
+    const startedAt = Date.parse(trip.departedAt);
     const entry = missions.get(trip.purpose);
     if (entry) {
       entry.count += 1;
-      entry.nextAt = Math.min(entry.nextAt, arrivesAt);
+      if (arrivesAt < entry.nextAt) Object.assign(entry, { startedAt, nextAt: arrivesAt });
     } else {
       const title = MISSION_TITLES[trip.purpose] ?? 'Fleet en route';
-      missions.set(trip.purpose, { purpose: trip.purpose, title, count: 1, nextAt: arrivesAt });
+      missions.set(trip.purpose, {
+        purpose: trip.purpose,
+        title,
+        count: 1,
+        startedAt,
+        nextAt: arrivesAt,
+      });
     }
   }
   return { mining, missions: [...missions.values()].sort((a, b) => a.nextAt - b.nextAt) };

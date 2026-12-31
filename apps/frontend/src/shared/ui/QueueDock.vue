@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { formatBuildTime, formatClock, formatCountdown } from '../lib/format';
 import { live } from '../lib/live';
 import { progressPercent, type QueueItem, type RunningItem } from '../lib/queue';
+import { queueDockPrefs } from './queue-dock-prefs';
 import ConfirmCancelButton from './ConfirmCancelButton.vue';
 
 /**
@@ -34,10 +35,10 @@ const allDoneAt = computed(() => {
 
 <template>
   <section
-    class="flex max-h-1/2 shrink-0 flex-col gap-4 overflow-hidden border-t border-ui-line-strong bg-ui-card px-[18px] py-4 text-sm max-sm:max-h-[36dvh]"
+    class="flex max-h-1/2 shrink-0 flex-col gap-3 overflow-hidden border-t border-ui-line-strong bg-ui-card px-[18px] py-3 text-sm low:gap-2 low:py-2 max-sm:max-h-[36dvh]"
     :aria-label="title"
   >
-    <div class="flex shrink-0 flex-col gap-3">
+    <div class="flex shrink-0 flex-col gap-2.5 low:gap-1.5">
       <div class="flex items-baseline justify-between gap-3">
         <h4 class="ui-label" :class="{ 'text-ui-amber': running.length > 0 }">{{ title }}</h4>
         <span class="ui-num text-xs text-ui-muted"
@@ -82,26 +83,49 @@ const allDoneAt = computed(() => {
     </div>
 
     <div v-if="queue.length > 0" class="flex min-h-0 flex-col gap-1.5">
-      <div class="flex items-baseline justify-between gap-3">
-        <span class="ui-label"
+      <!-- Folded by default: a long queue would leave no room for the panel above. -->
+      <button
+        type="button"
+        class="group flex shrink-0 items-center gap-2 py-0.5 text-left"
+        :aria-expanded="queueDockPrefs.open"
+        @click="queueDockPrefs.open = !queueDockPrefs.open"
+      >
+        <span class="ui-label shrink-0 group-hover:text-ui-bright"
           >Queue
           <span class="ui-num tracking-normal text-ui-dim normal-case"
             >{{ queue.length }}<template v-if="limit"> / {{ limit }}</template></span
           ></span
         >
-        <span v-if="allDoneAt !== null" class="text-xs text-ui-muted"
+        <span class="min-w-0 flex-1 truncate text-xs text-ui-muted">
+          <template v-if="!queueDockPrefs.open && queue[0]"
+            >next {{ queue[0].name }} <span class="ui-num">{{ queue[0].tag }}</span></template
+          >
+        </span>
+        <span v-if="allDoneAt !== null" class="shrink-0 text-xs text-ui-muted"
           >all done <span class="ui-num">~{{ formatClock(allDoneAt, live.now) }}</span></span
         >
-      </div>
+        <svg
+          class="size-4 shrink-0 text-ui-muted transition-transform group-hover:text-ui-bright"
+          :class="{ 'rotate-180': !queueDockPrefs.open }"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M4 6l4 4 4-4" />
+        </svg>
+      </button>
       <!-- Only the queue scrolls, so what runs now stays in view. -->
-      <ol class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+      <ol v-if="queueDockPrefs.open" class="flex min-h-0 flex-col gap-1 overflow-y-auto">
         <li
           v-for="(item, index) in queue"
           :key="item.id"
-          class="flex flex-wrap items-center gap-x-2.5 rounded-md border border-ui-line bg-ui-panel px-2.5 py-1.5 text-[13px]"
+          class="flex flex-wrap items-center gap-x-2.5 rounded-md border border-ui-line bg-ui-panel px-2.5 py-0.5 text-[13px]"
         >
           <span class="ui-num text-xs text-ui-dim">{{ index + 1 }}</span>
-          <span class="flex min-w-0 flex-1 flex-col text-ui-text">
+          <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 text-ui-text">
             <span
               >{{ item.name }}
               <span class="ui-num whitespace-nowrap text-ui-muted">{{ item.tag }}</span></span

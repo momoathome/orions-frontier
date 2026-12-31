@@ -139,7 +139,7 @@ New ship role `colony`. One ship to start with, built in the Shipyard.
   else. A click launches the drone.
 - Free slots are markers, visible from Colony Logistics. A click opens “Found colony” with flight time,
   ship choice and cargo, for new players “Start here”.
-- The lists in the Frontier tab are dropped; only the running missions stay there.
+- The lists in the Frontier tab are dropped; running missions show at the bottom of the station overview.
 - The map marks the target station of an incoming attack (backlog item 1) with the same marker logic,
   as far as that works without extra effort.
 

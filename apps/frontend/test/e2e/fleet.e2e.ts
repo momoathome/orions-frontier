@@ -10,8 +10,8 @@ test('a ship opens in place with its build button in sight, one at a time', asyn
   const collector = ships.getByRole('button', { name: /^Collector/ });
   const openFleet = async () => {
     await page
-      .getByRole('button', { name: /Station \d+\/\d+/ })
-      .last()
+      .getByRole('region', { name: 'Your stations' })
+      .getByRole('button', { name: /Current$/ })
       .click();
     await panel.getByRole('button', { name: 'Fleet', exact: true }).click();
   };

@@ -7,6 +7,7 @@ import { live } from '../../shared/lib/live.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import AsteroidPanel from './AsteroidPanel.vue';
+import { sortSources, sourcePrefs } from './source-sort';
 import { forecastStorage } from './storage-forecast';
 import CostList from '../../shared/ui/CostList.vue';
 
@@ -29,8 +30,13 @@ const rows = computed(() => {
 const arrivals = computed(() =>
   (income.value?.arrivals ?? []).filter((arrival) => arrival.arrivesAt > now.value).slice(0, 5)
 );
-const sources = computed(() => income.value?.sources ?? []);
+const sources = computed(() => sortSources(income.value?.sources ?? [], sourcePrefs.order));
 const workingMiners = computed(() => sources.value.reduce((sum, source) => sum + source.miners, 0));
+
+const SORT_LABELS = { depletion: 'Depleted first', rate: 'Highest rate' } as const;
+function toggleSort() {
+  sourcePrefs.order = sourcePrefs.order === 'depletion' ? 'rate' : 'depletion';
+}
 
 const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown composition');
 </script>
@@ -112,7 +118,7 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
 
       <!-- Where it comes from, and what runs out. -->
       <section class="flex flex-col gap-2" aria-label="Sources">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
           <h3 class="ui-label">
             Sources ({{ workingMiners }} {{ workingMiners === 1 ? 'miner' : 'miners' }})
           </h3>
@@ -122,6 +128,28 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
           >
             {{ idleMiners }} idle
           </span>
+          <button
+            v-if="sources.length > 1"
+            type="button"
+            class="ui-btn ml-auto h-7 shrink-0 gap-1.5 px-2 text-xs"
+            title="Change the sort order"
+            :aria-label="`Sorted by: ${SORT_LABELS[sourcePrefs.order]}. Change`"
+            @click="toggleSort"
+          >
+            <svg
+              class="size-3.5 text-ui-muted"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 3v10M2.5 10.5L5 13l2.5-2.5M11 13V3M8.5 5.5L11 3l2.5 2.5" />
+            </svg>
+            {{ SORT_LABELS[sourcePrefs.order] }}
+          </button>
         </div>
         <button
           v-for="source in sources"
@@ -144,7 +172,7 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
             >
           </div>
           <ul
-            v-if="source.byResource.length > 1"
+            v-if="source.byResource.length > 0"
             class="ui-num flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-soft"
             aria-label="Yield per resource"
           >
@@ -158,7 +186,7 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
                 :src="resources[entry.resourceKey].image"
                 :alt="resourceName(entry.resourceKey)"
                 class="h-4 w-4 object-contain"
-              />{{ formatRate(entry.perHour) }}
+              />{{ formatRate(entry.perHour) }}/h
             </li>
           </ul>
           <span class="text-xs text-ui-muted">

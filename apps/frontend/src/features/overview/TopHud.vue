@@ -116,6 +116,12 @@ const runningResearch = computed(() => {
           <span v-if="allianceTag" class="ui-num text-violet-300">[{{ allianceTag }}]</span>
           <span v-else class="sr-only min-[1920px]:not-sr-only">Alliance</span>
           <span
+            v-if="allianceStore.pendingRequests > 0"
+            class="ui-num rounded-full bg-[#10333c] px-1.5 py-0.5 text-xs text-ui-cyan"
+          >
+            {{ allianceStore.pendingRequests }}<span class="sr-only"> open requests</span>
+          </span>
+          <span
             v-if="memberAttacks.length > 0"
             class="ui-num rounded-full bg-rose-500/20 px-1.5 py-0.5 text-xs text-rose-300"
           >

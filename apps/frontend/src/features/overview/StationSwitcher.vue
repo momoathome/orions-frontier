@@ -2,11 +2,12 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { resources } from '@orions-frontier/game-config';
 import { resourceKeys, type ResourceKey } from '@orions-frontier/shared';
+import { forecastStorage } from '../mining/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { pickStations, type StationFilter } from './station-list.js';
 import { useOverviewStore, type Alert } from './store.js';
-import { formatAmount, formatCountdown } from '../../shared/lib/format.js';
+import { formatAmount, formatCountdown, formatWait } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
 import { resourceColor } from '../../shared/lib/resources.js';
 
@@ -35,16 +36,21 @@ const keys = computed(() =>
 );
 
 /** Everything a column says, also what it has no room for. */
-function cellTitle({ name, amount, capacity, rate }: ReturnType<typeof cells>[number]): string {
-  const stock = `${name}: ${formatAmount(amount)} of ${formatAmount(capacity)}`;
-  return rate > 0 ? `${stock}, +${formatAmount(Math.round(rate))}/h expected mining` : stock;
+function cellTitle(cell: ReturnType<typeof cells>[number]): string {
+  const { name, amount, capacity, rate, fullIn } = cell;
+  const parts = [`${name}: ${formatAmount(amount)} of ${formatAmount(capacity)}`];
+  if (rate > 0) parts.push(`+${formatAmount(Math.round(rate))}/h expected mining`);
+  if (fullIn) parts.push(fullIn.wait ? `storage full in ${fullIn.wait}` : 'storage full');
+  return parts.join(', ');
 }
 
 function cells(id: string) {
   const detail = stationStore.state.details[id];
   const summary = detail?.resources;
   if (!summary) return [];
+  const forecast = detail.income ? forecastStorage(summary, detail.income, keys.value) : [];
   return keys.value.map((key: ResourceKey) => {
+    const row = forecast.find((entry) => entry.key === key);
     const amount = summary.resources[key] ?? 0;
     const fill = summary.storageCapacity > 0 ? Math.min(1, amount / summary.storageCapacity) : 0;
     return {
@@ -57,6 +63,14 @@ function cells(id: string) {
       rate: detail.income?.perHour[key] ?? 0,
       fill,
       full: fill >= 0.9,
+      /** When mining fills the storage; without a wait it is full already. */
+      fullIn:
+        row && (row.full || row.hoursToFull !== null)
+          ? {
+              wait: row.hoursToFull === null ? null : formatWait(row.hoursToFull),
+              soon: row.full || row.fullSoon,
+            }
+          : null,
       barColor: fill >= 0.9 ? 'var(--color-ui-amber)' : resourceColor(key),
     };
   });
@@ -240,8 +254,18 @@ onUnmounted(() => {
               >{{ formatAmount(cell.amount) }}</span
             >
             <!-- Only from the width of the longest value, "11.6M / 11.6M", so it never runs into the next one. -->
-            <span class="ui-num hidden text-[11px] text-ui-dim @[96px]:inline"
+            <span
+              class="ui-num hidden text-[11px] text-ui-dim"
+              :class="cell.fullIn ? '@[170px]:inline' : '@[96px]:inline'"
               >/ {{ formatAmount(cell.capacity) }}</span
+            >
+            <!-- Matters more than the capacity, so it takes that place in a narrow column. -->
+            <span
+              v-if="cell.fullIn"
+              class="ui-num ml-auto hidden text-[11px] @[90px]:inline"
+              :class="cell.fullIn.soon ? 'text-ui-amber' : 'text-ui-muted'"
+              ><span :class="{ 'hidden @[120px]:inline': cell.fullIn.wait }">full </span
+              >{{ cell.fullIn.wait }}</span
             >
           </span>
           <span class="h-[3px] w-full overflow-hidden rounded-full bg-ui-line">
