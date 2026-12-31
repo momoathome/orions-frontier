@@ -3,6 +3,7 @@ import {
   getMiningTripPhase,
   getMiningTripPhaseEndsAt,
   type AsteroidDetail,
+  type MiningTripPhase,
 } from '@orions-frontier/shared';
 
 export type Assignment = AsteroidDetail['assignments'][number];
@@ -13,7 +14,6 @@ export interface OperationGroup {
   stationId: string | null;
   spacecraftName: string;
   assignments: Assignment[];
-  members: { id: string; availableAmount: number }[];
   totalAmount: number;
   activeAmount: number;
   recallRequestedAmount: number;
@@ -32,14 +32,12 @@ export function groupAssignments(
       stationId: assignment.stationId,
       spacecraftName: assignment.spacecraftName,
       assignments: [],
-      members: [],
       totalAmount: 0,
       activeAmount: 0,
       recallRequestedAmount: 0,
       isOwn: assignment.stationId === ownStationId,
     };
     group.assignments.push(assignment);
-    group.members.push({ id: assignment.id, availableAmount: activeMiners(assignment) });
     group.totalAmount += assignment.assignedAmount;
     group.activeAmount += activeMiners(assignment);
     group.recallRequestedAmount += assignment.recallRequestedAmount;
@@ -60,6 +58,84 @@ const tripTiming = (trip: NonNullable<Assignment['activeTrip']>) => ({
   departedAt: Date.parse(trip.departedAt),
   arrivesAt: Date.parse(trip.arrivesAt),
 });
+
+/** When the recalled miners of one assignment land at their station and what they bring. */
+export interface Homecoming {
+  assignment: Assignment;
+  /** Recalled ships. */
+  amount: number;
+  phase: MiningTripPhase;
+  arrivesAt: number;
+  /** The way back is only booked at the asteroid; until then the arrival is a forecast. */
+  estimated: boolean;
+  /** Load of the whole flight, also of miners that keep mining. */
+  cargo: { resourceKey: string; amount: number }[];
+}
+
+export const cargoList = (manifest: Partial<Record<string, number>> | null | undefined) =>
+  Object.entries(manifest ?? {}).flatMap(([resourceKey, amount]) =>
+    amount ? [{ resourceKey, amount }] : []
+  );
+
+/** Null while the assignment has no trip. `recalled` tries out a recall not requested yet. */
+export function homecoming(
+  assignment: Assignment,
+  now: number,
+  recalled = assignment.recallRequestedAmount
+): Homecoming | null {
+  const trip = assignment.activeTrip;
+  if (!trip) return null;
+  const { departedAt, arrivesAt } = tripTiming(trip);
+  const base = { assignment, amount: recalled, cargo: cargoList(trip.cargoManifest) };
+  if (trip.purpose === 'mining_return') {
+    const phase = now < departedAt ? 'mining' : 'returning';
+    return { ...base, phase, arrivesAt, estimated: false };
+  }
+  // Recalled miners wait for those of their flight that still mine; alone they turn around at once.
+  const miningMs =
+    recalled < assignment.assignedAmount
+      ? (assignment.spacecraftCargo / assignment.spacecraftMiningRate) * 3_600_000
+      : 0;
+  return {
+    ...base,
+    phase: 'outbound',
+    arrivesAt: arrivesAt + miningMs + (arrivesAt - departedAt),
+    estimated: true,
+  };
+}
+
+/** Homecomings of all recalled miners among these assignments, earliest first. */
+export const recalledHomecomings = (
+  assignments: readonly Assignment[],
+  now: number
+): Homecoming[] =>
+  assignments
+    .flatMap((assignment) =>
+      assignment.recallRequestedAmount > 0 ? (homecoming(assignment, now) ?? []) : []
+    )
+    .sort((left, right) => left.arrivesAt - right.arrivesAt);
+
+/** Spreads a recall over a group's assignments; the miners that are home first go first. */
+export function planRecall(
+  group: OperationGroup,
+  amount: number,
+  now: number
+): { assignment: Assignment; amount: number; home: Homecoming | null }[] {
+  const homeWith = (assignment: Assignment, extra: number) =>
+    homecoming(assignment, now, assignment.recallRequestedAmount + extra);
+  let left = amount;
+  return group.assignments
+    .map((assignment) => ({
+      assignment,
+      home: homeWith(assignment, Math.min(amount, activeMiners(assignment))),
+    }))
+    .sort((a, b) => (a.home?.arrivesAt ?? Infinity) - (b.home?.arrivesAt ?? Infinity))
+    .flatMap(({ assignment }) => {
+      const taken = Math.min(left, activeMiners(assignment));
+      left -= taken;
+      return taken > 0 ? [{ assignment, amount: taken, home: homeWith(assignment, taken) }] : [];
+    });
+}
 
 export function phaseLabel(assignment: Assignment, now: number): string {
   const trip = assignment.activeTrip;
