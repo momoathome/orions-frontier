@@ -46,9 +46,16 @@ interface StationState {
   details: Record<string, StationDetail>;
   /** The building the Buildings tab scrolls to and marks next; the tab clears it. */
   focusBuilding: BuildingKey | null;
+  /** The ship whose card the Fleet tab opens next; the tab clears it. */
+  focusShip: string | null;
 }
 
-const state = reactive<StationState>({ stations: [], details: {}, focusBuilding: null });
+const state = reactive<StationState>({
+  stations: [],
+  details: {},
+  focusBuilding: null,
+  focusShip: null,
+});
 const research = useResearchStore();
 
 const stationName = (id: string) => state.stations.find((s) => s.id === id)?.name ?? 'Station';
