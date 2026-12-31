@@ -16,9 +16,9 @@ export default defineRoute(async (app) => {
     {
       onRequest: [authenticate],
       schema: {
-        summary: 'Send a fleet to defend an ally',
+        summary: 'Send a fleet to defend another own or an ally’s station',
         description:
-          'Fighters and bombers fly to an alliance member’s station and defend it until recalled. Returns the user’s garrisons.',
+          'Fighters and bombers fly to another own or an alliance member’s station and defend it until recalled. Returns the user’s garrisons.',
         params: stationParams,
         body: BodySchema,
         response: { 201: z.array(GarrisonSchema), ...errorResponses },

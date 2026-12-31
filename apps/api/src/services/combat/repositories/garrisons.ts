@@ -100,7 +100,7 @@ export function listGarrisonsOfUser(db: QueryDb, userId: string) {
     .orderBy(stationGarrisons.createdAt, stationGarrisons.id);
 }
 
-/** Stationed garrisons whose owner is no longer in the host's alliance: due to fly home. */
+/** Stationed garrisons whose host fell or belongs to neither the owner nor an ally: due to fly home. */
 export function listOrphanedGarrisonIds(db: QueryDb) {
   return db
     .select({ id: stationGarrisons.id })
@@ -111,12 +111,12 @@ export function listOrphanedGarrisonIds(db: QueryDb) {
     .where(
       and(
         eq(stationGarrisons.status, 'stationed'),
-        sql`(${hosts.destroyedAt} is not null or ${ownerMemberships.allianceId} is null or ${hostMemberships.allianceId} is null or ${ownerMemberships.allianceId} <> ${hostMemberships.allianceId})`
+        sql`(${hosts.destroyedAt} is not null or (${hosts.userId} <> ${stationGarrisons.ownerUserId} and (${ownerMemberships.allianceId} is null or ${hostMemberships.allianceId} is null or ${ownerMemberships.allianceId} <> ${hostMemberships.allianceId})))`
       )
     );
 }
 
-/** Fleets stationed at an allied station and their ships, by owner. */
+/** Fleets stationed at an own or allied station and their ships, by owner. */
 export async function countStationedGarrisons(db: QueryDb) {
   const ships = sql`(select sum(value::int) from jsonb_each_text(${stationGarrisons.fleet}))`;
   const [row] = await db

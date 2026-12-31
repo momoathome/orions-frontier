@@ -2,6 +2,7 @@ export {
   useStationStore,
   stationSections,
   stationSectionLabels,
+  type StationDetail,
   type StationSection,
 } from './store.js';
 export { default as BuildingsTab } from './BuildingsTab.vue';

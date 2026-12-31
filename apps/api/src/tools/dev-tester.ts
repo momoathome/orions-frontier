@@ -1,8 +1,8 @@
 /**
  * Seeds the one test account for checks in the local dev database: a home station and a colony
- * next door, Colony Logistics and Cargo Compression, a level 7 shipyard, Couriers, Haulers and
- * stock to ship. Kyber Crystal and Astatine stay unresearched, as for a mid-game player. Rerunning
- * reuses the account and tops everything up again.
+ * next door, Colony Logistics and Cargo Compression, a level 7 shipyard, Couriers, Haulers,
+ * Merlins and stock to ship. Kyber Crystal and Astatine stay unresearched, as for a mid-game
+ * player. Rerunning reuses the account and tops everything up again.
  *
  * Run: `docker exec -w /app/apps/api orions-frontier-api-1 npx tsx src/tools/dev-tester.ts`
  * Log in as `tester@dev.test`, password `dev-tester-password`.
@@ -32,7 +32,7 @@ const RESEARCH = {
   cargo_compression: 2,
 };
 const BUILDINGS = { core: 5, shipyard: 7 };
-const SHIPS = { courier: 4, hauler: 2 };
+const SHIPS = { courier: 4, hauler: 2, merlin: 10 };
 const STOCK: ResourceMap = { carbon: 3_000, titanium: 2_500, hydrogenium: 1_500 };
 
 await initDb();
@@ -82,7 +82,7 @@ for (const station of owned) {
       );
   }
 }
-// Freighters and stock at home; the colony starts nearly empty, so cargo has room to land.
+// Freighters, fighters and stock at home; the colony starts nearly empty, so cargo has room to land.
 for (const [spacecraftKey, amount] of Object.entries(SHIPS)) {
   await db
     .insert(stationSpacecrafts)

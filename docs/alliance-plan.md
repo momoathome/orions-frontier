@@ -231,6 +231,9 @@ Goal: a player sends combat ships to a member; they defend there until they are 
 - Implemented: `POST /stations/:stationId/support`, `GET /me/garrisons`, `POST /garrisons/:id/recall`; the target
   panel shows “Send support” for members, the Defense tab shows garrisons with a recall. If the home station falls,
   the garrison moves to the nearest own station; if the host falls, it flies home.
+- Own stations work the same way, also without an alliance: the Defense tab of the station that needs help lists the
+  other stations with combat ships ready. This does not count for `allies_defended`. If the home station falls, the
+  ships dock at the own station they defend.
 - Combat: defense power = station + docked ships + stationed ships, each with the research of the owner. Losses hit
   stationed ships proportionally like docked ones. Today the defense of a ship counts “only at home”; this becomes
   “at home or stationed”.

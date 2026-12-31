@@ -1,6 +1,6 @@
 import { AppError, ErrorCode, required, type Garrison } from '@orions-frontier/shared';
 import { requireSpacecraft, warpCost } from '@orions-frontier/game-config';
-import { getDb, type Tx } from '../../lib/db/index.js';
+import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import {
   resolveGameExecutionContext,
@@ -43,6 +43,10 @@ const slowestKey = (fleet: Record<string, number>) =>
     'garrison fleet'
   );
 
+/** A fleet may defend the owner's other stations and those of alliance members. */
+const maySupport = async (db: QueryDb, ownerUserId: string, hostUserId: string) =>
+  ownerUserId === hostUserId || (await areAllied(db, ownerUserId, hostUserId));
+
 /** Garrisons the user sent and those defending the user's stations. */
 export async function listGarrisons(userId: string): Promise<Garrison[]> {
   const rows = await listGarrisonsOfUser(getDb(), userId);
@@ -60,7 +64,7 @@ export async function listGarrisons(userId: string): Promise<Garrison[]> {
 
 // known-limit: holding a garrison costs nothing, only a warped departure costs Hydrogenium; charge
 // per hour stationed if garrisons prove too cheap.
-/** Sends fighters and bombers to defend an ally's station until recalled. */
+/** Sends fighters and bombers to defend another own or an ally's station until recalled. */
 export async function startSupport(params: {
   userId: string;
   stationId: string;
@@ -77,12 +81,11 @@ export async function startSupport(params: {
     const home = await findOwnedStationForUpdate(tx, params.stationId, params.userId);
     if (!home) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
     const host = await findActiveStation(tx, params.targetStationId);
-    if (
-      !host ||
-      host.userId === params.userId ||
-      !(await areAllied(tx, params.userId, host.userId))
-    ) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, "Support only goes to an ally's station");
+    if (!host || host.id === home.id || !(await maySupport(tx, params.userId, host.userId))) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "Support only goes to another station of yours or an ally's"
+      );
     }
     const rowIdByKey = await reserveFleet(tx, home.id, groups);
     const departedAt = context.now;
@@ -201,7 +204,7 @@ export async function returnOrphanedGarrisons(context: GameExecutionContext): Pr
       const garrison = await findGarrisonForUpdate(tx, id);
       if (garrison?.status !== 'stationed') return;
       const host = await findStation(tx, garrison.hostStationId);
-      if (host && !host.destroyedAt && (await areAllied(tx, garrison.ownerUserId, host.userId))) {
+      if (host && !host.destroyedAt && (await maySupport(tx, garrison.ownerUserId, host.userId))) {
         return;
       }
       await sendHome(tx, garrison, context.now, context);
@@ -213,8 +216,8 @@ export async function returnOrphanedGarrisons(context: GameExecutionContext): Pr
 
 /**
  * Outbound: stations the fleet, or turns it home without a fight when the host is gone or no longer
- * an ally. Return: releases the ships at home and ends the garrison. Returns what it adds to the
- * owner's achievements.
+ * friendly. Return: releases the ships at home and ends the garrison. Returns what it adds to the
+ * owner's achievements; defending an own station is no help to an ally.
  */
 export async function handleSupportArrival(
   tx: Tx,
@@ -228,12 +231,13 @@ export async function handleSupportArrival(
     const welcome =
       host !== undefined &&
       !host.destroyedAt &&
-      (await areAllied(tx, garrison.ownerUserId, host.userId));
+      (await maySupport(tx, garrison.ownerUserId, host.userId));
     if (!welcome) {
       await sendHome(tx, garrison, trip.arrivesAt, context);
       return [];
     }
     await updateGarrison(tx, garrison.id, { status: 'stationed', tripId: null });
+    if (host.userId === garrison.ownerUserId) return [];
     return [{ userId: garrison.ownerUserId, key: 'allies_defended', amount: 1 }];
   }
   const keys = Object.keys(garrison.fleet);
@@ -246,14 +250,14 @@ export async function handleSupportArrival(
 }
 
 /**
- * The allied garrisons at a station as extra defending fleets, each with its owner's ship research,
+ * The garrisons at a station as extra defending fleets, each with its owner's ship research,
  * and how to book the battle's losses on them (home fleet rows and garrison).
  */
 export async function loadGarrisonDefense(tx: Tx, station: { id: string; userId: string }) {
   const garrisons: { garrison: GarrisonRow; shipDefense: number }[] = [];
   for (const garrison of await listStationedGarrisonsForUpdate(tx, station.id)) {
     // Not yet sent home after a leave or kick: the fleet stays out of the fight.
-    if (!(await areAllied(tx, garrison.ownerUserId, station.userId))) continue;
+    if (!(await maySupport(tx, garrison.ownerUserId, station.userId))) continue;
     const research = await getStationResearchModifiers(tx, garrison.homeStationId);
     garrisons.push({ garrison, shipDefense: research.shipDefense });
   }

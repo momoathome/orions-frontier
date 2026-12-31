@@ -12,14 +12,17 @@ import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { formatCountdown } from '../../shared/lib/format';
 import { live } from '../../shared/lib/live.js';
-import { BuildSlots, UpgradeCard } from '../station/index.js';
+import { BuildSlots, UpgradeCard, useStationStore } from '../station/index.js';
+import OwnSupport from './OwnSupport.vue';
 import { useCombatStore } from './store.js';
 
 const { stationId } = defineProps<{ stationId: string }>();
+const emit = defineEmits<{ fleetChange: [] }>();
 const upgrades = ref<StationDefenseUpgradeWithDefinition[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const combat = useCombatStore();
+const stationStore = useStationStore();
 
 // The overview store keeps combat reports current; it refreshes them on transport ticks.
 const relevantReports = computed(() =>
@@ -49,13 +52,18 @@ const scoreHelpOpen = ref(false);
 // What an attack would meet now, computed on the server exactly as in a battle.
 const power = ref<DefensePower | null>(null);
 
-// Fleets this station sent to allies, and allied fleets defending it.
+// Fleets this station sent to other stations, and fleets from elsewhere defending it.
 const garrisons = ref<Garrison[]>([]);
 const sentGarrisons = computed(() => garrisons.value.filter((g) => g.homeStationId === stationId));
 const hostedGarrisons = computed(() =>
-  garrisons.value.filter((g) => g.hostStationId === stationId)
+  garrisons.value.filter((g) => g.hostStationId === stationId && g.status !== 'returning')
 );
 const garrisonStatus = { outbound: 'en route', stationed: 'stationed', returning: 'returning' };
+const statusText = ({ status, arrivesAt }: Garrison) =>
+  arrivesAt
+    ? `${garrisonStatus[status]}, ${formatCountdown(Date.parse(arrivesAt), live.now)}`
+    : garrisonStatus[status];
+const isOwnSupport = (garrison: Garrison) => garrison.ownerUserId === garrison.hostUserId;
 
 function fleetSummary(fleet: Record<string, number>): string {
   return Object.entries(fleet)
@@ -65,10 +73,16 @@ function fleetSummary(fleet: Record<string, number>): string {
 
 async function recall(garrison: Garrison): Promise<void> {
   try {
-    garrisons.value = await apiClient.post<Garrison[]>(`/garrisons/${garrison.id}/recall`);
+    await apiClient.post<Garrison[]>(`/garrisons/${garrison.id}/recall`);
+    onFleetChange();
   } catch (cause) {
     error.value = apiErrorMessage(cause, 'Fleet could not be recalled');
   }
+}
+
+function onFleetChange(): void {
+  void load();
+  emit('fleetChange');
 }
 
 async function load(): Promise<void> {
@@ -94,8 +108,11 @@ const unsubscribe = [
   // A finished building can start a queued defense upgrade.
   wsClient.on('building_upgrade_completed', () => void load()),
   wsClient.on('research_completed', () => void load()),
-  // known-limit: miners leaving or returning and garrison arrivals do not refresh the total; add
-  // events for them if players rely on the live number.
+  // known-limit: miners leaving or returning and allies' fleets arriving do not refresh the total;
+  // add events for them if players rely on the live number.
+  wsClient.on('transport_tick_completed', () => {
+    if (garrisons.value.some((g) => g.status !== 'stationed')) void load();
+  }),
   wsClient.on('spacecraft_build_completed', () => void load()),
   wsClient.on('incoming_attack', () => void load()),
   wsClient.onReconnected(() => void load()),
@@ -137,7 +154,7 @@ onUnmounted(() => {
           <dd class="ui-num text-ui-bright">{{ power.ships }}</dd>
         </div>
         <div class="rounded-lg border border-ui-line bg-ui-panel px-2 py-1.5">
-          <dt class="text-ui-soft">Allies</dt>
+          <dt class="text-ui-soft">Support</dt>
           <dd class="ui-num text-ui-bright">{{ power.allies }}</dd>
         </div>
       </dl>
@@ -150,7 +167,8 @@ onUnmounted(() => {
           What an attack would meet right now. <strong>Station</strong> is the upgrades below times
           Shield Technology; it is never destroyed. <strong>Docked ships</strong> is the defense of
           every ship at home, times Armor Technology; miners and fleets out flying do not count.
-          <strong>Allies</strong> are allied fleets stationed here, with their owners' research.
+          <strong>Support</strong> is every fleet stationed here from your other stations or allies,
+          with its owner's research.
         </p>
         <p>
           If the attackers' total attack is higher, they win: your docked ships are lost and they
@@ -172,15 +190,34 @@ onUnmounted(() => {
         </div>
       </template>
 
+      <OwnSupport
+        :station-id="stationId"
+        :urgent="incomingAttacks.length > 0"
+        @sent="onFleetChange"
+      />
+
       <template v-if="hostedGarrisons.length > 0">
-        <h3 class="ui-label mt-2">Allied defenders</h3>
+        <h3 class="ui-label mt-2">Support here</h3>
         <div
           v-for="garrison in hostedGarrisons"
           :key="garrison.id"
-          class="flex justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
+          class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
         >
-          <span>{{ garrison.ownerName }}: {{ fleetSummary(garrison.fleet) }}</span>
-          <span class="text-ui-muted">{{ garrisonStatus[garrison.status] }}</span>
+          <span>
+            {{
+              isOwnSupport(garrison)
+                ? stationStore.stationName(garrison.homeStationId)
+                : garrison.ownerName
+            }}: {{ fleetSummary(garrison.fleet) }}, {{ statusText(garrison) }}
+          </span>
+          <button
+            v-if="isOwnSupport(garrison) && garrison.status === 'stationed'"
+            type="button"
+            class="ui-btn"
+            @click="recall(garrison)"
+          >
+            Recall
+          </button>
         </div>
       </template>
 
@@ -192,9 +229,9 @@ onUnmounted(() => {
           class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
         >
           <span>
-            {{ fleetSummary(garrison.fleet) }} at {{ garrison.hostStationName }} ({{
-              garrison.hostName
-            }}), {{ garrisonStatus[garrison.status] }}
+            {{ fleetSummary(garrison.fleet) }} at {{ garrison.hostStationName
+            }}{{ isOwnSupport(garrison) ? '' : ` (${garrison.hostName})` }},
+            {{ statusText(garrison) }}
           </span>
           <button
             v-if="garrison.status === 'stationed'"

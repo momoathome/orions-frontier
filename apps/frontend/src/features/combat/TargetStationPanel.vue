@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import type { AllianceRelationKind, VisibleStation } from '@orions-frontier/shared';
 import { useStationStore } from '../station/index.js';
 import LaunchFleetModal from './LaunchFleetModal.vue';
+import { readyFighters } from './fighters.js';
 import { scoutingSummary } from './scouting.js';
 import { useCombatStore } from './store.js';
 import PanelShell from '../../shared/ui/PanelShell.vue';
@@ -38,11 +39,7 @@ const distance = computed(() =>
 );
 
 const fighters = computed(() =>
-  (origin ? (stationStore.state.details[origin.id]?.fleet?.spacecrafts ?? []) : []).filter(
-    (entry) =>
-      (entry.definition.role === 'fighter' || entry.definition.role === 'bomber') &&
-      entry.amount > entry.lockedAmount
-  )
+  origin ? readyFighters(stationStore.state.details[origin.id]) : []
 );
 const blocker = computed(() => {
   if (!origin) return 'Select one of your stations to send a fleet from.';
