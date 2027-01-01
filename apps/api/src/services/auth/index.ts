@@ -12,6 +12,12 @@ export {
   toAuthenticatedUser,
 } from './auth.js';
 export { applyAdminAction } from './admin-actions.js';
+export {
+  addPlayerNote,
+  getPlayerNotes,
+  prunePlayerNotes,
+  removePlayerNote,
+} from './player-notes.js';
 export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from './api-tokens.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
@@ -22,6 +28,7 @@ export {
   countAdminActions,
   listAdminActions,
 } from './repositories/admin-actions.js';
+export { deletePlayerNotesOfUser } from './repositories/player-notes.js';
 export { deleteApiTokensOfUser } from './repositories/api-tokens.js';
 export {
   countActivePlayers,

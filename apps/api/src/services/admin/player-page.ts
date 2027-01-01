@@ -22,7 +22,12 @@ import { createRealtimeExecutionContext, gameNow } from '../../lib/game-executio
 import { addDays, utcDay } from '../../lib/utc-day.js';
 import { getAchievements } from '../achievements/index.js';
 import { findMembership, getAllianceMemberships } from '../alliance/index.js';
-import { findFirstCountedDay, findUserById, listActiveDays } from '../auth/index.js';
+import {
+  findFirstCountedDay,
+  findUserById,
+  getPlayerNotes,
+  listActiveDays,
+} from '../auth/index.js';
 import { listCombatPartiesByIds } from '../combat/index.js';
 import { listTravelingTripsWithTargetByUser } from '../fleet/index.js';
 import { getLogbook } from '../logbook/index.js';
@@ -254,11 +259,12 @@ export async function getPlayerHistory(
 export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccount> {
   const user = await requirePlayer(userId);
   const db = getDb();
-  const [alliances, membership, notifiable, actions] = await Promise.all([
+  const [alliances, membership, notifiable, actions, notes] = await Promise.all([
     getAllianceMemberships(db, [userId]),
     findMembership(db, userId),
     listNotifiableUsers([userId]),
     getActionLog({ userId }),
+    getPlayerNotes(userId),
   ]);
   const alliance = alliances.get(userId);
   return {
@@ -276,5 +282,6 @@ export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccou
         : null,
     notifications: notifiable.has(userId),
     actions,
+    notes,
   };
 }

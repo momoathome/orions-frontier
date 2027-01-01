@@ -111,6 +111,7 @@ and is built only when there is a need for it. There is no free editing of value
   [feedback-answers-plan.md](./feedback-answers-plan.md).
 - Version, last backup, errors and whether the simulation is on time: built as described in
   [admin-server-plan.md](./admin-server-plan.md).
+- Notes about a player: built as described in [player-notes-plan.md](./player-notes-plan.md).
 
 Still not: logging in as a player. The operator would act in their name and could read their private messages.
 

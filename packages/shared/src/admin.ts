@@ -616,6 +616,16 @@ export const AdminActionPageSchema = z.object({
 });
 export type AdminActionPage = z.infer<typeof AdminActionPageSchema>;
 
+export const PLAYER_NOTE_MAX = 1_000;
+export const AdminPlayerNoteSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  createdAt: z.iso.datetime(),
+  /** Then it is deleted by itself. */
+  endsAt: z.iso.datetime(),
+});
+export type AdminPlayerNote = z.infer<typeof AdminPlayerNoteSchema>;
+
 export const AdminPlayerAccountSchema = z.object({
   email: z.string(),
   status: UserStatusSchema,
@@ -628,6 +638,8 @@ export const AdminPlayerAccountSchema = z.object({
   notifications: z.boolean(),
   /** What admins did to this account, its stations and its memberships, newest first. */
   actions: z.array(AdminActionEntrySchema),
+  /** Newest first. */
+  notes: z.array(AdminPlayerNoteSchema),
 });
 export type AdminPlayerAccount = z.infer<typeof AdminPlayerAccountSchema>;
 

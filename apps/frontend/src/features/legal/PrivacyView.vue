@@ -67,6 +67,12 @@ import { operator } from './operator.js';
       lit. f DSGVO). Hast du uns um Hilfe gebeten, gehört es zum Spiel (Art. 6 Abs. 1 lit. b DSGVO).
     </p>
     <p>
+      Der Betreiber kann sich zu einem Konto kurze Notizen machen, zum Beispiel, dass er dich
+      verwarnt hat. So erkennt er, ob sich etwas wiederholt (berechtigtes Interesse, Art. 6 Abs. 1
+      lit. f DSGVO). Nur er sieht sie. Sie werden nach zwölf Monaten gelöscht, und mit dem Konto
+      sofort. Auf Anfrage teilen wir dir mit, was dort über dich steht.
+    </p>
+    <p>
       Ist dein Konto gesperrt, kannst du dich nicht anmelden, und deine API-Tokens funktionieren
       nicht. Deine Stationen bleiben im Spiel.
     </p>
@@ -145,10 +151,10 @@ import { operator } from './operator.js';
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
       Passwort-Hash, Nachrichten, Beiträge, Feedback, Logbuch, Spielstand und die gespeicherten
-      Maßnahmen zu deinem Konto sind dann sofort weg. Kampfberichte anderer Spieler bleiben erhalten
-      und nennen statt deines Namens „Deleted commander“. In Logbüchern anderer Spieler kann dein
-      früherer Spielername in alten Einträgen stehen bleiben; auf Anfrage entfernen wir ihn. In
-      Sicherungskopien bleiben gelöschte Daten noch bis zu 14 Tage.
+      Maßnahmen und Notizen zu deinem Konto sind dann sofort weg. Kampfberichte anderer Spieler
+      bleiben erhalten und nennen statt deines Namens „Deleted commander“. In Logbüchern anderer
+      Spieler kann dein früherer Spielername in alten Einträgen stehen bleiben; auf Anfrage
+      entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten noch bis zu 14 Tage.
     </p>
     <p>
       Ist dein Konto gesperrt, schreib an die Adresse oben. Wir entsperren es dann, damit du es

@@ -131,7 +131,7 @@ function startAnswer(entry: AdminFeedbackEntry) {
             <span v-else class="text-sm font-semibold text-ui-text">{{ entry.author.name }}</span>
             <span>{{ entry.sent }}</span>
             <span :class="{ 'text-ui-amber': entry.mayAskBack }">
-              {{ entry.mayAskBack ? 'May be asked back' : 'No questions back' }}
+              {{ entry.mayAskBack ? 'Questions by email allowed' : 'No questions by email' }}
             </span>
             <span v-if="entry.done"
               ><span class="text-ui-green">✓</span> Done {{ entry.done }}</span

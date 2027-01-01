@@ -5,7 +5,7 @@ import { runExclusiveWorldTick, startSimulationScheduler } from './services/simu
 import { seedAdminUser, seedAsteroidWorld } from './seed.js';
 import { assertKnownSpacecraftKeys } from './services/station/index.js';
 import { pruneErrorCounts, recordDailyStats, startErrorCounting } from './services/admin/index.js';
-import { pruneActivity } from './services/auth/index.js';
+import { pruneActivity, prunePlayerNotes } from './services/auth/index.js';
 import { runMigrations } from './lib/db/migrate.js';
 import { parseEnv } from './lib/env.js';
 
@@ -15,6 +15,7 @@ const pruneOldData = async () => {
   try {
     await pruneActivity();
     await pruneErrorCounts();
+    await prunePlayerNotes();
   } catch (error) {
     logger.error({ err: error }, 'Pruning old data failed');
   }

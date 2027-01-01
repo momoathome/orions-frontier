@@ -16,6 +16,7 @@ import {
   deleteAdminActionsOfUser,
   deleteActivityOfUser,
   deleteApiTokensOfUser,
+  deletePlayerNotesOfUser,
   findUserForUpdate,
   updateUser,
 } from '../auth/index.js';
@@ -76,6 +77,7 @@ export async function deleteAccount(
     await deleteSubscriptionsOfUser(tx, userId);
     await deleteApiTokensOfUser(tx, userId);
     await deleteAdminActionsOfUser(tx, userId);
+    await deletePlayerNotesOfUser(tx, userId);
     await deleteAchievementsOfUser(tx, userId);
     await deleteActivityOfUser(tx, userId);
     await updateUser(tx, userId, {
