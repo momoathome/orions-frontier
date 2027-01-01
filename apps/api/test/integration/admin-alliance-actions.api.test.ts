@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   ErrorCode,
+  type AdminActionPage,
   type AdminAlliance,
   type AdminPlayerAccount,
   type ErrorResponse,
@@ -220,6 +221,71 @@ test('a player added to two alliances at the same moment ends up in one', async 
   assert.equal(failed.length, 1);
   assert.ok([ErrorCode.INVALID_INPUT, ErrorCode.VALIDATION_ERROR].includes(failed[0]!.reason.code));
   assert.equal((await told(player.id)).length, 1);
+});
+
+test('a description is changed or removed, and every member is told', async () => {
+  const founder = await addUser();
+  const alliance = await found(founder.id);
+  const member = await addMember(alliance.id, 1);
+  const describe = (description: string) =>
+    act(alliance.id, { action: 'set_description', description });
+  assert.equal((await describe('  ')).status, 400, 'it is empty already');
+  assert.equal((await describe('x'.repeat(2_001))).status, 400);
+  assert.equal((await describe(' Friendly traders ')).status, 204);
+  assert.equal((await getAlliance(alliance.id)).description, 'Friendly traders');
+  assert.equal((await describe('')).status, 204);
+  assert.equal((await getAlliance(alliance.id)).description, '');
+  for (const { id } of [founder, member]) {
+    assert.deepEqual((await told(id)).sort(), [
+      `The operator changed the description of ${alliance.label}`,
+      `The operator removed the description of ${alliance.label}`,
+    ]);
+  }
+});
+
+test('a member becomes founder, and the one until now stays as an officer', async () => {
+  const founder = await addUser();
+  const alliance = await found(founder.id);
+  await addMember(alliance.id, 5, 'officer');
+  const member = await addMember(alliance.id, 1);
+  const appoint = (userId: string) => act(alliance.id, { action: 'set_founder', userId });
+  assert.equal((await appoint(founder.id)).status, 400);
+  assert.equal((await appoint((await addUser()).id)).status, 404);
+  assert.equal((await appoint(member.id)).status, 204);
+  const roles = new Map(
+    (await getAlliance(alliance.id)).members.map(({ userId, role }) => [userId, role])
+  );
+  assert.equal(roles.get(member.id), 'founder');
+  assert.equal(roles.get(founder.id), 'officer');
+  assert.deepEqual(await told(member.id), [
+    `The operator made you the founder of ${alliance.label}`,
+  ]);
+  assert.equal((await told(founder.id)).length, 1);
+  const { actions } = await get<AdminAlliance>(`/alliances/${alliance.id}`);
+  assert.deepEqual(
+    actions.map((entry) => [entry.action, entry.player?.id]),
+    [['set_founder', member.id]]
+  );
+});
+
+test('a disbanded alliance is gone for all, who may join another one at once', async () => {
+  const founder = await addUser();
+  const alliance = await found(founder.id);
+  const member = await addMember(alliance.id, 1);
+  const disband = () => act(alliance.id, { action: 'disband_alliance' });
+  assert.equal((await disband()).status, 204);
+  assert.equal((await disband()).status, 404);
+  for (const { id } of [founder, member]) {
+    assert.deepEqual(await told(id), [`The operator disbanded ${alliance.label}`]);
+    assert.equal((await getMyAlliance(id)).alliance, null);
+  }
+  const next = await found(founder.id);
+  await applyToAlliance(member.id, next.id, 'Hello again');
+  const { actions } = await get<AdminActionPage>('/actions?limit=5');
+  const entry = actions.find(
+    ({ action, alliance: name }) => action === 'disband_alliance' && name === alliance.label
+  );
+  assert.deepEqual([entry?.allianceId, entry?.player], [null, null]);
 });
 
 test('without its log entry an alliance stays as it was', async () => {

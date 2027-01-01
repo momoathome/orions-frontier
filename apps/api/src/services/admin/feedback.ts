@@ -19,11 +19,13 @@ export async function getFeedback(query: {
   const [total, rows] = await Promise.all([countFeedback(db, query), listFeedback(db, query)]);
   return {
     total,
-    entries: rows.map(({ author, createdAt, doneAt, ...entry }) => ({
+    entries: rows.map(({ author, createdAt, doneAt, answeredAt, answerSeenAt, ...entry }) => ({
       ...entry,
       author: { id: author.id, name: author.name, hasPage: hasPage(author) },
       createdAt: createdAt.toISOString(),
       doneAt: doneAt?.toISOString() ?? null,
+      answeredAt: answeredAt?.toISOString() ?? null,
+      answerSeen: answerSeenAt !== null,
     })),
   };
 }

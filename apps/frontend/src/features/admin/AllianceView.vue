@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue';
+import { useRouter } from 'vue-router';
 import { ALLIANCE } from '@orions-frontier/game-config';
 import {
   USERNAME_MAX,
@@ -34,7 +35,7 @@ const members = computed(() =>
   }))
 );
 
-/** Whom the open window removes. */
+/** Whom the open window removes or makes the founder. */
 const target = shallowRef<AllianceMember | null>(null);
 const removal = computed(() => {
   const gone = target.value;
@@ -72,7 +73,28 @@ const TEXTS: Record<
     done: 'Player removed',
     nameMax: 0,
   },
+  set_description: {
+    button: 'Change description',
+    hint: 'Every member finds the change in the logbook, without the old text.',
+    done: 'Description changed',
+    nameMax: 0,
+  },
+  set_founder: {
+    button: 'Make founder',
+    hint: 'Both players find it in the logbook.',
+    done: 'Founder changed',
+    nameMax: 0,
+  },
+  disband_alliance: {
+    button: 'Disband alliance',
+    hint: 'Every member finds it in the logbook. This cannot be undone.',
+    done: 'Alliance disbanded',
+    nameMax: 0,
+  },
 };
+const founder = computed(
+  () => members.value.find((member) => member.role === 'founder')?.username ?? 'The founder'
+);
 const explains = computed(
   () =>
     ({
@@ -81,33 +103,53 @@ const explains = computed(
       add_member:
         'The player joins as a member, also within 24 hours after leaving an alliance and when this one is full. Open applications and invitations of the player are deleted.',
       remove_member: removal.value,
+      set_description: 'The description is public. Leave the field empty to remove it.',
+      set_founder: `${target.value?.username} becomes the founder, and ${founder.value} stays as an officer.`,
+      disband_alliance:
+        'The alliance ends at once for all its members, with its board, its requests and its relations. Everybody can join another one right away.',
     }) satisfies Record<AdminAllianceAction, string>
 );
 
+const router = useRouter();
+/** Then there is nothing left to show here. */
+let disbanded = false;
+const DANGEROUS: readonly AdminAllianceAction[] = ['remove_member', 'disband_alliance'];
+
 const action = useAction<AdminAllianceAction>({
-  initial: (key) =>
-    key === 'rename_alliance'
-      ? { name: profile.value?.name ?? '', tag: profile.value?.tag ?? '' }
-      : {},
-  check: (key, form) => checkAllianceAction(key, form, profile.value ?? { name: '', tag: '' }),
-  send: (key, { name, tag }) =>
-    apiClient.post(`/admin/alliances/${id}/actions`, {
+  initial: (key) => ({
+    ...(key === 'rename_alliance' && {
+      name: profile.value?.name ?? '',
+      tag: profile.value?.tag ?? '',
+    }),
+    ...(key === 'set_description' && { body: profile.value?.description ?? '' }),
+  }),
+  check: (key, form) =>
+    checkAllianceAction(key, form, profile.value ?? { name: '', tag: '', description: '' }),
+  send: async (key, { name, tag, body }) => {
+    await apiClient.post(`/admin/alliances/${id}/actions`, {
       action: key,
       ...(key === 'rename_alliance' && { name, tag }),
       ...(key === 'add_member' && { username: name }),
-      ...(key === 'remove_member' && { userId: target.value?.userId }),
-    }),
+      ...(key === 'set_description' && { description: body }),
+      ...((key === 'remove_member' || key === 'set_founder') && { userId: target.value?.userId }),
+    });
+    disbanded = key === 'disband_alliance';
+  },
   button: (key) => TEXTS[key].button,
   done: (key) => TEXTS[key].done,
-  changed: () => void alliance.reload(),
+  changed: () => void (disbanded ? router.push('/admin/alliances') : alliance.reload()),
   stale: () => void alliance.refresh(),
 });
 const { form, open, state, start } = action;
 const text = computed(() => open.value && TEXTS[open.value]);
-function startRemoval(member: AllianceMember) {
+function startFor(key: 'remove_member' | 'set_founder', member: AllianceMember) {
   target.value = member;
-  start('remove_member');
+  start(key);
 }
+const title = computed(() => {
+  const about = open.value === 'remove_member' || open.value === 'set_founder';
+  return text.value ? text.value.button + (about ? `: ${target.value?.username}` : '') : '';
+});
 </script>
 
 <template>
@@ -120,7 +162,7 @@ function startRemoval(member: AllianceMember) {
   <LoadPanel
     v-slot="{ data }"
     :loader="alliance"
-    missing="There is no such alliance. It ends with its last member."
+    missing="There is no such alliance. It may have ended."
   >
     <div class="flex flex-col gap-4">
       <header class="ui-card">
@@ -130,9 +172,17 @@ function startRemoval(member: AllianceMember) {
         <p class="text-[13px] text-ui-muted">
           Founded {{ formatDateTime(data.profile.createdAt) }}
         </p>
+        <p v-if="data.profile.description" class="max-w-[90ch] whitespace-pre-wrap wrap-anywhere">
+          {{ data.profile.description }}
+        </p>
         <div class="flex flex-wrap items-center gap-2">
           <button
-            v-for="key in ['rename_alliance', 'add_member'] as const"
+            v-for="key in [
+              'rename_alliance',
+              'set_description',
+              'add_member',
+              'disband_alliance',
+            ] as const"
             :key="key"
             type="button"
             class="ui-btn h-8 px-3 text-xs"
@@ -163,15 +213,25 @@ function startRemoval(member: AllianceMember) {
               </th>
               <td class="py-1.5 pr-6">{{ member.role }}</td>
               <td class="whitespace-nowrap py-1.5 pr-6 text-ui-soft">{{ member.joined }}</td>
-              <td class="py-1.5">
+              <td class="flex gap-2 py-1.5">
                 <button
                   type="button"
                   class="ui-btn h-8 px-3 text-xs"
                   :disabled="state.sending"
                   :aria-label="`Remove ${member.username}`"
-                  @click="startRemoval(member)"
+                  @click="startFor('remove_member', member)"
                 >
                   Remove
+                </button>
+                <button
+                  v-if="member.role !== 'founder'"
+                  type="button"
+                  class="ui-btn h-8 px-3 text-xs"
+                  :disabled="state.sending"
+                  :aria-label="`Make ${member.username} the founder`"
+                  @click="startFor('set_founder', member)"
+                >
+                  Make founder
                 </button>
               </td>
             </tr>
@@ -179,7 +239,7 @@ function startRemoval(member: AllianceMember) {
         </table>
       </AdminBlock>
       <AdminBlock title="Actions">
-        <ActionLog :actions="data.actions" of-alliance />
+        <ActionLog :actions="data.actions" of="alliance" />
       </AdminBlock>
     </div>
   </LoadPanel>
@@ -187,11 +247,11 @@ function startRemoval(member: AllianceMember) {
     v-if="open && text"
     v-model:name="form.name"
     :action="action"
-    :title="open === 'remove_member' ? `${text.button}: ${target?.username}` : text.button"
+    :title="title"
     :button="text.button"
     :explains="explains[open]"
     :hint="text.hint"
-    :danger="open === 'remove_member'"
+    :danger="DANGEROUS.includes(open)"
     :name-max="text.nameMax"
     :name-label="text.nameLabel"
   >
@@ -210,6 +270,20 @@ function startRemoval(member: AllianceMember) {
       />
       <span id="action-tag-error" class="text-[13px] text-ui-red empty:hidden" role="alert">{{
         state.fieldErrors.tag
+      }}</span>
+    </label>
+    <label v-if="open === 'set_description'" class="flex flex-col gap-1.5">
+      <span class="text-[13px] text-ui-soft">Description</span>
+      <textarea
+        v-model="form.body"
+        class="ui-input h-48 resize-none py-2.5"
+        :maxlength="ALLIANCE.DESCRIPTION_MAX"
+        :aria-invalid="state.fieldErrors.body !== undefined"
+        aria-describedby="action-body-error"
+        @input="action.clearError('body')"
+      />
+      <span id="action-body-error" class="text-[13px] text-ui-red empty:hidden" role="alert">{{
+        state.fieldErrors.body
       }}</span>
     </label>
   </ActionWindow>

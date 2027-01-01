@@ -9,6 +9,7 @@ import FeedbackList from './FeedbackList.vue';
 import { statusLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
+import NotesBlock from './NotesBlock.vue';
 import { alliancePath, pageOf } from './players-query.js';
 
 const { playerId, query } = defineProps<{
@@ -76,6 +77,14 @@ const facts = computed(() => {
         :actions="data.actions"
         @changed="onChanged"
         @stale="onStale"
+      />
+      <NotesBlock
+        v-if="!data.isAdmin"
+        :player-id="playerId"
+        :player-name="playerName"
+        :notes="data.notes"
+        @changed="account.reload()"
+        @stale="account.refresh()"
       />
     </div>
   </LoadPanel>

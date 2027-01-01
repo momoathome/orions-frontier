@@ -204,6 +204,42 @@ export async function recordWorldMissionFailure(db: QueryDb, id: string, now: Da
   return row?.settleFailures ?? 0;
 }
 
+const isFailing = (id: string) =>
+  and(
+    eq(worldMissions.id, id),
+    eq(worldMissions.status, 'traveling'),
+    gt(worldMissions.settleFailures, 0)
+  );
+
+/** Lets the next tick try a failing mission again; undefined if it does not fail (any more). */
+export async function clearWorldMissionRetry(tx: Tx, id: string) {
+  const [mission] = await tx
+    .update(worldMissions)
+    .set({ retryAt: null })
+    .where(isFailing(id))
+    .returning();
+  return mission;
+}
+
+/** Ends a failing mission; undefined like above. */
+export async function cancelFailingWorldMission(tx: Tx, id: string) {
+  const [mission] = await tx
+    .update(worldMissions)
+    .set({ status: 'cancelled' })
+    .where(isFailing(id))
+    .returning();
+  return mission;
+}
+
+/** The owner of a mission and the station it left. */
+export async function findWorldMissionHome(db: QueryDb, id: string) {
+  const [row] = await db
+    .select({ userId: worldMissions.userId, stationId: worldMissions.originStationId })
+    .from(worldMissions)
+    .where(eq(worldMissions.id, id));
+  return row;
+}
+
 /** Locks the mission if it is still due; undefined if another worker completed it. */
 export async function findDueWorldMissionForUpdate(tx: Tx, id: string, now: Date) {
   const [mission] = await tx

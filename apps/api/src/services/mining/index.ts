@@ -1,5 +1,6 @@
 export {
   createAsteroidAssignment,
+  endGroupMining,
   endStationMining,
   getStationMiningAssignments,
   lockStationMiningTrips,

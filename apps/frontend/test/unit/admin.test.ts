@@ -1,15 +1,23 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
+import {
+  ErrorCode,
+  FlightKindSchema,
+  type AdminServer,
+  type AuthenticatedUser,
+} from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
 import {
   checkAction,
   checkAllianceAction,
+  checkAnnouncement,
   checkStationAction,
+  grantOf,
   mayBeStale,
 } from '../../src/features/admin/action-form';
-import { formatShare } from '../../src/features/admin/format';
+import { formatShare, toLocalInput } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
+import { serverWarnings } from '../../src/features/admin/server-state';
 import { useAction } from '../../src/features/admin/use-action';
 import {
   parseFeedbackQuery,
@@ -204,17 +212,20 @@ test('a station name follows the rules of the founding, a move has none', () => 
 });
 
 test('name and tag of an alliance follow the rules of the founding', () => {
+  const current = { name: 'Old Guard', tag: 'OLD', description: 'Traders' };
   const check = (name: string, tag: string) =>
-    checkAllianceAction('rename_alliance', { name, tag }, { name: 'Old Guard', tag: 'OLD' });
+    checkAllianceAction('rename_alliance', { name, tag, body: '' }, current);
   expect(check(' New  Guard ', 'OLD')).toEqual({});
   expect(check(' Old  Guard ', ' OLD ').name).toBe('The alliance already has this name and tag');
   expect(check('ab', 'O')).toEqual({
     name: 'The name needs 3–32 characters',
     tag: 'The tag needs 2–5 letters, digits or . _ -',
   });
-  expect(
-    checkAllianceAction('add_member', { name: 'Nova', tag: '' }, { name: 'Old Guard', tag: 'OLD' })
-  ).toEqual({});
+  const form = { name: 'Nova', tag: '', body: ' Traders ' };
+  expect(checkAllianceAction('add_member', form, current)).toEqual({});
+  expect(checkAllianceAction('set_description', form, current).body).toBe(
+    'The alliance already has this description'
+  );
 });
 
 test('an action reports its end also when its window was closed while it was sent', async () => {
@@ -293,4 +304,47 @@ test('the world counts flights of every kind and leg, and asteroids somebody min
 
   const total = { total: 10, playersOnly: 2, botsOnly: 3, both: 1, neither: 4 };
   expect(countMined({ total: { ...total, unitsLeft: 5, unitsAtStart: 9 } })).toBe(6);
+});
+
+test('a grant holds only what was entered, and nothing is no grant', () => {
+  expect(grantOf({})).toBeNull();
+  expect(grantOf({ carbon: '', mole: 0 })).toBeNull();
+  expect(grantOf({ carbon: 500, titanium: '', mole: 2 })).toEqual({
+    resources: { carbon: 500 },
+    ships: [{ spacecraftKey: 'mole', amount: 2 }],
+  });
+});
+
+test('an announcement needs a headline, and a new one a time to come', () => {
+  const now = new Date(2027, 0, 1, 20, 0);
+  const past = { name: 'Update', until: toLocalInput(new Date(now.getTime() - 60_000)) };
+  expect(past.until).toBe('2027-01-01T19:59');
+  expect(checkAnnouncement(past, true, now.getTime()).until).toBeDefined();
+  expect(checkAnnouncement(past, false, now.getTime())).toEqual({});
+  expect(checkAnnouncement({ ...past, name: ' ' }, false, now.getTime()).name).toBeDefined();
+});
+
+test('the overview warns about a late simulation, a missing backup and errors of the server', () => {
+  const now = Date.parse('2026-05-02T12:00:00.000Z');
+  const good: AdminServer = {
+    release: 'abc',
+    startedAt: '2026-05-01T00:00:00.000Z',
+    backup: { finishedAt: '2026-05-02T03:30:00.000Z', sizeBytes: 1 },
+    simulation: { lastTick: null, waitingMs: 0, onTime: true },
+    errors: { server: 0, browser: 7, kinds: 1, newest: [] },
+  };
+  expect(serverWarnings(good, now)).toEqual([]);
+  expect(serverWarnings({ ...good, release: null, backup: null }, now)).toEqual([]);
+  expect(serverWarnings(good, now + 24 * 3_600_000)).toHaveLength(1);
+  expect(
+    serverWarnings(
+      {
+        ...good,
+        backup: null,
+        simulation: { ...good.simulation, onTime: false },
+        errors: { ...good.errors, server: 2 },
+      },
+      now
+    )
+  ).toHaveLength(3);
 });

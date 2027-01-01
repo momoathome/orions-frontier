@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../achievements/index.js';
+import { AnnouncementBanner, NewsWindow, useAnnouncementStore } from '../announcements/index.js';
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
-import { FeedbackWindow } from '../feedback/index.js';
+import { FeedbackWindow, useFeedbackStore } from '../feedback/index.js';
 import { LogbookWindow, useLogbookStore } from '../logbook/index.js';
 import { MessagesWindow, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
@@ -78,7 +79,15 @@ const detailOpen = computed(
   () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
 );
 const accountModal = ref<
-  'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings' | 'battle' | null
+  | 'logbook'
+  | 'ranking'
+  | 'alliance'
+  | 'achievements'
+  | 'news'
+  | 'feedback'
+  | 'settings'
+  | 'battle'
+  | null
 >(null);
 /** Something is typed in the alliance window; a new window starts without. */
 const allianceDirty = ref(false);
@@ -87,6 +96,8 @@ watch(accountModal, () => (allianceDirty.value = false));
 const battleId = ref('');
 const overview = useOverviewStore();
 const stopOverview = overview.start();
+const stopAnnouncements = useAnnouncementStore().start();
+const stopFeedback = useFeedbackStore().start();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
@@ -481,7 +492,7 @@ function selectAsteroid(id: string) {
 }
 
 function openAccountModal(
-  kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings'
+  kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'news' | 'feedback' | 'settings'
 ) {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
@@ -671,6 +682,8 @@ watch(selectedEntity, (entity) => {
 
 onUnmounted(() => {
   disposed = true;
+  stopAnnouncements();
+  stopFeedback();
   stopOverview();
   stopNotifications();
   stopAchievements();
@@ -748,7 +761,7 @@ watch(canBypassScanner, (allowed) => {
   <div
     class="relative flex h-screen w-screen flex-col overflow-hidden bg-ui-bg text-left text-sm text-ui-text select-none"
   >
-    <FoundStationForm v-if="needsStation" @feedback="openAccountModal('feedback')" />
+    <AnnouncementBanner @news="openAccountModal('news')" />
     <div v-if="unreachable" class="m-auto flex flex-col items-center gap-3" role="alert">
       <p class="ui-error">Server unreachable.</p>
       <button type="button" class="ui-btn h-8 px-3 text-xs" @click="reload">Retry</button>
@@ -761,12 +774,14 @@ watch(canBypassScanner, (allowed) => {
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
       @achievements="openAccountModal('achievements')"
+      @news="openAccountModal('news')"
       @feedback="openAccountModal('feedback')"
       @settings="openAccountModal('settings')"
       @open="(id) => openStation(id, 'overview')"
     />
 
-    <div class="flex min-h-0 flex-1">
+    <div class="relative flex min-h-0 flex-1">
+      <FoundStationForm v-if="needsStation" @feedback="openAccountModal('feedback')" />
       <!-- On phones the column covers the map, so it steps aside for a battle. -->
       <div class="contents" :class="{ 'max-sm:hidden': combatStore.state.watched }">
         <SituationPanel
@@ -970,6 +985,7 @@ watch(canBypassScanner, (allowed) => {
     />
     <AchievementsWindow v-if="accountModal === 'achievements'" @close="accountModal = null" />
     <CelebrationHost @overview="openAccountModal('achievements')" />
+    <NewsWindow v-if="accountModal === 'news'" @close="accountModal = null" />
     <FeedbackWindow v-if="accountModal === 'feedback'" @close="accountModal = null" />
     <SettingsWindow v-if="accountModal === 'settings'" @close="accountModal = null" />
     <UiModal

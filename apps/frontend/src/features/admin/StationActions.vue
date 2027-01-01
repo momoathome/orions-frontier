@@ -6,9 +6,10 @@ import {
   type AdminStationAction,
 } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
-import { checkStationAction } from './action-form.js';
+import { checkStationAction, grantOf } from './action-form.js';
 import ActionOutcome from './ActionOutcome.vue';
 import ActionWindow from './ActionWindow.vue';
+import GrantFields from './GrantFields.vue';
 import MoveTarget from './MoveTarget.vue';
 import { useAction } from './use-action.js';
 
@@ -29,15 +30,23 @@ const TEXTS: Record<AdminStationAction, { button: string; explains: string; done
       'The station goes to another free slot with everything in it. Mining ends: the ships dock, and their load is stored as far as it fits. All other flights arrive on time at the new place.',
     done: 'Station moved',
   },
+  grant: {
+    button: 'Give something',
+    explains:
+      'Resources go to the storage of this station, ships to its hangar. All of it has to fit, otherwise nothing is given.',
+    done: 'Given',
+  },
 };
 
 const action = useAction<AdminStationAction>({
   initial: () => ({ name: stationName }),
   check: (key, form) => checkStationAction(key, form, stationName),
-  send: (key, { name, slotId }) =>
+  send: (key, { name, slotId, amounts }) =>
     apiClient.post(`/admin/stations/${stationId}/actions`, {
       action: key,
-      ...(key === 'rename_station' ? { name } : { slotId }),
+      ...{ rename_station: { name }, move_station: { slotId }, grant: { grant: grantOf(amounts) } }[
+        key
+      ],
     }),
   button: (key) => TEXTS[key].button,
   done: (key) => TEXTS[key].done,
@@ -49,6 +58,11 @@ const action = useAction<AdminStationAction>({
   },
 });
 const { form, open, state, start } = action;
+const blocked = computed(
+  () =>
+    (open.value === 'move_station' && !form.slotId) ||
+    (open.value === 'grant' && grantOf(form.amounts) === null)
+);
 const text = computed(() => open.value && TEXTS[open.value]);
 </script>
 
@@ -74,7 +88,7 @@ const text = computed(() => open.value && TEXTS[open.value]);
       :explains="text.explains"
       :hint="HINT"
       :name-max="open === 'rename_station' ? STATION_NAME_MAX : 0"
-      :blocked="open === 'move_station' && !form.slotId"
+      :blocked="blocked"
     >
       <MoveTarget
         v-if="open === 'move_station'"
@@ -82,6 +96,7 @@ const text = computed(() => open.value && TEXTS[open.value]);
         :station-id="stationId"
         :failures="state.failures"
       />
+      <GrantFields v-if="open === 'grant'" v-model="form.amounts" />
     </ActionWindow>
   </div>
 </template>

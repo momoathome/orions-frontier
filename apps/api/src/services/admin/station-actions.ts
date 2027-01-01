@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto';
+import { getSpacecraft, resources as resourceConfig } from '@orions-frontier/game-config';
 import {
   AppError,
+  entriesOf,
   ErrorCode,
+  type AdminGrant,
   type AdminMoveTargets,
   type AdminStationActionRequest,
   type LogbookData,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
-import { gameNow } from '../../lib/game-execution-context.js';
+import { createRealtimeExecutionContext, gameNow } from '../../lib/game-execution-context.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { calcDistance } from '../../lib/travel.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { insertAdminAction } from '../auth/index.js';
 import { findOpenAttackLandsAt } from '../combat/index.js';
-import { recordStationChange } from '../logbook/index.js';
+import { recordOperatorGrant, recordStationChange } from '../logbook/index.js';
 import {
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
@@ -25,9 +28,12 @@ import {
 import { endStationMining, lockStationMiningTrips } from '../mining/index.js';
 import { listSettlerTargetSectors, lockUserWorldMissions } from '../missions/index.js';
 import {
+  addRewardSpacecraft,
+  creditStationResources,
   findActiveStation,
   findStationForUpdate,
   listActiveStationsWithSectorByUser,
+  listStationResources,
   lockStationCreation,
   updateStation,
 } from '../station/index.js';
@@ -130,7 +136,26 @@ async function moveStation(
   };
 }
 
-/** Renames or moves a station, logs it and tells the owner, all or nothing. */
+/** Gives what the operator chose, all of it or nothing: storage and hangar keep their limits. */
+async function grantToStation(tx: Tx, station: Station, grant: AdminGrant, now: Date) {
+  const unknown = grant.ships.find(({ spacecraftKey }) => !getSpacecraft(spacecraftKey));
+  if (unknown) throw refuse('There is no such ship');
+  const credited = await creditStationResources(tx, station.id, grant.resources);
+  for (const [key, amount] of entriesOf(grant.resources)) {
+    const fits = credited[key] ?? 0;
+    if (fits < amount) {
+      throw refuse(
+        `The storage has room for only ${fits.toLocaleString('en-US')} more ${resourceConfig[key].name}`
+      );
+    }
+  }
+  const context = createRealtimeExecutionContext(now);
+  for (const { spacecraftKey, amount } of grant.ships) {
+    await addRewardSpacecraft(tx, station.id, spacecraftKey, amount, context);
+  }
+}
+
+/** Renames or moves a station or gives it something, logs it and tells the owner, all or nothing. */
 export async function applyStationAction(
   adminId: string,
   stationId: string,
@@ -148,6 +173,26 @@ export async function applyStationAction(
     if (request.action === 'move_station') await lockStationMiningTrips(tx, stationId);
     const station = await findStationForUpdate(tx, stationId);
     if (!station || station.destroyedAt) throw noStation();
+    if (request.action === 'grant') {
+      const { grant } = request;
+      await grantToStation(tx, station, grant, now);
+      await recordOperatorGrant(tx, {
+        eventId: randomUUID(),
+        userId,
+        station,
+        data: grant,
+        occurredAt: now,
+      });
+      await insertAdminAction(tx, {
+        adminId,
+        userId,
+        stationId,
+        action: request.action,
+        granted: grant,
+        createdAt: now,
+      });
+      return;
+    }
     const change =
       request.action === 'rename_station'
         ? await renameStation(tx, station, request.name)
@@ -171,5 +216,12 @@ export async function applyStationAction(
       createdAt: now,
     });
   });
+  if (request.action === 'grant') {
+    const stock = await listStationResources(db, stationId);
+    publishUserEvent(userId, 'resources_updated', {
+      stationId,
+      resources: Object.fromEntries(stock.map((row) => [row.resourceKey, row.amount])),
+    });
+  }
   publishUserEvent(userId, 'stations_changed', {});
 }

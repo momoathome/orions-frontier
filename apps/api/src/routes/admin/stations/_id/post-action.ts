@@ -10,7 +10,7 @@ export default defineRoute(async (app) => {
     {
       onRequest: [authenticateAdmin],
       schema: {
-        summary: 'Rename a station or move it to another free slot',
+        summary: 'Rename a station, move it to another free slot, or give it resources and ships',
         params: idParams,
         body: AdminStationActionRequestSchema,
         response: { 204: z.null(), ...errorResponses },

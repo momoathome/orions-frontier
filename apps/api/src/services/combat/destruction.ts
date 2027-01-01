@@ -74,8 +74,11 @@ async function addLockedShips(
   return rowId;
 }
 
-/** Ships of one trip per spacecraft key; combat and support trips carry a mixed fleet. */
-async function tripGroups(
+/**
+ * Ends what a cancelled trip flew for, an attack or a garrison, and returns its ships per key;
+ * combat and support trips carry a mixed fleet.
+ */
+export async function endTripMission(
   tx: Tx,
   trip: Trip,
   spacecraftKey: string,
@@ -89,7 +92,7 @@ async function tripGroups(
     }
   }
   if (trip.purpose === 'support' || trip.purpose === 'support_return') {
-    // The relocated ships go to the refuge as plain ships; the support mission ends.
+    // They go on as plain ships.
     const garrison = await findGarrisonByTripForUpdate(tx, trip.id);
     if (garrison) {
       await deleteGarrison(tx, garrison.id);
@@ -169,7 +172,8 @@ async function relocateTrips(
         );
   for (const trip of trips) {
     await cancelTrip(tx, trip.id);
-    const groups = await tripGroups(tx, trip, keyByRow.get(trip.stationSpacecraftId) ?? '', now);
+    const spacecraftKey = keyByRow.get(trip.stationSpacecraftId) ?? '';
+    const groups = await endTripMission(tx, trip, spacecraftKey, now);
     const position = interpolateWorldPosition(trip, now);
     const target = nearest(position);
     if (!target) continue;

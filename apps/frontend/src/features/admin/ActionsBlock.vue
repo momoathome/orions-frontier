@@ -108,7 +108,7 @@ const text = computed(() => open.value && TEXTS[open.value]);
       <ActionOutcome :outcome="state.outcome" />
     </div>
 
-    <ActionLog :actions="actions" />
+    <ActionLog :actions="actions" of="player" />
 
     <ActionWindow
       v-if="text"

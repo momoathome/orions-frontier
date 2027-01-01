@@ -20,6 +20,7 @@ import {
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
+  cancelFailingWorldMission,
   countMovingWorldMissionsByUser,
   findDronePriceBaseAt,
   findDueWorldMissionForUpdate,
@@ -47,6 +48,7 @@ import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import { recordProgress } from '../achievements/index.js';
 import { insertTrip } from '../fleet/index.js';
 import {
+  addDockedSpacecraft,
   addLockedSpacecraft,
   creditStationResources,
   insertSeededStation,
@@ -58,6 +60,7 @@ import {
   findOwnedStationWithSector,
   findOwnedStationWithSectorForUpdate,
   findStationSpacecraftByKey,
+  listActiveStationsByUser,
   listActiveStationSectorsByUser,
   lockStationCreation,
   payRequestedWarp,
@@ -462,6 +465,38 @@ export async function recallColonization(
   });
   publishUserEvent(userId, 'world_mission_recalled', { missionId });
   return toWorldMission(mission);
+}
+
+/**
+ * Ends a mission that fails to complete: the settler docks at its origin, or at another station of
+ * the owner if that is gone, and its cargo is stored as far as it fits. A drone is given up for its
+ * basic price. Undefined if the mission does not fail (any more). The caller holds the user's lock.
+ */
+export async function bringWorldMissionHome(tx: Tx, missionId: string, now: Date) {
+  const mission = await cancelFailingWorldMission(tx, missionId);
+  if (!mission) return undefined;
+  const own = await listActiveStationsByUser(tx, mission.userId);
+  const home = own.find(({ id }) => id === mission.originStationId) ?? own[0];
+  if (!home) {
+    throw new AppError(ErrorCode.INVALID_INPUT, 'The owner has no station left to return to');
+  }
+  const drone = mission.missionType === 'expedition';
+  const credited = await creditStationResources(
+    tx,
+    home.id,
+    drone ? VOYAGER_DRONE.costs : (mission.cargo ?? {})
+  );
+  if (!drone) {
+    await addDockedSpacecraft(tx, {
+      id: createRealtimeExecutionContext(now).nextId('station-spacecraft'),
+      stationId: home.id,
+      spacecraftKey: mission.spacecraftKey,
+      amount: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  return { mission, home, credited };
 }
 
 const toWorldMission = (mission: WorldMissionRow): WorldMission => ({

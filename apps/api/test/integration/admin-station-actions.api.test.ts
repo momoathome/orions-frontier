@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   ErrorCode,
+  type AdminActionPage,
   type AdminMoveTargets,
   type AdminPlayerAccount,
   type ErrorResponse,
@@ -29,7 +30,10 @@ import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
 import { applyStationAction } from '../../src/services/admin/station-actions.js';
 import { registerUser } from '../../src/services/auth/index.js';
 import { createAsteroidAssignment } from '../../src/services/mining/index.js';
-import { getUserScannerCoverages } from '../../src/services/station/index.js';
+import {
+  getStationStorageCapacity,
+  getUserScannerCoverages,
+} from '../../src/services/station/index.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import {
   createTestSector,
@@ -233,6 +237,92 @@ test('stations of bots and of the admin can be changed, destroyed and unknown on
   for (const id of [station.id, randomUUID()]) {
     assert.equal((await rename(id, 'Renamed')).statusCode, 404);
   }
+});
+
+test('the whole log shows actions on bots as well, newest first and in pages', async () => {
+  const botId = await addUser('bot');
+  const { station } = await settle(botId);
+  const before = await get<AdminActionPage>('/admin/actions?limit=1');
+  assert.equal((await rename(station.id, 'First')).statusCode, 204);
+  assert.equal((await rename(station.id, 'Second')).statusCode, 204);
+
+  const newest = await get<AdminActionPage>('/admin/actions?limit=2');
+  assert.equal(newest.total, before.total + 2);
+  assert.deepEqual(
+    newest.actions.map((entry) => [entry.player?.id, entry.player?.role, entry.previousName]),
+    [
+      [botId, 'bot', 'First'],
+      [botId, 'bot', station.name],
+    ]
+  );
+  const second = await get<AdminActionPage>('/admin/actions?limit=1&offset=1');
+  assert.deepEqual(second.actions, newest.actions.slice(1));
+});
+
+const give = (stationId: string, resources: object, ships: object[] = []) =>
+  act(stationId, { action: 'grant', grant: { resources, ships } });
+
+test('a grant arrives once in storage, hangar, logbook and log', async () => {
+  for (const userId of [await addUser(), await addUser('bot'), adminId]) {
+    const { station } = await settle(userId);
+    await setTestResources(station.id, { carbon: 10 });
+    await setShips(station.id, MINER, 1);
+    const granted = { resources: { carbon: 50 }, ships: [{ spacecraftKey: MINER, amount: 2 }] };
+    assert.equal((await give(station.id, granted.resources, granted.ships)).statusCode, 204);
+    assert.equal(await carbonOf(station.id), 60);
+    const fleet = await fleetRow(station.id, MINER);
+    assert.deepEqual([fleet.amount, fleet.lockedAmount], [3, 0]);
+    const [log] = await getDb()
+      .select()
+      .from(adminActions)
+      .where(eq(adminActions.stationId, station.id));
+    assert.deepEqual([log?.action, log?.granted], ['grant', granted]);
+    const [entry] = await get<LogbookEntry[]>('/me/logbook', userId);
+    assert.equal(entry?.type, 'operator_grant');
+    assert.deepEqual(entry.data, granted);
+    assert.match(entry.summary, /^The operator gave you .*50.*Carbon.*, 2× Mole at /i);
+  }
+});
+
+test('a grant that does not fit, or gives nothing real, changes nothing', async () => {
+  const userId = await addUser();
+  const { station } = await settle(userId);
+  await setTestResources(station.id, { carbon: 10 });
+  await setShips(station.id, MINER, 1);
+  const tooMany = 1_000_000;
+  for (const [resources, ships, message] of [
+    [{ titanium: 1, carbon: tooMany }, [], /room for only [\d,]+ more Carbon/],
+    [{ carbon: 5 }, [{ spacecraftKey: MINER, amount: tooMany }], /Hangar/],
+    [{ carbon: 5 }, [{ spacecraftKey: 'voyager', amount: 1 }], /no such ship/],
+    [{}, [], null],
+    [{ carbon: -5 }, [], null],
+    [{ carbon: 1.5 }, [], null],
+    [{ gold: 5 }, [], null],
+  ] as const) {
+    const response = await give(station.id, resources, [...ships]);
+    assert.equal(response.statusCode, 400, response.body);
+    if (message) assert.match(messageOf(response), message);
+  }
+  assert.equal(await carbonOf(station.id), 10);
+  assert.equal((await fleetRow(station.id, MINER)).amount, 1);
+  assert.deepEqual(await logOf(userId), []);
+  assert.deepEqual(await get<LogbookEntry[]>('/me/logbook', userId), []);
+});
+
+test('two grants at the same moment stay within the storage', async () => {
+  const userId = await addUser();
+  const { station } = await settle(userId);
+  const capacity = await getStationStorageCapacity(station.id);
+  await setTestResources(station.id, { carbon: 0 });
+  const amount = Math.floor(capacity * 0.6);
+  const results = await Promise.all([1, 2].map(() => give(station.id, { carbon: amount })));
+  assert.deepEqual(results.map(({ statusCode }) => statusCode).sort(), [204, 400]);
+  assert.equal(await carbonOf(station.id), amount);
+  const log = await logOf(userId);
+  assert.deepEqual(
+    log.map(({ granted }) => granted),
+    [{ resources: { carbon: amount }, ships: [] }]
+  );
 });
 
 test('a move takes position, sector, chunk, slot and scanner along', async () => {

@@ -311,6 +311,71 @@ export async function recordStationChange(
   ]);
 }
 
+/** Tells the owner what the operator gave a station, inside the caller's transaction. */
+export async function recordOperatorGrant(
+  tx: Tx,
+  grant: {
+    eventId: string;
+    userId: string;
+    station: { id: string; name: string };
+    data: LogbookData['operator_grant'];
+    occurredAt: Date;
+  }
+) {
+  const { eventId, userId, station, data, occurredAt } = grant;
+  const ships = data.ships.map(
+    ({ spacecraftKey, amount }) =>
+      `${amount.toLocaleString('en-US')}× ${getSpacecraft(spacecraftKey)?.name ?? spacecraftKey}`
+  );
+  const given = [
+    ...(Object.keys(data.resources).length > 0 ? [resourceList(data.resources)] : []),
+    ...ships,
+  ].join(', ');
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `operator_grant:${eventId}`,
+      type: 'operator_grant',
+      stationId: station.id,
+      // What was given comes first, since the name of a station can fill the line.
+      summary: `The operator gave you ${given} at ${station.name}`.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
+}
+
+/** Tells the owner that the operator ended a stuck flight, inside the caller's transaction. */
+export async function recordFlightEnded(
+  tx: Tx,
+  flight: {
+    id: string;
+    userId: string;
+    stationId: string;
+    data: LogbookData['flight_ended_by_operator'];
+    occurredAt: Date;
+  }
+) {
+  const { id, userId, stationId, data, occurredAt } = flight;
+  const stored = Object.keys(data.credited).length > 0 ? resourceList(data.credited) : null;
+  const summary =
+    data.flight === 'expedition'
+      ? `The operator ended a stuck drone flight and refunded ${stored ?? 'nothing'}`
+      : `The operator ended a stuck ${data.flight} flight; its ships are at ${data.station}` +
+        (stored ? ` with ${stored}` : '');
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `flight_ended_by_operator:${id}`,
+      type: 'flight_ended_by_operator',
+      stationId,
+      summary: summary.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
+}
+
 const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([
   'combat_resolved',
   'combat_defended',

@@ -43,3 +43,13 @@ export const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 
 /** New accounts per IP: each one permanently takes a slot in the world. Failed attempts count too. */
 export const REGISTER_RATE_LIMIT = { max: 10, timeWindow: '1 hour' };
+
+/** Something a person wrote: trimmed, and not empty. */
+export const writtenText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    // PostgreSQL cannot store it.
+    .refine((text) => !text.includes('\0'), 'Must not contain a null character');

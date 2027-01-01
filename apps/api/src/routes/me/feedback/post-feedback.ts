@@ -2,17 +2,11 @@ import { FEEDBACK } from '@orions-frontier/game-config';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { authenticate } from '../../../middleware/auth.js';
-import { defineRoute, errorResponses } from '../../../lib/route.js';
+import { defineRoute, errorResponses, writtenText } from '../../../lib/route.js';
 import { sendFeedback } from '../../../services/feedback/index.js';
 
 const BodySchema = z.object({
-  body: z
-    .string()
-    .trim()
-    .min(1)
-    .max(FEEDBACK.BODY_MAX)
-    // PostgreSQL cannot store it.
-    .refine((text) => !text.includes('\0'), 'Must not contain a null character'),
+  body: writtenText(FEEDBACK.BODY_MAX),
   mayAskBack: z.boolean().describe('The operator may ask back by email.'),
 });
 

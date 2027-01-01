@@ -4,9 +4,12 @@ import { gameNow } from '../../lib/game-execution-context.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import {
   addMemberAsOperator,
+  describeAllianceAsOperator,
+  disbandAllianceAsOperator,
   getAlliance,
   removeMemberAsOperator,
   renameAllianceAsOperator,
+  setFounderAsOperator,
 } from '../alliance/index.js';
 import { insertAdminAction } from '../auth/index.js';
 import { getActionLog } from './action-log.js';
@@ -23,10 +26,16 @@ function change(tx: Tx, allianceId: string, request: AdminAllianceActionRequest,
   switch (request.action) {
     case 'rename_alliance':
       return renameAllianceAsOperator(tx, allianceId, request, now);
+    case 'set_description':
+      return describeAllianceAsOperator(tx, allianceId, request.description, now);
     case 'add_member':
       return addMemberAsOperator(tx, allianceId, request.username, now);
     case 'remove_member':
       return removeMemberAsOperator(tx, allianceId, request.userId, now);
+    case 'set_founder':
+      return setFounderAsOperator(tx, allianceId, request.userId, now);
+    case 'disband_alliance':
+      return disbandAllianceAsOperator(tx, allianceId, now);
   }
 }
 

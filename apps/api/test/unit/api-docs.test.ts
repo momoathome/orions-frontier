@@ -99,16 +99,17 @@ test('API tokens read the game, and every GET route left out is left out on purp
       '/api/me/blocks/',
       '/api/me/conversations/',
       '/api/me/conversations/{userId}',
+      '/api/me/feedback/',
       '/api/me/notifications/',
       '/api/me/onboarding/',
     ]
   );
 });
 
-test('sending feedback is in the docs, reading it is not', () => {
+test('of feedback only the part of the player is in the docs', () => {
   assert.deepEqual(
     operations.filter(({ path }) => path.includes('feedback')).map(({ path }) => path),
-    ['/api/me/feedback/']
+    ['/api/me/feedback/', '/api/me/feedback/', '/api/me/feedback/seen']
   );
 });
 

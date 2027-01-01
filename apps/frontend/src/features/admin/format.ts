@@ -49,6 +49,12 @@ export const formatDateTime = (iso: string): string =>
     minute: '2-digit',
   });
 
+/** A moment as the value of a `datetime-local` field, in local time. */
+export function toLocalInput(at: Date): string {
+  const local = new Date(at.getTime() - at.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const flightLabel = (kind: FlightKind): string => capitalized(kind);

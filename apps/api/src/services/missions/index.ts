@@ -1,4 +1,5 @@
 export {
+  bringWorldMissionHome,
   completeDueWorldMissions,
   getFrontierTargets,
   getKnownSectors,
@@ -11,6 +12,7 @@ export {
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {
+  clearWorldMissionRetry,
   countArrivedExpeditionsByUser,
   countMovingWorldMissions,
   countMovingWorldMissionsByUser,
@@ -19,6 +21,7 @@ export {
   deleteWorldMissionsOfUser,
   findDronePriceBaseAt,
   findNextWorldMissionDueAt,
+  findWorldMissionHome,
   listExpeditionUsers,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,

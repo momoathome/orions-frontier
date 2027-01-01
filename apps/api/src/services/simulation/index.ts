@@ -1,4 +1,5 @@
 export {
+  getSimulationState,
   runExclusiveWorldTick,
   runWorldTick,
   startSimulationScheduler,

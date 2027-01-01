@@ -1,4 +1,4 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, count, desc, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import { adminActions } from '../../../lib/db/schema/admin-actions.js';
@@ -9,10 +9,14 @@ export async function insertAdminAction(tx: Tx, values: typeof adminActions.$inf
   await tx.insert(adminActions).values(values);
 }
 
-/** What admins did to the account, its stations and memberships, or to the alliance; newest first. */
-export function listAdminActions(db: QueryDb, of: { userId: string } | { allianceId: string }) {
+/** An account with its stations and memberships, an alliance, or one page of everything. */
+export type ActionLogScope =
+  { userId: string } | { allianceId: string } | { limit: number; offset: number };
+
+/** What admins did, newest first. */
+export function listAdminActions(db: QueryDb, of: ActionLogScope) {
   const admins = alias(users, 'admins');
-  return db
+  const rows = db
     .select({
       id: adminActions.id,
       action: adminActions.action,
@@ -20,10 +24,13 @@ export function listAdminActions(db: QueryDb, of: { userId: string } | { allianc
       admin: admins.username,
       station: stations.name,
       alliance: adminActions.alliance,
-      player: users.username,
+      allianceId: adminActions.allianceId,
+      player: { id: users.id, name: users.username, role: users.role },
       previousName: adminActions.previousName,
       previousX: adminActions.previousX,
       previousY: adminActions.previousY,
+      granted: adminActions.granted,
+      flight: adminActions.flight,
       createdAt: adminActions.createdAt,
     })
     .from(adminActions)
@@ -33,9 +40,18 @@ export function listAdminActions(db: QueryDb, of: { userId: string } | { allianc
     .where(
       'userId' in of
         ? eq(adminActions.userId, of.userId)
-        : eq(adminActions.allianceId, of.allianceId)
+        : 'allianceId' in of
+          ? eq(adminActions.allianceId, of.allianceId)
+          : undefined
     )
-    .orderBy(desc(adminActions.createdAt), asc(adminActions.id));
+    .orderBy(desc(adminActions.createdAt), asc(adminActions.id))
+    .$dynamic();
+  return 'limit' in of ? rows.limit(of.limit).offset(of.offset) : rows;
+}
+
+export async function countAdminActions(db: QueryDb) {
+  const [row] = await db.select({ actions: count() }).from(adminActions);
+  return row?.actions ?? 0;
 }
 
 export async function deleteAdminActionsOfUser(tx: Tx, userId: string) {

@@ -4,18 +4,20 @@ import { initDb } from './lib/db/index.js';
 import { runExclusiveWorldTick, startSimulationScheduler } from './services/simulation/index.js';
 import { seedAdminUser, seedAsteroidWorld } from './seed.js';
 import { assertKnownSpacecraftKeys } from './services/station/index.js';
-import { recordDailyStats } from './services/admin/index.js';
-import { pruneActivity } from './services/auth/index.js';
+import { pruneErrorCounts, recordDailyStats, startErrorCounting } from './services/admin/index.js';
+import { pruneActivity, prunePlayerNotes } from './services/auth/index.js';
 import { runMigrations } from './lib/db/migrate.js';
 import { parseEnv } from './lib/env.js';
 
 const HOURLY_WORK_MS = 60 * 60 * 1_000;
 
-const pruneOldActivity = async () => {
+const pruneOldData = async () => {
   try {
     await pruneActivity();
+    await pruneErrorCounts();
+    await prunePlayerNotes();
   } catch (error) {
-    logger.error({ err: error }, 'Pruning old activity failed');
+    logger.error({ err: error }, 'Pruning old data failed');
   }
 };
 
@@ -28,7 +30,7 @@ const writeDailyStats = async () => {
 };
 
 const runHourlyWork = async () => {
-  await pruneOldActivity();
+  await pruneOldData();
   await writeDailyStats();
 };
 
@@ -50,6 +52,7 @@ export const start = async () => {
     // Run migrations before any seeding or queries
     await runMigrations();
     logger.info('Migrations applied');
+    const stopErrorCounting = startErrorCounting();
 
     // Ships of a removed type would make their arrivals fail forever; stop before the scheduler.
     await assertKnownSpacecraftKeys();
@@ -72,6 +75,7 @@ export const start = async () => {
     fastify.addHook('onClose', async () => {
       clearInterval(simulationScheduler);
       clearInterval(hourlyTimer);
+      await stopErrorCounting();
     });
 
     // Start server

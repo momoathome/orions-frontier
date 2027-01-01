@@ -100,8 +100,18 @@ plan ruled them out. Each one is an action of its own with the rules above, runs
 and is built only when there is a need for it. There is no free editing of values.
 
 - Rename and move a station: built as described in [admin-station-actions-plan.md](./admin-station-actions-plan.md).
-- Rename an alliance, add and remove players: built as described in
+- Change name, description, members and founder of an alliance, or disband it: built as described in
   [admin-alliance-actions-plan.md](./admin-alliance-actions-plan.md).
+- Grant resources and ships, and announcements to all players: built as described in
+  [admin-grants-and-announcements-plan.md](./admin-grants-and-announcements-plan.md).
+
+- The whole log in one place, and repairing flights that fail to settle: built as described in
+  [admin-log-and-flights-plan.md](./admin-log-and-flights-plan.md).
+- Answers to feedback in the game instead of by mail: built as described in
+  [feedback-answers-plan.md](./feedback-answers-plan.md).
+- Version, last backup, errors and whether the simulation is on time: built as described in
+  [admin-server-plan.md](./admin-server-plan.md).
+- Notes about a player: built as described in [player-notes-plan.md](./player-notes-plan.md).
 
 Still not: logging in as a player. The operator would act in their name and could read their private messages.
 
@@ -202,7 +212,7 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **The player is not told automatically** about a lock or a new name; the window reminds the operator to write.
 - **Unlocking revives logins and API tokens** from before the lock. After a stolen account the password link is the right step.
 - **`admin_actions` belongs to `auth`,** not to `admin`: deleting an account runs in layer 6 and may not call layer 8.
-- **The log of a player is deleted with the account** and is shown per player only. A locked player can delete the account after
+- **The log of a player is deleted with the account,** also from the area “Log”. A locked player can delete the account after
   writing to the operator, who unlocks it for that.
 - **Visitors are page loads, not people,** counted by an own small table instead of a tool. The share of signups is a lower
   estimate, good for comparing weeks. Registration counts as a first page only.
