@@ -206,11 +206,19 @@ const expectedLoot = computed(() => {
   return forecast.value ? 'None' : '—';
 });
 
+const title = computed(() => {
+  if (!allied) return `Attack ${station.name}`;
+  return station.isOwn ? `Call ships to ${station.name}` : `Support ${station.name}`;
+});
 const sendLabel = computed(() => {
   if (sending.value) return 'Sending…';
-  if (!hasShips.value) return allied ? 'Send support' : 'Launch attack';
+  if (!hasShips.value) {
+    if (!allied) return 'Launch attack';
+    return station.isOwn ? 'Call in ships' : 'Send support';
+  }
   const ships = `${shipCount.value} ship${shipCount.value === 1 ? '' : 's'}`;
-  return allied ? `Send ${ships}` : `Attack with ${ships}`;
+  if (!allied) return `Attack with ${ships}`;
+  return station.isOwn ? `Call in ${ships}` : `Send ${ships}`;
 });
 
 async function send() {
@@ -237,7 +245,7 @@ async function send() {
 
 <template>
   <UiModal
-    :title="allied ? `Support ${station.name}` : `Attack ${station.name}`"
+    :title="title"
     v-bind="planWindow(fighters.length)"
     flush
     :dirty="hasShips"
