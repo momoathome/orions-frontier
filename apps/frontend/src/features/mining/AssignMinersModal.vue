@@ -2,24 +2,27 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { formatDuration, formatRate } from '../../shared/lib/format';
+import { resourceName } from '../../shared/lib/resources';
 import UiModal from '../../shared/ui/UiModal.vue';
 import {
   canMineAsteroid,
   MASSIVE_ASTEROID_MINERS,
   requireSpacecraft,
+  resources,
   WARP,
   warpCost,
 } from '@orions-frontier/game-config';
 import type {
   AsteroidKind,
   AsteroidSize,
+  AsteroidVein,
   MiningPreview,
   StationSpacecraftWithDefinition,
 } from '@orions-frontier/shared';
 import { FleetPlan, planWindow, ShipPickCard, WarpOption } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
-import { joinedDepletionHours } from './miner-groups';
+import { joinedDepletionHours, yieldPerVein } from './miner-groups';
 
 const {
   title,
@@ -27,6 +30,7 @@ const {
   asteroidSize,
   asteroidKind,
   stationId,
+  veins,
   currentExtractionPerHour,
   currentYieldPerHour,
 } = defineProps<{
@@ -35,9 +39,11 @@ const {
   asteroidSize: AsteroidSize;
   asteroidKind: AsteroidKind;
   stationId: string;
-  /** What the miners already there take per hour. */
+  /** What is left per resource; null while it is unknown outside the scanner. */
+  veins: readonly AsteroidVein[] | null;
+  /** What the miners already there take per hour, other players' included. */
   currentExtractionPerHour: number;
-  /** What they deliver per hour with research, as the panel's Yield shows it. */
+  /** What the player's own of them deliver per hour with research, as the panel's Yield shows it. */
   currentYieldPerHour: number;
 }>();
 
@@ -196,6 +202,16 @@ const forecast = computed(() => {
         ? null
         : joinedDepletionHours(remaining, ownHours, currentExtractionPerHour),
   };
+});
+/** The yield per resource, before and after these ships join. */
+const resourceYields = computed(() => {
+  const left = veins?.filter((vein) => vein.remainingAmount > 0) ?? [];
+  const after = forecast.value && yieldPerVein(left, forecast.value.total);
+  return yieldPerVein(left, currentYieldPerHour).map(({ vein, perHour }, index) => ({
+    key: vein.resourceKey,
+    before: perHour,
+    after: after?.[index]?.perHour ?? null,
+  }));
 });
 const phases = computed(() => {
   const slowest = forecast.value?.slowest;
@@ -360,10 +376,43 @@ async function submit() {
       </template>
     </FleetPlan>
 
+    <template v-if="miners && miners.length > 0">
+      <p
+        v-if="veins === null"
+        class="shrink-0 border-t border-ui-line px-5 py-2.5 text-[13px] text-ui-muted"
+      >
+        Composition unknown. Your first cargo home shows what is in it.
+      </p>
+      <ul v-else-if="resourceYields.length > 0" class="yields" aria-label="Your yield per resource">
+        <li
+          v-for="item in resourceYields"
+          :key="item.key"
+          class="bg-ui-panel px-5 py-2.5 low:py-1.5"
+        >
+          <span class="flex items-center gap-1.5 text-[13px] text-ui-soft">
+            <img :src="resources[item.key].image" alt="" class="h-4 w-4 shrink-0 object-contain" />
+            {{ resourceName(item.key) }}
+          </span>
+          <div class="ui-num text-[17px] leading-snug text-ui-bright">
+            {{ item.after === null ? '—' : `${formatRate(item.after)}/h` }}
+          </div>
+          <div
+            v-if="currentYieldPerHour > 0"
+            class="ui-num flex flex-wrap items-baseline gap-x-1.5 text-[13px]"
+          >
+            <span class="text-xs text-ui-muted">now {{ formatRate(item.before) }}</span>
+            <span v-if="item.after !== null" class="text-ui-green"
+              >+{{ formatRate(item.after - item.before) }}</span
+            >
+          </div>
+        </li>
+      </ul>
+    </template>
+
     <template #footer>
-      <!-- The whole target, as the panel's Yield shows it, before and after these ships join. -->
+      <!-- Own yield of the whole target, as the panel shows it, before and after these ships join. -->
       <dl v-if="miners && miners.length > 0" class="mr-auto" aria-live="polite">
-        <dt class="text-xs text-ui-muted">Yield here</dt>
+        <dt class="text-xs text-ui-muted">Your yield here</dt>
         <dd class="flex flex-wrap items-baseline gap-x-2">
           <template v-if="currentYieldPerHour > 0">
             <span class="ui-num text-lg text-ui-soft"
@@ -394,3 +443,23 @@ async function submit() {
     </template>
   </UiModal>
 </template>
+
+<style scoped>
+/* One cell per resource above the total; the gaps are the dividing lines. */
+.yields {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  border-top: 1px solid var(--color-ui-line);
+  background: var(--color-ui-line);
+}
+@container window (max-width: 600px) {
+  .yields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .yields > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+</style>
