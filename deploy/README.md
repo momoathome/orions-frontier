@@ -79,7 +79,8 @@ rollback needs the name.
 ## Errors
 
 Unexpected errors of the API and of players' browsers end up in the API log, browser errors with the
-commit they come from (`release`). The log rotates after 30 MB and nobody is alerted.
+commit they come from (`release`). The log rotates after 30 MB and nobody is alerted. The admin panel
+counts them under **Server** for the last 24 hours; the details are only in the log:
 
 ```bash
 docker compose -f compose.prod.yaml logs --no-log-prefix api | grep '"level":50'
@@ -88,7 +89,8 @@ docker compose -f compose.prod.yaml logs --no-log-prefix api | grep '"level":50'
 ## Backups
 
 `deploy.sh` dumps before each deploy, and a cron job of the user `deploy` does so every night. Both go to
-`backups/` and are kept for 14 days.
+`backups/` and are kept for 14 days. `backup.sh` notes each one in the database, so the admin panel shows
+the last one and warns when it is older than 26 hours.
 
 Dumps stay on the server, so they need a copy elsewhere to survive losing it.
 

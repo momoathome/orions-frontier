@@ -52,7 +52,13 @@ const researchQueue = computed(() =>
       <p v-if="data.stations.length === 0" class="ui-card text-ui-muted">
         This player has no station.
       </p>
-      <StationBlock v-for="station in data.stations" :key="station.id" :station="station" />
+      <StationBlock
+        v-for="station in data.stations"
+        :key="station.id"
+        :station="station"
+        @changed="empire.reload()"
+        @stale="empire.refresh()"
+      />
       <div class="grid grid-cols-[2fr_1fr] items-start gap-4">
         <AdminBlock :title="`Under way (${flights.length})`">
           <p v-if="flights.length === 0" class="text-ui-muted">Nothing is under way.</p>

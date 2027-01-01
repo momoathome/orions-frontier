@@ -108,6 +108,30 @@ export async function hasTravelingWorldMission(
   return active !== undefined;
 }
 
+/** Sectors the user's settlers are flying to. */
+export function listSettlerTargetSectors(db: QueryDb, userId: string) {
+  return db
+    .select({ sectorX: worldMissions.targetSectorX, sectorY: worldMissions.targetSectorY })
+    .from(worldMissions)
+    .where(
+      and(
+        eq(worldMissions.userId, userId),
+        eq(worldMissions.missionType, 'colonization'),
+        eq(worldMissions.status, 'traveling')
+      )
+    );
+}
+
+/** Locks the user's mission, whatever its state. */
+export async function findUserWorldMissionForUpdate(tx: Tx, id: string, userId: string) {
+  const [mission] = await tx
+    .select()
+    .from(worldMissions)
+    .where(and(eq(worldMissions.id, id), eq(worldMissions.userId, userId)))
+    .for('update');
+  return mission;
+}
+
 export async function insertWorldMission(tx: Tx, values: typeof worldMissions.$inferInsert) {
   const [created] = await tx.insert(worldMissions).values(values).returning();
   return required(created, 'created');
@@ -178,6 +202,42 @@ export async function recordWorldMissionFailure(db: QueryDb, id: string, now: Da
     .where(eq(worldMissions.id, id))
     .returning({ settleFailures: worldMissions.settleFailures });
   return row?.settleFailures ?? 0;
+}
+
+const isFailing = (id: string) =>
+  and(
+    eq(worldMissions.id, id),
+    eq(worldMissions.status, 'traveling'),
+    gt(worldMissions.settleFailures, 0)
+  );
+
+/** Lets the next tick try a failing mission again; undefined if it does not fail (any more). */
+export async function clearWorldMissionRetry(tx: Tx, id: string) {
+  const [mission] = await tx
+    .update(worldMissions)
+    .set({ retryAt: null })
+    .where(isFailing(id))
+    .returning();
+  return mission;
+}
+
+/** Ends a failing mission; undefined like above. */
+export async function cancelFailingWorldMission(tx: Tx, id: string) {
+  const [mission] = await tx
+    .update(worldMissions)
+    .set({ status: 'cancelled' })
+    .where(isFailing(id))
+    .returning();
+  return mission;
+}
+
+/** The owner of a mission and the station it left. */
+export async function findWorldMissionHome(db: QueryDb, id: string) {
+  const [row] = await db
+    .select({ userId: worldMissions.userId, stationId: worldMissions.originStationId })
+    .from(worldMissions)
+    .where(eq(worldMissions.id, id));
+  return row;
 }
 
 /** Locks the mission if it is still due; undefined if another worker completed it. */

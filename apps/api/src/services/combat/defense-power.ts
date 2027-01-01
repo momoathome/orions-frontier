@@ -7,7 +7,7 @@ import { loadGarrisonDefense } from './support.js';
 
 /**
  * What an attack on the station would meet right now, split into upgrades, own docked ships and
- * allied garrisons. Loads the defenders exactly as a battle does, so the numbers match the fight.
+ * garrisons. Loads the defenders exactly as a battle does, so the numbers match the fight.
  */
 export async function getStationDefensePower(station: {
   id: string;

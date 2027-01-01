@@ -21,15 +21,20 @@ import {
 } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
+import { useCombatStore } from './store.js';
 import ScoutedShips from './ScoutedShips.vue';
 
-/** Picks the fleet for an attack, or for support when the station is an alliance member's. */
+/** Picks the fleet for an attack, or for support when the station is an own or an alliance member's. */
 const { station, origin, distance, fighters, allied, lastScouting, pact } = defineProps<{
-  station: VisibleStation;
+  station: Pick<
+    VisibleStation,
+    'id' | 'name' | 'allianceTag' | 'ownerName' | 'ownerType' | 'isOwn' | 'scanned' | 'integrity'
+  >;
   origin: { id: string };
   distance: number;
   /** Fighters and bombers of the origin with at least one ready. */
   fighters: StationSpacecraftWithDefinition[];
+  /** Support instead of an attack. */
   allied: boolean;
   lastScouting: CombatScouting | null;
   /** Label of a pact or NAP with the owner's alliance; attacking stays allowed. */
@@ -38,6 +43,7 @@ const { station, origin, distance, fighters, allied, lastScouting, pact } = defi
 const emit = defineEmits<{ close: []; launched: [] }>();
 const research = useResearchStore();
 const stationStore = useStationStore();
+const combat = useCombatStore();
 
 const amounts = ref<Record<string, number>>({});
 const ready = (entry: StationSpacecraftWithDefinition) => entry.amount - entry.lockedAmount;
@@ -115,6 +121,16 @@ const oneWayHours = computed(() => (flightHours.value ?? 0) / (warp.value ? WARP
 /** Local time after `hours`; moves with the game clock. */
 const clockAfter = (hours: number) =>
   hasShips.value ? formatClock(live.now + hours * 3_600_000, live.now) : '—';
+/** Support that lands after the next known attack on the station: how much too late, in hours. */
+const lateHours = computed(() => {
+  if (!allied || !hasShips.value) return null;
+  const attacks = combat.state.combats
+    .filter((report) => report.defenderStationId === station.id && report.status === 'traveling')
+    .map((report) => Date.parse(report.arrivesAt));
+  if (attacks.length === 0) return null;
+  const late = live.now + oneWayHours.value * 3_600_000 - Math.min(...attacks);
+  return late > 0 ? late / 3_600_000 : null;
+});
 const warpFuel = computed(() =>
   warpCost(
     distance,
@@ -271,9 +287,13 @@ async function send() {
             }}</span>
             <span class="text-[13px] break-words text-ui-muted">
               <template v-if="station.allianceTag">[{{ station.allianceTag }}] </template
-              >{{ station.ownerName }} · {{ station.ownerType === 'bot' ? 'Bot' : 'Player' }}
+              >{{ station.ownerName }}
+              <template v-if="!station.isOwn">
+                · {{ station.ownerType === 'bot' ? 'Bot' : 'Player' }}
+              </template>
               <template v-if="station.integrity !== null">
-                · Integrity <span class="ui-num">≤ {{ station.integrity }}</span>
+                · Integrity
+                <span class="ui-num">{{ station.isOwn ? '' : '≤ ' }}{{ station.integrity }}</span>
               </template>
             </span>
           </div>
@@ -297,6 +317,9 @@ async function send() {
             <dd class="ui-num text-base text-ui-bright">{{ clockAfter(2 * oneWayHours) }}</dd>
           </div>
         </dl>
+        <p v-if="lateHours !== null" class="text-ui-amber" role="status">
+          Too late for the next attack: it lands {{ formatDuration(lateHours) }} before this fleet.
+        </p>
 
         <template v-if="!allied">
           <section

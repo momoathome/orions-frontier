@@ -164,6 +164,6 @@ export const GarrisonSchema = z
   .meta({
     id: 'Garrison',
     description:
-      "Ships defending an allied station. They count for their owner and fight with the owner's research.",
+      "Ships defending another own or an allied station. They count for their owner and fight with the owner's research.",
   });
 export type Garrison = z.infer<typeof GarrisonSchema>;

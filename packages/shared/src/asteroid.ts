@@ -75,6 +75,10 @@ export const VisibleAsteroidSchema = z
   .meta({ id: 'VisibleAsteroid' });
 export type VisibleAsteroid = z.infer<typeof VisibleAsteroidSchema>;
 
+/** Nearest first; where the resource is the primary vein first, then nearest; or most left first. */
+export const ResourceSearchSortSchema = z.enum(['nearest', 'primary', 'amount']);
+export type ResourceSearchSort = z.infer<typeof ResourceSearchSortSchema>;
+
 export const ResourceSearchHitSchema = z
   .object({
     id: z.string(),
@@ -83,13 +87,14 @@ export const ResourceSearchHitSchema = z
     size: AsteroidSizeSchema,
     kind: AsteroidKindSchema,
     remainingAmount: z.number().describe('What is left of the searched resource.'),
+    primary: z.boolean().describe('The searched resource is the primary vein.'),
   })
   .meta({ id: 'ResourceSearchHit' });
 export type ResourceSearchHit = z.infer<typeof ResourceSearchHitSchema>;
 
 export const ResourceSearchResponseSchema = z
   .object({
-    hits: z.array(ResourceSearchHitSchema).describe('Nearest to the given point first.'),
+    hits: z.array(ResourceSearchHitSchema).describe('In the requested order.'),
     truncated: z.boolean().describe('More hits exist than the list holds.'),
   })
   .meta({ id: 'ResourceSearchResponse' });

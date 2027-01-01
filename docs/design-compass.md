@@ -151,8 +151,8 @@ protection; the 72 h run had 57, of which 46 were won.
   For comparison: a large asteroid holds 200,000–300,000. Technically a wreck is an asteroid with a
   form of its own (`asteroids.kind`), just like battle debris.
 
-- **Planets** are a never-ending source of one base resource but yield less than asteroids. Every
-  sector has 1–3 random planets, also in the starting world:
+- **Planets** (removed for now, open whether they fit the philosophy of the game) are a never-ending
+  source of one base resource but yield less than asteroids. Every sector has 1–3 random planets, also in the starting world:
   - Ringed planet: purely visual, an existing belt field is drawn as a ring around it;
   - Ice planet: Hydrogenium;
   - Rocky planet: Carbon;
@@ -160,109 +160,13 @@ protection; the 72 h run had 57, of which 46 were won.
 
 ## Backlog
 
-The only list of open work and ideas. Completed items state where they stand and keep their number as
-long as other documents refer to it.
+Open work and ideas are cards on the [project board](https://github.com/users/momoathome/projects/2). It is private, so
+only the operator can open it. This document keeps the direction, the rules and the decisions; the plans in `docs/` keep
+the details of a feature.
 
-### Next
-
-1. **Admin panel:** first the overview and the players, then feedback, balancing, the world and bots:
-   [plan](./admin-panel-plan.md). Events such as the meteor shower follow with their feature.
-2. **First deploy:** done, the game runs at <https://orionsfrontier.com>, and every merge to `main`
-   goes live by itself (`deploy/README.md`). What the operator still has to settle is in
-   [Ready for launch](./launch-readiness-plan.md#open-points). After that: also store backups outside
-   the server.
-3. **Look of the world** following [Wrecks and planets](#wrecks-and-planets) and the
-   [implementation plan](./world-features-plan.md). Stars are done, planets have been removed for now
-   (open whether they fit the philosophy of the game). The wreck system is finished: freighters,
-   ruins and superstructures (Ancient Gate, Derelict Ark, Dyson Fragment) with three variants each,
-   animation, salvage and an admin menu to find them.
-   - **Images for all wreck structures:** done, all nine variants have painted images:
-     [plan for the map](./map-first-impression-plan.md), slice 4.
-4. **Fame and individuality:** awards in tiers (with a name of their own, not "medals") from the
-   logbook data, dynamic titles visible to everyone (for example largest fleet, most research), a
-   hall of fame of the greatest battles, a player profile with avatar and description. Hall of fame
-   and titles first: [implementation plan](./hall-of-fame-plan.md). Achievements in five tiers are
-   built: [plan and catalog](./achievements-plan.md).
-5. **Daily contracts** from a galactic authority, to be claimed, and expiring. Confirmed as wanted on
-   2026-12-29. Draft with open decisions: [spec](./daily-contracts.md).
-6. **Bounties:** only on players who attacked you themselves, no free choice of target.
-7. **Meteor shower:** New debris and asteroid fields appear at regular intervals to resupply the
-   world. [Concept](./meteor-shower.md).
-8. **[Making combat visible](./visible-combat.md):** done. When a fleet arrives at a station, the
-   ships really shoot at each other on the map (muzzle flashes, hits, explosions, debris remains).
-   It only displays the finished combat report, with no second combat calculation in the client.
-9. **Bots use the Warp Drive:** So far bots always fly without warp. They should decide by flight
-   time and Hydrogenium stock, as players do in the departure dialog.
-10. **Overdrive (engineering research):** Speed up running jobs for buildings, research and ships in
-    exchange for resources. The price is "1% time = 1% price" in the resource mix of the job, once
-    per job. Later, Core items can serve as an alternative payment.
-11. **Holding the Ancient Gate:** A long-term goal for alliances: capture an Ancient Gate and hold it
-    against others. A permanent feature of the world, not an endgame. To be settled before building:
-    - Today the gate is a wreck anyone can empty by salvage. A gate that can be held must not
-      disappear.
-    - So far warships only fight at stations ([Asteroids](#asteroids)). Does the gate itself become a
-      target, or is it held by whoever defends a station next to it?
-    - What holding it brings: fame, a title or an advantage. And what keeps the strongest alliance
-      from holding it forever.
-12. **Sound:** Quiet ambience on the map and a few short effects, for example for deliveries,
-    departures and hits in the battle replay. Volume and mute in the settings; browsers only allow
-    sound after the first input. Requested by players. The sounds must be license-free and
-    royalty-free, fit space and not sound too synthetic. Open: where they come from.
-13. **Notifications outside the tab:** attack, combat, research, free build slot, full storage and
-    messages, each with its own sound. Done for desktop browsers, phones are still open:
-    [implementation plan](./notifications-plan.md).
-14. **Phones:** Make the game usable on narrow screens. First the top bar, where the station name,
-    icons and resources overlap.
-15. **Return report:** done. After at least 30 minutes away the game sums up the absence: battles, what
-    was delivered, what was lost to full storage, what stalled and what was completed, each with a
-    button to the next step: [implementation plan](./return-report-plan.md).
-16. **Fleet templates:** Save fleet compositions under a name, pick them when launching, and repeat
-    the last attack. To be settled: what happens when some of the ships are missing.
-17. **Alliance help:** A member asks for help with a build or research they cannot afford yet, for
-    example an upgrade for 2,500, 3,500 and 4,000. Help with resources, not a shorter build time. A
-    deliberate exception to the [alliance plan](./alliance-plan.md), which rules out resources
-    between players. Decided on 2026-12-29:
-    - Several members can help with the same request, each gives as much as they like, up to what is
-      missing.
-    - The resources come out of the helper's storage and arrive at once, for now without a flight.
-    - Against feeding a main account from second accounts: a limit per player and day, both for
-      asking and for helping. The numbers are still open.
-18. **Weekly alliance goal:** One shared goal per week that every play style can contribute to, for
-    example mining, building or combat. Proposal: the reward is fame, not resources, so that large
-    alliances do not grow even stronger. Open: kinds of goal and how it scales with the member count.
-19. **Rename a station:** Players choose the name when founding, but cannot change it afterwards. Idea:
-    part of a paid offer, since it is cosmetic and gives no advantage. Model and price are open.
-    - **Already safe:** combat reports, flights and the logbook point to the station by its id and look
-      the name up when they are opened. After a rename they still mean the right station and show the
-      new name; position and id never change.
-    - **To build:** only the owner renames, with the name rules of founding, checked on the server. Own
-      windows show the new name at once, other players' maps with their next load.
-    - **Recognizing a renamed station:** keep the earlier names, so that a report can say "New name
-      (then: old name)". Otherwise a player looks for an attacker whose name is gone. A waiting time
-      between two renames keeps players from hiding that way.
-    - **Edge cases:** push messages already sent keep the old name. Two stations may share a name, so
-      links always use the id. A destroyed station keeps its last name.
-    - **Moderation:** the operator can change an offensive name for free, with an entry in the log of
-      actions.
-20. **Ship cards in the Fleet tab:** A click on a ship opens its card in place, with building on top and the
-    stats below, so nobody has to scroll to build. Player feedback: [implementation plan](./fleet-cards-plan.md).
-
-### Later, only when the need is proven
-
-- **Core items from wrecks (on the bench, concept open):** Every wreck contains an item of some
-  rarity that strengthens the station when placed in the Core (for example build time −20%, defense
-  +50%). Open questions: who gets the item when salvaging, station or account, tradable or not, loss
-  on destruction, number of slots. Items would work through the existing bonuses, not through a
-  second calculation; the caps still apply.
-- Feedback without toasts: The result of an action appears nicely and visibly where it happened
-  (station, map, panel) instead of as a pop-up at the edge.
-- Ranking: your own rank with neighbors ±3 and the climb over the last three days.
-
-- More resources, buildings or ship classes before the basic rhythm is right.
-- Station visuals: landing pads, solar and radiator wings, traffic per ship class.
-- Trade, upkeep.
-- Radar: stealth, radar log (see `docs/scanner-visibility.md`).
-- Address book, spread out instead of a list of its own: player names are clickable everywhere
-  (alliance, messages, combat reports) and the camera moves to the station on the map.
-- Wormholes as a fast connection between distant sectors.
-- Mobile Platforms as a possible tier 5 research, concept open.
+- **Columns:** Idee (noted), Zu klären (wanted, with open questions), Bereit (can be built), In Arbeit, Fertig.
+- **A card** holds the idea, the reason, the context, what is decided and what is still open.
+- **Numbers:** older plans speak of "backlog item 5"; the card names its former number. Finished items have no card, their
+  plan says what was built.
+- **For agents:** read the board with `gh project item-list 2 --owner momoathome --limit 200 --format json`. Never copy card
+  texts into public places such as issues, pull requests or this repository without the operator's approval.

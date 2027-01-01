@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveBattle } from '../../src/services/combat/battle.js';
+import { lootFromStock, resolveBattle } from '../../src/services/combat/battle.js';
 
 const noResearch = { attack: 1, shipDefense: 1, stationDefense: 1 };
 const fleet = (id: string, spacecraftKey: string, amount: number, lockedAmount = 0) => ({
@@ -71,4 +71,36 @@ test('a defending win destroys the whole wave and costs the defender by the same
   assert.equal(even.winner, 'defender');
   assert.deepEqual([...even.attackerLosses], [['x', 2]]);
   assert.deepEqual([...even.defenderLosses], [['m', 8]]);
+});
+
+const stock = (amounts: Record<string, number>) =>
+  Object.entries(amounts).map(([resourceKey, amount]) => ({ resourceKey, amount }));
+
+test('short cargo is split in proportion to the lootable amounts', () => {
+  // Above the protected 100, 30% is lootable: 1,200 Carbon, 200 Kyber, 600 Titanium.
+  const resources = stock({ carbon: 4_100, hydrogenium: 100, kyber: 767, titanium: 2_100 });
+  assert.deepEqual(lootFromStock(resources, 100, 500), { carbon: 300, kyber: 50, titanium: 150 });
+  assert.deepEqual(lootFromStock(resources, 100, 0), {});
+});
+
+test('enough cargo takes every lootable amount and nothing more', () => {
+  const resources = stock({ carbon: 4_100, kyber: 767, titanium: 2_100 });
+  const all = { carbon: 1_200, kyber: 200, titanium: 600 };
+  assert.deepEqual(lootFromStock(resources, 100, 2_000), all);
+  assert.deepEqual(lootFromStock(resources, 100, 9_000), all);
+  assert.deepEqual(lootFromStock(stock({ carbon: 50 }), 100, 500), {});
+});
+
+test('rounding leftovers fill the cargo without exceeding a lootable amount', () => {
+  // Lootable: 3 Carbon, 1 Kyber, 3 Titanium.
+  const lootable: Record<string, number> = { carbon: 3, kyber: 1, titanium: 3 };
+  const resources = stock({ carbon: 10, kyber: 4, titanium: 10 });
+  for (let cargo = 1; cargo <= 8; cargo += 1) {
+    const loot = lootFromStock(resources, 0, cargo);
+    const total = Object.values(loot).reduce((sum, amount) => sum + amount, 0);
+    assert.equal(total, Math.min(cargo, 7), `cargo ${cargo}`);
+    for (const [key, amount] of Object.entries(loot)) {
+      assert.ok(amount <= (lootable[key] ?? 0), `cargo ${cargo}: ${key}`);
+    }
+  }
 });

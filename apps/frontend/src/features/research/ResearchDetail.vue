@@ -41,7 +41,8 @@ const { nodeId, stationId, stations, details } = defineProps<{
   >;
 }>();
 const emit = defineEmits<{
-  build: [section: 'fleet' | 'defense'];
+  ship: [key: string];
+  defense: [];
   building: [key: BuildingKey];
   close: [];
 }>();
@@ -434,7 +435,7 @@ const shipStats = computed(() => {
         v-if="leaf"
         type="button"
         class="ui-btn"
-        @click="emit('build', leaf.kind === 'ship' ? 'fleet' : 'defense')"
+        @click="leaf.kind === 'ship' ? emit('ship', leaf.ship.key) : emit('defense')"
       >
         {{ leaf.kind === 'ship' ? 'Build at Shipyard' : 'Open Defense' }}
       </button>

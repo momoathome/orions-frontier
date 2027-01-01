@@ -27,6 +27,14 @@ export {
   touchAllianceCoverage,
   updateAllianceProfile,
 } from './alliance.js';
+export {
+  addMemberAsOperator,
+  describeAllianceAsOperator,
+  disbandAllianceAsOperator,
+  removeMemberAsOperator,
+  renameAllianceAsOperator,
+  setFounderAsOperator,
+} from './operator.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export { findMembership } from './repositories/alliances.js';

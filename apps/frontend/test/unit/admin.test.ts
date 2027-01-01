@@ -1,11 +1,25 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
+import {
+  ErrorCode,
+  FlightKindSchema,
+  type AdminServer,
+  type AuthenticatedUser,
+} from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
-import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
+import {
+  checkAction,
+  checkAllianceAction,
+  checkAnnouncement,
+  checkStationAction,
+  grantOf,
+  mayBeStale,
+} from '../../src/features/admin/action-form';
 import { describeReward, describeTarget } from '../../src/features/admin/contracts';
-import { formatShare } from '../../src/features/admin/format';
+import { formatShare, toLocalInput } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
+import { serverWarnings } from '../../src/features/admin/server-state';
+import { useAction } from '../../src/features/admin/use-action';
 import {
   parseFeedbackQuery,
   parseHistoryQuery,
@@ -179,26 +193,76 @@ test('the filters of the flight list survive the address, what does not fit is d
 });
 
 test('input the server would refuse is named at its field before sending', () => {
-  const check = (name: string, reason: string) => checkAction('rename', { name, reason }, 'Nova');
-  expect(check('Vega', 'Insults')).toEqual({});
-  expect(check(' ab ', ' x ')).toEqual({
-    name: 'The name needs at least 3 characters',
-    reason: 'The reason needs at least 3 characters',
-  });
-  expect(check('orion-bot-1', 'x'.repeat(501))).toEqual({
-    name: 'This name is reserved',
-    reason: 'The reason can have at most 500 characters',
-  });
-  expect(check(' Nova ', 'Insults').name).toBe('The account already has this name');
-  expect(check('nova', 'Insults')).toEqual({});
+  const check = (name: string) => checkAction('rename', { name }, 'Nova').name;
+  expect(check('Vega')).toBeUndefined();
+  expect(check(' ab ')).toBe('The name needs at least 3 characters');
+  expect(check('orion-bot-1')).toBe('This name is reserved');
+  expect(check(' Nova ')).toBe('The account already has this name');
+  expect(check('nova')).toBeUndefined();
   // Only a rename has a name.
-  expect(checkAction('lock', { name: '', reason: 'Insults' }, 'Nova')).toEqual({});
+  expect(checkAction('lock', { name: '' }, 'Nova')).toEqual({});
+});
+
+test('a station name follows the rules of the founding, a move has none', () => {
+  const check = (name: string) => checkStationAction('rename_station', { name }, 'Nova').name;
+  expect(check('V')).toBeUndefined();
+  expect(check('  ')).toBe('The name needs at least 1 character');
+  expect(check('x'.repeat(129))).toBe('The name can have at most 128 characters');
+  expect(check(' Nova ')).toBe('The station already has this name');
+  expect(checkStationAction('move_station', { name: '' }, 'Nova')).toEqual({});
+});
+
+test('name and tag of an alliance follow the rules of the founding', () => {
+  const current = { name: 'Old Guard', tag: 'OLD', description: 'Traders' };
+  const check = (name: string, tag: string) =>
+    checkAllianceAction('rename_alliance', { name, tag, body: '' }, current);
+  expect(check(' New  Guard ', 'OLD')).toEqual({});
+  expect(check(' Old  Guard ', ' OLD ').name).toBe('The alliance already has this name and tag');
+  expect(check('ab', 'O')).toEqual({
+    name: 'The name needs 3–32 characters',
+    tag: 'The tag needs 2–5 letters, digits or . _ -',
+  });
+  const form = { name: 'Nova', tag: '', body: ' Traders ' };
+  expect(checkAllianceAction('add_member', form, current)).toEqual({});
+  expect(checkAllianceAction('set_description', form, current).body).toBe(
+    'The alliance already has this description'
+  );
+});
+
+test('an action reports its end also when its window was closed while it was sent', async () => {
+  const send = vi.fn<() => Promise<void>>();
+  const changed = vi.fn<() => void>();
+  const stale = vi.fn<() => void>();
+  const action = useAction<'move'>({
+    initial: () => ({ name: 'Nova' }),
+    check: () => ({}),
+    send,
+    button: () => 'Move',
+    done: () => 'Moved',
+    changed,
+    stale,
+  });
+  // A failure stays in the open window; closing it loads the page again.
+  send.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  action.start('move');
+  await action.submit();
+  expect(action.state).toMatchObject({ error: 'The server did not answer', failures: 1 });
+  expect([stale.mock.calls.length, changed.mock.calls.length]).toEqual([1, 0]);
+  action.close();
+  expect(changed).toHaveBeenCalledTimes(1);
+
+  send.mockResolvedValueOnce(undefined);
+  action.start('move');
+  const sent = action.submit();
+  action.close();
+  await sent;
+  expect(action.state.outcome).toEqual({ text: 'Moved', failed: false });
+  expect(changed).toHaveBeenCalledTimes(2);
 });
 
 test('the page is loaded again after a failure, unless nothing can have changed', () => {
   const failure = (status: number, code: ErrorCode) =>
     new ApiError(status, { error: { code, message: 'x' } }, 'x');
-  expect(mayBeStale(failure(401, ErrorCode.INVALID_CREDENTIALS))).toBe(false);
   expect(mayBeStale(failure(400, ErrorCode.VALIDATION_ERROR))).toBe(false);
   expect(mayBeStale(failure(400, ErrorCode.INVALID_INPUT))).toBe(true);
   expect(mayBeStale(failure(500, ErrorCode.INTERNAL_ERROR))).toBe(true);
@@ -290,4 +354,47 @@ test('a reward names its ships first and what a grant is for', () => {
       goal: { kind: 'building', key: 'scanner', level: 7, covered: 0.4 },
     }).note
   ).toBe('40% of what Scanner 7 still needs');
+});
+
+test('a grant holds only what was entered, and nothing is no grant', () => {
+  expect(grantOf({})).toBeNull();
+  expect(grantOf({ carbon: '', mole: 0 })).toBeNull();
+  expect(grantOf({ carbon: 500, titanium: '', mole: 2 })).toEqual({
+    resources: { carbon: 500 },
+    ships: [{ spacecraftKey: 'mole', amount: 2 }],
+  });
+});
+
+test('an announcement needs a headline, and a new one a time to come', () => {
+  const now = new Date(2027, 0, 1, 20, 0);
+  const past = { name: 'Update', until: toLocalInput(new Date(now.getTime() - 60_000)) };
+  expect(past.until).toBe('2027-01-01T19:59');
+  expect(checkAnnouncement(past, true, now.getTime()).until).toBeDefined();
+  expect(checkAnnouncement(past, false, now.getTime())).toEqual({});
+  expect(checkAnnouncement({ ...past, name: ' ' }, false, now.getTime()).name).toBeDefined();
+});
+
+test('the overview warns about a late simulation, a missing backup and errors of the server', () => {
+  const now = Date.parse('2026-05-02T12:00:00.000Z');
+  const good: AdminServer = {
+    release: 'abc',
+    startedAt: '2026-05-01T00:00:00.000Z',
+    backup: { finishedAt: '2026-05-02T03:30:00.000Z', sizeBytes: 1 },
+    simulation: { lastTick: null, waitingMs: 0, onTime: true },
+    errors: { server: 0, browser: 7, kinds: 1, newest: [] },
+  };
+  expect(serverWarnings(good, now)).toEqual([]);
+  expect(serverWarnings({ ...good, release: null, backup: null }, now)).toEqual([]);
+  expect(serverWarnings(good, now + 24 * 3_600_000)).toHaveLength(1);
+  expect(
+    serverWarnings(
+      {
+        ...good,
+        backup: null,
+        simulation: { ...good.simulation, onTime: false },
+        errors: { ...good.errors, server: 2 },
+      },
+      now
+    )
+  ).toHaveLength(3);
 });

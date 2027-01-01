@@ -92,7 +92,7 @@ export const GameDataSchema = z
             stationDebrisShare: z.number(),
           })
           .describe(
-            'The stronger side wins and loses (weaker ÷ stronger)^lossExponent of each ship type, rounded down; the weaker side loses every ship. Loot is a share of each unprotected resource, debris a share of the costs.'
+            'The stronger side wins and loses (weaker ÷ stronger)^lossExponent of each ship type, rounded down; the weaker side loses every ship. Loot is a share of each unprotected resource, split in proportion when cargo is short; debris is a share of the costs.'
           ),
         integrity: z
           .object({

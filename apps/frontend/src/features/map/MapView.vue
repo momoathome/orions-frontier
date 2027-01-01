@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../achievements/index.js';
+import { AnnouncementBanner, NewsWindow, useAnnouncementStore } from '../announcements/index.js';
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
-import { FeedbackWindow } from '../feedback/index.js';
+import { FeedbackWindow, useFeedbackStore } from '../feedback/index.js';
 import { LogbookWindow, useLogbookStore } from '../logbook/index.js';
 import { MessagesWindow, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
@@ -30,7 +31,7 @@ import UiModal from '../../shared/ui/UiModal.vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
-import { live, timeLapse } from '../../shared/lib/live.js';
+import { timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
@@ -44,6 +45,7 @@ import {
   type NotificationTarget,
   type ResourceKey,
   type ResourceSearchResponse,
+  type ResourceSearchSort,
   type ScannerCircle,
   type WorldChunkResponse,
 } from '@orions-frontier/shared';
@@ -77,7 +79,15 @@ const detailOpen = computed(
   () => (stationPanelOpen.value && stationId.value !== null) || selectedEntity.value !== null
 );
 const accountModal = ref<
-  'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings' | 'battle' | null
+  | 'logbook'
+  | 'ranking'
+  | 'alliance'
+  | 'achievements'
+  | 'news'
+  | 'feedback'
+  | 'settings'
+  | 'battle'
+  | null
 >(null);
 /** Something is typed in the alliance window; a new window starts without. */
 const allianceDirty = ref(false);
@@ -86,6 +96,8 @@ watch(accountModal, () => (allianceDirty.value = false));
 const battleId = ref('');
 const overview = useOverviewStore();
 const stopOverview = overview.start();
+const stopAnnouncements = useAnnouncementStore().start();
+const stopFeedback = useFeedbackStore().start();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
@@ -264,7 +276,7 @@ watch(
 
 // Scanner upgrades and new colonies change the scanned area.
 watch(
-  () => ownStations.value.map((s) => `${s.id}:${s.x}:${s.y}:${s.scannerRange}`).join(),
+  () => ownStations.value.map((s) => `${s.id}:${s.x}:${s.y}:${s.scannerRange}:${s.name}`).join(),
   () => {
     if (!renderer) return;
     renderer.setScannerStations(ownStations.value);
@@ -272,6 +284,15 @@ watch(
     void loadTrips();
   }
 );
+
+// The operator renamed or moved the station the map is drawn around.
+watch(stationInfo, (now, before) => {
+  if (!renderer || !now || now.id !== before?.id) return;
+  const moved = now.x !== before.x || now.y !== before.y;
+  if (!moved && now.name === before.name) return;
+  renderer.setActiveStation(toStationInfo(now));
+  if (moved) focusMap(now.x, now.y);
+});
 
 // Alliance radar: members' circles come from the server, the same list it filters the map with.
 let alliedScannerKey = '';
@@ -382,6 +403,11 @@ function openBuildingFromResearch(key: BuildingKey) {
   openFromResearch('buildings');
 }
 
+function openShipFromResearch(key: string) {
+  stationStore.state.focusShip = key;
+  openFromResearch('fleet');
+}
+
 function openFromResearch(section: StationSection) {
   research.closeView();
   if (stationId.value) openStation(stationId.value, section);
@@ -392,14 +418,41 @@ const distanceTo = (asteroid: { x: number; y: number }) =>
     ? Math.round(Math.hypot(asteroid.x - stationInfo.value.x, asteroid.y - stationInfo.value.y))
     : 0;
 
-// Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
+// Resource search: hits inside scanner coverage, ringed on the map and listed.
 // known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
 const searchResource = ref<ResourceKey | 'wreck' | ''>('');
 const searchResult = ref<ResourceSearchResponse | null>(null);
 const searchError = ref<string | null>(null);
 
+const SEARCH_SORT_KEY = 'resource_search_sort';
+const SEARCH_SORTS: readonly { key: ResourceSearchSort; label: string }[] = [
+  { key: 'nearest', label: 'Nearest first' },
+  { key: 'primary', label: 'Primary first' },
+  { key: 'amount', label: 'Most left' },
+];
+/** Browser-local setting. */
+const searchSort = ref<ResourceSearchSort>(
+  SEARCH_SORTS.find(({ key }) => key === localStorage.getItem(SEARCH_SORT_KEY))?.key ?? 'nearest'
+);
+// The wreck search has no single resource that could be the primary one.
+const searchSorts = computed(() =>
+  SEARCH_SORTS.filter(({ key }) => key !== 'primary' || searchResource.value !== 'wreck')
+);
+const activeSearchSort = computed({
+  get: () =>
+    searchResource.value === 'wreck' && searchSort.value === 'primary'
+      ? 'nearest'
+      : searchSort.value,
+  set: (sort) => {
+    searchSort.value = sort;
+    localStorage.setItem(SEARCH_SORT_KEY, sort);
+    void runResourceSearch();
+  },
+});
+
 async function runResourceSearch() {
   const resource = searchResource.value;
+  const sort = activeSearchSort.value;
   const origin = stationInfo.value;
   searchError.value = null;
   if (!resource || !origin) {
@@ -408,9 +461,9 @@ async function runResourceSearch() {
   }
   try {
     const result = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
-      params: { resource, x: origin.x, y: origin.y },
+      params: { resource, x: origin.x, y: origin.y, sort },
     });
-    if (searchResource.value !== resource) return;
+    if (searchResource.value !== resource || activeSearchSort.value !== sort) return;
     searchResult.value = result;
     const color = resource === 'wreck' ? '#c27cff' : resourceColor(resource);
     renderer?.setSearchHits(result.hits, Number.parseInt(color.slice(1), 16));
@@ -439,7 +492,7 @@ function selectAsteroid(id: string) {
 }
 
 function openAccountModal(
-  kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'feedback' | 'settings'
+  kind: 'logbook' | 'ranking' | 'alliance' | 'achievements' | 'news' | 'feedback' | 'settings'
 ) {
   accountModal.value = kind;
   if (kind === 'logbook') logbook.markLogbookSeen();
@@ -479,7 +532,14 @@ const unsubscribers = [
     // The asteroids of a sector just charted.
     scheduleChunkRefresh();
   }),
+  // The slot is free again, and the settler now flies home.
+  wsClient.on('world_mission_recalled', () => {
+    void loadSectorMap();
+    scheduleMiningRefresh();
+  }),
   wsClient.on('research_completed', () => void loadSectorMap()),
+  // One slot is free, another taken; distances and launch options start at the new place.
+  wsClient.on('stations_changed', () => void loadSectorMap()),
   // Chunks or trips that failed to load while offline are never retried on their own.
   wsClient.onReconnected(() => {
     void loadSectorMap();
@@ -513,14 +573,14 @@ async function loadSectorMap() {
 }
 
 onMounted(async () => {
-  await stationStore.stationsLoaded();
+  const loaded = await stationStore.stationsLoaded();
   if (isDisposed()) return;
   const preferredId = localStorage.getItem('active_station_id');
   const active =
     stationStore.state.stations.find((station) => station.id === preferredId) ??
     stationStore.state.stations[0];
   if (!active) {
-    if (live.online) needsStation.value = true;
+    if (loaded) needsStation.value = true;
     else unreachable.value = true;
     return;
   }
@@ -622,6 +682,8 @@ watch(selectedEntity, (entity) => {
 
 onUnmounted(() => {
   disposed = true;
+  stopAnnouncements();
+  stopFeedback();
   stopOverview();
   stopNotifications();
   stopAchievements();
@@ -699,7 +761,7 @@ watch(canBypassScanner, (allowed) => {
   <div
     class="relative flex h-screen w-screen flex-col overflow-hidden bg-ui-bg text-left text-sm text-ui-text select-none"
   >
-    <FoundStationForm v-if="needsStation" @feedback="openAccountModal('feedback')" />
+    <AnnouncementBanner @news="openAccountModal('news')" />
     <div v-if="unreachable" class="m-auto flex flex-col items-center gap-3" role="alert">
       <p class="ui-error">Server unreachable.</p>
       <button type="button" class="ui-btn h-8 px-3 text-xs" @click="reload">Retry</button>
@@ -712,12 +774,14 @@ watch(canBypassScanner, (allowed) => {
       @ranking="openAccountModal('ranking')"
       @alliance="openAccountModal('alliance')"
       @achievements="openAccountModal('achievements')"
+      @news="openAccountModal('news')"
       @feedback="openAccountModal('feedback')"
       @settings="openAccountModal('settings')"
       @open="(id) => openStation(id, 'overview')"
     />
 
-    <div class="flex min-h-0 flex-1">
+    <div class="relative flex min-h-0 flex-1">
+      <FoundStationForm v-if="needsStation" @feedback="openAccountModal('feedback')" />
       <!-- On phones the column covers the map, so it steps aside for a battle. -->
       <div class="contents" :class="{ 'max-sm:hidden': combatStore.state.watched }">
         <SituationPanel
@@ -764,12 +828,35 @@ watch(canBypassScanner, (allowed) => {
             <div class="flex items-center justify-between gap-2 px-1">
               <span class="text-ui-soft">
                 {{ searchResource === 'wreck' ? 'Wrecks' : resourceName(searchResource) }} ·
-                {{ searchResult.hits.length }}{{ searchResult.truncated ? '+' : '' }} in scanner
-                range
+                {{ searchResult.hits.length }}{{ searchResult.truncated ? '+' : '' }}
               </span>
+              <!-- Same look as the sort button in the Logistics tab. -->
+              <label v-if="searchResult.hits.length > 1" class="relative ml-auto" @click.stop>
+                <svg
+                  class="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ui-muted"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 3v10M2.5 10.5L5 13l2.5-2.5M11 13V3M8.5 5.5L11 3l2.5 2.5" />
+                </svg>
+                <select
+                  v-model="activeSearchSort"
+                  class="ui-input h-7 bg-transparent pl-7 text-xs font-semibold text-ui-muted transition hover:border-ui-muted hover:text-ui-text"
+                  aria-label="Sort by"
+                >
+                  <option v-for="option in searchSorts" :key="option.key" :value="option.key">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
               <button
                 type="button"
-                class="ui-btn h-6 px-2"
+                class="ui-btn h-7 px-2"
                 aria-label="Clear resource search"
                 @click.stop="clearResourceSearch"
               >
@@ -779,7 +866,8 @@ watch(canBypassScanner, (allowed) => {
             <p v-if="searchResult.hits.length === 0" class="px-1 text-ui-muted">
               Nothing in scanner range.
             </p>
-            <ul class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+            <!-- Keyed, so a new order starts at the top of the list. -->
+            <ul :key="activeSearchSort" class="flex min-h-0 flex-col gap-1 overflow-y-auto">
               <li v-for="hit in searchResult.hits" :key="hit.id">
                 <button
                   type="button"
@@ -788,8 +876,15 @@ watch(canBypassScanner, (allowed) => {
                   :aria-pressed="isSelectedAsteroid(hit.id)"
                   @click.stop="openSearchHit(hit)"
                 >
-                  <span class="truncate">{{ asteroidName(hit) }}</span>
-                  <span class="shrink-0 whitespace-nowrap tabular-nums text-ui-muted"
+                  <span class="truncate"
+                    >{{ asteroidName(hit)
+                    }}<span
+                      v-if="hit.primary && searchResource !== 'wreck'"
+                      class="ml-2 text-xs font-normal text-ui-muted"
+                      >Primary</span
+                    ></span
+                  >
+                  <span class="shrink-0 whitespace-nowrap text-xs tabular-nums text-ui-muted"
                     >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
                   >
                 </button>
@@ -890,6 +985,7 @@ watch(canBypassScanner, (allowed) => {
     />
     <AchievementsWindow v-if="accountModal === 'achievements'" @close="accountModal = null" />
     <CelebrationHost @overview="openAccountModal('achievements')" />
+    <NewsWindow v-if="accountModal === 'news'" @close="accountModal = null" />
     <FeedbackWindow v-if="accountModal === 'feedback'" @close="accountModal = null" />
     <SettingsWindow v-if="accountModal === 'settings'" @close="accountModal = null" />
     <UiModal
@@ -936,7 +1032,8 @@ watch(canBypassScanner, (allowed) => {
             '@max-[860px]/window:absolute @max-[860px]/window:inset-x-0 @max-[860px]/window:bottom-0 @max-[860px]/window:max-h-[65%] @max-[860px]/window:rounded-t-xl @max-[860px]/window:border-t':
               researchSelected,
           }"
-          @build="openFromResearch"
+          @ship="openShipFromResearch"
+          @defense="openFromResearch('defense')"
           @building="openBuildingFromResearch"
           @close="researchSelected = null"
         />

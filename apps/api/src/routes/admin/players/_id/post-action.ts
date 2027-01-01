@@ -1,5 +1,4 @@
 import { AdminActionRequestSchema, AppError, ErrorCode } from '@orions-frontier/shared';
-import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { authenticateAdmin } from '../../../../middleware/auth.js';
 import { actOnPlayer } from '../../../../services/admin/index.js';
@@ -12,15 +11,6 @@ export default defineRoute(async (app) => {
     '/actions',
     {
       onRequest: [authenticateAdmin],
-      // After the login, so it counts per admin; before anything else, so guesses count too.
-      config: {
-        rateLimit: {
-          max: 10,
-          timeWindow: '1 minute',
-          hook: 'preValidation',
-          keyGenerator: (request: FastifyRequest) => request.user.userId,
-        },
-      },
       schema: {
         summary: "Lock, unlock or rename a player's account, or mail a link for a new password",
         params: idParams,

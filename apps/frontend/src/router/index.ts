@@ -21,6 +21,7 @@ declare module 'vue-router' {
 const siteViews: Record<SitePageKey, () => Promise<Component>> = {
   home: () => import('../features/site/index.js').then((m) => m.LandingView),
   guide: () => import('../features/site/index.js').then((m) => m.GuideView),
+  mining: () => import('../features/site/index.js').then((m) => m.MiningView),
   ships: () => import('../features/site/index.js').then((m) => m.ShipsView),
   data: () => import('../features/site/index.js').then((m) => m.DataView),
   compare: () => import('../features/site/index.js').then((m) => m.CompareView),
@@ -98,6 +99,15 @@ const routes: RouteRecordRaw[] = [
         props: ({ params, query }) => ({ ...params, query }),
       },
       {
+        path: 'alliances',
+        component: () => import('../features/admin/index.js').then((m) => m.AlliancesView),
+      },
+      {
+        path: 'alliances/:id',
+        component: () => import('../features/admin/index.js').then((m) => m.AllianceView),
+        props: true,
+      },
+      {
         path: 'balancing',
         component: () => import('../features/admin/index.js').then((m) => m.BalancingView),
         props: ({ query }) => ({ query }),
@@ -132,9 +142,22 @@ const routes: RouteRecordRaw[] = [
         props: ({ query }) => ({ query }),
       },
       {
+        path: 'news',
+        component: () => import('../features/admin/index.js').then((m) => m.NewsView),
+      },
+      {
         path: 'feedback',
         component: () => import('../features/admin/index.js').then((m) => m.FeedbackView),
         props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'log',
+        component: () => import('../features/admin/index.js').then((m) => m.LogView),
+        props: ({ query }) => ({ query }),
+      },
+      {
+        path: 'server',
+        component: () => import('../features/admin/index.js').then((m) => m.ServerView),
       },
     ],
   },

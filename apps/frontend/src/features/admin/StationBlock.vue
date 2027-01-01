@@ -6,8 +6,11 @@ import AdminBlock from './AdminBlock.vue';
 import { formatCount, formatDateTime } from './format.js';
 import LevelList from './LevelList.vue';
 import { shipName, upgradeName } from './names.js';
+import StationActions from './StationActions.vue';
 
 const { station } = defineProps<{ station: AdminStation }>();
+/** Load the page again: after an action, or behind its window that is still open. */
+const emit = defineEmits<{ changed: []; stale: [] }>();
 
 const position = computed(() => {
   const { x, y, integrity, maxIntegrity } = station;
@@ -47,9 +50,17 @@ const queue = computed(() =>
 
 <template>
   <AdminBlock :title="station.name" :note="position">
-    <router-link :to="mapLink" class="self-start text-[13px] text-ui-cyan hover:underline">
-      Show on the map ›
-    </router-link>
+    <div class="flex flex-wrap items-center gap-3">
+      <router-link :to="mapLink" class="text-[13px] text-ui-cyan hover:underline">
+        Show on the map ›
+      </router-link>
+      <StationActions
+        :station-id="station.id"
+        :station-name="station.name"
+        @changed="emit('changed')"
+        @stale="emit('stale')"
+      />
+    </div>
     <div class="grid grid-cols-4 gap-6 border-t border-ui-line pt-3">
       <section>
         <h3 class="mb-1.5 text-xs text-ui-muted">

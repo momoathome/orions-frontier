@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { FEEDBACK } from '@orions-frontier/game-config';
-import type { AdminFeedbackPage, AdminOverview, ErrorResponse } from '@orions-frontier/shared';
+import type {
+  AdminFeedbackPage,
+  AdminOverview,
+  ErrorResponse,
+  SentFeedback,
+} from '@orions-frontier/shared';
 import { desc, eq } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
@@ -114,6 +119,9 @@ test('the panel lists, filters and pages, and marks a message done and open agai
     mayAskBack: true,
     createdAt: at(1).toISOString(),
     doneAt: null,
+    answer: null,
+    answeredAt: null,
+    answerSeen: false,
   });
   assert.ok(!JSON.stringify(await list('state=open')).includes(author.email), 'no email address');
   const paged = [];
@@ -150,6 +158,68 @@ test('the panel lists, filters and pages, and marks a message done and open agai
   assert.equal((await mark(randomUUID(), true)).statusCode, 404);
   const wrong = await app.inject({ url: '/api/admin/feedback?state=lost', headers: admin });
   assert.equal(wrong.statusCode, 400);
+});
+
+test('an answer reaches only its player, is new until it is opened, and can be replaced', async () => {
+  const [author, other] = [await addUser(), await addUser()];
+  const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
+  for (const minute of [1, 2]) {
+    await sendFeedback(author.id, { body: `At ${minute}`, mayAskBack: false }, at(minute));
+  }
+  const answer = async (id: string, text: string, headers = admin) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/admin/feedback/${id}/answer`,
+      headers,
+      payload: { answer: text },
+    });
+    return response.statusCode;
+  };
+  const mine = async (userId: string) => {
+    const response = await app.inject({
+      url: '/api/me/feedback',
+      headers: authHeaders(app, userId),
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json<SentFeedback[]>();
+  };
+  const seen = async (userId: string, until: string) => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/me/feedback/seen',
+      headers: authHeaders(app, userId),
+      payload: { until },
+    });
+    assert.equal(response.statusCode, 204, response.body);
+  };
+  const first = (await mine(author.id)).find(({ body }) => body === 'At 1');
+  assert.ok(first);
+  assert.equal(await answer(first.id, 'Mine', authHeaders(app, author.id)), 403);
+  assert.equal(await answer(first.id, '  '), 400);
+  assert.equal(await answer(randomUUID(), 'Hello'), 404);
+  assert.equal(await answer(first.id, ' Fixed today '), 204);
+
+  const [answered, rest] = await mine(author.id);
+  assert.partialDeepStrictEqual(answered, { id: first.id, answer: 'Fixed today', isNew: true });
+  assert.partialDeepStrictEqual(rest, { answer: null, answeredAt: null, isNew: false });
+  assert.deepEqual(await mine(other.id), []);
+  const entryOf = async () =>
+    (await list(`playerId=${author.id}&state=done`)).entries.find(({ id }) => id === first.id);
+  assert.partialDeepStrictEqual(await entryOf(), { answer: 'Fixed today', answerSeen: false });
+
+  const until = answered?.answeredAt ?? '';
+  await seen(author.id, new Date(Date.parse(until) - 1).toISOString());
+  await seen(other.id, until);
+  assert.equal((await mine(author.id))[0]?.isNew, true, 'not the one they have seen');
+  await seen(author.id, until);
+  assert.equal((await mine(author.id))[0]?.isNew, false);
+  assert.equal((await entryOf())?.answerSeen, true);
+
+  assert.equal(await answer(first.id, 'Fixed tomorrow'), 204);
+  assert.partialDeepStrictEqual((await mine(author.id))[0], {
+    answer: 'Fixed tomorrow',
+    isNew: true,
+  });
 });
 
 test('a closed account leaves no feedback behind, not even one sent at the same moment', async () => {

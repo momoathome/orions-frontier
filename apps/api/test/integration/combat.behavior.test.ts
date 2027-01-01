@@ -193,10 +193,10 @@ test('a resolved attack transfers bounded loot and creates debris', async () => 
 
   const report = await resolveAttack();
 
-  // 150 cargo: all 60 Carbon, then 90 of 210 Hydrogenium.
-  assert.deepEqual(report.loot, { carbon: 60, hydrogenium: 90 });
-  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 60);
-  assert.equal(await getCarbon(defenderStationId), defenderCarbonBefore - 60);
+  // 150 cargo for 60 Carbon and 210 Hydrogenium, split in proportion.
+  assert.deepEqual(report.loot, { carbon: 33, hydrogenium: 117 });
+  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 33);
+  assert.equal(await getCarbon(defenderStationId), defenderCarbonBefore - 33);
   const debris = await findDebris();
   assert.equal(debris.size, 'small');
   assert.deepEqual(debris.resources, { carbon: 72, titanium: 54, hydrogenium: 45 });
@@ -214,7 +214,7 @@ test('salvagers mine debris out like miners and combat keeps station ownership',
   });
   await salvageUntilEmpty(debris.id);
 
-  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 60 + 72);
+  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 33 + 72);
   assert.equal(
     (await getDb().select().from(asteroids).where(eq(asteroids.id, debris.id))).length,
     0
@@ -269,7 +269,7 @@ const researchCases: {
   {
     name: 'Cargo Compression carries more loot',
     attacker: { cargo_compression: 2 },
-    expected: { loot: { carbon: 60, hydrogenium: 120 } },
+    expected: { loot: { carbon: 40, hydrogenium: 140 } },
   },
   {
     // 24 against 45: (24/45)^1.5 of 3 Merlins.

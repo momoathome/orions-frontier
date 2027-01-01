@@ -39,6 +39,7 @@ import {
   addLockedSpacecraft,
   clearStationSpacecrafts,
   listStationSpacecraftsForUpdate,
+  releaseSpacecraft,
   releaseSpacecraftClamped,
   listOtherActiveStationPositionsByUser,
   updateStation,
@@ -73,8 +74,11 @@ async function addLockedShips(
   return rowId;
 }
 
-/** Ships of one trip per spacecraft key; combat and support trips carry a mixed fleet. */
-async function tripGroups(
+/**
+ * Ends what a cancelled trip flew for, an attack or a garrison, and returns its ships per key;
+ * combat and support trips carry a mixed fleet.
+ */
+export async function endTripMission(
   tx: Tx,
   trip: Trip,
   spacecraftKey: string,
@@ -88,7 +92,7 @@ async function tripGroups(
     }
   }
   if (trip.purpose === 'support' || trip.purpose === 'support_return') {
-    // The relocated ships go to the refuge as plain ships; the support mission ends.
+    // They go on as plain ships.
     const garrison = await findGarrisonByTripForUpdate(tx, trip.id);
     if (garrison) {
       await deleteGarrison(tx, garrison.id);
@@ -99,8 +103,9 @@ async function tripGroups(
 }
 
 /**
- * Fleets stationed at allies keep defending: their locked ships move to the refuge's fleet rows,
- * which becomes their new home. Without a refuge they are lost.
+ * Stationed fleets keep defending: their locked ships move to the refuge's fleet rows, which
+ * becomes their new home. At an own station the refuge is the host itself: the ships dock there and
+ * the garrison ends. Without a refuge they are lost.
  */
 async function rehomeGarrisons(
   tx: Tx,
@@ -116,7 +121,13 @@ async function rehomeGarrisons(
       continue;
     }
     for (const [spacecraftKey, amount] of Object.entries(garrison.fleet)) {
-      if (amount > 0) await addLockedShips(tx, refuge.id, spacecraftKey, amount, context);
+      if (amount <= 0) continue;
+      const rowId = await addLockedShips(tx, refuge.id, spacecraftKey, amount, context);
+      if (refuge.id === garrison.hostStationId) await releaseSpacecraft(tx, rowId, amount);
+    }
+    if (refuge.id === garrison.hostStationId) {
+      await deleteGarrison(tx, garrison.id);
+      continue;
     }
     await updateGarrison(tx, garrison.id, { homeStationId: refuge.id });
   }
@@ -161,7 +172,8 @@ async function relocateTrips(
         );
   for (const trip of trips) {
     await cancelTrip(tx, trip.id);
-    const groups = await tripGroups(tx, trip, keyByRow.get(trip.stationSpacecraftId) ?? '', now);
+    const spacecraftKey = keyByRow.get(trip.stationSpacecraftId) ?? '';
+    const groups = await endTripMission(tx, trip, spacecraftKey, now);
     const position = interpolateWorldPosition(trip, now);
     const target = nearest(position);
     if (!target) continue;

@@ -276,6 +276,44 @@ export async function recordTripSettleFailure(db: QueryDb, id: string, now: Date
   return row?.settleFailures ?? 0;
 }
 
+const isFailing = (id: string) =>
+  and(
+    eq(spacecraftTrips.id, id),
+    eq(spacecraftTrips.status, 'traveling'),
+    gt(spacecraftTrips.settleFailures, 0)
+  );
+
+/** Lets the next tick try a failing trip again; undefined if it does not fail (any more). */
+export async function clearTripRetry(tx: Tx, id: string) {
+  const [trip] = await tx
+    .update(spacecraftTrips)
+    .set({ retryAt: null })
+    .where(isFailing(id))
+    .returning();
+  return trip;
+}
+
+/** Ends a failing trip, which nobody else can settle from then on; undefined like above. */
+export async function cancelFailingTrip(tx: Tx, id: string) {
+  const [trip] = await tx
+    .update(spacecraftTrips)
+    .set({ status: 'cancelled' })
+    .where(isFailing(id))
+    .returning();
+  return trip;
+}
+
+/** The owner and the home station of a trip. */
+export async function findTripHome(db: QueryDb, id: string) {
+  const [row] = await db
+    .select({ userId: stations.userId, stationId: stations.id })
+    .from(spacecraftTrips)
+    .innerJoin(stationSpacecrafts, eq(spacecraftTrips.stationSpacecraftId, stationSpacecrafts.id))
+    .innerJoin(stations, eq(stationSpacecrafts.stationId, stations.id))
+    .where(eq(spacecraftTrips.id, id));
+  return row;
+}
+
 /** Trips and ships in flight per purpose; a group still working at its asteroid has not departed. */
 export function countFlightsByPurpose(db: QueryDb, now: Date) {
   return db

@@ -6,6 +6,7 @@ import {
   type SectorMapResponse,
   type ResourceMap,
   type WorldMission,
+  required,
 } from '@orions-frontier/shared';
 import {
   colonyCargoProblem,
@@ -19,12 +20,15 @@ import {
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
+  cancelFailingWorldMission,
   countMovingWorldMissionsByUser,
   findDronePriceBaseAt,
   findDueWorldMissionForUpdate,
+  findUserWorldMissionForUpdate,
   hasTravelingWorldMission,
   insertWorldMission,
   listDueWorldMissionIds,
+  listSettlerTargetSectors,
   listWorldMissionsByUser,
   lockUserWorldMissions,
   recordWorldMissionFailure,
@@ -32,12 +36,20 @@ import {
   type WorldMissionRow,
 } from './repositories/world-missions.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
-import { calcArrivesAt, calcDistance, calcTravelHours } from '../../lib/travel.js';
+import {
+  calcArrivesAt,
+  calcDistance,
+  calcTravelHours,
+  interpolateWorldPosition,
+} from '../../lib/travel.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import { recordProgress } from '../achievements/index.js';
+import { insertTrip } from '../fleet/index.js';
 import {
+  addDockedSpacecraft,
+  addLockedSpacecraft,
   creditStationResources,
   insertSeededStation,
   payStationCosts,
@@ -48,7 +60,8 @@ import {
   findOwnedStationWithSector,
   findOwnedStationWithSectorForUpdate,
   findStationSpacecraftByKey,
-  listActiveStationSectorIdsByUser,
+  listActiveStationsByUser,
+  listActiveStationSectorsByUser,
   lockStationCreation,
   payRequestedWarp,
 } from '../station/index.js';
@@ -150,12 +163,22 @@ export async function getSectorMap(userId: string, stationId: string): Promise<S
   const station = await findOwnedStationWithSector(db, stationId, userId);
   if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
   // known-limit: sends every sector and slot of the world; page by viewport once worlds grow.
-  const [frontier, sectors, slots, modifiers] = await Promise.all([
+  const [frontier, sectors, slots, modifiers, ownStations, settlers] = await Promise.all([
     getFrontierTargets(userId, stationId),
     listSectorsWithFeatures(db),
     listSlotViews(db),
     getStationResearchModifiers(db, stationId),
+    listActiveStationSectorsByUser(db, userId),
+    listSettlerTargetSectors(db, userId),
   ]);
+  const sectorKey = (at: { sectorX: number; sectorY: number }) => `${at.sectorX},${at.sectorY}`;
+  const stationSectors = new Set(ownStations.map(sectorKey));
+  const settlerSectors = new Set(settlers.map(sectorKey));
+  // The same rule as in `startColonization`, so the map marks these slots before a start fails.
+  const blockedBy = (slot: { sectorX: number; sectorY: number }) => {
+    if (stationSectors.has(sectorKey(slot))) return 'station';
+    return settlerSectors.has(sectorKey(slot)) ? 'settler' : null;
+  };
   const settlerSpeed = requireSpacecraft(SETTLER_KEY).speed;
   // Places for colonies stay hidden until Colony Logistics raises the limit above the home station.
   const canColonize = modifiers.stationLimit > 1;
@@ -170,6 +193,7 @@ export async function getSectorMap(userId: string, stationId: string): Promise<S
         ...slot,
         distance,
         travelHours: calcTravelHours(distance, settlerSpeed) / modifiers.speed,
+        blockedBy: blockedBy(slot),
       };
     }),
   };
@@ -181,7 +205,7 @@ export async function getKnownSectors(userId: string, stationId: string): Promis
   if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
   const [sectorRows, ownStations, modifiers] = await Promise.all([
     listNearestSectors(db, station, WORLD_CONFIG.SECTOR, 32),
-    listActiveStationSectorIdsByUser(db, userId),
+    listActiveStationSectorsByUser(db, userId),
     getStationResearchModifiers(db, stationId),
   ]);
   const ownSectorIds = new Set(ownStations.map((entry) => entry.sectorId));
@@ -366,6 +390,113 @@ export async function startColonization(
     });
   });
   return toWorldMission(mission);
+}
+
+/**
+ * Turns a settler under way back to its origin. The mission ends and frees its slot; ship and cargo
+ * fly home as a `relocate` trip that takes as long as the settler was out. Warp fuel stays spent.
+ */
+export async function recallColonization(
+  userId: string,
+  missionId: string,
+  context: GameExecutionContext = createRealtimeExecutionContext()
+): Promise<WorldMission> {
+  const { now } = context;
+  const mission = await getDb().transaction(async (tx) => {
+    // The same lock as an arrival: the settler either lands or turns back, never both.
+    await lockUserWorldMissions(tx, userId);
+    const flying = await findUserWorldMissionForUpdate(tx, missionId, userId);
+    if (!flying) throw new AppError(ErrorCode.NOT_FOUND, 'Mission not found');
+    if (flying.missionType !== 'colonization') {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'A Voyager drone cannot be recalled');
+    }
+    if (flying.status !== 'traveling' || flying.arrivesAt <= now) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'The settler is no longer on its way');
+    }
+    const home = await findOwnedStationWithSectorForUpdate(tx, flying.originStationId, userId);
+    if (!home) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'The station it came from is gone');
+    }
+    if (flying.targetX === null || flying.targetY === null) {
+      throw new Error('Colonization mission has no target position');
+    }
+    const turn = interpolateWorldPosition(
+      {
+        fromX: home.x,
+        fromY: home.y,
+        toX: flying.targetX,
+        toY: flying.targetY,
+        departedAt: flying.departedAt,
+        arrivesAt: flying.arrivesAt,
+      },
+      now
+    );
+    await updateWorldMission(tx, flying.id, { status: 'cancelled' });
+    // known-limit: the returning crew may exceed the hangar if its places were filled meanwhile;
+    // check the room here if players use this to grow beyond it.
+    const rowId = await addLockedSpacecraft(tx, {
+      id: context.nextId('station-spacecraft'),
+      stationId: home.id,
+      spacecraftKey: flying.spacecraftKey,
+      amount: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await insertTrip(tx, {
+      id: context.nextId('trip'),
+      stationSpacecraftId: required(rowId, 'settler row'),
+      groupSize: 1,
+      fromType: 'station',
+      fromId: home.id,
+      fromX: turn.x,
+      fromY: turn.y,
+      toType: 'station',
+      toId: home.id,
+      toX: home.x,
+      toY: home.y,
+      departedAt: now,
+      arrivesAt: new Date(2 * now.getTime() - flying.departedAt.getTime()),
+      purpose: 'relocate',
+      warp: flying.warp,
+      cargoManifest: flying.cargo,
+      createdAt: now,
+    });
+    return { ...flying, status: 'cancelled' as const };
+  });
+  publishUserEvent(userId, 'world_mission_recalled', { missionId });
+  return toWorldMission(mission);
+}
+
+/**
+ * Ends a mission that fails to complete: the settler docks at its origin, or at another station of
+ * the owner if that is gone, and its cargo is stored as far as it fits. A drone is given up for its
+ * basic price. Undefined if the mission does not fail (any more). The caller holds the user's lock.
+ */
+export async function bringWorldMissionHome(tx: Tx, missionId: string, now: Date) {
+  const mission = await cancelFailingWorldMission(tx, missionId);
+  if (!mission) return undefined;
+  const own = await listActiveStationsByUser(tx, mission.userId);
+  const home = own.find(({ id }) => id === mission.originStationId) ?? own[0];
+  if (!home) {
+    throw new AppError(ErrorCode.INVALID_INPUT, 'The owner has no station left to return to');
+  }
+  const drone = mission.missionType === 'expedition';
+  const credited = await creditStationResources(
+    tx,
+    home.id,
+    drone ? VOYAGER_DRONE.costs : (mission.cargo ?? {})
+  );
+  if (!drone) {
+    await addDockedSpacecraft(tx, {
+      id: createRealtimeExecutionContext(now).nextId('station-spacecraft'),
+      stationId: home.id,
+      spacecraftKey: mission.spacecraftKey,
+      amount: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  return { mission, home, credited };
 }
 
 const toWorldMission = (mission: WorldMissionRow): WorldMission => ({

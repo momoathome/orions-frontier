@@ -19,6 +19,7 @@ import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { users } from '../../src/lib/db/schema/users.js';
+import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
 import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { calcDistance, calcTravelHours } from '../../src/lib/travel.js';
@@ -28,9 +29,12 @@ import { createStation } from '../../src/services/station/station.js';
 import { lockUserWorldMissions } from '../../src/services/missions/repositories/world-missions.js';
 import {
   completeDueWorldMissions,
+  getSectorMap,
+  recallColonization,
   startColonization,
   startExpedition,
 } from '../../src/services/missions/world-mission.js';
+import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import { deleteTestData, grantResearch, setTestResources } from '../helpers/fixtures.js';
 
 const userId = randomUUID();
@@ -232,7 +236,7 @@ test('cargo below the minimum, above the settler hold or beyond the stock is rej
   await setTestResources(originStationId, { carbon: 5000, titanium: 5000, hydrogenium: 100 });
 
   await assert.rejects(start({ ...CARGO, carbon: 100 }), { message: /at least 250 carbon/ });
-  await assert.rejects(start({ ...CARGO, carbon: 1500 }), { message: /at most/ });
+  await assert.rejects(start({ ...CARGO, carbon: 4_426 }), { message: /at most/ });
   await assert.rejects(start(CARGO), { message: 'Insufficient hydrogenium' });
   assert.deepEqual(await settlerRow(originStationId), { amount: 1, lockedAmount: 0 });
   assert.equal((await resourcesOf(originStationId))['carbon'], 5000, 'nothing was paid');
@@ -476,4 +480,94 @@ test('colonization arrival waits for a start holding the user lock', async () =>
   await assert.rejects(start(other!.id, 'Second Raced Colony'), {
     message: 'You already have a station there',
   });
+});
+
+test('a recalled settler frees its slot and brings ship and cargo home once', async () => {
+  const db = getDb();
+  const sectorId = await newSector(118, 100);
+  const [slot] = await freeSlots(sectorId);
+  await setSettlers(secondStationId, 1);
+  await setTestResources(secondStationId, 3000);
+  const blocked = async () =>
+    (await getSectorMap(secondUserId, secondStationId)).slots.find(({ id }) => id === slot!.id)
+      ?.blockedBy;
+  const start = () =>
+    startColonization({
+      userId: secondUserId,
+      stationId: secondStationId,
+      slotId: slot!.id,
+      cargo: CARGO,
+      name: 'Recalled Colony',
+    });
+  const before = await resourcesOf(secondStationId);
+  assert.equal(await blocked(), null);
+  const mission = await start();
+  assert.equal(await blocked(), 'settler');
+
+  // A quarter of the way out.
+  const departed = Date.parse(mission.departedAt);
+  const out = Math.round((Date.parse(mission.arrivesAt) - departed) / 4);
+  const context = createRealtimeExecutionContext(new Date(departed + out));
+  await assert.rejects(recallColonization(userId, mission.id, context), {
+    message: 'Mission not found',
+  });
+  const recalls = await Promise.allSettled([
+    recallColonization(secondUserId, mission.id, context),
+    recallColonization(secondUserId, mission.id, context),
+  ]);
+  assert.deepEqual(recalls.map((result) => result.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(await missionStatus(mission.id), 'cancelled');
+  assert.equal(await blocked(), null);
+  assert.deepEqual(await settlerRow(secondStationId), { amount: 1, lockedAmount: 1 });
+
+  const trips = await db
+    .select()
+    .from(spacecraftTrips)
+    .where(and(eq(spacecraftTrips.toId, secondStationId), eq(spacecraftTrips.purpose, 'relocate')));
+  assert.equal(trips.length, 1);
+  const trip = trips[0]!;
+  assert.equal(trip.arrivesAt.getTime(), departed + 2 * out);
+  const [home] = await db.select().from(stations).where(eq(stations.id, secondStationId));
+  const turnedAt = calcDistance({ x: trip.fromX, y: trip.fromY }, home!);
+  assert.ok(Math.abs(turnedAt / calcDistance(home!, slot!) - 0.25) < 0.001);
+
+  // The old arrival time founds nothing.
+  await arrive(mission);
+  assert.equal(
+    (await freeSlots(sectorId)).some(({ id }) => id === slot!.id),
+    true
+  );
+  const landed = await Promise.all([settleTripArrival(trip), settleTripArrival(trip)]);
+  assert.equal(landed.filter(({ settled }) => settled).length, 1);
+  assert.deepEqual(await settlerRow(secondStationId), { amount: 1, lockedAmount: 0 });
+  assert.deepEqual(await resourcesOf(secondStationId), before);
+
+  // The slot can be claimed again, but a settler that is due can no longer turn back.
+  const again = await start();
+  await assert.rejects(
+    recallColonization(
+      secondUserId,
+      again.id,
+      createRealtimeExecutionContext(new Date(again.arrivesAt))
+    ),
+    { message: 'The settler is no longer on its way' }
+  );
+  await arrive(again);
+  assert.equal(await missionStatus(again.id), 'arrived');
+  assert.equal(await blocked(), 'station');
+});
+
+test('a drone cannot be recalled', async () => {
+  await newSector(122, 100);
+  await setTestResources(originStationId, 5000);
+  const drone = await startExpedition({
+    userId,
+    stationId: originStationId,
+    sectorX: 123,
+    sectorY: 100,
+  });
+  await assert.rejects(recallColonization(userId, drone.id), {
+    message: 'A Voyager drone cannot be recalled',
+  });
+  assert.equal(await missionStatus(drone.id), 'traveling');
 });

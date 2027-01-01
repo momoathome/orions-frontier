@@ -56,6 +56,8 @@ const envSchema = z
     // Dev time-lapse, read by gameNow().
     TIME_LAPSE_SCALE: z.coerce.number().min(1).optional(),
     TIME_LAPSE_STARTED_AT: z.coerce.number().int().positive().optional(),
+    // The commit that runs, for the admin panel.
+    RELEASE: z.string().optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

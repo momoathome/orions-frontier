@@ -55,6 +55,13 @@ const blocker = computed(() => {
   if (launch.kind === 'drone') {
     return map.expeditions.canExplore ? null : 'Requires Long-Range Survey research';
   }
+  // The map reloads while the window is open, the picked slot does not.
+  const slot = map.slots.find(({ id }) => id === launch.slot.id) ?? launch.slot;
+  if (slot.blockedBy) {
+    return slot.blockedBy === 'station'
+      ? 'You already have a station in this sector. Pick a slot in another one.'
+      : 'Your settler is already on its way to this sector. Pick a slot in another one.';
+  }
   const { colonization } = map;
   if (colonization.stations >= colonization.limit) {
     return `Colony limit reached (${colonization.stations}/${colonization.limit})`;

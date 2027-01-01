@@ -10,6 +10,10 @@ import { FOG_ALPHA, FOG_RGB, fogImage, smoothstep } from './fog.js';
 import { glowTexture, hash } from './glow.js';
 import { CORONA_PX, CORONA_REACH, coronaTexture, starTexture } from './star-texture.js';
 
+const FREE_SLOT = 0x7ee0a1;
+/** A free slot the player cannot use: an own station or settler already claims the sector. */
+const BLOCKED_SLOT = 0x6b7a90;
+
 const FRAME_REACH = 10_000_000;
 
 const STARS_PER_SECTOR = 400;
@@ -137,7 +141,11 @@ export class SectorLayer {
     // Occupied slots show their station through the station layer.
     for (const slot of map.slots) {
       if (slot.state === 'free') {
-        g.circle(slot.x, slot.y, 60).stroke({ color: 0x7ee0a1, alpha: 0.7, width: 5 });
+        g.circle(slot.x, slot.y, 60).stroke(
+          slot.blockedBy
+            ? { color: BLOCKED_SLOT, alpha: 0.45, width: 3 }
+            : { color: FREE_SLOT, alpha: 0.7, width: 5 }
+        );
       } else if (slot.state === 'reserved') {
         g.circle(slot.x, slot.y, 60).stroke({ color: 0xf5b14c, alpha: 0.6, width: 5 });
         g.circle(slot.x, slot.y, 14).fill({ color: 0xf5b14c, alpha: 0.6 });
@@ -183,10 +191,11 @@ export class SectorLayer {
       this.hoveredSlotId = slot?.id ?? null;
       this.slotHover.clear();
       if (slot) {
+        const color = slot.blockedBy ? BLOCKED_SLOT : FREE_SLOT;
         this.slotHover
           .circle(slot.x, slot.y, 80)
-          .fill({ color: 0x7ee0a1, alpha: 0.12 })
-          .stroke({ color: 0x7ee0a1, alpha: 1, width: 8 });
+          .fill({ color, alpha: 0.12 })
+          .stroke({ color, alpha: 1, width: slot.blockedBy ? 5 : 8 });
       }
     }
     this.hoveredFrontier = slot ? null : frontier;

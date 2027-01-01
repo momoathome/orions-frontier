@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
 /** The public pages a visit can start on. */
-export const visitPages = ['home', 'guide', 'ships', 'data', 'compare', 'register'] as const;
+export const visitPages = [
+  'home',
+  'guide',
+  'mining',
+  'ships',
+  'data',
+  'compare',
+  'register',
+] as const;
 export const VisitPageSchema = z.enum(visitPages);
 export type VisitPage = z.infer<typeof VisitPageSchema>;
 

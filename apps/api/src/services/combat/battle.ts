@@ -37,7 +37,7 @@ export function resolveBattle(
     spacecraftKey: string;
     amount: number;
     lockedAmount: number;
-    /** An allied garrison brings its owner's ship research; defaults to the defender's. */
+    /** A garrison brings its owner's ship research; defaults to the defender's. */
     shipDefense?: number;
   }[],
   stationDefense: number,
@@ -91,23 +91,28 @@ export function resolveBattle(
 }
 
 /**
- * A won wave takes `COMBAT.LOOT_SHARE` of every unprotected resource, in the given order, until the
- * cargo is full.
+ * A won wave takes `COMBAT.LOOT_SHARE` of every unprotected resource. Short cargo is split in
+ * proportion to those amounts; rounding leftovers move on to the next resource, so it always fills.
  */
 export function lootFromStock(
   resources: readonly { resourceKey: string; amount: number }[],
   protectedAmount: number,
   cargoCapacity: number
 ): Record<string, number> {
+  const lootable = resources.map(({ resourceKey, amount }) => ({
+    resourceKey,
+    amount: Math.floor(Math.max(0, amount - protectedAmount) * COMBAT.LOOT_SHARE),
+  }));
   const loot: Record<string, number> = {};
-  let cargoLeft = cargoCapacity;
-  for (const resource of resources) {
+  let lootableLeft = lootable.reduce((sum, { amount }) => sum + amount, 0);
+  let cargoLeft = Math.min(cargoCapacity, lootableLeft);
+  for (const { resourceKey, amount } of lootable) {
     if (cargoLeft <= 0) break;
-    const available = Math.max(0, resource.amount - protectedAmount);
-    const amount = Math.min(cargoLeft, Math.floor(available * COMBAT.LOOT_SHARE));
-    if (amount <= 0) continue;
-    loot[resource.resourceKey] = amount;
-    cargoLeft -= amount;
+    // The last resource divides by itself and takes exactly what is left.
+    const taken = Math.floor((cargoLeft * amount) / lootableLeft);
+    if (taken > 0) loot[resourceKey] = taken;
+    lootableLeft -= amount;
+    cargoLeft -= taken;
   }
   return loot;
 }
