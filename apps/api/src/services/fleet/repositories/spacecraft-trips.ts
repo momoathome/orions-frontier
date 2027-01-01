@@ -177,6 +177,22 @@ export async function cancelTrip(tx: Tx, id: string) {
   await tx.update(spacecraftTrips).set({ status: 'cancelled' }).where(eq(spacecraftTrips.id, id));
 }
 
+/** Cancels a trip that is still under way at `now`; undefined once it is due, landed or ended. */
+export async function cancelTripBeforeArrival(tx: Tx, id: string, now: Date) {
+  const [trip] = await tx
+    .update(spacecraftTrips)
+    .set({ status: 'cancelled' })
+    .where(
+      and(
+        eq(spacecraftTrips.id, id),
+        eq(spacecraftTrips.status, 'traveling'),
+        gt(spacecraftTrips.arrivesAt, now)
+      )
+    )
+    .returning();
+  return trip;
+}
+
 export function listTravelingTripsBySpacecraft(db: QueryDb, stationSpacecraftIds: string[]) {
   return db
     .select()

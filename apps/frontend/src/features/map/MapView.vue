@@ -537,6 +537,7 @@ const unsubscribers = [
     void loadSectorMap();
     scheduleMiningRefresh();
   }),
+  wsClient.on('fleet_recalled', scheduleMiningRefresh),
   wsClient.on('research_completed', () => void loadSectorMap()),
   // One slot is free, another taken; distances and launch options start at the new place.
   wsClient.on('stations_changed', () => void loadSectorMap()),

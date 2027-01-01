@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import type { StationMiningAssignment, WorldMission } from '@orions-frontier/shared';
+import type { Garrison, StationMiningAssignment, WorldMission } from '@orions-frontier/shared';
+import { useCombatStore } from '../combat/index.js';
 import { useStationStore } from '../station/index.js';
 import OperationRow from './OperationRow.vue';
 import OverviewCard from './OverviewCard.vue';
@@ -20,6 +21,7 @@ const { stationId, assignments } = defineProps<{
 const emit = defineEmits<{ open: [] }>();
 const stationStore = useStationStore();
 const overview = useOverviewStore();
+const combat = useCombatStore();
 
 const trips = computed(() =>
   summarizeStationTrips(
@@ -61,14 +63,19 @@ async function loadMissions() {
 }
 const isVoyage = (purpose: string) => purpose === 'expedition' || purpose === 'colonization';
 // The trips say when an expedition or colony flight starts or lands, but not where it goes.
-const voyages = computed(() =>
+const tripIds = (wanted: (purpose: string) => boolean) =>
   overview.state.trips
-    .filter((trip) => isVoyage(trip.purpose))
+    .filter((trip) => wanted(trip.purpose))
     .map((trip) => trip.id)
     .sort()
-    .join()
-);
-watch(voyages, loadMissions, { immediate: true });
+    .join();
+watch(() => tripIds(isVoyage), loadMissions, { immediate: true });
+
+const garrisons = ref<Garrison[]>([]);
+async function loadGarrisons() {
+  garrisons.value = await apiClient.get<Garrison[]>('/me/garrisons').catch(() => garrisons.value);
+}
+watch(() => tripIds((purpose) => purpose === 'support'), loadGarrisons, { immediate: true });
 
 interface Flight {
   id: string;
@@ -79,11 +86,68 @@ interface Flight {
   detail?: string;
   startedAt: number;
   endsAt: number;
-  recallable?: boolean;
+  recall?: { path: string; button: string; home: string; note: string };
 }
+watch(
+  () => tripIds((purpose) => purpose === 'combat'),
+  () => combat.refreshCombats()
+);
+
+const shipCount = (fleet: Record<string, number>) =>
+  count(
+    Object.values(fleet).reduce((sum, amount) => sum + amount, 0),
+    'ship',
+    'ships'
+  );
+/** Fleets on their way out, one row each: every one can be recalled on its own. */
+const outboundFleets = computed<Flight[]>(() => [
+  ...combat.state.combats
+    .filter((report) => report.attackerStationId === stationId && report.status === 'traveling')
+    .map((report): Flight => ({
+      id: report.id,
+      icon: 'fleet',
+      tone: 'text-ui-red',
+      bar: 'bg-ui-red',
+      title: `Attack on ${report.defender.stationName}`,
+      detail: shipCount(report.attackerFleet ?? {}),
+      startedAt: Date.parse(report.createdAt),
+      endsAt: Date.parse(report.arrivesAt),
+      recall: {
+        path: `/me/combats/${report.id}/recall`,
+        button: 'Recall fleet',
+        home: 'The fleet is home in',
+        note: 'There is no battle, and warp fuel is not refunded.',
+      },
+    })),
+  ...garrisons.value.flatMap((garrison): Flight[] =>
+    garrison.homeStationId === stationId &&
+    garrison.status === 'outbound' &&
+    garrison.departedAt &&
+    garrison.arrivesAt
+      ? [
+          {
+            id: garrison.id,
+            icon: 'fleet',
+            tone: 'text-ui-blue',
+            bar: 'bg-ui-blue',
+            title: `Support for ${garrison.hostStationName}`,
+            detail: shipCount(garrison.fleet),
+            startedAt: Date.parse(garrison.departedAt),
+            endsAt: Date.parse(garrison.arrivesAt),
+            recall: {
+              path: `/garrisons/${garrison.id}/recall`,
+              button: 'Recall fleet',
+              home: 'The fleet is home in',
+              note: 'Warp fuel is not refunded.',
+            },
+          },
+        ]
+      : []
+  ),
+]);
 const flights = computed<Flight[]>(() => {
   const fleets = trips.value.missions
-    .filter((mission) => !isVoyage(mission.purpose))
+    .filter(({ purpose }) => !isVoyage(purpose) && purpose !== 'combat' && purpose !== 'support')
     .map((mission): Flight => {
       const attack = mission.purpose.startsWith('combat');
       return {
@@ -110,28 +174,39 @@ const flights = computed<Flight[]>(() => {
         detail: `to sector ${mission.targetSectorX}, ${mission.targetSectorY}`,
         startedAt: Date.parse(mission.departedAt),
         endsAt: Date.parse(mission.arrivesAt),
-        recallable: colony,
+        ...(colony && {
+          recall: {
+            path: `/me/world-missions/${mission.id}/recall`,
+            button: 'Recall settler',
+            home: 'Settler and cargo are home in',
+            note: 'The slot is free for others at once, and warp fuel is not refunded.',
+          },
+        }),
       };
     });
-  return [...fleets, ...own]
+  return [...outboundFleets.value, ...fleets, ...own]
     .filter((flight) => flight.endsAt > live.now)
     .sort((a, b) => a.endsAt - b.endsAt);
 });
-/** The settler whose recall waits for a confirmation. */
+/** The flight whose recall waits for a confirmation. */
 const askingId = ref<string | null>(null);
 const recalling = ref(false);
 const recallError = ref<{ id: string; message: string } | null>(null);
 
-async function recall(id: string) {
+async function recall(id: string, path: string) {
   recalling.value = true;
   recallError.value = null;
   try {
-    const recalled = await apiClient.post<WorldMission>(`/me/world-missions/${id}/recall`);
-    missions.value = missions.value.map((mission) => (mission.id === id ? recalled : mission));
+    await apiClient.post(path);
+    await Promise.all([
+      loadMissions(),
+      loadGarrisons(),
+      combat.refreshCombats(),
+      overview.refreshTrips(),
+    ]);
     askingId.value = null;
-    await overview.refreshTrips();
   } catch (cause) {
-    recallError.value = { id, message: apiErrorMessage(cause, 'Settler could not be recalled') };
+    recallError.value = { id, message: apiErrorMessage(cause, 'Recall failed') };
   } finally {
     recalling.value = false;
   }
@@ -192,7 +267,7 @@ const idle = computed(() => !mining.value && flights.value.length === 0);
             :style="{ width: `${progressPercent(flight.startedAt, flight.endsAt, live.now)}%` }"
           />
         </div>
-        <template v-if="flight.recallable">
+        <template v-if="flight.recall">
           <div
             v-if="askingId === flight.id"
             class="flex flex-col gap-2"
@@ -200,11 +275,11 @@ const idle = computed(() => !mining.value && flights.value.length === 0);
             aria-label="Confirm recall"
           >
             <p class="text-xs text-ui-soft">
-              Settler and cargo are home in
+              {{ flight.recall.home }}
               <span class="ui-num text-ui-bright">{{
                 formatCountdown(2 * live.now - flight.startedAt, live.now)
               }}</span
-              >. The slot is free for others at once, and warp fuel is not refunded.
+              >. {{ flight.recall.note }}
             </p>
             <div class="flex gap-2">
               <button type="button" class="ui-btn h-8 flex-1 px-3 text-xs" @click="askingId = null">
@@ -214,7 +289,7 @@ const idle = computed(() => !mining.value && flights.value.length === 0);
                 type="button"
                 class="ui-btn ui-btn-danger h-8 flex-1 px-3 text-xs"
                 :disabled="recalling"
-                @click="recall(flight.id)"
+                @click="recall(flight.id, flight.recall.path)"
               >
                 {{ recalling ? 'Recalling…' : 'Yes, recall' }}
               </button>
@@ -226,7 +301,7 @@ const idle = computed(() => !mining.value && flights.value.length === 0);
             class="ui-btn h-8 self-start px-3 text-xs"
             @click="askingId = flight.id"
           >
-            Recall settler
+            {{ flight.recall.button }}
           </button>
           <p v-if="recallError?.id === flight.id" class="ui-error" role="alert">
             {{ recallError.message }}

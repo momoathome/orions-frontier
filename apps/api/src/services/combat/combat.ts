@@ -18,6 +18,7 @@ import {
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
+  findCombatMissionOfAttacker,
   findLatestScouting,
   findReturningCombatMissionForUpdate,
   findTravelingCombatMissionForUpdate,
@@ -37,6 +38,7 @@ import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
 import { forecastAttack, forecastFromScouting } from './forecast.js';
 import { createDebrisFromLosses } from './debris.js';
 import { destroyStation } from './destruction.js';
+import { turnFleetBack } from './turn-back.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { isPointVisible } from '../map/index.js';
 import { notify } from '../notifications/index.js';
@@ -176,6 +178,10 @@ async function lockUsersAndCheckProtection(
   }
 }
 
+/** The defender and the alliance that shares the warning. */
+const defenderAudience = async (defenderUserId: string) =>
+  new Set([defenderUserId, ...((await getSharingScope(getDb(), defenderUserId))?.memberIds ?? [])]);
+
 export async function startAttack(params: {
   userId: string;
   stationId: string;
@@ -255,8 +261,7 @@ export async function startAttack(params: {
       ),
     },
   ]);
-  const allies = (await getSharingScope(getDb(), defender.userId))?.memberIds ?? [];
-  for (const recipient of new Set([defender.userId, ...allies])) {
+  for (const recipient of await defenderAudience(defender.userId)) {
     publishUserEvent(recipient, 'incoming_attack', {
       combatId: mission.mission.id,
       defenderStationId: mission.mission.defenderStationId,
@@ -264,6 +269,53 @@ export async function startAttack(params: {
     });
   }
   return getUserCombatReport(params.userId, mission.mission.id);
+}
+
+/** Calls an attack off while its fleet is on the way; nobody fights and the ships fly home. */
+export async function recallAttack(
+  userId: string,
+  combatId: string,
+  context?: GameExecutionContext
+): Promise<CombatReport> {
+  const ctx = resolveGameExecutionContext(context);
+  const defender = await getDb().transaction(async (tx) => {
+    const mission = await findCombatMissionOfAttacker(tx, combatId, userId);
+    if (!mission) throw new AppError(ErrorCode.NOT_FOUND, 'Attack not found');
+    const returnTripId = await turnFleetBack(
+      tx,
+      {
+        tripId: mission.outboundTripId,
+        homeStationId: mission.attackerStationId,
+        purpose: 'combat_return',
+      },
+      ctx
+    );
+    if (!returnTripId) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'The fleet is no longer on its way out');
+    }
+    await updateCombatMission(tx, mission.id, {
+      attackerSurvivors: mission.attackerFleet,
+      returnTripId,
+      status: 'returning',
+    });
+    return required(await findStation(tx, mission.defenderStationId), 'defender station');
+  });
+  // Replaces the warning, which stays on the screen until the player closes it.
+  void notify([
+    {
+      userId: defender.userId,
+      kind: 'attack',
+      title: `Attack on ${defender.name} called off`,
+      body: 'The fleet turned back.',
+      tag: `attack:${combatId}`,
+      quiet: true,
+      target: { view: 'station', id: defender.id },
+    },
+  ]);
+  for (const recipient of new Set([userId, ...(await defenderAudience(defender.userId))])) {
+    publishUserEvent(recipient, 'fleet_recalled', {});
+  }
+  return getUserCombatReport(userId, combatId);
 }
 
 /** What the scanner lets the attacker expect from this fleet; changes nothing. */
@@ -761,6 +813,8 @@ async function resolveCombatReturn(tx: Tx, trip: Trip): Promise<PlaytestCompleti
     await releaseSpacecraft(tx, group.rowId, group.amount);
   }
   await updateCombatMission(tx, mission.id, { status: 'resolved', resolvedAt: trip.arrivesAt });
+  // Recalled or turned away before a battle: there is no loot to report.
+  if (mission.winner === null) return [];
   return [
     {
       type: 'loot_delivered',

@@ -237,7 +237,8 @@ Goal: a player sends combat ships to a member; they defend there until they are 
 - Combat: defense power = station + docked ships + stationed ships, each with the research of the owner. Losses hit
   stationed ships proportionally like docked ones. Today the defense of a ship counts “only at home”; this becomes
   “at home or stationed”.
-- Recall at any time, return flight with normal travel time. If a player leaves the alliance or is removed, their
+- Recall at any time, return flight with normal travel time. A fleet still on its way out turns around where it is
+  and takes as long as it was out; warp fuel is not refunded. If a player leaves the alliance or is removed, their
   stationed ships fly home automatically (idempotent through the due-work query).
 - Stationed ships do not count towards the crew and hangar of the host but towards the influence of their owner.
 - Costs: no upkeep, only a warp at departure costs Hydrogenium. `known-limit:` hourly costs for stationing only if

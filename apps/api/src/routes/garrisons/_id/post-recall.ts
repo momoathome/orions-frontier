@@ -11,7 +11,8 @@ export default defineRoute(async (app) => {
       onRequest: [authenticate],
       schema: {
         summary: 'Recall a garrison',
-        description: 'Owner only. A stationed fleet flies home. Returns the user’s garrisons.',
+        description:
+          'Owner only. A stationed fleet flies home; one still flying out turns around and takes as long as it was out. Returns the user’s garrisons.',
         params: idParams,
         response: { 200: z.array(GarrisonSchema), ...errorResponses },
       },

@@ -163,6 +163,15 @@ export async function findOpenAttackLandsAt(db: QueryDb, stationId: string): Pro
   return row?.at ?? null;
 }
 
+/** The mission if this user flies it; not locked. */
+export async function findCombatMissionOfAttacker(db: QueryDb, id: string, userId: string) {
+  const [row] = await db
+    .select()
+    .from(combatMissions)
+    .where(and(eq(combatMissions.id, id), eq(combatMissions.userId, userId)));
+  return row;
+}
+
 /** Locks the mission whose outbound trip this is, while it is still traveling. */
 export async function findTravelingCombatMissionForUpdate(tx: Tx, outboundTripId: string) {
   const [row] = await tx

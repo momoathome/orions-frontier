@@ -48,5 +48,7 @@ export interface PushPayload {
   at?: string;
   /** A newer notification with the same tag replaces the older one. */
   tag: string;
+  /** Shown without a sound: it takes an earlier alarm back. */
+  quiet?: boolean;
   target?: NotificationTarget;
 }
