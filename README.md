@@ -303,8 +303,8 @@ We do not extend the technical head start we have with more of the classic brows
 work strengthens the player-driven idle core: finite asteroids, visible mining round trips,
 understandable performance numbers and deliberate investment decisions.
 
-Direction, decisions, target numbers and open work are in the
-[design compass](docs/design-compass.md). The contracts of the individual systems:
+Direction, decisions and target numbers are in the [design compass](docs/design-compass.md), open work is
+on the project board linked there. The contracts of the individual systems:
 
 - [Mining loop](docs/mining-loop.md)
 - [Station capacities](docs/station-capacities.md)
