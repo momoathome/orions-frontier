@@ -122,7 +122,8 @@ export function listAsteroidSummariesInChunks(
 }
 
 /**
- * Asteroids in any of the chunk ranges with a visible vein of `resource` left, and how much of it.
+ * Asteroids in any of the chunk ranges with a visible vein of `resource` left, how much of it
+ * and whether it is the primary vein.
  * With `resource` null: every wreck and debris field that still holds something visible.
  * The caller still checks the exact scanner circles.
  */
@@ -144,6 +145,7 @@ export function listAsteroidsWithResourceInChunks(
       size: asteroids.size,
       kind: asteroids.kind,
       remainingAmount: sql<number>`(SELECT COALESCE(SUM(v.remaining_amount), 0)::int ${resourceVeins})`,
+      primary: sql<boolean>`EXISTS (SELECT 1 ${resourceVeins} AND v.vein_type = 'primary')`,
     })
     .from(asteroids)
     .where(
@@ -162,11 +164,13 @@ export function listAsteroidsWithResourceInChunks(
     );
 }
 
+/** Primary, secondary, trace: the names happen to sort that way. Unsorted, mining reshuffles them. */
 export function listAsteroidVeins(db: QueryDb, asteroidId: string, resourceKeys: VisibleResources) {
   return db
     .select()
     .from(asteroidVeins)
-    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)));
+    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)))
+    .orderBy(asteroidVeins.veinType, asteroidVeins.id);
 }
 
 /** Locks the asteroid's visible veins oldest first, so concurrent claims cannot deadlock. */

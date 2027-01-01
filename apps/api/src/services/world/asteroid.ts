@@ -7,6 +7,7 @@ import {
   type ResourceKey,
   type ResourceMap,
   type ResourceSearchResponse,
+  type ResourceSearchSort,
 } from '@orions-frontier/shared';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import type {
@@ -96,14 +97,16 @@ export const getVisibleChunkAsteroids = async (
 const RESOURCE_SEARCH_LIMIT = 50;
 
 /**
- * Asteroids, wrecks and debris inside the viewer's scanner coverage that hold `resource`, nearest
- * to `origin` first; with 'wreck', every wreck and debris field with anything left. Same coverage
- * and vein research rules as the map; nothing outside is listed.
+ * Asteroids, wrecks and debris inside the viewer's scanner coverage that hold `resource`; with
+ * 'wreck', every wreck and debris field with anything left. Same coverage and vein research rules as
+ * the map; nothing outside is listed. Sorted before the limit, so a rich asteroid far from `origin`
+ * is not cut off by 50 poor ones close by.
  */
 export async function searchVisibleResource(
   userId: string,
   resource: ResourceKey | 'wreck',
-  origin: { x: number; y: number }
+  origin: { x: number; y: number },
+  sort: ResourceSearchSort = 'nearest'
 ): Promise<ResourceSearchResponse> {
   const db = getDb();
   const [coverages, modifiers] = await Promise.all([
@@ -122,7 +125,12 @@ export async function searchVisibleResource(
     Math.hypot(row.x - origin.x, row.y - origin.y);
   const hits = rows
     .filter((row) => isPointVisible(coverages, row))
-    .sort((a, b) => distance(a) - distance(b));
+    .sort(
+      (a, b) =>
+        (sort === 'primary' ? Number(b.primary) - Number(a.primary) : 0) ||
+        (sort === 'amount' ? b.remainingAmount - a.remainingAmount : 0) ||
+        distance(a) - distance(b)
+    );
   return {
     hits: hits.slice(0, RESOURCE_SEARCH_LIMIT),
     truncated: hits.length > RESOURCE_SEARCH_LIMIT,
