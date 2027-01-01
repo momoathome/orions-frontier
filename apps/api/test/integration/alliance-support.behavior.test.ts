@@ -24,6 +24,7 @@ import {
   startSupport,
 } from '../../src/services/combat/index.js';
 import { destroyStation } from '../../src/services/combat/destruction.js';
+import { handleSupportArrival } from '../../src/services/combat/support.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import {
   createTestSector,
@@ -237,4 +238,82 @@ test('when the home station falls, a stationed garrison moves its home to the ne
   assert.equal(garrison.status, 'stationed');
   const fleet = await homeFleet(refuge.id);
   assert.deepEqual([fleet.amount, fleet.lockedAmount], [2, 2]);
+});
+
+/** A player without an alliance: 5 Merlins at Home, an empty Colony next door. */
+async function setupOwn() {
+  const user = await createTestUser({ createdAt: oldDate });
+  userIds.push(user.id);
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  const home = await createTestStation({ userId: user.id, sectorId: sector.id, name: 'Home' });
+  const colony = await createTestStation({
+    userId: user.id,
+    sectorId: sector.id,
+    name: 'Colony',
+    x: 2,
+  });
+  await getDb()
+    .insert(stationSpacecrafts)
+    .values({ stationId: home.id, spacecraftKey: 'merlin', amount: 5 });
+  const send = (targetStationId: string) =>
+    startSupport({ userId: user.id, stationId: home.id, targetStationId, fleet: { merlin: 2 } });
+  return { user, home, colony, send };
+}
+
+const arrivalOf = async (tripId: string) => {
+  const [trip] = await getDb().select().from(spacecraftTrips).where(eq(spacecraftTrips.id, tripId));
+  return getDb().transaction((tx) =>
+    handleSupportArrival(tx, trip!, resolveGameExecutionContext())
+  );
+};
+
+test('a fleet defends another own station without an alliance until recalled', async () => {
+  const { user, home, colony, send } = await setupOwn();
+  await rejects(send(home.id), /another station/);
+  await send(colony.id);
+  assert.deepEqual(
+    await arrivalOf((await garrisonOf(user.id))!.tripId!),
+    [],
+    'own stations do not count as defended allies'
+  );
+  const stationed = (await garrisonOf(user.id))!;
+  assert.equal(stationed.status, 'stationed');
+  assert.equal((await getStationDefensePower(colony)).allies, 16);
+
+  await returnOrphanedGarrisons(resolveGameExecutionContext());
+  assert.equal((await garrisonOf(user.id))!.status, 'stationed', 'the sweep leaves it in place');
+
+  await recallGarrison(user.id, stationed.id);
+  await settleTrip((await garrisonOf(user.id))!.tripId!);
+  assert.equal(await garrisonOf(user.id), undefined);
+  const fleet = await homeFleet(home.id);
+  assert.deepEqual([fleet.amount, fleet.lockedAmount], [5, 0]);
+});
+
+test('when the home station falls, its fleet docks at the own station it defends', async () => {
+  const { user, home, colony, send } = await setupOwn();
+  await send(colony.id);
+  await settleTrip((await garrisonOf(user.id))!.tripId!);
+  await getDb().transaction((tx) =>
+    destroyStation(tx, { id: home.id, userId: user.id }, resolveGameExecutionContext())
+  );
+  assert.equal(await garrisonOf(user.id), undefined);
+  const fleet = await homeFleet(colony.id);
+  assert.deepEqual([fleet.amount, fleet.lockedAmount], [2, 0]);
+});
+
+test('when the defended own station falls, the stationed fleet flies home', async () => {
+  const { user, home, colony, send } = await setupOwn();
+  await send(colony.id);
+  await settleTrip((await garrisonOf(user.id))!.tripId!);
+  await getDb().transaction((tx) =>
+    destroyStation(tx, { id: colony.id, userId: user.id }, resolveGameExecutionContext())
+  );
+  await returnOrphanedGarrisons(resolveGameExecutionContext());
+  const returning = (await garrisonOf(user.id))!;
+  assert.equal(returning.status, 'returning');
+  await settleTrip(returning.tripId!);
+  const fleet = await homeFleet(home.id);
+  assert.deepEqual([fleet.amount, fleet.lockedAmount], [5, 0]);
 });

@@ -37,7 +37,7 @@ export function resolveBattle(
     spacecraftKey: string;
     amount: number;
     lockedAmount: number;
-    /** An allied garrison brings its owner's ship research; defaults to the defender's. */
+    /** A garrison brings its owner's ship research; defaults to the defender's. */
     shipDefense?: number;
   }[],
   stationDefense: number,
