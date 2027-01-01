@@ -84,7 +84,9 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
       { resourceKey: 'carbon', baseAmount: 110 },
       { resourceKey: 'titanium', baseAmount: 90 },
       { resourceKey: 'hydrogenium', baseAmount: 35, unlocksAtLevel: 4 },
-      { resourceKey: 'kyber_crystal', baseAmount: 10, unlocksAtLevel: 8 },
+      // Already the dearest score per point, so Astatine takes over part of the Kyber.
+      { resourceKey: 'kyber_crystal', baseAmount: 6, unlocksAtLevel: 8 },
+      { resourceKey: 'astatine', baseAmount: 4, unlocksAtLevel: 10 },
     ],
   },
   minefield: {
@@ -93,6 +95,7 @@ const UPGRADE_COST_CONFIG: Record<DefenseUpgradeKey, UpgradeCostConfig> = {
       { resourceKey: 'carbon', baseAmount: 90 },
       { resourceKey: 'titanium', baseAmount: 120 },
       { resourceKey: 'hydrogenium', baseAmount: 30, unlocksAtLevel: 5 },
+      { resourceKey: 'astatine', baseAmount: 8, unlocksAtLevel: 8 },
     ],
   },
 };
