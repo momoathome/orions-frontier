@@ -93,6 +93,9 @@ export class SectorLayer {
   private zoom = 0;
   private hoveredSlotId: string | null = null;
   private hoveredFrontier: FrontierTarget | null = null;
+  /** The sector a mission points at; lit while no other one is hovered. */
+  private pointedFrontier: FrontierTarget | null = null;
+  private litFrontier: FrontierTarget | null = null;
 
   constructor() {
     this.frontierGlow.anchor.set(0.5);
@@ -142,6 +145,8 @@ export class SectorLayer {
     }
     this.hoveredSlotId = null;
     this.hoveredFrontier = null;
+    this.pointedFrontier = null;
+    this.litFrontier = null;
     this.slotHover.clear();
     this.frontierGlow.visible = false;
     return charted.map((sector) => sectorBounds(sector, map.sectorSize));
@@ -184,9 +189,21 @@ export class SectorLayer {
           .stroke({ color: 0x7ee0a1, alpha: 1, width: 8 });
       }
     }
-    const target = slot ? null : frontier;
-    if (target === this.hoveredFrontier || !this.map) return;
-    this.hoveredFrontier = target;
+    this.hoveredFrontier = slot ? null : frontier;
+    this.lightFrontier();
+  }
+
+  /** Lights a frontier sector until the next call or map; returns its bounds. */
+  pointAt(target: FrontierTarget | null): Bounds | null {
+    this.pointedFrontier = target;
+    this.lightFrontier();
+    return target && this.map ? sectorBounds(target, this.map.sectorSize) : null;
+  }
+
+  private lightFrontier(): void {
+    const target = this.hoveredFrontier ?? this.pointedFrontier;
+    if (target === this.litFrontier || !this.map) return;
+    this.litFrontier = target;
     this.cornersDirty = true;
     this.frontierGlow.visible = target !== null;
     if (target) {
@@ -213,11 +230,11 @@ export class SectorLayer {
         height: box.height - 2 * inset,
       };
     };
-    const calm = targets.filter((target) => target !== this.hoveredFrontier);
+    const calm = targets.filter((target) => target !== this.litFrontier);
     for (const target of calm) addCorners(g, boxOf(target), arm);
     if (calm.length > 0) g.stroke({ color: 0x35d8ff, alpha: 0.32, width: 1.5 / zoom });
-    if (this.hoveredFrontier) {
-      addCorners(g, boxOf(this.hoveredFrontier), arm);
+    if (this.litFrontier) {
+      addCorners(g, boxOf(this.litFrontier), arm);
       g.stroke({ color: 0x35d8ff, alpha: 0.95, width: 2.5 / zoom });
     }
   }

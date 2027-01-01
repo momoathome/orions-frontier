@@ -776,6 +776,16 @@ export class WorldRenderer {
     this.streamer.scheduleUpdate(this.camera);
   }
 
+  /** Shows a whole frontier sector and keeps it lit until the player clicks the map. */
+  showFrontier(target: FrontierTarget) {
+    const box = this.sectorLayer.pointAt(target);
+    if (!box) return;
+    // A column that just closed may have made room for the map.
+    this._fitElement();
+    this.camera.show(target.x, target.y, Math.max(box.width, box.height) * 0.7, 0);
+    this.streamer.scheduleUpdate(this.camera);
+  }
+
   /** Centers on the station at this point and selects it, now or once its chunk has loaded. */
   focusStation(x: number, y: number) {
     this.focusOn(x, y);
@@ -1056,6 +1066,7 @@ export class WorldRenderer {
   /** The station selection follows the panel through `setStationSelected`. */
   private _onClick(pick: Pick) {
     this.pendingStation = null; // the player's own click wins over a jump still loading
+    this.sectorLayer.pointAt(null);
     if (pick.asteroid) this.onAsteroidClick?.(pick.asteroid.id);
     else if (pick.ownStation) this.onStationClick?.();
     else if (pick.foreignStation) this.onForeignStationClick?.(pick.foreignStation);

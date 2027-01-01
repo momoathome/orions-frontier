@@ -2,13 +2,15 @@ import type { OnboardingMissionKey, ResearchKey } from '@orions-frontier/shared'
 import type { StationSection } from '../station/index.js';
 
 /**
- * Where **Show** leads: a section of the home station, the research view or the alliance window.
+ * Where **Show** leads: a section of the home station, the research view, the alliance window or
+ * the nearest sector a drone can explore.
  * For a research the card lists its open requirements, and **Show** opens the first one.
  */
 export type MissionTarget =
   | { kind: 'station'; section: StationSection }
   | { kind: 'research'; focus: ResearchKey }
-  | { kind: 'alliance' };
+  | { kind: 'alliance' }
+  | { kind: 'frontier' };
 
 export const CHAPTER_TITLES: Record<number, string> = { 1: 'Commissioning', 2: 'Spreading Out' };
 
@@ -74,7 +76,7 @@ export const MISSION_TEXT: Record<
   first_expedition: {
     title: 'Send a Voyager drone to an unknown sector',
     why: 'Click an unknown sector at the edge of the map. Once charted, it shows its asteroids and opens more space to expand into.',
-    target: { kind: 'station', section: 'overview' },
+    target: { kind: 'frontier' },
   },
   colony_logistics: {
     title: 'Research Colony Logistics',

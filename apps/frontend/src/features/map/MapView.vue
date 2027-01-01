@@ -363,6 +363,20 @@ const stopNotifications = useNotificationStore().start(openTarget);
 
 const focusMap = (x: number, y: number) => renderer?.focusOn(x, y);
 
+/** The drone mission's **Show**: moves to the nearest sector a drone can explore and lights it up. */
+async function showFrontier() {
+  if (!sectorMap.value) await loadSectorMap();
+  // The server lists the nearest first.
+  const target = sectorMap.value?.targets[0];
+  if (!target) return;
+  deselect();
+  stationPanelOpen.value = false;
+  // On phones the side column covers the map.
+  if (window.matchMedia('(max-width: 639px)').matches) attentionPrefs.collapsed = true;
+  await nextTick();
+  renderer?.showFrontier(target);
+}
+
 function openBuildingFromResearch(key: BuildingKey) {
   stationStore.state.focusBuilding = key;
   openFromResearch('buildings');
@@ -710,6 +724,7 @@ watch(canBypassScanner, (allowed) => {
           @open="openStation"
           @logbook="openAccountModal('logbook')"
           @alliance="openAccountModal('alliance')"
+          @frontier="showFrontier"
         >
           <ResourcePicker
             v-model="searchResource"

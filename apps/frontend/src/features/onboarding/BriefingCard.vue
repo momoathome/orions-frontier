@@ -23,7 +23,7 @@ import { live } from '../../shared/lib/live.js';
 import CostList from '../../shared/ui/CostList.vue';
 import UiModal from '../../shared/ui/UiModal.vue';
 
-const emit = defineEmits<{ show: [section: StationSection]; alliance: [] }>();
+const emit = defineEmits<{ show: [section: StationSection]; alliance: []; frontier: [] }>();
 const onboarding = useOnboardingStore();
 const research = useResearchStore();
 const stationStore = useStationStore();
@@ -138,6 +138,7 @@ function openTarget() {
   const target = text.value?.target;
   if (target?.kind === 'research') research.openView(target.focus);
   else if (target?.kind === 'alliance') emit('alliance');
+  else if (target?.kind === 'frontier') emit('frontier');
   else if (target) emit('show', target.section);
 }
 
