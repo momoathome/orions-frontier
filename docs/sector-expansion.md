@@ -90,11 +90,17 @@ Registration and the restart after losing the last station already use the same 
 
   | Value      | Starting value                                |
   | ---------- | --------------------------------------------- |
-  | Cost       | 400 Hydrogenium, 150 Carbon, 150 Titanium     |
+  | Base cost  | 800 Hydrogenium, 300 Carbon, 300 Titanium     |
   | Speed      | 150 (faster than any ship, Merlin has 120)    |
   | Build time | none, the costs are booked when it is started |
 
   Heavy on Hydrogenium so that the resource gets a purpose of its own.
+
+- **Rising price** (`dronePrice`): every launch doubles the price of the account's next drone, across
+  all its stations. Every 48 hours it halves again, down to the base cost; the timer starts with the
+  first launch, and later launches do not restart it. From the sixth drone in a row on it also costs
+  Kyber Crystal: 1,000, doubling too. So bursts stay possible, while in the long run each player
+  opens about 15 sectors a month.
 
 ## 6. Colony ship
 

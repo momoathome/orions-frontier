@@ -26,7 +26,7 @@ import {
 import { useResearchStore } from './store.js';
 import CostList from '../../shared/ui/CostList.vue';
 import ResearchDock from './ResearchDock.vue';
-import { LANES, leaves, unlocks } from './research-layout';
+import { LANES, leaves, revealedResources, unlocks } from './research-layout';
 
 // Stations come in as props: research sits below the station feature and does not import it.
 const { nodeId, stationId, stations, details } = defineProps<{
@@ -163,6 +163,7 @@ const opens = computed(() => {
   const key = tech.value?.definition.key;
   return key ? (unlocks.get(key) ?? []) : [];
 });
+const reveals = computed(() => (tech.value ? revealedResources(tech.value.definition.key) : []));
 const effect = computed(() => {
   const value = tech.value;
   const definition = value?.definition;
@@ -370,9 +371,16 @@ const shipStats = computed(() => {
         </ul>
       </section>
 
-      <section v-if="opens.length > 0" class="flex flex-col gap-1.5">
+      <section v-if="opens.length + reveals.length > 0" class="flex flex-col gap-1.5">
         <h4 class="ui-label">Unlocks</h4>
         <div class="flex flex-wrap gap-1.5">
+          <span
+            v-for="resource in reveals"
+            :key="resource.key"
+            class="flex items-center gap-1.5 rounded-md bg-ui-card px-2.5 py-0.5 text-xs text-ui-text"
+          >
+            <img :src="resource.image" alt="" class="h-4 w-4 object-contain" />{{ resource.name }}
+          </span>
           <span
             v-for="entry in opens"
             :key="entry.leaf.id"

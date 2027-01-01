@@ -385,14 +385,17 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
   },
 ];
 
-/** Launched against resources, never built or docked; flies one way to chart a sector. */
+/**
+ * Launched against resources, never built or docked; flies one way to chart a sector. `costs` is
+ * the base price, see `dronePrice`.
+ */
 export const VOYAGER_DRONE = {
   key: 'voyager',
   name: 'Voyager Drone',
   image: '/assets/spacecrafts/voyager.webp',
   role: 'drone',
   speed: 150,
-  costs: { hydrogenium: 400, carbon: 150, titanium: 150 },
+  costs: { hydrogenium: 800, carbon: 300, titanium: 300 },
 } as const satisfies { costs: ResourceMap } & Record<string, unknown>;
 
 export const getSpacecraft = (key: string) =>

@@ -25,6 +25,7 @@ const emit = defineEmits<{
   open: [stationId: string, section: StationSection | null];
   logbook: [];
   alliance: [];
+  frontier: [];
 }>();
 defineSlots<{ default?: () => unknown }>();
 
@@ -209,6 +210,7 @@ const collapsedIcons = computed(() => {
           <BriefingCard
             @show="(section) => emit('open', activeStationId, section)"
             @alliance="emit('alliance')"
+            @frontier="emit('frontier')"
           />
 
           <section class="flex flex-col gap-2" aria-label="Your stations">

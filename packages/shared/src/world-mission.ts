@@ -40,7 +40,17 @@ export type FrontierTarget = z.infer<typeof FrontierTargetSchema>;
 
 const frontierFields = {
   targets: z.array(FrontierTargetSchema),
-  expeditions: z.object({ active: z.number(), canExplore: z.boolean() }),
+  expeditions: z.object({
+    active: z.number(),
+    canExplore: z.boolean(),
+    price: z
+      .object({
+        costs: ResourceMapSchema,
+        factor: z.number().describe('Times the base price.'),
+        halvesAt: z.iso.datetime().nullable().describe('Null at the base price.'),
+      })
+      .describe("The next drone's price: each launch doubles it, every 48 hours halve it."),
+  }),
   colonization: z
     .object({ stations: z.number(), limit: z.number() })
     .describe('`stations` counts own stations plus colonization missions under way.'),

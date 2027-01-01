@@ -26,6 +26,7 @@ import {
   NODE_WIDTH,
   prerequisiteLevels,
   prerequisites,
+  revealedResources,
   TIERS,
   tierGate,
   unlocks,
@@ -128,6 +129,7 @@ const nodes = computed(() =>
     const startedAt = tech.startedAt ? Date.parse(tech.startedAt) : endsAt;
     const { name, maxLevel } = tech.definition;
     const color = laneColor(tech.definition.lane);
+    const reveals = revealedResources(key);
     return {
       id: key,
       tech,
@@ -162,7 +164,8 @@ const nodes = computed(() =>
             .length === 0,
         image: leaf.kind === 'ship' ? leaf.ship.image : leaf.upgrade.image,
       })),
-      label: `${name}, level ${tech.level} of ${maxLevel}, ${state === 'maxed' ? 'max level' : state === 'gated' ? 'tier closed' : state}${queued > 0 ? `, number ${queued} in the queue` : ''}`,
+      reveals,
+      label: `${name}, level ${tech.level} of ${maxLevel}, ${state === 'maxed' ? 'max level' : state === 'gated' ? 'tier closed' : state}${queued > 0 ? `, number ${queued} in the queue` : ''}${reveals.map((resource) => `, reveals ${resource.name}`).join('')}`,
     };
   })
 );
@@ -506,6 +509,27 @@ watch(() => research.state.focus, takeFocus);
               :style="{ color: node.color }"
               >Ready</span
             >
+          </span>
+          <!-- Resources this research reveals, in the place of the unit badges -->
+          <span
+            v-if="node.reveals.length > 0"
+            class="absolute -bottom-4 right-1.5 flex gap-1"
+            aria-hidden="true"
+          >
+            <span
+              v-for="resource in node.reveals"
+              :key="resource.key"
+              class="flex h-6 w-6 items-center justify-center rounded-full border bg-ui-panel"
+              :style="{ borderColor: node.tech.level > 0 ? node.color : tint(node.color, 35) }"
+              :title="resource.name"
+            >
+              <img
+                :src="resource.image"
+                alt=""
+                class="h-4 w-4 object-contain"
+                :class="node.tech.level > 0 ? '' : 'opacity-40 grayscale'"
+              />
+            </span>
           </span>
         </button>
 

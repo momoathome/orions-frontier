@@ -67,6 +67,8 @@ export interface GoalBotState {
   userId: string;
   now: Date;
   completedExpeditions: number;
+  /** When the drone price is back at its base; null if it is. */
+  dronePriceBaseAt: Date | null;
   research: { levels: ResearchLevels; active: ResearchKey[]; slots: number };
   ownStations: StationSnapshot[];
   visibleAsteroids: {

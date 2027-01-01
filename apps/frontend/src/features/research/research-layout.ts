@@ -3,7 +3,9 @@ import {
   getResearchDefinition,
   RESEARCH_TIERS,
   researchDefinitions,
+  researchModifiers,
   researchRequirements,
+  resources,
   spacecrafts,
   type DefenseUpgradeSeedDefinition,
   type SpacecraftSeedDefinition,
@@ -132,6 +134,14 @@ for (const leaf of treeLeaves) {
   });
   unlocks.set(key, [...(unlocks.get(key) ?? []), { leaf, level }]);
 }
+
+/** Resources that show up in scans once this research is done. */
+export const revealedResources = (key: ResearchKey) => {
+  const before = researchModifiers({}).visibleResources;
+  return researchModifiers({ [key]: 1 })
+    .visibleResources.filter((resource) => !before.includes(resource))
+    .map((resource) => resources[resource]);
+};
 
 export interface NodeBox {
   x: number;

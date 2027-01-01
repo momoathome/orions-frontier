@@ -13,7 +13,8 @@ import {
 } from '@orions-frontier/game-config';
 import { entriesOf, type ResourceMap, type SectorMapResponse } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
-import { formatDuration } from '../../shared/lib/format';
+import { formatCountdown, formatDuration } from '../../shared/lib/format';
+import { live } from '../../shared/lib/live.js';
 import { resourceName } from '../../shared/lib/resources';
 import CostList from '../../shared/ui/CostList.vue';
 import UiModal from '../../shared/ui/UiModal.vue';
@@ -44,10 +45,10 @@ const edited = computed(
 const sending = ref(false);
 const error = ref<string | null>(null);
 
-const droneCosts = entriesOf(VOYAGER_DRONE.costs).map(([resourceKey, amount]) => ({
-  resourceKey,
-  amount,
-}));
+const price = computed(() => map.expeditions.price);
+const droneCosts = computed(() =>
+  entriesOf(price.value.costs).map(([resourceKey, amount]) => ({ resourceKey, amount }))
+);
 
 // The server checks everything again; this only explains a disabled button early.
 const blocker = computed(() => {
@@ -82,7 +83,7 @@ const warpFuel = computed(() =>
 );
 // Warp fuel comes on top of the Hydrogenium the launch itself spends.
 const launchHydrogenium = computed(() =>
-  launch.kind === 'drone' ? VOYAGER_DRONE.costs.hydrogenium : (cargo.hydrogenium ?? 0)
+  launch.kind === 'drone' ? (price.value.costs.hydrogenium ?? 0) : (cargo.hydrogenium ?? 0)
 );
 
 async function send() {
@@ -154,6 +155,13 @@ async function send() {
         <section v-if="launch.kind === 'drone'" class="flex flex-col gap-2">
           <h3 class="ui-label">Cost</h3>
           <CostList :costs="droneCosts" :stock="stock" />
+          <p v-if="price.halvesAt" class="text-[13px] text-ui-amber">
+            Price ×{{ price.factor }} · halves in
+            <span class="ui-num">{{ formatCountdown(Date.parse(price.halvesAt), live.now) }}</span>
+          </p>
+          <p class="text-xs text-ui-muted">
+            Each launch doubles the price of your next drone. It halves again every 48 hours.
+          </p>
         </section>
         <template v-else>
           <label class="flex flex-col gap-1.5">

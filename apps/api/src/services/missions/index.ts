@@ -17,6 +17,7 @@ export {
   countStuckWorldMissions,
   countWorldFlights,
   deleteWorldMissionsOfUser,
+  findDronePriceBaseAt,
   findNextWorldMissionDueAt,
   listExpeditionUsers,
   listMovingWorldMissionsByStations,
