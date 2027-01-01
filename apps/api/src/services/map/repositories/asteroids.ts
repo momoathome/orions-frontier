@@ -164,11 +164,13 @@ export function listAsteroidsWithResourceInChunks(
     );
 }
 
+/** Primary, secondary, trace: the names happen to sort that way. Unsorted, mining reshuffles them. */
 export function listAsteroidVeins(db: QueryDb, asteroidId: string, resourceKeys: VisibleResources) {
   return db
     .select()
     .from(asteroidVeins)
-    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)));
+    .where(and(eq(asteroidVeins.asteroidId, asteroidId), veinRowVisible(resourceKeys)))
+    .orderBy(asteroidVeins.veinType, asteroidVeins.id);
 }
 
 /** Locks the asteroid's visible veins oldest first, so concurrent claims cannot deadlock. */

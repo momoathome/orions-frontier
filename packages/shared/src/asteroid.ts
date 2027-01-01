@@ -75,7 +75,7 @@ export const VisibleAsteroidSchema = z
   .meta({ id: 'VisibleAsteroid' });
 export type VisibleAsteroid = z.infer<typeof VisibleAsteroidSchema>;
 
-/** Nearest first; where the resource is the main vein first, then nearest; or most left first. */
+/** Nearest first; where the resource is the primary vein first, then nearest; or most left first. */
 export const ResourceSearchSortSchema = z.enum(['nearest', 'primary', 'amount']);
 export type ResourceSearchSort = z.infer<typeof ResourceSearchSortSchema>;
 

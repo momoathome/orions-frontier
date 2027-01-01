@@ -393,14 +393,14 @@ const searchError = ref<string | null>(null);
 const SEARCH_SORT_KEY = 'resource_search_sort';
 const SEARCH_SORTS: readonly { key: ResourceSearchSort; label: string }[] = [
   { key: 'nearest', label: 'Nearest first' },
-  { key: 'primary', label: 'Main resource' },
+  { key: 'primary', label: 'Primary first' },
   { key: 'amount', label: 'Most left' },
 ];
 /** Browser-local setting. */
 const searchSort = ref<ResourceSearchSort>(
   SEARCH_SORTS.find(({ key }) => key === localStorage.getItem(SEARCH_SORT_KEY))?.key ?? 'nearest'
 );
-// The wreck search has no single resource that could be the main one.
+// The wreck search has no single resource that could be the primary one.
 const searchSorts = computed(() =>
   SEARCH_SORTS.filter(({ key }) => key !== 'primary' || searchResource.value !== 'wreck')
 );
@@ -832,11 +832,11 @@ watch(canBypassScanner, (allowed) => {
                     >{{ asteroidName(hit)
                     }}<span
                       v-if="hit.primary && searchResource !== 'wreck'"
-                      class="ml-2 text-ui-cyan"
-                      >main</span
+                      class="ml-2 text-xs font-normal text-ui-muted"
+                      >Primary</span
                     ></span
                   >
-                  <span class="shrink-0 whitespace-nowrap tabular-nums text-ui-muted"
+                  <span class="shrink-0 whitespace-nowrap text-xs tabular-nums text-ui-muted"
                     >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
                   >
                 </button>

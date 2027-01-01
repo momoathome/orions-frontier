@@ -11,7 +11,7 @@ import {
   createAlliance,
   getMyAlliance,
 } from '../../src/services/alliance/index.js';
-import { searchVisibleResource } from '../../src/services/world/asteroid.js';
+import { getAsteroidById, searchVisibleResource } from '../../src/services/world/asteroid.js';
 import {
   createTestSector,
   createTestStation,
@@ -109,7 +109,7 @@ test('resource search lists only scanned hits the viewer may see, nearest first'
   assert.equal((await search()).at(-1), allyAsteroid, 'alliance coverage counts');
 });
 
-test('resource search sorts by main vein or amount before it cuts the list', async () => {
+test('resource search sorts by primary vein or amount before it cuts the list', async () => {
   const viewer = await createTestUser({ createdAt: new Date(Date.now() - 48 * 60 * 60 * 1_000) });
   userIds.push(viewer.id);
   const sector = await createTestSector();
@@ -123,7 +123,7 @@ test('resource search sorts by main vein or amount before it cuts the list', asy
     await insertKyber(sector.id, 'asteroid', 20_100 + i, 10, 'secondary');
   }
   const richSideVein = await insertKyber(sector.id, 'asteroid', 20_700, 5_000, 'secondary');
-  const mainVein = await insertKyber(sector.id, 'asteroid', 20_800, 1_000);
+  const primaryVein = await insertKyber(sector.id, 'asteroid', 20_800, 1_000);
 
   const search = async (sort: ResourceSearchSort) => {
     const result = await searchVisibleResource(
@@ -137,11 +137,32 @@ test('resource search sorts by main vein or amount before it cuts the list', asy
   };
 
   const nearest = (await search('nearest')).map((hit) => hit.id);
-  assert.ok(!nearest.includes(richSideVein) && !nearest.includes(mainVein));
+  assert.ok(!nearest.includes(richSideVein) && !nearest.includes(primaryVein));
   const [first, second] = await search('primary');
-  assert.deepEqual([first?.id, first?.primary, second?.primary], [mainVein, true, false]);
+  assert.deepEqual([first?.id, first?.primary, second?.primary], [primaryVein, true, false]);
   assert.deepEqual(
     (await search('amount')).slice(0, 2).map((hit) => hit.id),
-    [richSideVein, mainVein]
+    [richSideVein, primaryVein]
+  );
+});
+
+test('asteroid details list the veins from primary to trace, however they are stored', async () => {
+  const viewer = await createTestUser();
+  userIds.push(viewer.id);
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  const id = await insertKyber(sector.id, 'asteroid', 40_000, 10, 'trace');
+  for (const [veinType, resourceKey] of [
+    ['secondary', 'carbon'],
+    ['primary', 'titanium'],
+  ] as const) {
+    await getDb()
+      .insert(asteroidVeins)
+      .values({ asteroidId: id, veinType, resourceKey, remainingAmount: 100 });
+  }
+  const detail = await getAsteroidById(id, viewer.id, true);
+  assert.deepEqual(
+    detail?.veins.map((vein) => vein.veinType),
+    ['primary', 'secondary', 'trace']
   );
 });

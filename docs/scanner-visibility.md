@@ -32,7 +32,7 @@ scanned(p) = own object
   immediately.
 - **Resource search** (`GET /world/resource-search`): lists asteroids, wrecks and debris with a
   resource only inside the coverage, with the same research lock for veins as the map, limited
-  to 50. Players sort by distance, main resource or remaining amount; the server sorts before the limit. With `resource=wreck` it lists all wrecks and debris with remaining cargo.
+  to 50. Players sort by distance, primary resource or remaining amount; the server sorts before the limit. With `resource=wreck` it lists all wrecks and debris with remaining cargo.
 - The map draws the alliance coverage as one area with one outer contour; gaps in the network appear
   as their own contour. Test data: `apps/api/src/tools/dev-alliance.ts`.
 
