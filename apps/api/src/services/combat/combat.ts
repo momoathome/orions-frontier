@@ -409,7 +409,7 @@ interface CombatOutcome {
   defenderShipLosses: Record<string, number> | null;
 }
 
-/** Plunders the defender in key order; see `lootFromStock`. */
+/** Plunders the defender, see `lootFromStock`; rows lock in key order to prevent deadlocks. */
 async function plunderStation(
   tx: Tx,
   defenderStationId: string,

@@ -98,7 +98,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Loot',
-          `A won attack takes ${percent(COMBAT.LOOT_SHARE)}% of each resource above the protected stock, as far as the cargo space goes.`,
+          `A won attack takes ${percent(COMBAT.LOOT_SHARE)}% of each resource above the protected stock. If cargo space is short, it is split in proportion.`,
         ],
         [
           'Debris',
@@ -188,7 +188,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Beute',
-          `Ein gewonnener Angriff nimmt ${percent(COMBAT.LOOT_SHARE)} % jeder Ressource über dem geschützten Bestand mit, soweit der Laderaum reicht.`,
+          `Ein gewonnener Angriff nimmt ${percent(COMBAT.LOOT_SHARE)} % jeder Ressource über dem geschützten Bestand mit. Reicht der Laderaum nicht, wird er anteilig aufgeteilt.`,
         ],
         [
           'Trümmer',

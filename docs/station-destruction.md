@@ -68,8 +68,8 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
   the docked ones). The winner loses the share `(loser power / winner power)^1.5` of each group,
   rounded down: about 35% at double superiority, about 12% at fourfold. The station defense is never
   destroyed.
-- Loot: 30% of each unprotected resource until the cargo hold of the survivors is full. Debris stays
-  as before.
+- Loot: 30% of each unprotected resource. If the cargo hold of the survivors is too small, it is
+  split in proportion to those amounts. Debris stays as before.
 - Bots use the same route and the same service.
 
 ## 3. Integrity

@@ -38,16 +38,19 @@ test('the forecast bands follow the battle rule against the estimated defense', 
   assert.equal(forecastAttack(merlins(12), target, research, stock).winChance, 'high');
 });
 
-test('the loot forecast plunders in key order with the expected survivors cargo', () => {
-  // 135 against 111 costs floor(9 × (111/135)^1.5) = 6 Merlins; 3 survivors carry 300 of 4,500 Carbon.
+test('the loot forecast splits the expected survivors cargo in proportion', () => {
+  // 135 against 111 costs floor(9 × (111/135)^1.5) = 6 Merlins; 3 survivors carry 300 of 5,070:
+  // 266 Carbon and 34 Hydrogenium.
   assert.deepEqual(forecastAttack(merlins(9), target, research, stock).loot, {
-    carbon: { min: 300, max: 400 },
+    carbon: { min: 200, max: 300 },
+    hydrogenium: { min: 30, max: 40 },
   });
-  // 450 against 111 costs 3 of 30 Merlins; 2,700 cargo fills up with Carbon alone.
+  // 450 against 111 costs 3 of 30 Merlins; 2,700 cargo takes 2,396 and 304.
   assert.deepEqual(forecastAttack(merlins(30), target, research, stock).loot, {
     carbon: { min: 2_000, max: 3_000 },
+    hydrogenium: { min: 300, max: 400 },
   });
-  // 60 Merlins: 5,900 cargo takes all 4,500 Carbon, then 570 of Hydrogenium's 570.
+  // 60 Merlins: 5,900 cargo takes all 4,500 Carbon and all 570 Hydrogenium.
   assert.deepEqual(forecastAttack(merlins(60), target, research, stock).loot, {
     carbon: { min: 4_000, max: 5_000 },
     hydrogenium: { min: 500, max: 600 },
