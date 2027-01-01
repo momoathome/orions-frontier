@@ -37,6 +37,11 @@ export async function findGarrisonByTripForUpdate(tx: Tx, tripId: string) {
   return row;
 }
 
+export async function findGarrison(db: QueryDb, id: string) {
+  const [row] = await db.select().from(stationGarrisons).where(eq(stationGarrisons.id, id));
+  return row;
+}
+
 export async function findGarrisonForUpdate(tx: Tx, id: string) {
   const [row] = await tx
     .select()
@@ -89,6 +94,7 @@ export function listGarrisonsOfUser(db: QueryDb, userId: string) {
       hostUserId: hosts.userId,
       hostName: hostUsers.username,
       hostStationName: hosts.name,
+      departedAt: spacecraftTrips.departedAt,
       arrivesAt: spacecraftTrips.arrivesAt,
     })
     .from(stationGarrisons)

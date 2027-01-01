@@ -14,10 +14,12 @@ import { stations } from '../../src/lib/db/schema/stations.js';
 import {
   getUserCombatReport,
   getUserCombatReports,
+  recallAttack,
   startAttack,
 } from '../../src/services/combat/combat.js';
 import { getStationHangar } from '../../src/services/station/spacecraft.js';
 import { createAsteroidAssignment } from '../../src/services/mining/assignment.js';
+import { resolveGameExecutionContext } from '../../src/lib/game-execution-context.js';
 import { resolveCombatMissionByTrip } from '../../src/services/combat/repositories/combat-missions.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import { entriesOf, type CombatReport, type ResearchLevels } from '@orions-frontier/shared';
@@ -368,6 +370,88 @@ test('an attack cancelled without a battle keeps its fleet hidden from the defen
   assert.equal(seen.attackerFleet, null);
   assert.equal(seen.attackerAmount, null);
   assert.deepEqual((await report(attackerUserId))?.attackerFleet, { merlin: 3 });
+});
+
+/** Launches the three Merlins at a time and returns the mission and its outbound trip. */
+async function launchAt(now: Date) {
+  const { id } = await startAttack({
+    userId: attackerUserId,
+    stationId: attackerStationId,
+    targetStationId: defenderStationId,
+    fleet: { merlin: 3 },
+    now,
+  });
+  return { id, trip: await outboundTrip(id) };
+}
+const missionRow = async (id: string) =>
+  (await getDb().select().from(combatMissions).where(eq(combatMissions.id, id)))[0]!;
+const tripRow = async (id: string) =>
+  (await getDb().select().from(spacecraftTrips).where(eq(spacecraftTrips.id, id)))[0]!;
+const outboundTrip = async (id: string) => tripRow((await missionRow(id)).outboundTripId);
+const merlins = async () =>
+  (
+    await getDb()
+      .select()
+      .from(stationSpacecrafts)
+      .where(
+        and(
+          eq(stationSpacecrafts.stationId, attackerStationId),
+          eq(stationSpacecrafts.spacecraftKey, 'merlin')
+        )
+      )
+  )[0]!;
+
+test('a recalled attack flies home for as long as it was out, without a battle', async () => {
+  const start = new Date();
+  const { id, trip } = await launchAt(start);
+  const half = new Date((start.getTime() + trip.arrivesAt.getTime()) / 2);
+  await assert.rejects(
+    recallAttack(defenderUserId, id, resolveGameExecutionContext(half)),
+    /not found/
+  );
+
+  const report = await recallAttack(attackerUserId, id, resolveGameExecutionContext(half));
+  assert.equal(report.status, 'returning');
+  assert.equal(report.winner, null);
+  const back = await tripRow(report.returnTripId!);
+  assert.equal(back.arrivesAt.getTime() - half.getTime(), half.getTime() - start.getTime());
+  assert.ok(Math.abs(back.fromX - (trip.fromX + trip.toX) / 2) < 0.01, 'turns where it is');
+  assert.equal((await settleTripArrival(trip)).settled, false, 'the attack never lands');
+  await assert.rejects(
+    recallAttack(attackerUserId, id, resolveGameExecutionContext(half)),
+    /no longer/
+  );
+  const seen = await getUserCombatReport(defenderUserId, id);
+  assert.equal(seen.attackerFleet, null, 'the defender learns nothing about the fleet');
+
+  assert.equal((await merlins()).lockedAmount, 3);
+  const landed = await settleTripArrival(back);
+  assert.deepEqual(landed.events, [], 'no loot to report');
+  const fleet = await merlins();
+  assert.deepEqual([fleet.amount, fleet.lockedAmount], [3, 0]);
+  assert.equal((await missionRow(id)).status, 'resolved');
+});
+
+test('an attack that is due cannot be recalled, even before its battle is settled', async () => {
+  const { id, trip } = await launchAt(new Date());
+  await assert.rejects(
+    recallAttack(attackerUserId, id, resolveGameExecutionContext(trip.arrivesAt)),
+    /no longer/
+  );
+  assert.equal((await settleTripArrival(trip)).settled, true);
+});
+
+test('a recall racing the arrival either fights or turns back, never both', async () => {
+  const { id, trip } = await launchAt(new Date());
+  const before = new Date(trip.arrivesAt.getTime() - 1);
+  const [recall, arrival] = await Promise.allSettled([
+    recallAttack(attackerUserId, id, resolveGameExecutionContext(before)),
+    settleTripArrival(trip),
+  ]);
+  if (arrival.status === 'rejected') throw arrival.reason;
+  const fought = arrival.value.settled;
+  assert.equal(recall.status === 'fulfilled', !fought);
+  assert.equal((await missionRow(id)).winner !== null, fought);
 });
 
 test('Fleet Coordination raises the hangar crew capacity', async () => {

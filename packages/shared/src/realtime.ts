@@ -43,6 +43,11 @@ export const realtimeEventSchemas = {
   incoming_attack: z
     .object({ combatId: z.string(), defenderStationId: z.string(), arrivesAt: z.iso.datetime() })
     .describe('An attack on one of your stations was launched; its fleet stays hidden.'),
+  fleet_recalled: z
+    .record(z.string(), z.never())
+    .describe(
+      'A fleet of yours, or one that attacks or supports one of your stations, turned home.'
+    ),
   message_received: z
     .object({ messageId: z.string(), fromUserId: z.string(), fromUsername: z.string() })
     .describe('Another player wrote to you.'),

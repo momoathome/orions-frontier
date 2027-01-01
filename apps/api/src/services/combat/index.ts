@@ -3,6 +3,7 @@ export {
   getUserCombatReport,
   getUserCombatReports,
   handleCombatTripArrival,
+  recallAttack,
   startAttack,
 } from './combat.js';
 export { getVisibleCombats } from './visible-combats.js';

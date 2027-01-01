@@ -72,6 +72,13 @@ test('without a game tab the system makes the sound', async () => {
   expect(sw.asked).toEqual([]);
 });
 
+test('a quiet notification replaces an alarm without a sound', async () => {
+  const sw = worker([{ plays: true }]);
+  await sw.push({ quiet: true });
+  expect(sw.shown).toMatchObject([{ silent: true }]);
+  expect(sw.asked).toEqual([]);
+});
+
 test('a background tab plays the sound, and only one of several', async () => {
   const sw = worker([{ plays: true }, { plays: true }]);
   await sw.push();

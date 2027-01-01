@@ -1,6 +1,7 @@
 import { AppError, ErrorCode, required, type Garrison } from '@orions-frontier/shared';
 import { requireSpacecraft, warpCost } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
+import { publishUserEvent } from '../../lib/realtime.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import {
   resolveGameExecutionContext,
@@ -9,6 +10,7 @@ import {
 import type { CounterChange } from '../achievements/index.js';
 import { insertTrip, type TripRow } from '../fleet/index.js';
 import { areAllied } from '../alliance/index.js';
+import { turnFleetBack } from './turn-back.js';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
 import {
   findActiveStation,
@@ -22,6 +24,7 @@ import {
 import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
 import {
   deleteGarrison,
+  findGarrison,
   findGarrisonByTripForUpdate,
   findGarrisonForUpdate,
   insertGarrison,
@@ -50,13 +53,14 @@ const maySupport = async (db: QueryDb, ownerUserId: string, hostUserId: string) 
 /** Garrisons the user sent and those defending the user's stations. */
 export async function listGarrisons(userId: string): Promise<Garrison[]> {
   const rows = await listGarrisonsOfUser(getDb(), userId);
-  return rows.map(({ garrison: g, arrivesAt, ...names }) => ({
+  return rows.map(({ garrison: g, departedAt, arrivesAt, ...names }) => ({
     id: g.id,
     ownerUserId: g.ownerUserId,
     homeStationId: g.homeStationId,
     hostStationId: g.hostStationId,
     fleet: g.fleet,
     status: g.status,
+    departedAt: g.status === 'stationed' ? null : (departedAt?.toISOString() ?? null),
     arrivesAt: g.status === 'stationed' ? null : (arrivesAt?.toISOString() ?? null),
     ...names,
   }));
@@ -171,24 +175,45 @@ async function sendHome(
   await updateGarrison(tx, garrison.id, { status: 'returning', tripId });
 }
 
-/** The owner calls a stationed fleet home at any time. */
+/** The owner calls a fleet home at any time: from its post, or on its way there. */
 export async function recallGarrison(
   userId: string,
   garrisonId: string,
   context?: GameExecutionContext
 ): Promise<Garrison[]> {
   const ctx = resolveGameExecutionContext(context);
-  await getDb().transaction(async (tx) => {
-    const garrison = await findGarrisonForUpdate(tx, garrisonId);
-    if (garrison?.ownerUserId !== userId) {
+  const hostStationId = await getDb().transaction(async (tx) => {
+    const found = await findGarrison(tx, garrisonId);
+    if (found?.ownerUserId !== userId) {
       throw new AppError(ErrorCode.NOT_FOUND, 'Garrison not found');
     }
-    // known-limit: a fleet still flying out turns back only on arrival; add a mid-flight turnaround if players ask.
-    if (garrison.status !== 'stationed') {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, 'Only a stationed fleet can be recalled');
+    if (found.status === 'outbound') {
+      const tripId = await turnFleetBack(
+        tx,
+        {
+          tripId: required(found.tripId, 'outbound trip'),
+          homeStationId: found.homeStationId,
+          purpose: 'support_return',
+        },
+        ctx
+      );
+      if (!tripId) {
+        throw new AppError(ErrorCode.VALIDATION_ERROR, 'The fleet is just arriving');
+      }
+      await updateGarrison(tx, found.id, { status: 'returning', tripId });
+      return found.hostStationId;
+    }
+    const garrison = await findGarrisonForUpdate(tx, garrisonId);
+    if (garrison?.status !== 'stationed') {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, 'The fleet is already on its way home');
     }
     await sendHome(tx, garrison, ctx.now, ctx);
+    return garrison.hostStationId;
   });
+  const host = await findStation(getDb(), hostStationId);
+  for (const recipient of new Set([userId, host?.userId ?? userId])) {
+    publishUserEvent(recipient, 'fleet_recalled', {});
+  }
   return listGarrisons(userId);
 }
 

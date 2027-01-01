@@ -55,7 +55,7 @@ const subtitle = computed(() => {
   const current = report.value;
   if (!current) return '';
   if (current.winner === null && current.status !== 'traveling') {
-    return 'Target already destroyed, the fleet turned back';
+    return 'The fleet turned back before a battle';
   }
   return isAttack.value
     ? `Attack on ${current.defender.stationName}`

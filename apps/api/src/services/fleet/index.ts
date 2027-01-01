@@ -4,6 +4,7 @@ export {
   type TripRow,
   cancelFailingTrip,
   cancelTrip,
+  cancelTripBeforeArrival,
   claimTripArrival,
   clearTripRetry,
   countFlights,

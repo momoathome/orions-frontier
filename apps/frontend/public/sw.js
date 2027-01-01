@@ -42,7 +42,7 @@ async function handlePush(payload) {
   const pages = await gamePages();
   const isTest = payload.kind === 'test';
   if (isTest) for (const page of pages) page.postMessage({ type: 'test-arrived' });
-  const played = await playInOnePage(pages, payload.kind);
+  const played = payload.quiet || (await playInOnePage(pages, payload.kind));
   // The game itself already shows what happened; a test is there to be seen.
   if (pages.some((page) => page.focused) && !isTest) return;
   const time = payload.at
@@ -53,7 +53,7 @@ async function handlePush(payload) {
     tag: payload.tag,
     icon: '/apple-touch-icon.png',
     silent: played,
-    requireInteraction: payload.kind === 'attack',
+    requireInteraction: payload.kind === 'attack' && !payload.quiet,
     data: payload.target ?? null,
   });
 }

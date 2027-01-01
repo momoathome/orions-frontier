@@ -115,6 +115,7 @@ const unsubscribe = [
   }),
   wsClient.on('spacecraft_build_completed', () => void load()),
   wsClient.on('incoming_attack', () => void load()),
+  wsClient.on('fleet_recalled', () => void load()),
   wsClient.onReconnected(() => void load()),
 ];
 onUnmounted(() => {
@@ -211,7 +212,7 @@ onUnmounted(() => {
             }}: {{ fleetSummary(garrison.fleet) }}, {{ statusText(garrison) }}
           </span>
           <button
-            v-if="isOwnSupport(garrison) && garrison.status === 'stationed'"
+            v-if="isOwnSupport(garrison) && garrison.status !== 'returning'"
             type="button"
             class="ui-btn"
             @click="recall(garrison)"
@@ -234,7 +235,7 @@ onUnmounted(() => {
             {{ statusText(garrison) }}
           </span>
           <button
-            v-if="garrison.status === 'stationed'"
+            v-if="garrison.status !== 'returning'"
             type="button"
             class="ui-btn"
             @click="recall(garrison)"

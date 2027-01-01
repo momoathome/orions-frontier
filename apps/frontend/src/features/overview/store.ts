@@ -96,6 +96,7 @@ function start(): () => void {
     wsClient.on('spacecraft_build_completed', scheduleProgress),
     wsClient.on('world_mission_completed', scheduleAll),
     wsClient.on('world_mission_recalled', scheduleAll),
+    wsClient.on('fleet_recalled', scheduleAll),
     wsClient.on('stations_changed', scheduleAll),
     // Research changes station modifiers, and Parallel Construction starts queued upgrades.
     wsClient.on('research_completed', scheduleAll),

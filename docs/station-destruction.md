@@ -122,6 +122,11 @@ If integrity falls to 0, the station is destroyed in the same transaction as the
 7. Both players get a logbook entry.
 
 The destruction runs exactly once: the combat transaction locks the target station with `for update`.
+**Recall:** The attacker can turn a fleet back until it arrives (`POST /me/combats/:id/recall`). It
+flies home from where it is and takes as long as it was out. There is no battle and no loot, warp fuel
+is not refunded, and beginner protection ended by the launch stays ended. The defender and the
+alliance see the warning disappear, but still learn nothing about the fleet.
+
 A second simultaneous wave finds `destroyed_at` set and ends without combat; its fleet turns back.
 
 ## 5. Making incoming attacks visible
