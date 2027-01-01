@@ -259,6 +259,8 @@ export class WorldRenderer {
       antialias: pixelRatio < 2,
       resolution: pixelRatio,
       autoDensity: true,
+      // Chunks rebuilt by a refresh have no transform yet; without this they are culled for one frame.
+      culler: { updateTransform: true },
     });
     if (this.destroyed) {
       app.destroy({ removeView: true }, { children: true });
