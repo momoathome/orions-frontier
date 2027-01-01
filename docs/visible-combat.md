@@ -102,12 +102,12 @@ and Collector are asymmetrical, as in their images.
 
 ## Course of the scene
 
-| Share   | Phase    | Picture                                                                      |
-| ------- | -------- | ---------------------------------------------------------------------------- |
-| 0–10%   | Approach | The wedge breaks up, defenders undock from the station                       |
-| 10–75%  | Exchange | Shots, losses spread evenly, small ships first                               |
-| 75–88%  | Decision | the last ships of the loser fall                                             |
-| 88–100% | Fade-out | Bombers hit the station, loot is loaded, fragments drift to the debris field |
+| Share   | Phase    | Picture                                                                        |
+| ------- | -------- | ------------------------------------------------------------------------------ |
+| 0–10%   | Approach | The wedge breaks up, defenders undock from the station                         |
+| 10–75%  | Exchange | Shots, losses spread evenly, small ships first                                 |
+| 75–88%  | Decision | the last ships of the loser fall                                               |
+| 88–100% | Fade-out | Bombers hit the station, loot is loaded, fragments drift away from the station |
 
 ### Duration
 

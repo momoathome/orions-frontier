@@ -1,7 +1,6 @@
 import type { CombatReport, VisibleCombat } from '@orions-frontier/shared';
 import {
   contactBattle,
-  DEBRIS_OFFSET,
   DECISION_END,
   planBattle,
   reportBattle,
@@ -181,11 +180,11 @@ export class BattlePlayer {
     return this.doomed;
   }
 
-  /** Where debris of a battle still playing lies already, and since when. */
+  /** Stations whose battle still plays, and since when its debris already lies nearby. */
   heldDebris(): { x: number; y: number; since: number }[] {
     return this.live.map(({ plan: { battle }, arrivesAt }) => ({
-      x: battle.x + DEBRIS_OFFSET.x,
-      y: battle.y + DEBRIS_OFFSET.y,
+      x: battle.x,
+      y: battle.y,
       since: arrivesAt,
     }));
   }

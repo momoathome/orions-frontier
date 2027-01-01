@@ -58,6 +58,9 @@ export const asteroidRadius = (
   return isWreck(kind) ? wreckRadius(kind, sizeRadius, wreckVariant(at)) : sizeRadius;
 };
 
+/** The server leaves debris at most this far from the station (`RINGS` in its debris.ts). */
+const DEBRIS_REACH = 610;
+
 export class AsteroidLayer {
   /** Root container — add this to the world container */
   readonly container = new Container();
@@ -96,11 +99,11 @@ export class AsteroidLayer {
     this.debrisTexture = debris;
   }
 
-  /** Hides debris left at these points since then; older fields there stay in sight. */
+  /** Hides debris left around these stations since then; older fields there stay in sight. */
   setHeldDebris(points: { x: number; y: number; since: number }[]) {
     for (const { x, y, createdAt, parts } of this.debris.values()) {
       const held = points.some(
-        (point) => point.x === x && point.y === y && createdAt >= point.since
+        (point) => Math.hypot(point.x - x, point.y - y) <= DEBRIS_REACH && createdAt >= point.since
       );
       for (const part of parts) part.visible = !held;
     }

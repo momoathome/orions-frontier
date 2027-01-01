@@ -101,7 +101,8 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
 
 If integrity falls to 0, the station is destroyed in the same transaction as the combat:
 
-1. **Debris field** at the station position:
+1. **Debris field** near the station, like after any battle: 300 from it or, if asteroids or older
+   debris are in the way, 450 or 600:
    - the entire stock remaining after the loot;
    - 20% of the resources invested in buildings and defenses (`investedUpgradeCosts`, the same cost
      calculation as `calculateInfluence`);

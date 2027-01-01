@@ -79,7 +79,7 @@ test('a late viewer joins midway, a much later one sees nothing', () => {
 test('an older field at the same station is not held back', () => {
   const player = new BattlePlayer();
   player.addLive([battle('a')], NOW);
-  expect(player.heldDebris()).toEqual([{ x: 90, y: 70, since: NOW - 1_000 }]);
+  expect(player.heldDebris()).toEqual([{ x: 0, y: 0, since: NOW - 1_000 }]);
 });
 
 test('waves at one station take turns and hurry, other stations play alongside', () => {
