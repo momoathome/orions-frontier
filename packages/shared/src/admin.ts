@@ -495,6 +495,10 @@ export type AdminAction = z.infer<typeof AdminActionSchema>;
 export const adminStationActions = ['rename_station', 'move_station', 'grant'] as const;
 export const AdminStationActionSchema = z.enum(adminStationActions);
 export type AdminStationAction = z.infer<typeof AdminStationActionSchema>;
+/** What an admin does to a flight that fails to settle. */
+export const adminFlightActions = ['retry_flight', 'flight_home'] as const;
+export const AdminFlightActionSchema = z.enum(adminFlightActions);
+export type AdminFlightAction = z.infer<typeof AdminFlightActionSchema>;
 /** What an admin does to an alliance. */
 export const adminAllianceActions = ['rename_alliance', 'add_member', 'remove_member'] as const;
 export const AdminAllianceActionSchema = z.enum(adminAllianceActions);
@@ -505,6 +509,8 @@ export const AdminActionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rename'), name: UsernameSchema }),
 ]);
 export type AdminActionRequest = z.infer<typeof AdminActionRequestSchema>;
+export const AdminFlightActionRequestSchema = z.object({ action: AdminFlightActionSchema });
+export type AdminFlightActionRequest = z.infer<typeof AdminFlightActionRequestSchema>;
 const grantAmount = z.number().int().min(1).max(2_147_483_647);
 export const AdminGrantSchema = z
   .object({
@@ -560,11 +566,16 @@ export type AdminOwner = z.infer<typeof OwnerSchema>;
 
 const AdminActionEntrySchema = z.object({
   id: z.string(),
-  action: z.enum([...adminActions, ...adminStationActions, ...adminAllianceActions]),
+  action: z.enum([
+    ...adminActions,
+    ...adminStationActions,
+    ...adminFlightActions,
+    ...adminAllianceActions,
+  ]),
   /** Only of older account actions, which asked for one. */
   reason: z.string().nullable(),
   admin: z.string(),
-  /** Its name today; only of a station action. */
+  /** Its name today; of a station action, and the home station of a flight. */
   station: z.string().nullable(),
   /** Its tag and name right after it; only of an alliance action. */
   alliance: z.string().nullable(),
@@ -578,6 +589,8 @@ const AdminActionEntrySchema = z.object({
   previousPosition: z.object({ x: z.number(), y: z.number() }).nullable(),
   /** Only of a grant. */
   granted: AdminGrantSchema.nullable(),
+  /** Only of a flight action. */
+  flight: FlightKindSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;

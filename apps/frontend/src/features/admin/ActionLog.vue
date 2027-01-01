@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { entriesOf, type AdminActionEntry, type AdminGrant } from '@orions-frontier/shared';
 import { resourceName } from '../../shared/lib/resources.js';
-import { formatCount, formatDateTime } from './format.js';
+import { flightLabel, formatCount, formatDateTime } from './format.js';
 import { shipName } from './names.js';
 import OwnerName from './OwnerName.vue';
 import { alliancePath } from './players-query.js';
@@ -23,6 +23,8 @@ const ENTRY_LABEL: Record<AdminActionEntry['action'], string> = {
   rename_station: 'Station renamed',
   move_station: 'Station moved',
   grant: 'Given',
+  retry_flight: 'Flight tried again',
+  flight_home: 'Flight brought home',
   rename_alliance: 'Alliance renamed',
   add_member: 'Added to alliance',
   remove_member: 'Removed from alliance',
@@ -41,11 +43,13 @@ const entries = computed(() =>
     player: of === 'player' ? null : entry.player,
     about: of === 'alliance' ? null : (entry.station ?? entry.alliance),
     to: of === 'all' && entry.allianceId ? alliancePath(entry.allianceId) : null,
-    detail: entry.granted
-      ? grantText(entry.granted)
-      : entry.previousPosition
-        ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
-        : entry.previousName && `was ${entry.previousName}`,
+    detail: entry.flight
+      ? `${flightLabel(entry.flight)} flight`
+      : entry.granted
+        ? grantText(entry.granted)
+        : entry.previousPosition
+          ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
+          : entry.previousName && `was ${entry.previousName}`,
     time: formatDateTime(entry.createdAt),
   }))
 );

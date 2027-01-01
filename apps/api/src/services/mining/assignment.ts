@@ -1,6 +1,7 @@
 import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   addAssignmentRecallRequest,
+  deleteAsteroidAssignment,
   deleteMinedOutAsteroid,
   deleteStationAssignments,
   getUserRevealedAsteroidIds,
@@ -13,7 +14,12 @@ import {
   listStationAssignmentsWithAsteroid,
   sumAsteroidRemainingAmount,
 } from '../map/index.js';
-import { cancelTrip, insertTrip, listTravelingTripsBySpacecraftForUpdate } from '../fleet/index.js';
+import {
+  cancelTrip,
+  insertTrip,
+  listTravelingTripsBySpacecraftForUpdate,
+  type TripRow,
+} from '../fleet/index.js';
 import {
   creditStationResources,
   findStationSpacecraftByKey,
@@ -52,6 +58,7 @@ import { utcDay } from '../../lib/utc-day.js';
 //   createAsteroidAssignment   — assign spacecraft to an asteroid (lock ships)
 //   requestAsteroidAssignmentRecall — stop selected ships at their next station arrival
 //   endStationMining           — bring every group home at once, for a station that moves
+//   endGroupMining             — end the job of one group whose trip was cancelled
 //   getStationMiningAssignments — list all assignments for a station
 
 export interface CreateAssignmentParams {
@@ -260,15 +267,25 @@ export async function endStationMining(tx: Tx, stationId: string, now: Date): Pr
   for (const trip of trips) {
     await releaseSpacecraftClamped(tx, trip.stationSpacecraftId, trip.groupSize);
   }
-  // Normally the last group to come home clears an empty asteroid away.
-  for (const id of asteroidIds) {
-    if (
-      (await sumAsteroidRemainingAmount(tx, id)) <= 0 &&
-      !(await hasAsteroidAssignments(tx, id))
-    ) {
-      await deleteMinedOutAsteroid(tx, id, utcDay(now));
-    }
+  for (const id of asteroidIds) await clearIfMinedOut(tx, id, now);
+}
+
+/** Normally the last group to come home clears an empty asteroid away. */
+async function clearIfMinedOut(tx: Tx, asteroidId: string, now: Date) {
+  if (
+    (await sumAsteroidRemainingAmount(tx, asteroidId)) <= 0 &&
+    !(await hasAsteroidAssignments(tx, asteroidId))
+  ) {
+    await deleteMinedOutAsteroid(tx, asteroidId, utcDay(now));
   }
+}
+
+/** Ends the job of one group whose trip was cancelled; the caller holds its station. */
+export async function endGroupMining(tx: Tx, trip: TripRow, now: Date): Promise<void> {
+  const asteroidId = trip.purpose === 'mine' ? trip.toId : trip.fromId;
+  await findAsteroidForUpdate(tx, asteroidId);
+  if (trip.assignmentId) await deleteAsteroidAssignment(tx, trip.assignmentId);
+  await clearIfMinedOut(tx, asteroidId, now);
 }
 
 export const getStationMiningAssignments = async (

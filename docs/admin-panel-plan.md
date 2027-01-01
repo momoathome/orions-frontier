@@ -105,7 +105,8 @@ and is built only when there is a need for it. There is no free editing of value
 - Grant resources and ships, and announcements to all players: built as described in
   [admin-grants-and-announcements-plan.md](./admin-grants-and-announcements-plan.md).
 
-- **Everything in one place:** the area “Log” lists all actions, newest first, with those on stations of bots, which have no page.
+- The whole log in one place, and repairing flights that fail to settle: built as described in
+  [admin-log-and-flights-plan.md](./admin-log-and-flights-plan.md).
 
 Still not: logging in as a player. The operator would act in their name and could read their private messages.
 

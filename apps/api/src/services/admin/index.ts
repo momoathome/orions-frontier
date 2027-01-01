@@ -5,6 +5,7 @@ export { getBalancing } from './balancing.js';
 export { getBots } from './bots.js';
 export { recordDailyStats } from './daily-stats.js';
 export { getFeedback, setFeedbackDone } from './feedback.js';
+export { applyFlightAction } from './flight-actions.js';
 export { getFlights } from './flights.js';
 export { getOverview } from './overview.js';
 export {

@@ -345,6 +345,37 @@ export async function recordOperatorGrant(
   ]);
 }
 
+/** Tells the owner that the operator ended a stuck flight, inside the caller's transaction. */
+export async function recordFlightEnded(
+  tx: Tx,
+  flight: {
+    id: string;
+    userId: string;
+    stationId: string;
+    data: LogbookData['flight_ended_by_operator'];
+    occurredAt: Date;
+  }
+) {
+  const { id, userId, stationId, data, occurredAt } = flight;
+  const stored = Object.keys(data.credited).length > 0 ? resourceList(data.credited) : null;
+  const summary =
+    data.flight === 'expedition'
+      ? `The operator ended a stuck drone flight and refunded ${stored ?? 'nothing'}`
+      : `The operator ended a stuck ${data.flight} flight; its ships are at ${data.station}` +
+        (stored ? ` with ${stored}` : '');
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `flight_ended_by_operator:${id}`,
+      type: 'flight_ended_by_operator',
+      stationId,
+      summary: summary.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
+}
+
 const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([
   'combat_resolved',
   'combat_defended',

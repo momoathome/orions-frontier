@@ -36,6 +36,7 @@ const TYPE_STYLE: Record<LogbookEntryType, { label: string; dot: string }> = {
   achievement_unlocked: { label: 'Award', dot: 'bg-ui-amber' },
   station_changed_by_operator: { label: 'Operator', dot: 'bg-slate-300' },
   operator_grant: { label: 'Operator', dot: 'bg-slate-300' },
+  flight_ended_by_operator: { label: 'Operator', dot: 'bg-slate-300' },
 };
 
 const FILTERS = {

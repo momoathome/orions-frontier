@@ -1,3 +1,4 @@
+export { bringTripHome } from './bring-home.js';
 export { settleTripArrival } from './trip-arrivals.js';
 export { getActiveUserTrips } from './trips.js';
 export {

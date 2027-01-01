@@ -18,6 +18,7 @@ const REPORTED: LogbookEntryType[] = [
   'storage_full',
   'station_changed_by_operator',
   'operator_grant',
+  'flight_ended_by_operator',
 ];
 
 // known-limit: older entries of a very long absence are only in the logbook; page them if players
