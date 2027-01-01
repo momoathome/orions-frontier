@@ -470,6 +470,11 @@ const unsubscribers = [
     // The asteroids of a sector just charted.
     scheduleChunkRefresh();
   }),
+  // The slot is free again, and the settler now flies home.
+  wsClient.on('world_mission_recalled', () => {
+    void loadSectorMap();
+    scheduleMiningRefresh();
+  }),
   wsClient.on('research_completed', () => void loadSectorMap()),
   // Chunks or trips that failed to load while offline are never retried on their own.
   wsClient.onReconnected(() => {

@@ -55,6 +55,10 @@ export type FrontierResponse = z.infer<typeof FrontierResponseSchema>;
 export const SectorSlotSchema = SlotViewSchema.extend({
   distance: z.number().describe('World units.'),
   travelHours: z.number(),
+  blockedBy: z
+    .enum(['station', 'settler'])
+    .nullable()
+    .describe('Your own station, or settler on its way, in the sector: one per player and sector.'),
 }).meta({
   id: 'SectorSlot',
   description: "A slot on the sector map with the settler's travel time from the viewing station.",

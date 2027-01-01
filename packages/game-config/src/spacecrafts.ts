@@ -326,7 +326,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/settler.webp',
     attack: 0,
     defense: 20,
-    cargo: 2000,
+    cargo: 5000,
     speed: 60,
     miningRate: 0,
     buildTime: 1800,

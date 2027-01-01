@@ -100,7 +100,7 @@ export {
   hasHumanStationInSector,
   listActiveStationOwners,
   listActiveStationPositionsInSector,
-  listActiveStationSectorIdsByUser,
+  listActiveStationSectorsByUser,
   listActiveStationsInSectorWithOwner,
   listActiveStationsByUser,
   listActiveStationsWithSectorByUser,

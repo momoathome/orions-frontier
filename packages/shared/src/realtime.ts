@@ -29,6 +29,9 @@ export const realtimeEventSchemas = {
   world_mission_completed: z
     .object({ missionId: z.string(), missionType: z.string() })
     .describe('An expedition or colony ship arrived.'),
+  world_mission_recalled: z
+    .object({ missionId: z.string() })
+    .describe('A colony ship turned back; its slot is free again and it flies home as a trip.'),
   research_completed: z
     .object({ technologyKey: z.string(), newLevel: z.number() })
     .describe('A research level finished.'),

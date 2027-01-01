@@ -4,6 +4,7 @@ export {
   getKnownSectors,
   getSectorMap,
   getUserWorldMissions,
+  recallColonization,
   startColonization,
   startExpedition,
 } from './world-mission.js';

@@ -7,7 +7,8 @@ import OverviewCard from './OverviewCard.vue';
 import type { SituationIconName } from './SituationIcon.vue';
 import { useOverviewStore } from './store.js';
 import { summarizeStationTrips } from './trips.js';
-import { apiClient } from '../../shared/api/api-client.js';
+import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
+import { formatCountdown } from '../../shared/lib/format.js';
 import { live } from '../../shared/lib/live.js';
 import { progressPercent } from '../../shared/lib/queue.js';
 
@@ -78,6 +79,7 @@ interface Flight {
   detail?: string;
   startedAt: number;
   endsAt: number;
+  recallable?: boolean;
 }
 const flights = computed<Flight[]>(() => {
   const fleets = trips.value.missions
@@ -108,12 +110,33 @@ const flights = computed<Flight[]>(() => {
         detail: `to sector ${mission.targetSectorX}, ${mission.targetSectorY}`,
         startedAt: Date.parse(mission.departedAt),
         endsAt: Date.parse(mission.arrivesAt),
+        recallable: colony,
       };
     });
   return [...fleets, ...own]
     .filter((flight) => flight.endsAt > live.now)
     .sort((a, b) => a.endsAt - b.endsAt);
 });
+/** The settler whose recall waits for a confirmation. */
+const askingId = ref<string | null>(null);
+const recalling = ref(false);
+const recallError = ref<{ id: string; message: string } | null>(null);
+
+async function recall(id: string) {
+  recalling.value = true;
+  recallError.value = null;
+  try {
+    const recalled = await apiClient.post<WorldMission>(`/me/world-missions/${id}/recall`);
+    missions.value = missions.value.map((mission) => (mission.id === id ? recalled : mission));
+    askingId.value = null;
+    await overview.refreshTrips();
+  } catch (cause) {
+    recallError.value = { id, message: apiErrorMessage(cause, 'Settler could not be recalled') };
+  } finally {
+    recalling.value = false;
+  }
+}
+
 const idle = computed(() => !mining.value && flights.value.length === 0);
 </script>
 
@@ -169,6 +192,46 @@ const idle = computed(() => !mining.value && flights.value.length === 0);
             :style="{ width: `${progressPercent(flight.startedAt, flight.endsAt, live.now)}%` }"
           />
         </div>
+        <template v-if="flight.recallable">
+          <div
+            v-if="askingId === flight.id"
+            class="flex flex-col gap-2"
+            role="group"
+            aria-label="Confirm recall"
+          >
+            <p class="text-xs text-ui-soft">
+              Settler and cargo are home in
+              <span class="ui-num text-ui-bright">{{
+                formatCountdown(2 * live.now - flight.startedAt, live.now)
+              }}</span
+              >. The slot is free for others at once, and warp fuel is not refunded.
+            </p>
+            <div class="flex gap-2">
+              <button type="button" class="ui-btn h-8 flex-1 px-3 text-xs" @click="askingId = null">
+                Keep flying
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-btn-danger h-8 flex-1 px-3 text-xs"
+                :disabled="recalling"
+                @click="recall(flight.id)"
+              >
+                {{ recalling ? 'Recalling…' : 'Yes, recall' }}
+              </button>
+            </div>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="ui-btn h-8 self-start px-3 text-xs"
+            @click="askingId = flight.id"
+          >
+            Recall settler
+          </button>
+          <p v-if="recallError?.id === flight.id" class="ui-error" role="alert">
+            {{ recallError.message }}
+          </p>
+        </template>
       </OperationRow>
     </ul>
   </OverviewCard>
