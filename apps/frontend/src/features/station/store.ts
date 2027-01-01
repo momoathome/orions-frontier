@@ -112,11 +112,34 @@ async function loadStationDetail(id: string): Promise<void> {
     income: mining?.income ?? state.details[id]?.income ?? null,
     assignments: mining?.assignments ?? state.details[id]?.assignments ?? [],
   };
-  // Still counts as a failed load, so the game shows that it is not up to date.
+  // Still counts as a failed load, so that it is tried again.
   if (!mining) throw miningError;
 }
 
-const refreshStation = (id: string) => guarded(() => loadStationDetail(id));
+const FIRST_RETRY_MS = 10_000;
+const MAX_RETRY_MS = 5 * 60_000;
+/** Failed loads in a row per station and the timer of the next attempt. */
+const retries = new Map<string, { failures: number; timer: number }>();
+let started = false;
+
+/** Loads one station; a failed load is tried again after 10 s, 20 s, 40 s … up to 5 min. */
+async function refreshStation(id: string): Promise<void> {
+  const load = loadStationDetail(id);
+  const request = stationRequests[id];
+  const loaded = await guarded(() => load);
+  // A newer load decides whether another attempt is needed.
+  if (request !== stationRequests[id]) return;
+  const failures = loaded ? 0 : (retries.get(id)?.failures ?? 0) + 1;
+  clearTimeout(retries.get(id)?.timer);
+  retries.delete(id);
+  if (loaded || !started) return;
+  const delay = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** (failures - 1));
+  const timer = window.setTimeout(() => {
+    // A lost station has nothing left to load.
+    if (state.stations.some((station) => station.id === id)) void refreshStation(id);
+  }, delay);
+  retries.set(id, { failures, timer });
+}
 let latestStations: Promise<Station[]> = Promise.resolve([]);
 const refreshStations = () =>
   guarded(async () => {
@@ -127,13 +150,15 @@ const refreshStations = () =>
     state.stations = stations;
   });
 
-let stationsLoaded: Promise<void> = Promise.resolve();
+/** False if the list could not be loaded, which is not the same as having no station. */
+let stationsLoaded: Promise<boolean> = Promise.resolve(false);
 
 /**
  * Loads the station list and keeps stations current on their own events. Station details load
  * through the overview, which also reloads everything after ticks and reconnects.
  */
 function start(): () => void {
+  started = true;
   stationsLoaded = refreshStations();
   const unsubscribers = [
     wsClient.on('resources_updated', ({ stationId, resources }) => {
@@ -157,6 +182,9 @@ function start(): () => void {
     wsClient.on('spacecraft_build_completed', ({ stationId }) => void refreshStation(stationId)),
   ];
   return () => {
+    started = false;
+    for (const { timer } of retries.values()) clearTimeout(timer);
+    retries.clear();
     for (const unsubscribe of unsubscribers) unsubscribe();
   };
 }

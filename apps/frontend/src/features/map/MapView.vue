@@ -30,7 +30,7 @@ import UiModal from '../../shared/ui/UiModal.vue';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { wsClient } from '../../shared/api/ws-client';
 import { debounced } from '../../shared/lib/debounce';
-import { live, timeLapse } from '../../shared/lib/live.js';
+import { timeLapse } from '../../shared/lib/live.js';
 import AdminMenu from './AdminMenu.vue';
 import BattleReplayBar from './BattleReplayBar.vue';
 import ResourcePicker from './ResourcePicker.vue';
@@ -509,14 +509,14 @@ async function loadSectorMap() {
 }
 
 onMounted(async () => {
-  await stationStore.stationsLoaded();
+  const loaded = await stationStore.stationsLoaded();
   if (isDisposed()) return;
   const preferredId = localStorage.getItem('active_station_id');
   const active =
     stationStore.state.stations.find((station) => station.id === preferredId) ??
     stationStore.state.stations[0];
   if (!active) {
-    if (live.online) needsStation.value = true;
+    if (loaded) needsStation.value = true;
     else unreachable.value = true;
     return;
   }

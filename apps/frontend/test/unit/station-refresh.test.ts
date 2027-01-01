@@ -41,28 +41,33 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test('new ships show up although an asteroid fails to load; mining keeps its last state', async () => {
+test('a failed asteroid does not hold back new ships, and the station is tried again', async () => {
   const assignments = [{ asteroidId: 'rock' }];
   let ships = ['mole'];
   let asteroidStatus = 404;
+  let stationLoads = 0;
   vi.stubGlobal('fetch', (url: URL) => {
     const path = url.pathname;
     if (path.includes('/asteroids/'))
       return Promise.resolve(new Response('{}', { status: asteroidStatus }));
-    const body = path.endsWith('/mining-assignments')
-      ? { assignments }
-      : path.endsWith('/spacecrafts')
-        ? { spacecrafts: ships }
-        : path.endsWith('/buildings')
-          ? { buildings: [], buildSlots: null }
-          : { resources: {} };
+    if (path.endsWith('/spacecrafts')) stationLoads += 1;
+    const body = path.endsWith('/stations')
+      ? [{ id: 'home' }]
+      : path.endsWith('/mining-assignments')
+        ? { assignments }
+        : path.endsWith('/spacecrafts')
+          ? { spacecrafts: ships }
+          : path.endsWith('/buildings')
+            ? { buildings: [], buildSlots: null }
+            : { resources: {} };
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
   const store = useStationStore();
+  const stop = store.start();
+  expect(await store.stationsLoaded()).toBe(true);
   await store.refreshStation('home');
   const income = store.state.details['home']?.income;
   expect(income).toBeTruthy();
-  expect(live.online).toBe(true);
 
   ships = ['mole', 'titan'];
   asteroidStatus = 500;
@@ -72,7 +77,53 @@ test('new ships show up although an asteroid fails to load; mining keeps its las
     income,
     assignments,
   });
-  expect(live.online).toBe(false);
+
+  // 10 s, then 20 s; a success ends the attempts.
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(stationLoads).toBe(3);
+  await vi.advanceTimersByTimeAsync(19_000);
+  expect(stationLoads).toBe(3);
+  asteroidStatus = 404;
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(stationLoads).toBe(4);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(stationLoads).toBe(4);
+
+  // Leaving the game ends them too.
+  asteroidStatus = 500;
+  await store.refreshStation('home');
+  stop();
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(stationLoads).toBe(5);
+});
+
+test('a station list that fails to load is not taken for an empty one', async () => {
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 500 })));
+  const store = useStationStore();
+  const stop = store.start();
+  expect(await store.stationsLoaded()).toBe(false);
+  stop();
+});
+
+test('only a connection missing for 5 s is shown, until it is back', () => {
+  wsClient.connect('token');
+  socket().authenticate();
+  socket().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(1_000);
+  socket().authenticate();
+  vi.advanceTimersByTime(20_000);
+  expect(live.reconnecting).toBe(false);
+
+  // Every attempt fails at once; the time counts from the first drop.
+  socket().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(1_000);
+  socket().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(3_999);
+  expect(live.reconnecting).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(live.reconnecting).toBe(true);
+  socket().authenticate();
+  expect(live.reconnecting).toBe(false);
 });
 
 test('a first connection that came late or a dropped one reloads once, a prompt one does not', () => {
