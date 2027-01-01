@@ -6,6 +6,7 @@ import {
   phaseLabel,
   planRecall,
   recalledHomecomings,
+  recalledPerHour,
   yieldPerVein,
   type Assignment,
 } from '../../src/features/mining/miner-groups';
@@ -148,4 +149,26 @@ test('the yield splits over the veins by what is left in them and adds up to the
 
   expect(yieldPerVein(veins, 2000).map(({ perHour }) => perHour)).toEqual([1400, 600, 0]);
   expect(yieldPerVein([{ remainingAmount: 0 }], 2000)[0]?.perHour).toBe(0);
+});
+
+test('a recall takes away the rate of exactly the miners it calls home', () => {
+  // 10 cargo at 20/h is half an hour of mining, plus 15 min each way: one load per hour.
+  const trip = {
+    id: 't1',
+    purpose: 'mine' as const,
+    groupSize: 4,
+    departedAt: '2026-01-01T00:00:00Z',
+    arrivesAt: '2026-01-01T00:15:00Z',
+    cargoManifest: null,
+  };
+  const [group] = groupAssignments(
+    [assignment({ spacecraftMiningRate: 20, activeTrip: trip })],
+    'own'
+  );
+  if (!group) throw new Error('No group');
+
+  const now = Date.parse('2026-01-01T00:05:00Z');
+  expect(recalledPerHour(planRecall(group, 1, now))).toBeCloseTo(10);
+  expect(recalledPerHour(planRecall(group, 4, now))).toBeCloseTo(40);
+  expect(recalledPerHour([])).toBe(0);
 });
