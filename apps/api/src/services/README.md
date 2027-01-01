@@ -45,7 +45,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
 | `feedback`      | `feedback`                                                                                                            |
 | `announcements` | `announcements`                                                                                                       |
-| `admin`         | `daily_stats`, `page_visits`                                                                                          |
+| `admin`         | `daily_stats`, `page_visits`, `error_counts`, `backups` (written by `deploy/backup.sh`)                               |
 
 The owner is the lowest module that needs the table, so that all others can reach it through the
 layers. That is why trips live in `fleet` (layer 1) and not in `transport`: mining, combat, station

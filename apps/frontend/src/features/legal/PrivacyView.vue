@@ -108,7 +108,8 @@ import { operator } from './operator.js';
       Server, ohne dein Konto zu nennen. Um Angriffe zu bremsen, hält der Server die volle
       IP-Adresse kurzzeitig im Arbeitsspeicher. Das brauchen wir für einen sicheren und stabilen
       Betrieb (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle sind in der Größe
-      begrenzt, die ältesten Einträge werden laufend überschrieben.
+      begrenzt, die ältesten Einträge werden laufend überschrieben. Fehlermeldungen zählen wir
+      außerdem für den Betreiber, ohne Konto und IP-Adresse, und löschen sie nach etwa einem Tag.
     </p>
 
     <h2>Speicher in deinem Browser</h2>

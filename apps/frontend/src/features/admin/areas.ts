@@ -8,6 +8,7 @@ export const AREAS = [
   { path: '/admin/news', label: 'News' },
   { path: '/admin/feedback', label: 'Feedback' },
   { path: '/admin/log', label: 'Log' },
+  { path: '/admin/server', label: 'Server' },
 ] as const;
 
 /** The area an address belongs to: the longest one it starts with. */

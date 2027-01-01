@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
-import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
+import {
+  ErrorCode,
+  FlightKindSchema,
+  type AdminServer,
+  type AuthenticatedUser,
+} from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
 import {
   checkAction,
@@ -12,6 +17,7 @@ import {
 } from '../../src/features/admin/action-form';
 import { formatShare, toLocalInput } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
+import { serverWarnings } from '../../src/features/admin/server-state';
 import { useAction } from '../../src/features/admin/use-action';
 import {
   parseFeedbackQuery,
@@ -316,4 +322,29 @@ test('an announcement needs a headline, and a new one a time to come', () => {
   expect(checkAnnouncement(past, true, now.getTime()).until).toBeDefined();
   expect(checkAnnouncement(past, false, now.getTime())).toEqual({});
   expect(checkAnnouncement({ ...past, name: ' ' }, false, now.getTime()).name).toBeDefined();
+});
+
+test('the overview warns about a late simulation, a missing backup and errors of the server', () => {
+  const now = Date.parse('2026-05-02T12:00:00.000Z');
+  const good: AdminServer = {
+    release: 'abc',
+    startedAt: '2026-05-01T00:00:00.000Z',
+    backup: { finishedAt: '2026-05-02T03:30:00.000Z', sizeBytes: 1 },
+    simulation: { lastTick: null, waitingMs: 0, onTime: true },
+    errors: { server: 0, browser: 7, kinds: 1, newest: [] },
+  };
+  expect(serverWarnings(good, now)).toEqual([]);
+  expect(serverWarnings({ ...good, release: null, backup: null }, now)).toEqual([]);
+  expect(serverWarnings(good, now + 24 * 3_600_000)).toHaveLength(1);
+  expect(
+    serverWarnings(
+      {
+        ...good,
+        backup: null,
+        simulation: { ...good.simulation, onTime: false },
+        errors: { ...good.errors, server: 2 },
+      },
+      now
+    )
+  ).toHaveLength(3);
 });

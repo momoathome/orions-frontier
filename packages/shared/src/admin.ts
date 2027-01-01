@@ -817,3 +817,38 @@ export type AdminBot = z.infer<typeof AdminBotSchema>;
 /** Most blocked first, then the longest without progress. */
 export const AdminBotPageSchema = z.object({ total: z.number(), bots: z.array(AdminBotSchema) });
 export type AdminBotPage = z.infer<typeof AdminBotPageSchema>;
+
+// Server
+
+/** Where an error happened. */
+export const AdminErrorSourceSchema = z.enum(['server', 'browser']);
+export type AdminErrorSource = z.infer<typeof AdminErrorSourceSchema>;
+
+export const AdminServerSchema = z.object({
+  /** The commit that runs; null outside production. */
+  release: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  backup: z.object({ finishedAt: z.iso.datetime(), sizeBytes: z.number() }).nullable(),
+  simulation: z.object({
+    lastTick: z.object({ finishedAt: z.iso.datetime(), durationMs: z.number() }).nullable(),
+    /** How long the oldest due work has been waiting, in game time; 0 without any. */
+    waitingMs: z.number(),
+    onTime: z.boolean(),
+  }),
+  /** Of the last 24 hours. */
+  errors: z.object({
+    server: z.number(),
+    browser: z.number(),
+    /** Newest first; `kinds` is the number of all. */
+    kinds: z.number(),
+    newest: z.array(
+      z.object({
+        source: AdminErrorSourceSchema,
+        message: z.string(),
+        count: z.number(),
+        lastAt: z.iso.datetime(),
+      })
+    ),
+  }),
+});
+export type AdminServer = z.infer<typeof AdminServerSchema>;

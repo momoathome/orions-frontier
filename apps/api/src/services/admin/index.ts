@@ -16,6 +16,7 @@ export {
 } from './player-page.js';
 export { getPlayer, searchPlayers } from './players.js';
 export { getSector, getSectors } from './sectors.js';
+export { getServerState, pruneErrorCounts, startErrorCounting } from './server-state.js';
 export { applyStationAction, getMoveTargets } from './station-actions.js';
 export { countVisit, isCrawler } from './visits.js';
 export { getWorld } from './world.js';

@@ -12,4 +12,5 @@ export { default as SectorView } from './SectorView.vue';
 export { default as BotsView } from './BotsView.vue';
 export { default as NewsView } from './NewsView.vue';
 export { default as LogView } from './LogView.vue';
+export { default as ServerView } from './ServerView.vue';
 export { default as FeedbackView } from './FeedbackView.vue';
