@@ -33,14 +33,18 @@ defineSlots<{ default?(): unknown }>();
 const formElement = useTemplateRef('formElement');
 const nameField = useTemplateRef('nameField');
 // Ready to type over; after the dialog, which takes the focus when it opens.
-onMounted(() => (nameField.value ?? formElement.value?.querySelector('input'))?.select());
+onMounted(() => {
+  const input = nameField.value ?? formElement.value?.querySelector('input');
+  if (input) input.select();
+  else formElement.value?.querySelector('textarea')?.focus();
+});
 
 async function send() {
   await action.submit();
   // The clicked button was disabled, which drops the focus.
   await nextTick();
   const find = (selector: string) => formElement.value?.querySelector<HTMLElement>(selector);
-  (find('[aria-invalid="true"]') ?? find('input, select'))?.focus();
+  (find('[aria-invalid="true"]') ?? find('input, select, textarea'))?.focus();
 }
 </script>
 

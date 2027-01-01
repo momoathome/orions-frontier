@@ -1,4 +1,4 @@
-export { sendFeedback } from './feedback.js';
+export { answerFeedback, getSentFeedback, markAnswersSeen, sendFeedback } from './feedback.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
 export {

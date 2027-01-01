@@ -82,10 +82,11 @@ import { operator } from './operator.js';
       Schickst du uns über „Feedback“ eine Nachricht, speichern wir den Text, den Zeitpunkt, dein
       Konto und ob wir nachfragen dürfen. Der Betreiber liest sie zusammen mit deinem Spielernamen,
       um das Spiel zu verbessern und dir zu helfen (berechtigtes Interesse, Art. 6 Abs. 1 lit. f
-      DSGVO). Per E-Mail fragen wir nur nach, wenn du das Kästchen dafür ankreuzt (Einwilligung,
-      Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
-      Nachricht bleibt gespeichert, bis du dein Konto löschst, auf Anfrage löschen wir sie früher.
-      Sie geht an niemanden sonst.
+      DSGVO). Antwortet er dir im Spiel, speichern wir auch die Antwort und wann du sie geöffnet
+      hast. Per E-Mail fragen wir nur nach, wenn du das Kästchen dafür ankreuzt (Einwilligung, Art.
+      6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
+      Nachricht und die Antwort bleiben gespeichert, bis du dein Konto löschst, auf Anfrage löschen
+      wir sie früher. Sie gehen an niemanden sonst.
     </p>
 
     <h2>Besuche der öffentlichen Seiten</h2>

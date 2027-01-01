@@ -4,7 +4,7 @@ import { AchievementsWindow, CelebrationHost, useAchievementStore } from '../ach
 import { AnnouncementBanner, NewsWindow, useAnnouncementStore } from '../announcements/index.js';
 import { useAuthStore } from '../auth/index.js';
 import { CombatReportDetail, TargetStationPanel, useCombatStore } from '../combat/index.js';
-import { FeedbackWindow } from '../feedback/index.js';
+import { FeedbackWindow, useFeedbackStore } from '../feedback/index.js';
 import { LogbookWindow, useLogbookStore } from '../logbook/index.js';
 import { MessagesWindow, useMessagesStore } from '../messages/index.js';
 import { AsteroidPanel } from '../mining/index.js';
@@ -97,6 +97,7 @@ const battleId = ref('');
 const overview = useOverviewStore();
 const stopOverview = overview.start();
 const stopAnnouncements = useAnnouncementStore().start();
+const stopFeedback = useFeedbackStore().start();
 const stationStore = useStationStore();
 const logbook = useLogbookStore();
 const messages = useMessagesStore();
@@ -682,6 +683,7 @@ watch(selectedEntity, (entity) => {
 onUnmounted(() => {
   disposed = true;
   stopAnnouncements();
+  stopFeedback();
   stopOverview();
   stopNotifications();
   stopAchievements();

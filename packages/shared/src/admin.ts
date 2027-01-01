@@ -221,6 +221,10 @@ export const AdminFeedbackEntrySchema = z.object({
   createdAt: z.iso.datetime(),
   /** Null while open. */
   doneAt: z.iso.datetime().nullable(),
+  answer: z.string().nullable(),
+  answeredAt: z.iso.datetime().nullable(),
+  /** The player opened the answer. */
+  answerSeen: z.boolean(),
 });
 export type AdminFeedbackEntry = z.infer<typeof AdminFeedbackEntrySchema>;
 

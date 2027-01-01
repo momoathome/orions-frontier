@@ -55,6 +55,9 @@ export const realtimeEventSchemas = {
   announcements_changed: z
     .record(z.string(), z.never())
     .describe('The operator announced something, or changed it; load `/me/announcements` again.'),
+  feedback_answered: z
+    .record(z.string(), z.never())
+    .describe('The operator answered a message of yours; load `/me/feedback` again.'),
   achievement_unlocked: z
     .record(z.string(), z.never())
     .describe('Load `/me/achievements` for what the player has not been shown.'),

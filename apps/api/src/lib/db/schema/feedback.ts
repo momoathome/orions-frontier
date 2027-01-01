@@ -15,6 +15,11 @@ export const feedback = pgTable(
     createdAt: timestamp('created_at').notNull(),
     /** Null while open. */
     doneAt: timestamp('done_at'),
+    /** What the operator wrote back; the player reads it in the game. */
+    answer: varchar('answer', { length: 2000 }),
+    answeredAt: timestamp('answered_at'),
+    /** Null until the player opened the answer, and again after a changed one. */
+    answerSeenAt: timestamp('answer_seen_at'),
   },
   (table) => [index('feedback_user_id_idx').on(table.userId)]
 );

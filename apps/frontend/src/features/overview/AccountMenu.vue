@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { useAchievementStore } from '../achievements/index.js';
 import { useAuthStore } from '../auth/index.js';
-import { FeedbackIcon } from '../feedback/index.js';
+import { FeedbackIcon, useFeedbackStore } from '../feedback/index.js';
 import { LegalLinks } from '../legal/index.js';
 import { useRankingStore } from '../ranking/index.js';
 import InfluenceCount from './InfluenceCount.vue';
@@ -13,11 +13,13 @@ const emit = defineEmits<{ ranking: []; achievements: []; news: []; feedback: []
 const auth = useAuthStore();
 const rankingStore = useRankingStore();
 const achievements = useAchievementStore();
+const feedback = useFeedbackStore();
 const me = computed(() => rankingStore.state.ranking?.me ?? null);
-const label = computed(() =>
-  me.value
-    ? `Account, rank ${me.value.rank}, ${me.value.influence.toLocaleString('en-US')} Influence`
-    : 'Account'
+const label = computed(
+  () =>
+    (me.value
+      ? `Account, rank ${me.value.rank}, ${me.value.influence.toLocaleString('en-US')} Influence`
+      : 'Account') + (feedback.unread > 0 ? ', new answer to your feedback' : '')
 );
 const unlocked = computed(() => achievements.lines.filter((line) => line.tier > 0).length);
 
@@ -61,6 +63,7 @@ function pick(action: () => void) {
       <span v-else class="pl-2 text-[13px] font-semibold text-ui-bright">{{
         auth.user?.username
       }}</span>
+      <span v-if="feedback.unread > 0" class="size-2 rounded-full bg-ui-cyan" aria-hidden="true" />
       <svg
         viewBox="0 0 16 16"
         aria-hidden="true"
@@ -124,6 +127,9 @@ function pick(action: () => void) {
         <button type="button" class="ui-menu-item" @click="pick(() => emit('feedback'))">
           <FeedbackIcon class="size-4 shrink-0" />
           Feedback
+          <span v-if="feedback.unread > 0" class="ui-num ml-auto text-ui-cyan"
+            >{{ feedback.unread }} new</span
+          >
         </button>
         <hr class="my-1 border-ui-line" />
         <button type="button" class="ui-menu-item" @click="pick(() => emit('settings'))">
