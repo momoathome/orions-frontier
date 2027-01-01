@@ -33,7 +33,7 @@ defineSlots<{ default?(): unknown }>();
 const formElement = useTemplateRef('formElement');
 const nameField = useTemplateRef('nameField');
 // Ready to type over; after the dialog, which takes the focus when it opens.
-onMounted(() => nameField.value?.select());
+onMounted(() => (nameField.value ?? formElement.value?.querySelector('input'))?.select());
 
 async function send() {
   await action.submit();
@@ -68,9 +68,12 @@ async function send() {
         }}</span>
       </label>
       <slot />
-      <p v-if="action.state.error" class="ui-error" role="alert">{{ action.state.error }}</p>
     </form>
     <template #footer>
+      <!-- Here it is in sight however long the form is. -->
+      <p v-if="action.state.error" class="ui-error w-full" role="alert">
+        {{ action.state.error }}
+      </p>
       <button type="button" class="ui-btn" @click="action.close()">Cancel</button>
       <button
         type="submit"

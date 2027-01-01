@@ -492,7 +492,7 @@ export const adminActions = ['lock', 'unlock', 'password_link', 'rename'] as con
 export const AdminActionSchema = z.enum(adminActions);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
 /** What an admin does to a station, whoever owns it. */
-export const adminStationActions = ['rename_station', 'move_station'] as const;
+export const adminStationActions = ['rename_station', 'move_station', 'grant'] as const;
 export const AdminStationActionSchema = z.enum(adminStationActions);
 export type AdminStationAction = z.infer<typeof AdminStationActionSchema>;
 /** What an admin does to an alliance. */
@@ -505,9 +505,21 @@ export const AdminActionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rename'), name: UsernameSchema }),
 ]);
 export type AdminActionRequest = z.infer<typeof AdminActionRequestSchema>;
+const grantAmount = z.number().int().min(1).max(2_147_483_647);
+export const AdminGrantSchema = z
+  .object({
+    resources: z.partialRecord(ResourceKeySchema, grantAmount),
+    ships: z.array(z.object({ spacecraftKey: z.string().max(64), amount: grantAmount })).max(50),
+  })
+  .refine(
+    ({ resources, ships }) => Object.keys(resources).length + ships.length > 0,
+    'Nothing to give'
+  );
+export type AdminGrant = z.infer<typeof AdminGrantSchema>;
 export const AdminStationActionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rename_station'), name: StationNameSchema }),
   z.object({ action: z.literal('move_station'), slotId: z.uuid() }),
+  z.object({ action: z.literal('grant'), grant: AdminGrantSchema }),
 ]);
 export type AdminStationActionRequest = z.infer<typeof AdminStationActionRequestSchema>;
 
@@ -558,6 +570,8 @@ const AdminActionEntrySchema = z.object({
   previousName: z.string().nullable(),
   /** Only of a move. */
   previousPosition: z.object({ x: z.number(), y: z.number() }).nullable(),
+  /** Only of a grant. */
+  granted: AdminGrantSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;

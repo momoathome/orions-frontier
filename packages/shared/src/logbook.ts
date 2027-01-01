@@ -86,6 +86,7 @@ export const logbookDataSchemas = {
       .nullable()
       .describe('The new sector, with `moved` only.'),
   }),
+  operator_grant: z.object({ resources: ResourceMapSchema, ships: z.array(shipsSchema) }),
 };
 export type LogbookEntryType = keyof typeof logbookDataSchemas;
 export type LogbookData = {
@@ -127,6 +128,7 @@ export const LogbookEntrySchema = z
     entryOf('onboarding_chapter_completed', logbookDataSchemas.onboarding_chapter_completed),
     entryOf('achievement_unlocked', logbookDataSchemas.achievement_unlocked),
     entryOf('station_changed_by_operator', logbookDataSchemas.station_changed_by_operator),
+    entryOf('operator_grant', logbookDataSchemas.operator_grant),
   ])
   .meta({
     id: 'LogbookEntry',

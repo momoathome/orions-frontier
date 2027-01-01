@@ -5,6 +5,7 @@ export const AREAS = [
   { path: '/admin/alliances', label: 'Alliances' },
   { path: '/admin/balancing', label: 'Balancing' },
   { path: '/admin/world', label: 'World & bots' },
+  { path: '/admin/news', label: 'News' },
   { path: '/admin/feedback', label: 'Feedback' },
 ] as const;
 

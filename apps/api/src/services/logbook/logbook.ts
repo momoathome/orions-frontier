@@ -311,6 +311,40 @@ export async function recordStationChange(
   ]);
 }
 
+/** Tells the owner what the operator gave a station, inside the caller's transaction. */
+export async function recordOperatorGrant(
+  tx: Tx,
+  grant: {
+    eventId: string;
+    userId: string;
+    station: { id: string; name: string };
+    data: LogbookData['operator_grant'];
+    occurredAt: Date;
+  }
+) {
+  const { eventId, userId, station, data, occurredAt } = grant;
+  const ships = data.ships.map(
+    ({ spacecraftKey, amount }) =>
+      `${amount.toLocaleString('en-US')}× ${getSpacecraft(spacecraftKey)?.name ?? spacecraftKey}`
+  );
+  const given = [
+    ...(Object.keys(data.resources).length > 0 ? [resourceList(data.resources)] : []),
+    ...ships,
+  ].join(', ');
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `operator_grant:${eventId}`,
+      type: 'operator_grant',
+      stationId: station.id,
+      // What was given comes first, since the name of a station can fill the line.
+      summary: `The operator gave you ${given} at ${station.name}`.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
+}
+
 const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([
   'combat_resolved',
   'combat_defended',

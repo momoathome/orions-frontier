@@ -24,6 +24,7 @@ export function listAdminActions(db: QueryDb, of: { userId: string } | { allianc
       previousName: adminActions.previousName,
       previousX: adminActions.previousX,
       previousY: adminActions.previousY,
+      granted: adminActions.granted,
       createdAt: adminActions.createdAt,
     })
     .from(adminActions)

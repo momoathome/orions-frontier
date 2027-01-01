@@ -102,6 +102,8 @@ and is built only when there is a need for it. There is no free editing of value
 - Rename and move a station: built as described in [admin-station-actions-plan.md](./admin-station-actions-plan.md).
 - Rename an alliance, add and remove players: built as described in
   [admin-alliance-actions-plan.md](./admin-alliance-actions-plan.md).
+- Grant resources and ships, and announcements to all players: built as described in
+  [admin-grants-and-announcements-plan.md](./admin-grants-and-announcements-plan.md).
 
 Still not: logging in as a player. The operator would act in their name and could read their private messages.
 

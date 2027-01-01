@@ -1,6 +1,7 @@
-import { ALLIANCE } from '@orions-frontier/game-config';
+import { ALLIANCE, spacecrafts } from '@orions-frontier/game-config';
 import {
   ErrorCode,
+  resourceKeys,
   STATION_NAME_MAX,
   StationNameSchema,
   USERNAME_MAX,
@@ -8,6 +9,7 @@ import {
   UsernameSchema,
   type AdminAction,
   type AdminAllianceAction,
+  type AdminGrant,
   type AdminStationAction,
 } from '@orions-frontier/shared';
 import { ApiError } from '../../shared/api/api-client.js';
@@ -15,6 +17,7 @@ import { ApiError } from '../../shared/api/api-client.js';
 export interface FieldErrors {
   name?: string | undefined;
   tag?: string | undefined;
+  until?: string | undefined;
 }
 
 function problemOf(
@@ -60,6 +63,30 @@ export function checkStationAction(
         : problemOf(StationNameSchema.safeParse(name), 'The name', 1, STATION_NAME_MAX);
   return { name: nameProblem };
 }
+
+/** What the fields of a grant ask for; null while that is nothing. */
+export function grantOf(amounts: Record<string, number | ''>): AdminGrant | null {
+  const resources: AdminGrant['resources'] = {};
+  for (const key of resourceKeys) {
+    const amount = amounts[key];
+    if (amount) resources[key] = amount;
+  }
+  const ships = spacecrafts.flatMap(({ key }) => {
+    const amount = amounts[key];
+    return amount ? [{ spacecraftKey: key, amount }] : [];
+  });
+  return Object.keys(resources).length + ships.length > 0 ? { resources, ships } : null;
+}
+
+/** An announcement; only a new one needs a time that is still to come. */
+export const checkAnnouncement = (
+  { name, until }: { name: string; until: string },
+  isNew: boolean,
+  now = Date.now()
+): FieldErrors => ({
+  name: name.trim() === '' ? 'Write a headline' : undefined,
+  until: isNew && Date.parse(until) <= now ? 'This time is already over' : undefined,
+});
 
 /** The same for an action on an alliance; the server knows which names are taken. */
 export function checkAllianceAction(

@@ -3,6 +3,7 @@ export {
   getLogbookOfPeriod,
   recordAllianceEntries,
   recordLogbookEvents,
+  recordOperatorGrant,
   recordStationChange,
 } from './logbook.js';
 

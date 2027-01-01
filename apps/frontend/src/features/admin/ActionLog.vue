@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { AdminActionEntry } from '@orions-frontier/shared';
-import { formatDateTime } from './format.js';
+import { entriesOf, type AdminActionEntry, type AdminGrant } from '@orions-frontier/shared';
+import { resourceName } from '../../shared/lib/resources.js';
+import { formatCount, formatDateTime } from './format.js';
+import { shipName } from './names.js';
 
 /** What admins did to an account or to an alliance. */
 const { actions, ofAlliance } = defineProps<{
@@ -17,19 +19,29 @@ const ENTRY_LABEL: Record<AdminActionEntry['action'], string> = {
   rename: 'Renamed',
   rename_station: 'Station renamed',
   move_station: 'Station moved',
+  grant: 'Given',
   rename_alliance: 'Alliance renamed',
   add_member: 'Added to alliance',
   remove_member: 'Removed from alliance',
 };
+const grantText = ({ resources, ships }: AdminGrant) =>
+  [
+    ...entriesOf(resources).map(([key, amount]) => `${formatCount(amount)} ${resourceName(key)}`),
+    ...ships.map(
+      ({ spacecraftKey, amount }) => `${formatCount(amount)}× ${shipName(spacecraftKey)}`
+    ),
+  ].join(', ');
 const entries = computed(() =>
   actions.map((entry) => ({
     ...entry,
     label: ENTRY_LABEL[entry.action],
     // On the page of an alliance the player says more than its name.
     about: ofAlliance ? entry.player : (entry.station ?? entry.alliance),
-    before: entry.previousPosition
-      ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
-      : entry.previousName && `was ${entry.previousName}`,
+    detail: entry.granted
+      ? grantText(entry.granted)
+      : entry.previousPosition
+        ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
+        : entry.previousName && `was ${entry.previousName}`,
     time: formatDateTime(entry.createdAt),
   }))
 );
@@ -55,7 +67,7 @@ const withReasons = computed(() => actions.some((entry) => entry.reason !== null
           <div class="w-48 wrap-anywhere">
             {{ entry.label }}
             <span v-if="entry.about" class="block">{{ entry.about }}</span>
-            <span v-if="entry.before" class="block text-ui-muted">{{ entry.before }}</span>
+            <span v-if="entry.detail" class="block text-ui-muted">{{ entry.detail }}</span>
           </div>
         </td>
         <td v-if="withReasons" class="w-full whitespace-pre-wrap py-1.5 pr-6 wrap-anywhere">

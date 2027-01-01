@@ -7,6 +7,11 @@ export interface ActionForm {
   name: string;
   tag: string;
   slotId: string;
+  body: string;
+  /** Local time, as a `datetime-local` field has it. */
+  until: string;
+  /** What a grant gives, by resource and ship; an emptied field is ''. */
+  amounts: Record<string, number | ''>;
 }
 
 /**
@@ -22,8 +27,15 @@ export function useAction<A extends string>(options: {
   changed: () => void;
   stale: () => void;
 }) {
-  const empty = { name: '', tag: '', slotId: '' };
-  const form = reactive<ActionForm>({ ...empty });
+  const empty = (): ActionForm => ({
+    name: '',
+    tag: '',
+    slotId: '',
+    body: '',
+    until: '',
+    amounts: {},
+  });
+  const form = reactive<ActionForm>(empty());
   const open = shallowRef<A | null>(null);
   const state = shallowReactive<{
     sending: boolean;
@@ -38,7 +50,7 @@ export function useAction<A extends string>(options: {
   let reloadOnClose = false;
 
   function start(action: A) {
-    Object.assign(form, empty, options.initial(action));
+    Object.assign(form, empty(), options.initial(action));
     Object.assign(state, { error: null, fieldErrors: {}, failures: 0, outcome: null });
     open.value = action;
   }

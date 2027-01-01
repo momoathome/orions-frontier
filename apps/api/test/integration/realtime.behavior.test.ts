@@ -7,6 +7,7 @@ import { WebSocket } from 'ws';
 import {
   attachRealtimeServer,
   closeUserSockets,
+  publishToEveryone,
   publishUserEvent,
 } from '../../src/lib/realtime.js';
 
@@ -54,6 +55,10 @@ test('authenticates clients and sends user events from the API process', async (
   publishUserEvent(userId, 'transport_tick_completed', { settled: 1 });
   const [eventMessage] = await event;
   assert.deepEqual(JSON.parse(eventMessage.toString()).payload, { settled: 1 });
+  const broadcast = once(client, 'message');
+  publishToEveryone('announcements_changed', {});
+  const [everyone] = await broadcast;
+  assert.equal(JSON.parse(everyone.toString()).type, 'announcements_changed');
   client.close();
   await once(client, 'close');
 

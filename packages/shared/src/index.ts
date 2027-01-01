@@ -66,6 +66,7 @@ export const ErrorResponseSchema = z
   .meta({ id: 'ErrorResponse' });
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 
+export * from './announcement.js';
 export * from './auth.js';
 export * from './station.js';
 export * from './station-spacecraft.js';

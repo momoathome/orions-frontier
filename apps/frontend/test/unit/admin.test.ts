@@ -5,10 +5,12 @@ import { useAuthStore } from '../../src/features/auth/store';
 import {
   checkAction,
   checkAllianceAction,
+  checkAnnouncement,
   checkStationAction,
+  grantOf,
   mayBeStale,
 } from '../../src/features/admin/action-form';
-import { formatShare } from '../../src/features/admin/format';
+import { formatShare, toLocalInput } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import { useAction } from '../../src/features/admin/use-action';
 import {
@@ -293,4 +295,22 @@ test('the world counts flights of every kind and leg, and asteroids somebody min
 
   const total = { total: 10, playersOnly: 2, botsOnly: 3, both: 1, neither: 4 };
   expect(countMined({ total: { ...total, unitsLeft: 5, unitsAtStart: 9 } })).toBe(6);
+});
+
+test('a grant holds only what was entered, and nothing is no grant', () => {
+  expect(grantOf({})).toBeNull();
+  expect(grantOf({ carbon: '', mole: 0 })).toBeNull();
+  expect(grantOf({ carbon: 500, titanium: '', mole: 2 })).toEqual({
+    resources: { carbon: 500 },
+    ships: [{ spacecraftKey: 'mole', amount: 2 }],
+  });
+});
+
+test('an announcement needs a headline, and a new one a time to come', () => {
+  const now = new Date(2027, 0, 1, 20, 0);
+  const past = { name: 'Update', until: toLocalInput(new Date(now.getTime() - 60_000)) };
+  expect(past.until).toBe('2027-01-01T19:59');
+  expect(checkAnnouncement(past, true, now.getTime()).until).toBeDefined();
+  expect(checkAnnouncement(past, false, now.getTime())).toEqual({});
+  expect(checkAnnouncement({ ...past, name: ' ' }, false, now.getTime()).name).toBeDefined();
 });

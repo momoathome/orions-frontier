@@ -1,5 +1,10 @@
-import type { AdminAction, AdminAllianceAction, AdminStationAction } from '@orions-frontier/shared';
-import { index, integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import type {
+  AdminAction,
+  AdminAllianceAction,
+  AdminGrant,
+  AdminStationAction,
+} from '@orions-frontier/shared';
+import { index, integer, jsonb, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { alliances } from './alliances.js';
 import { stations } from './stations.js';
 import { users } from './users.js';
@@ -30,6 +35,8 @@ export const adminActions = pgTable(
     /** Only of a move. */
     previousX: integer('previous_x'),
     previousY: integer('previous_y'),
+    /** Only of a grant. */
+    granted: jsonb('granted').$type<AdminGrant>(),
     createdAt: timestamp('created_at').notNull(),
   },
   (table) => [index('admin_actions_user_id_idx').on(table.userId)]
