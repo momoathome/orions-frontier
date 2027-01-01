@@ -10,6 +10,8 @@
 **/*.log
 coverage
 artifacts
+# Production dumps with addresses and password hashes
+backups
 **/.DS_Store
 README.md
 .vscode

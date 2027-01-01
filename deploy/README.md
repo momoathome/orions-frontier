@@ -92,6 +92,27 @@ docker compose -f compose.prod.yaml logs --no-log-prefix api | grep '"level":50'
 
 Dumps stay on the server, so they need a copy elsewhere to survive losing it.
 
+## Live copy for testing
+
+To try something with real data, run a dump as a separate game on your own machine, never the other way
+round. Find the newest dump, then download it into the ignored folder `backups/`:
+
+```bash
+ssh root@<server> "ls -t /opt/orions-frontier/backups | head -1"
+scp root@<server>:/opt/orions-frontier/backups/<file>.dump backups/
+npm run live-copy -- backups/<file>.dump
+```
+
+The game runs at http://localhost:5273 with the code of your checkout, next to the dev world and with its
+own database. The command prints the admin login. Time goes on in the copy, so fetch a new dump when the
+data gets old.
+
+Before the API starts, `scripts/live-copy.sql` replaces the names of players, stations and alliances and
+removes addresses, passwords, tokens, push subscriptions, messages, feedback, logbooks and the world seed.
+If that fails, or a new text column is not listed there yet, the copy is deleted instead of started.
+
+The dump itself still holds everything, so delete it afterwards. `npm run live-copy -- stop` removes the copy.
+
 ## Sharing the host
 
 Never run `docker system prune`, restart the Docker daemon or reset ufw here: each one can take other

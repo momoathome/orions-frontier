@@ -1,0 +1,90 @@
+# A cleaned copy of the live game next to the dev world, with its own database and ports. Started only
+# by `npm run live-copy`, which cleans the data before the API may touch it. No mail or push keys.
+services:
+  postgres:
+    image: postgres:17-alpine
+    # Old write-ahead log files hold the uncleaned data: delete them instead of reusing them.
+    command: ['postgres', '-c', 'wal_recycle=off']
+    environment:
+      POSTGRES_USER: live_copy
+      POSTGRES_PASSWORD: live_copy_only
+      POSTGRES_DB: orions_frontier_live_copy
+    volumes:
+      - live-copy-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the first start runs a temporary server that only listens on the socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U live_copy -d orions_frontier_live_copy']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - |
+        npm run build:packages
+        npm run dev --workspace @orions-frontier/shared &
+        npm run dev --workspace @orions-frontier/game-config &
+        exec npm run dev --workspace @orions-frontier/api
+    environment:
+      NODE_ENV: development
+      API_PORT: 3000
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://live_copy:live_copy_only@postgres:5432/orions_frontier_live_copy
+      LOG_LEVEL: info
+      JWT_SECRET: live-copy-local-secret
+      APP_URL: http://localhost:5273
+      WORLD_SEED: orions-frontier-live-copy
+      # Replaces the login of the oldest admin; also printed by scripts/live-copy.mjs.
+      ADMIN_EMAIL: admin@live-copy.test
+      ADMIN_PASSWORD: live-copy-password
+      CORS_ORIGIN: http://localhost:5273
+    ports:
+      - '127.0.0.1:3100:3000'
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/game-config/src:/app/packages/game-config/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command:
+      - sh
+      - -c
+      - |
+        npm run build:packages
+        npm run dev --workspace @orions-frontier/shared &
+        npm run dev --workspace @orions-frontier/game-config &
+        exec npm run dev --workspace @orions-frontier/frontend
+    environment:
+      VITE_API_URL: http://localhost:3100
+      VITE_WS_URL: ws://localhost:3100
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - '127.0.0.1:5273:5173'
+    volumes:
+      - ./apps/frontend/src:/app/apps/frontend/src
+      - ./apps/frontend/public:/app/apps/frontend/public
+      - ./apps/frontend/index.html:/app/apps/frontend/index.html
+      - ./packages/shared/src:/app/packages/shared/src
+      - ./packages/game-config/src:/app/packages/game-config/src
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  live-copy-data:
