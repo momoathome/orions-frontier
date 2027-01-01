@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import type { AsteroidKind } from '@orions-frontier/shared';
+import type { AsteroidKind, ResourceSearchSort, VeinType } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { asteroids, asteroidVeins } from '../../src/lib/db/schema/asteroids.js';
@@ -35,7 +35,13 @@ after(async () => {
   await closeDb();
 });
 
-async function insertKyber(sectorId: string, kind: AsteroidKind, dx: number, amount = 100) {
+async function insertKyber(
+  sectorId: string,
+  kind: AsteroidKind,
+  dx: number,
+  amount = 100,
+  veinType: VeinType = 'primary'
+) {
   const id = randomUUID();
   const x = baseX + dx;
   await getDb()
@@ -52,7 +58,7 @@ async function insertKyber(sectorId: string, kind: AsteroidKind, dx: number, amo
     });
   await getDb().insert(asteroidVeins).values({
     asteroidId: id,
-    veinType: 'primary',
+    veinType,
     resourceKey: 'kyber_crystal',
     remainingAmount: amount,
   });
@@ -101,4 +107,41 @@ test('resource search lists only scanned hits the viewer may see, nearest first'
 
   await grantResearch(viewer!.id, { linked_alliance_scanner: 1 });
   assert.equal((await search()).at(-1), allyAsteroid, 'alliance coverage counts');
+});
+
+test('resource search sorts by main vein or amount before it cuts the list', async () => {
+  const viewer = await createTestUser({ createdAt: new Date(Date.now() - 48 * 60 * 60 * 1_000) });
+  userIds.push(viewer.id);
+  const sector = await createTestSector();
+  sectorIds.push(sector.id);
+  const stationX = baseX + 20_000;
+  await createTestStation({ userId: viewer.id, sectorId: sector.id, x: stationX, y: 0 });
+  await grantResearch(viewer.id, { spectral_analysis: 1 });
+
+  // More poor side veins close by than the list holds.
+  for (let i = 0; i < 50; i++) {
+    await insertKyber(sector.id, 'asteroid', 20_100 + i, 10, 'secondary');
+  }
+  const richSideVein = await insertKyber(sector.id, 'asteroid', 20_700, 5_000, 'secondary');
+  const mainVein = await insertKyber(sector.id, 'asteroid', 20_800, 1_000);
+
+  const search = async (sort: ResourceSearchSort) => {
+    const result = await searchVisibleResource(
+      viewer.id,
+      'kyber_crystal',
+      { x: stationX, y: 0 },
+      sort
+    );
+    assert.equal(result.hits.length, 50);
+    return result.hits;
+  };
+
+  const nearest = (await search('nearest')).map((hit) => hit.id);
+  assert.ok(!nearest.includes(richSideVein) && !nearest.includes(mainVein));
+  const [first, second] = await search('primary');
+  assert.deepEqual([first?.id, first?.primary, second?.primary], [mainVein, true, false]);
+  assert.deepEqual(
+    (await search('amount')).slice(0, 2).map((hit) => hit.id),
+    [richSideVein, mainVein]
+  );
 });

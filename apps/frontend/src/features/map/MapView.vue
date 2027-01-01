@@ -44,6 +44,7 @@ import {
   type NotificationTarget,
   type ResourceKey,
   type ResourceSearchResponse,
+  type ResourceSearchSort,
   type ScannerCircle,
   type WorldChunkResponse,
 } from '@orions-frontier/shared';
@@ -383,14 +384,41 @@ const distanceTo = (asteroid: { x: number; y: number }) =>
     ? Math.round(Math.hypot(asteroid.x - stationInfo.value.x, asteroid.y - stationInfo.value.y))
     : 0;
 
-// Resource search: hits inside scanner coverage, ringed on the map and listed nearest first.
+// Resource search: hits inside scanner coverage, ringed on the map and listed.
 // known-limit: a snapshot; it refreshes when picked again, not as hits are mined out.
 const searchResource = ref<ResourceKey | 'wreck' | ''>('');
 const searchResult = ref<ResourceSearchResponse | null>(null);
 const searchError = ref<string | null>(null);
 
+const SEARCH_SORT_KEY = 'resource_search_sort';
+const SEARCH_SORTS: readonly { key: ResourceSearchSort; label: string }[] = [
+  { key: 'nearest', label: 'Nearest first' },
+  { key: 'primary', label: 'Main resource' },
+  { key: 'amount', label: 'Most left' },
+];
+/** Browser-local setting. */
+const searchSort = ref<ResourceSearchSort>(
+  SEARCH_SORTS.find(({ key }) => key === localStorage.getItem(SEARCH_SORT_KEY))?.key ?? 'nearest'
+);
+// The wreck search has no single resource that could be the main one.
+const searchSorts = computed(() =>
+  SEARCH_SORTS.filter(({ key }) => key !== 'primary' || searchResource.value !== 'wreck')
+);
+const activeSearchSort = computed({
+  get: () =>
+    searchResource.value === 'wreck' && searchSort.value === 'primary'
+      ? 'nearest'
+      : searchSort.value,
+  set: (sort) => {
+    searchSort.value = sort;
+    localStorage.setItem(SEARCH_SORT_KEY, sort);
+    void runResourceSearch();
+  },
+});
+
 async function runResourceSearch() {
   const resource = searchResource.value;
+  const sort = activeSearchSort.value;
   const origin = stationInfo.value;
   searchError.value = null;
   if (!resource || !origin) {
@@ -399,9 +427,9 @@ async function runResourceSearch() {
   }
   try {
     const result = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
-      params: { resource, x: origin.x, y: origin.y },
+      params: { resource, x: origin.x, y: origin.y, sort },
     });
-    if (searchResource.value !== resource) return;
+    if (searchResource.value !== resource || activeSearchSort.value !== sort) return;
     searchResult.value = result;
     const color = resource === 'wreck' ? '#c27cff' : resourceColor(resource);
     renderer?.setSearchHits(result.hits, Number.parseInt(color.slice(1), 16));
@@ -752,12 +780,35 @@ watch(canBypassScanner, (allowed) => {
             <div class="flex items-center justify-between gap-2 px-1">
               <span class="text-ui-soft">
                 {{ searchResource === 'wreck' ? 'Wrecks' : resourceName(searchResource) }} ·
-                {{ searchResult.hits.length }}{{ searchResult.truncated ? '+' : '' }} in scanner
-                range
+                {{ searchResult.hits.length }}{{ searchResult.truncated ? '+' : '' }}
               </span>
+              <!-- Same look as the sort button in the Logistics tab. -->
+              <label v-if="searchResult.hits.length > 1" class="relative ml-auto" @click.stop>
+                <svg
+                  class="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ui-muted"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 3v10M2.5 10.5L5 13l2.5-2.5M11 13V3M8.5 5.5L11 3l2.5 2.5" />
+                </svg>
+                <select
+                  v-model="activeSearchSort"
+                  class="ui-input h-7 bg-transparent pl-7 text-xs font-semibold text-ui-muted transition hover:border-ui-muted hover:text-ui-text"
+                  aria-label="Sort by"
+                >
+                  <option v-for="option in searchSorts" :key="option.key" :value="option.key">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
               <button
                 type="button"
-                class="ui-btn h-6 px-2"
+                class="ui-btn h-7 px-2"
                 aria-label="Clear resource search"
                 @click.stop="clearResourceSearch"
               >
@@ -767,7 +818,8 @@ watch(canBypassScanner, (allowed) => {
             <p v-if="searchResult.hits.length === 0" class="px-1 text-ui-muted">
               Nothing in scanner range.
             </p>
-            <ul class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+            <!-- Keyed, so a new order starts at the top of the list. -->
+            <ul :key="activeSearchSort" class="flex min-h-0 flex-col gap-1 overflow-y-auto">
               <li v-for="hit in searchResult.hits" :key="hit.id">
                 <button
                   type="button"
@@ -776,7 +828,14 @@ watch(canBypassScanner, (allowed) => {
                   :aria-pressed="isSelectedAsteroid(hit.id)"
                   @click.stop="openSearchHit(hit)"
                 >
-                  <span class="truncate">{{ asteroidName(hit) }}</span>
+                  <span class="truncate"
+                    >{{ asteroidName(hit)
+                    }}<span
+                      v-if="hit.primary && searchResource !== 'wreck'"
+                      class="ml-2 text-ui-cyan"
+                      >main</span
+                    ></span
+                  >
                   <span class="shrink-0 whitespace-nowrap tabular-nums text-ui-muted"
                     >{{ distanceTo(hit) }} u · {{ hit.remainingAmount.toLocaleString() }}</span
                   >
