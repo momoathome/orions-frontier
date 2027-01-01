@@ -18,6 +18,7 @@ export interface FieldErrors {
   name?: string | undefined;
   tag?: string | undefined;
   until?: string | undefined;
+  body?: string | undefined;
 }
 
 function problemOf(
@@ -91,9 +92,17 @@ export const checkAnnouncement = (
 /** The same for an action on an alliance; the server knows which names are taken. */
 export function checkAllianceAction(
   action: AdminAllianceAction,
-  { name, tag }: { name: string; tag: string },
-  current: { name: string; tag: string }
+  { name, tag, body }: { name: string; tag: string; body: string },
+  current: { name: string; tag: string; description: string }
 ): FieldErrors {
+  if (action === 'set_description') {
+    return {
+      body:
+        body.trim() === current.description
+          ? 'The alliance already has this description'
+          : undefined,
+    };
+  }
   if (action !== 'rename_alliance') return {};
   const newName = name.trim().replace(/\s+/g, ' ');
   const newTag = tag.trim();

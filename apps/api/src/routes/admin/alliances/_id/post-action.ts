@@ -10,7 +10,7 @@ export default defineRoute(async (app) => {
     {
       onRequest: [authenticateAdmin],
       schema: {
-        summary: 'Rename an alliance, or add or remove a player',
+        summary: 'Change name, description, members or founder of an alliance, or disband it',
         params: idParams,
         body: AdminAllianceActionRequestSchema,
         response: { 204: z.null(), ...errorResponses },

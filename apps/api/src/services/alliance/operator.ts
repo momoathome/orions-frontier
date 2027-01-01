@@ -14,9 +14,11 @@ import {
   validateProfile,
 } from './alliance.js';
 import {
+  deleteAlliance,
   findAlliance,
   findMembership,
   listMembers,
+  setMemberRole,
   updateAlliance,
 } from './repositories/alliances.js';
 
@@ -134,4 +136,103 @@ export async function removeMemberAsOperator(
     ended: rest.length === 0,
     affected: [userId, ...rest.map((member) => member.userId)],
   };
+}
+
+export async function describeAllianceAsOperator(
+  tx: Tx,
+  allianceId: string,
+  input: string,
+  now: Date
+): Promise<OperatorChange> {
+  const { description = '' } = validateProfile({ description: input });
+  const alliance = await lockAlliance(tx, allianceId);
+  if (alliance.description === description) {
+    fail(ErrorCode.INVALID_INPUT, 'The alliance already has this description');
+  }
+  await updateAlliance(tx, allianceId, { description });
+  const affected = await memberIds(tx, allianceId);
+  await recordAllianceEntries(
+    tx,
+    affected.map((userId) =>
+      entry(
+        userId,
+        `${allianceId}:description_changed`,
+        `The operator ${description ? 'changed' : 'removed'} the description of ${label(alliance)}`,
+        entryData('description_changed', alliance),
+        now
+      )
+    )
+  );
+  return { userId: null, alliance: label(alliance), previousName: null, ended: false, affected };
+}
+
+/** The founder until now stays as an officer, as after handing the role over. */
+export async function setFounderAsOperator(
+  tx: Tx,
+  allianceId: string,
+  userId: string,
+  now: Date
+): Promise<OperatorChange> {
+  const alliance = await lockAlliance(tx, allianceId);
+  const members = await listMembers(tx, allianceId);
+  const next =
+    members.find((member) => member.userId === userId) ??
+    fail(ErrorCode.NOT_FOUND, 'The player is not in this alliance any more');
+  if (next.role === 'founder') fail(ErrorCode.INVALID_INPUT, 'The player is the founder already');
+  const previous = members.find((member) => member.role === 'founder');
+  // Demote first: one founder per alliance is a unique index.
+  if (previous) await setMemberRole(tx, previous.userId, 'officer');
+  await setMemberRole(tx, userId, 'founder');
+  const event = `${allianceId}:role:${userId}`;
+  await recordAllianceEntries(tx, [
+    entry(
+      userId,
+      event,
+      `The operator made you the founder of ${label(alliance)}`,
+      entryData('role_changed', alliance, { role: 'founder' }),
+      now
+    ),
+    ...(previous
+      ? [
+          entry(
+            previous.userId,
+            event,
+            `The operator passed the founder role of ${label(alliance)} on; you are an officer now`,
+            entryData('role_changed', alliance, { role: 'officer' }),
+            now
+          ),
+        ]
+      : []),
+  ]);
+  return {
+    userId,
+    alliance: label(alliance),
+    previousName: null,
+    ended: false,
+    affected: members.map((member) => member.userId),
+  };
+}
+
+/** With its board, requests and relations. Like a disbanding by the founder it starts no waiting time. */
+export async function disbandAllianceAsOperator(
+  tx: Tx,
+  allianceId: string,
+  now: Date
+): Promise<OperatorChange> {
+  const alliance = await lockAlliance(tx, allianceId);
+  const affected = await memberIds(tx, allianceId);
+  await deleteAlliance(tx, allianceId);
+  await recordAllianceEntries(
+    tx,
+    affected.map((userId) =>
+      entry(
+        userId,
+        `${allianceId}:disbanded`,
+        `The operator disbanded ${label(alliance)}`,
+        entryData('disbanded', alliance),
+        now
+      )
+    )
+  );
+  return { userId: null, alliance: label(alliance), previousName: null, ended: true, affected };
 }

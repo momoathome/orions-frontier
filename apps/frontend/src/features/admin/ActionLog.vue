@@ -26,8 +26,11 @@ const ENTRY_LABEL: Record<AdminActionEntry['action'], string> = {
   retry_flight: 'Flight tried again',
   flight_home: 'Flight brought home',
   rename_alliance: 'Alliance renamed',
+  set_description: 'Alliance description changed',
   add_member: 'Added to alliance',
   remove_member: 'Removed from alliance',
+  set_founder: 'Made founder',
+  disband_alliance: 'Alliance disbanded',
 };
 const grantText = ({ resources, ships }: AdminGrant) =>
   [

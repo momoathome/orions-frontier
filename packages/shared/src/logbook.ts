@@ -62,6 +62,7 @@ export const logbookDataSchemas = {
       'kicked',
       'role_changed',
       'renamed',
+      'description_changed',
       'disbanded',
       'circular',
       'relation_proposed',

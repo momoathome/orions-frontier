@@ -100,7 +100,7 @@ plan ruled them out. Each one is an action of its own with the rules above, runs
 and is built only when there is a need for it. There is no free editing of values.
 
 - Rename and move a station: built as described in [admin-station-actions-plan.md](./admin-station-actions-plan.md).
-- Rename an alliance, add and remove players: built as described in
+- Change name, description, members and founder of an alliance, or disband it: built as described in
   [admin-alliance-actions-plan.md](./admin-alliance-actions-plan.md).
 - Grant resources and ships, and announcements to all players: built as described in
   [admin-grants-and-announcements-plan.md](./admin-grants-and-announcements-plan.md).

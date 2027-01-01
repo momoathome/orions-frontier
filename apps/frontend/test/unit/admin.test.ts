@@ -206,17 +206,20 @@ test('a station name follows the rules of the founding, a move has none', () => 
 });
 
 test('name and tag of an alliance follow the rules of the founding', () => {
+  const current = { name: 'Old Guard', tag: 'OLD', description: 'Traders' };
   const check = (name: string, tag: string) =>
-    checkAllianceAction('rename_alliance', { name, tag }, { name: 'Old Guard', tag: 'OLD' });
+    checkAllianceAction('rename_alliance', { name, tag, body: '' }, current);
   expect(check(' New  Guard ', 'OLD')).toEqual({});
   expect(check(' Old  Guard ', ' OLD ').name).toBe('The alliance already has this name and tag');
   expect(check('ab', 'O')).toEqual({
     name: 'The name needs 3–32 characters',
     tag: 'The tag needs 2–5 letters, digits or . _ -',
   });
-  expect(
-    checkAllianceAction('add_member', { name: 'Nova', tag: '' }, { name: 'Old Guard', tag: 'OLD' })
-  ).toEqual({});
+  const form = { name: 'Nova', tag: '', body: ' Traders ' };
+  expect(checkAllianceAction('add_member', form, current)).toEqual({});
+  expect(checkAllianceAction('set_description', form, current).body).toBe(
+    'The alliance already has this description'
+  );
 });
 
 test('an action reports its end also when its window was closed while it was sent', async () => {

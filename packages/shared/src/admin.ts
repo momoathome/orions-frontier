@@ -500,7 +500,14 @@ export const adminFlightActions = ['retry_flight', 'flight_home'] as const;
 export const AdminFlightActionSchema = z.enum(adminFlightActions);
 export type AdminFlightAction = z.infer<typeof AdminFlightActionSchema>;
 /** What an admin does to an alliance. */
-export const adminAllianceActions = ['rename_alliance', 'add_member', 'remove_member'] as const;
+export const adminAllianceActions = [
+  'rename_alliance',
+  'set_description',
+  'add_member',
+  'remove_member',
+  'set_founder',
+  'disband_alliance',
+] as const;
 export const AdminAllianceActionSchema = z.enum(adminAllianceActions);
 export type AdminAllianceAction = z.infer<typeof AdminAllianceActionSchema>;
 
@@ -529,13 +536,16 @@ export const AdminStationActionRequestSchema = z.discriminatedUnion('action', [
 ]);
 export type AdminStationActionRequest = z.infer<typeof AdminStationActionRequestSchema>;
 
-/** The service checks tag and name, as at the founding. */
+/** The service checks tag, name and description, as at the founding. */
 export const AdminAllianceActionRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('rename_alliance'),
     tag: z.string().max(16),
     name: z.string().max(64),
   }),
+  z.object({ action: z.literal('set_description'), description: z.string().max(5_000) }),
+  z.object({ action: z.literal('set_founder'), userId: z.uuid() }),
+  z.object({ action: z.literal('disband_alliance') }),
   z.object({ action: z.literal('add_member'), username: z.string().trim().min(1).max(64) }),
   z.object({ action: z.literal('remove_member'), userId: z.uuid() }),
 ]);
