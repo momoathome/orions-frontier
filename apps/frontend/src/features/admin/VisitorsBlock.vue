@@ -11,6 +11,7 @@ const { visitors, days } = defineProps<{ visitors: AdminVisitors; days: AdminPer
 const PAGE_LABEL: Record<VisitPage, string> = {
   home: 'Front page',
   guide: 'Guide',
+  mining: 'Mining',
   ships: 'Ships',
   data: 'Game data',
   compare: 'Comparison',

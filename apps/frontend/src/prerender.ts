@@ -3,7 +3,7 @@ import { renderToString, type SSRContext } from 'vue/server-renderer';
 import App from './App.vue';
 import { router } from './router/index.js';
 import { pageTitle } from './shared/lib/page-title.js';
-import { sitePages, type SitePage } from './shared/lib/site-pages.js';
+import { sitePage, sitePages, type SitePage } from './shared/lib/site-pages.js';
 
 /** Entry of the prerender build; scripts/prerender.mjs writes what it returns. */
 
@@ -28,6 +28,29 @@ const linkPreview = (title: string, description: string) => [
   meta('property', 'og:image:alt', 'A space station at the edge of an asteroid belt'),
   meta('name', 'twitter:card', 'summary_large_image'),
 ];
+
+/** Data, not code, so the CSP lets it stand inline. */
+const jsonLd = (data: object) => {
+  const json = JSON.stringify({ '@context': 'https://schema.org', ...data });
+  return `<script type="application/ld+json">${json.replaceAll('<', '\\u003c')}</script>`;
+};
+
+/** The path search results may show instead of the bare address. */
+function breadcrumbs(page: SitePage) {
+  const item = (position: number, name: string, path: string) => ({
+    '@type': 'ListItem',
+    position,
+    name,
+    item: url(path),
+  });
+  return jsonLd({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      item(1, "Orion's Frontier", sitePage('home', page.lang).path),
+      item(2, page.title.replace(" · Orion's Frontier", ''), page.path),
+    ],
+  });
+}
 
 /** schema.org facts about the front page and the game. No ratings: there are none to report. */
 function structuredData(page: SitePage) {
@@ -54,15 +77,14 @@ function structuredData(page: SitePage) {
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
   };
-  const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': [website, game] });
-  // Data, not code, so the CSP lets it stand inline.
-  return `<script type="application/ld+json">${json.replaceAll('<', '\\u003c')}</script>`;
+  return jsonLd({ '@graph': [website, game] });
 }
 
 function siteHead(page: SitePage): string[] {
   const versions = sitePages.filter(({ key }) => key === page.key);
   return [
     ...linkPreview(page.title, page.description),
+    meta('name', 'robots', 'max-image-preview:large'),
     meta('property', 'og:url', url(page.path)),
     meta('property', 'og:locale', page.lang === 'de' ? 'de_DE' : 'en_US'),
     `<link rel="canonical" href="${url(page.path)}" />`,
@@ -72,7 +94,7 @@ function siteHead(page: SitePage): string[] {
     ...versions
       .filter(({ lang }) => lang === 'en')
       .map(({ path }) => `<link rel="alternate" hreflang="x-default" href="${url(path)}" />`),
-    ...(page.key === 'home' ? [structuredData(page)] : []),
+    page.key === 'home' ? structuredData(page) : breadcrumbs(page),
   ];
 }
 

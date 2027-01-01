@@ -206,6 +206,17 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       title: 'Before you start',
       items: [
         {
+          question: 'What kind of game is it?',
+          answer:
+            'A space strategy game with base building. You run a mining economy, raise stations and fleets, and share one galaxy with every other player.',
+        },
+        {
+          question: 'Can I mine planets?',
+          answer:
+            'No, asteroids. Each one holds a limited supply, so you keep looking for the next, and so do your neighbors.',
+          more: { page: 'mining', text: 'How space mining works' },
+        },
+        {
           question: 'Is it free to play?',
           answer: 'Yes, the game is F2P. All you need is an account.',
         },
@@ -381,6 +392,17 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
     faq: {
       title: 'Bevor du loslegst',
       items: [
+        {
+          question: 'Was für ein Spiel ist das?',
+          answer:
+            'Ein Weltraum-Strategiespiel mit Aufbau. Du baust Rohstoffe ab, errichtest Stationen und Flotten und teilst dir eine Galaxie mit allen anderen Spielern.',
+        },
+        {
+          question: 'Kann ich Planeten abbauen?',
+          answer:
+            'Nein, Asteroiden. Jeder hat einen begrenzten Vorrat, also suchst du immer wieder den nächsten, und deine Nachbarn auch.',
+          more: { page: 'mining', text: 'So funktioniert der Weltraum-Bergbau' },
+        },
         {
           question: 'Ist das Spiel kostenlos?',
           answer: 'Ja, es ist free to play (F2P). Du brauchst nur ein Konto.',
