@@ -1,7 +1,7 @@
 import { getBuilding, getDefenseUpgrade } from '@orions-frontier/game-config';
 import { isOneOf, buildingKeys, defenseUpgradeKeys } from '@orions-frontier/shared';
 import { getDb, type Tx } from '../../lib/db/index.js';
-import { builtShipsProgress, recordProgress } from '../achievements/index.js';
+import { builtShipsProgress, recordContractWork, recordProgress } from '../achievements/index.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { publishUserEvent } from '../../lib/realtime.js';
@@ -183,12 +183,11 @@ export async function completeDueSpacecraft(
         await findStationForUpdate(tx, order.stationId);
         if (!(await claimBuiltShips(tx, order.id, order.amount, built, nextAt))) return null;
         await addBuiltSpacecraft(tx, order.stationId, order.spacecraftKey, built, builtAt);
-        return recordProgress(
-          tx,
-          builtAt,
-          [],
-          builtShipsProgress(order.userId, order.spacecraftKey, built)
-        );
+        const { userId, spacecraftKey } = order;
+        await recordContractWork(tx, builtAt, [
+          { kind: 'built', userId, spacecraftKey, amount: built },
+        ]);
+        return recordProgress(tx, builtAt, [], builtShipsProgress(userId, spacecraftKey, built));
       });
       if (!unlocked) continue;
 

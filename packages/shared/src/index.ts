@@ -89,6 +89,7 @@ export * from './logbook.js';
 export * from './away-report.js';
 export * from './alliance.js';
 export * from './onboarding.js';
+export * from './contracts.js';
 export * from './messages.js';
 export * from './transport.js';
 export * from './client-error.js';

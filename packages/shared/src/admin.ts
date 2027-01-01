@@ -5,6 +5,7 @@ import { AsteroidKindSchema, AsteroidSizeSchema } from './asteroid.js';
 import { UsernameSchema, UserRoleSchema, UserStatusSchema } from './auth.js';
 import { BotProfileSchema, GoalTypeSchema } from './bot.js';
 import { BuildingKeySchema, QueuedJobKindSchema } from './building.js';
+import { ContractRewardSchema, ContractTargetSchema } from './contracts.js';
 import { DefenseUpgradeKeySchema } from './defense.js';
 import { logbookDataSchemas } from './logbook.js';
 import { OnboardingMissionKeySchema } from './onboarding.js';
@@ -208,52 +209,17 @@ export type AdminBalancing = z.infer<typeof AdminBalancingSchema>;
 
 // Orion Relay
 
-/** One upgrade, or several up to one common level; `station` is the name of their station. */
-const contractUpgrades = <K extends z.ZodType>(key: K) => ({
-  station: z.string(),
-  toLevel: z.number(),
-  upgrades: z.array(z.object({ key, fromLevel: z.number() })),
-});
-export const AdminContractTargetSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('mining'),
-    resourceKey: ResourceKeySchema,
-    amount: z.number(),
-    atCurrentPace: z.number(),
-  }),
-  z.object({ kind: z.literal('building'), ...contractUpgrades(BuildingKeySchema) }),
-  z.object({ kind: z.literal('defense'), ...contractUpgrades(DefenseUpgradeKeySchema) }),
-  z.object({
-    kind: z.literal('research'),
-    key: z.string(),
-    fromLevel: z.number(),
-    toLevel: z.number(),
-  }),
-  z.object({ kind: z.literal('shipyard'), spacecraftKey: z.string(), amount: z.number() }),
-]);
-export type AdminContractTarget = z.infer<typeof AdminContractTargetSchema>;
-
 export const AdminContractOfferSchema = z.object({
-  target: AdminContractTargetSchema,
+  target: ContractTargetSchema,
+  /** Name of the station an upgrade is asked for at. */
+  station: z.string().nullable(),
   /** Hours of the player's income that the contract diverts. */
   effort: z.number(),
   /** Time to fulfil it. */
   hours: z.number(),
   /** The reward in units of the basic resources. */
   value: z.number(),
-  reward: z.object({
-    resources: z.partialRecord(ResourceKeySchema, z.number()),
-    spacecraft: z.object({ key: z.string(), amount: z.number() }).nullable(),
-    /** What the resources are meant for and the part of it they cover. */
-    goal: z
-      .object({
-        kind: z.enum(['building', 'research']),
-        key: z.string(),
-        level: z.number(),
-        covered: z.number(),
-      })
-      .nullable(),
-  }),
+  reward: ContractRewardSchema,
 });
 export type AdminContractOffer = z.infer<typeof AdminContractOfferSchema>;
 

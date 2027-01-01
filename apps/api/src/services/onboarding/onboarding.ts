@@ -64,6 +64,14 @@ export async function getOnboarding(
   };
 }
 
+/** Whether every mission of the chapter is claimed or skipped. */
+export async function hasFinishedChapter(userId: string, chapter: number): Promise<boolean> {
+  const claimed = await listClaimedMissions(getDb(), userId);
+  return ONBOARDING_MISSIONS.every(
+    (mission) => mission.chapter !== chapter || claimed.has(mission.key)
+  );
+}
+
 const rejected = (message: string, reason: string) =>
   new AppError(ErrorCode.VALIDATION_ERROR, message, { reason });
 

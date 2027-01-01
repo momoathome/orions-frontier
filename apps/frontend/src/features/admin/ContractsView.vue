@@ -3,9 +3,9 @@ import { computed } from 'vue';
 import type { LocationQuery } from 'vue-router';
 import { entriesOf, type AdminContracts, type ResourceMap } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
+import { describeReward, describeTarget } from '../../shared/lib/contract-text.js';
 import { resourceName } from '../../shared/lib/resources.js';
 import AdminBlock from './AdminBlock.vue';
-import { describeReward, describeTarget } from './contracts.js';
 import { formatCount, formatDate, formatDateTime } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
@@ -43,7 +43,7 @@ const players = computed(() =>
       `mines per hour: ${minedText(player.minedPerHour) || 'nothing'}`,
     ].join(' · '),
     offers: (player.offers[shownDay.value] ?? []).map((offer) => ({
-      ...describeTarget(offer.target),
+      ...describeTarget(offer.target, offer.station),
       effort: `${offer.effort.toFixed(1)} h`,
       hours: `${offer.hours} h`,
       reward: describeReward(offer.reward),
@@ -73,9 +73,9 @@ const players = computed(() =>
     </p>
   </header>
   <p class="text-[13px] text-ui-muted">
-    Trial run: what the Relay would offer the players of the last 7 days. They see nothing of it and
-    nothing is paid. The later days are drawn from the state of now. Effort is hours of the player's
-    own income, the reward is worth half of it.
+    What the Relay would offer the players of the last 7 days if it drew now. Their real offers were
+    drawn when they first came by that day, so they can differ. Effort is hours of the player's own
+    income, the reward is worth half of it.
   </p>
   <LoadPanel :loader="contracts">
     <p v-if="players.length === 0" class="ui-card text-ui-muted">

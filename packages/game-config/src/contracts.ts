@@ -1,6 +1,9 @@
 /** Daily contracts of the Orion Relay (docs/daily-contracts.md). Starting values for a playtest. */
 export const CONTRACTS = {
   OFFERS_PER_DAY: 5,
+  ACCEPTED_PER_DAY: 3,
+  /** The Relay opens with this chapter of the beginner missions claimed, or after these hours. */
+  OPENS: { CHAPTER: 1, HOURS: 24 },
   MAX_PER_KIND: 2,
   /** As long as the player's state allows it. */
   MIN_KINDS: 3,
@@ -39,6 +42,8 @@ export const CONTRACTS = {
 
   /** Time to fulfil a contract; levels add their own duration. */
   HOURS: 24,
+  /** Time to collect a fulfilled contract, after its deadline. */
+  COLLECT_HOURS: 7 * 24,
   MINING: {
     /** Only resources up to this share of the mining rate are asked for. */
     MAX_SHARE: 0.4,

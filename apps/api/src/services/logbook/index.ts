@@ -2,6 +2,7 @@ export {
   getLogbook,
   getLogbookOfPeriod,
   recordAllianceEntries,
+  recordContractCollected,
   recordLogbookEvents,
   recordFlightEnded,
   recordOperatorGrant,

@@ -345,6 +345,38 @@ export async function recordOperatorGrant(
   ]);
 }
 
+/** Notes the reward of a contract, inside the caller's transaction. */
+export async function recordContractCollected(
+  tx: Tx,
+  collected: {
+    contractId: string;
+    userId: string;
+    stationId: string;
+    data: LogbookData['contract_collected'];
+    occurredAt: Date;
+  }
+) {
+  const { contractId, userId, stationId, data, occurredAt } = collected;
+  const given = [
+    ...data.ships.map(
+      ({ spacecraftKey, amount }) =>
+        `${amount}× ${getSpacecraft(spacecraftKey)?.name ?? spacecraftKey}`
+    ),
+    ...(Object.keys(data.resources).length > 0 ? [resourceList(data.resources)] : []),
+  ].join(', ');
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `contract_collected:${contractId}`,
+      type: 'contract_collected',
+      stationId,
+      summary: `The Orion Relay paid ${given}`.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
+}
+
 /** Tells the owner that the operator ended a stuck flight, inside the caller's transaction. */
 export async function recordFlightEnded(
   tx: Tx,

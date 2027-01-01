@@ -8,6 +8,8 @@ const PATHS = {
   fleet: 'M12 2L1.5 6.5 6 8l1.5 4.5z',
   clock: 'M7 1.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM7 4v3l2 1.5',
   target: 'M7 1v2.5M7 10.5V13M1 7h2.5M10.5 7H13M7 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  relay:
+    'M7 6v6.5M4.5 12.5h5M4.5 8a3.5 3.5 0 0 1 0-5M9.5 8a3.5 3.5 0 0 0 0-5M2.5 9.5a6 6 0 0 1 0-8M11.5 9.5a6 6 0 0 0 0-8',
   station: 'M7 1.5l5 3v5l-5 3-5-3v-5zM7 5v4M5 7h4',
 };
 export type SituationIconName = keyof typeof PATHS;

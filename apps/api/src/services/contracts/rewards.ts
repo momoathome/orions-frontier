@@ -4,6 +4,8 @@ import {
   researchKeys,
   resourceKeys,
   type BuildingKey,
+  type ContractReward,
+  type ContractTarget,
   type ResearchKey,
   type ResourceKey,
   type ResourceMap,
@@ -20,7 +22,6 @@ import {
   spacecrafts,
 } from '@orions-frontier/game-config';
 import type { SeededRng } from '../../lib/world-gen/rng.js';
-import type { ContractTarget } from './candidates.js';
 import {
   addAmounts,
   costMap,
@@ -36,19 +37,11 @@ import {
   type ContractPlayer,
 } from './player.js';
 
-export type RewardKind = 'supplies' | 'grant' | 'ships';
+export type RewardKind = ContractReward['kind'];
 
 type Goal = { cost: ResourceMap; level: number } & (
   { kind: 'building'; stationId: string; key: BuildingKey } | { kind: 'research'; key: ResearchKey }
 );
-
-export interface ContractReward {
-  kind: RewardKind;
-  resources: ResourceMap;
-  spacecraft: { key: string; amount: number } | null;
-  /** Grants only: what the resources are meant for and how much of it they cover. */
-  goal: { kind: Goal['kind']; key: string; level: number; covered: number } | null;
-}
 
 /** The next level of every building and research the player could start. */
 function openGoals(player: ContractPlayer): Goal[] {

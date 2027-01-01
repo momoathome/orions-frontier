@@ -5,7 +5,7 @@ import { resourceColor, resourceName } from '../../shared/lib/resources.js';
 import AdminBlock from './AdminBlock.vue';
 import { formatCount, formatDateTime } from './format.js';
 import LevelList from './LevelList.vue';
-import { shipName, upgradeName } from './names.js';
+import { shipName, upgradeName } from '../../shared/lib/names.js';
 import StationActions from './StationActions.vue';
 
 const { station } = defineProps<{ station: AdminStation }>();

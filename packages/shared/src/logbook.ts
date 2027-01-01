@@ -88,6 +88,7 @@ export const logbookDataSchemas = {
       .describe('The new sector, with `moved` only.'),
   }),
   operator_grant: z.object({ resources: ResourceMapSchema, ships: z.array(shipsSchema) }),
+  contract_collected: z.object({ resources: ResourceMapSchema, ships: z.array(shipsSchema) }),
   flight_ended_by_operator: z.object({
     flight: z.string().describe('What kind of flight, e.g. `mining` or `expedition`.'),
     station: z.string().describe('Where its ships and cargo are now.'),
@@ -135,6 +136,7 @@ export const LogbookEntrySchema = z
     entryOf('achievement_unlocked', logbookDataSchemas.achievement_unlocked),
     entryOf('station_changed_by_operator', logbookDataSchemas.station_changed_by_operator),
     entryOf('operator_grant', logbookDataSchemas.operator_grant),
+    entryOf('contract_collected', logbookDataSchemas.contract_collected),
     entryOf('flight_ended_by_operator', logbookDataSchemas.flight_ended_by_operator),
   ])
   .meta({

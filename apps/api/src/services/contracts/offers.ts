@@ -1,9 +1,9 @@
-import { required } from '@orions-frontier/shared';
+import { required, type ContractReward } from '@orions-frontier/shared';
 import { CONTRACTS } from '@orions-frontier/game-config';
 import { SeededRng } from '../../lib/world-gen/rng.js';
 import { listCandidates, targetKey, type ContractCandidate } from './candidates.js';
 import { incomeOf, type ContractPlayer } from './player.js';
-import { buildReward, rewardValue, type ContractReward, type RewardKind } from './rewards.js';
+import { buildReward, rewardValue, type RewardKind } from './rewards.js';
 
 export interface ContractOffer extends Omit<ContractCandidate, 'weight'> {
   /** The reward in units of the basic resources. */

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { entriesOf, type AdminActionEntry, type AdminGrant } from '@orions-frontier/shared';
 import { resourceName } from '../../shared/lib/resources.js';
 import { flightLabel, formatCount, formatDateTime } from './format.js';
-import { shipName } from './names.js';
+import { shipName } from '../../shared/lib/names.js';
 import OwnerName from './OwnerName.vue';
 import { alliancePath } from './players-query.js';
 

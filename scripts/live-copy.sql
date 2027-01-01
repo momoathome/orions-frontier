@@ -46,7 +46,7 @@ INSERT INTO known_columns VALUES
   ('station_garrisons.fleet'), ('station_garrisons.status'), ('station_resources.resource_key'),
   ('station_spacecrafts.spacecraft_key'), ('transport_routes.resource_key'),
   ('transport_routes.spacecraft_key'), ('user_achievements.achievement_key'),
-  ('user_counters.key'), ('user_onboarding.mission_key'), ('user_research.paid_cost'),
+  ('user_contracts.reward'), ('user_contracts.target'), ('user_counters.key'), ('user_onboarding.mission_key'), ('user_research.paid_cost'),
   ('user_research.technology_key'), ('users.role'), ('users.status'), ('world_missions.cargo'),
   ('world_missions.mission_type'), ('world_missions.spacecraft_key'), ('world_missions.status');
 

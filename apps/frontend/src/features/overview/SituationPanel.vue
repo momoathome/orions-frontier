@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useCombatStore } from '../combat/index.js';
+import { RelayCard, useContractStore } from '../contracts/index.js';
 import { NotificationHint } from '../notifications/index.js';
 import { BriefingCard } from '../onboarding/index.js';
 import { useResearchStore } from '../research/index.js';
@@ -39,6 +40,7 @@ watch(
 );
 const stationStore = useStationStore();
 const combat = useCombatStore();
+const contracts = useContractStore();
 const research = useResearchStore();
 
 const status = computed<StationStatus[]>(() =>
@@ -114,6 +116,12 @@ const collapsedIcons = computed(() => {
       count: builds + (freeResearchSlots.value > 0 ? 1 : 0),
       title: builds > 0 ? 'Build slot free' : 'Research slot free',
     },
+    {
+      tone: 'info',
+      name: 'relay',
+      count: contracts.fulfilled.length,
+      title: 'Contract fulfilled',
+    },
   ];
   return icons.filter((icon) => icon.count > 0);
 });
@@ -143,7 +151,7 @@ const collapsedIcons = computed(() => {
       </button>
       <button
         v-for="icon in collapsedIcons"
-        :key="icon.tone"
+        :key="icon.name"
         type="button"
         class="relative flex h-9 w-9 items-center justify-center rounded-lg"
         :class="RAIL_COLOR[icon.tone]"
@@ -211,6 +219,11 @@ const collapsedIcons = computed(() => {
             @show="(section) => emit('open', activeStationId, section)"
             @alliance="emit('alliance')"
             @frontier="emit('frontier')"
+          />
+
+          <RelayCard
+            :active-station-id="activeStationId"
+            @open="(id, section) => emit('open', id, section)"
           />
 
           <section class="flex flex-col gap-2" aria-label="Your stations">

@@ -159,7 +159,7 @@ test('the trial run lists recent players with three days of offers and always th
   assert.ok(player.offers.every((offers) => offers.length > 0));
   const upgrades = player.offers
     .flat()
-    .flatMap(({ target }) => (target.kind === 'building' ? [target.station] : []));
+    .flatMap(({ target, station }) => (target.kind === 'building' ? [station] : []));
   assert.deepEqual([...new Set(upgrades)], ['Relay Home']);
   assert.ok(!result.players.some(({ id }) => id === gone.userId));
   assert.deepEqual(await computeContracts(context), result);

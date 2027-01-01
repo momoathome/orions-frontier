@@ -1,6 +1,7 @@
 export {
   claimOnboardingMission,
   getOnboarding,
+  hasFinishedChapter,
   hideOnboarding,
   showOnboarding,
 } from './onboarding.js';

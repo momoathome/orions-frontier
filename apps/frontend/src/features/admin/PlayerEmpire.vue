@@ -7,7 +7,7 @@ import { flightLabel, formatDateTime } from './format.js';
 import LevelList from './LevelList.vue';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
-import { upgradeName } from './names.js';
+import { upgradeName } from '../../shared/lib/names.js';
 import StationBlock from './StationBlock.vue';
 
 const { playerId } = defineProps<{ playerId: string }>();

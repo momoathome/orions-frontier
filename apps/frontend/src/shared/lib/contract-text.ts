@@ -1,51 +1,52 @@
-import {
-  entriesOf,
-  type AdminContractOffer,
-  type AdminContractTarget,
-} from '@orions-frontier/shared';
-import { resourceName } from '../../shared/lib/resources.js';
-import { formatCount, formatPercent, typeLabel } from './format.js';
+import { entriesOf, type ContractReward, type ContractTarget } from '@orions-frontier/shared';
 import { shipName, upgradeName } from './names.js';
+import { resourceName } from './resources.js';
 
-/** What a contract asks for, with a second line that explains it. */
-export function describeTarget(target: AdminContractTarget): {
-  kind: string;
-  text: string;
-  note: string;
-} {
-  const kind = typeLabel(target.kind);
+const formatCount = (value: number) => value.toLocaleString('en-US');
+
+/** What a contract asks for, with a second line that explains it. `station` is the target's name. */
+export function describeTarget(
+  target: ContractTarget,
+  station: string | null
+): { kind: string; text: string; note: string } {
   switch (target.kind) {
     case 'mining':
       return {
-        kind,
+        kind: 'Mining',
         text: `Mine ${formatCount(target.amount)} ${resourceName(target.resourceKey)}`,
         note: `At the current pace: ${formatCount(target.atCurrentPace)}`,
       };
     case 'shipyard':
-      return { kind, text: `Build ${target.amount} × ${shipName(target.spacecraftKey)}`, note: '' };
+      return {
+        kind: 'Shipyard',
+        text: `Build ${target.amount} × ${shipName(target.spacecraftKey)}`,
+        note: '',
+      };
     case 'building':
     case 'defense': {
+      const kind = target.kind === 'building' ? 'Building' : 'Defense';
+      const at = station ?? 'Lost station';
       const from = target.upgrades.map(
         ({ key, fromLevel }) => `${upgradeName(target.kind, key)} from ${fromLevel}`
       );
       return from.length === 1
-        ? { kind, text: `${from.join()} to ${target.toLevel}`, note: target.station }
+        ? { kind, text: `${from.join()} to ${target.toLevel}`, note: at }
         : {
             kind,
             text: `${from.length} ${target.kind}s to level ${target.toLevel}`,
-            note: `${target.station}: ${from.join(', ')}`,
+            note: `${at}: ${from.join(', ')}`,
           };
     }
     case 'research':
       return {
-        kind,
+        kind: 'Research',
         text: `${upgradeName(target.kind, target.key)} from ${target.fromLevel} to ${target.toLevel}`,
         note: '',
       };
   }
 }
 
-export function describeReward({ resources, spacecraft, goal }: AdminContractOffer['reward']) {
+export function describeReward({ resources, spacecraft, goal }: ContractReward) {
   const parts = entriesOf(resources).map(
     ([key, amount]) => `${formatCount(amount)} ${resourceName(key)}`
   );
@@ -53,7 +54,7 @@ export function describeReward({ resources, spacecraft, goal }: AdminContractOff
   return {
     text: parts.join(', '),
     note: goal
-      ? `${formatPercent(goal.covered)} of what ${upgradeName(goal.kind, goal.key)} ${goal.level} still needs`
+      ? `${Math.round(goal.covered * 100)}% of what ${upgradeName(goal.kind, goal.key)} ${goal.level} still needs`
       : '',
   };
 }

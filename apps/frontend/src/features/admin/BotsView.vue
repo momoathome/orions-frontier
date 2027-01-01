@@ -15,7 +15,7 @@ import { apiClient } from '../../shared/api/api-client.js';
 import ActiveFilters from './ActiveFilters.vue';
 import { formatDateTime, goalLabel, missionLabel, typeLabel } from './format.js';
 import { useLoader } from './loader.js';
-import { upgradeName } from './names.js';
+import { upgradeName } from '../../shared/lib/names.js';
 import OwnerName from './OwnerName.vue';
 import PagedPanel from './PagedPanel.vue';
 import PlaceLink from './PlaceLink.vue';

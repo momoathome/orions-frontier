@@ -41,7 +41,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | `bot`           | `bot_controllers`                                                                                                     |
 | `onboarding`    | `user_onboarding`                                                                                                     |
 | `notifications` | `push_subscriptions`                                                                                                  |
-| `achievements`  | `user_counters`, `user_achievements`                                                                                  |
+| `achievements`  | `user_counters`, `user_achievements`, `user_contracts`                                                                |
 | `messages`      | `direct_messages`, `user_blocks`                                                                                      |
 | `feedback`      | `feedback`                                                                                                            |
 | `announcements` | `announcements`                                                                                                       |

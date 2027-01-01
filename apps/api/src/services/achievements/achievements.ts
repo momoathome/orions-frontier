@@ -12,6 +12,7 @@ import {
 } from '../../lib/completion-events.js';
 import { getDb, type Tx } from '../../lib/db/index.js';
 import { publishUserEvent } from '../../lib/realtime.js';
+import { contractWorkOf, recordContractWork } from './contract-work.js';
 import { progressOf } from './progress.js';
 import {
   changeCounters,
@@ -51,7 +52,7 @@ export const reachedTiers = (
   );
 
 /**
- * Counts what `events` and `changes` add and unlocks every tier reached. Call it last in the
+ * Counts what `events` and `changes` add, also for running contracts, and unlocks every tier reached. Call it last in the
  * transaction that settles the work: progress then counts exactly once, and the counter rows are
  * locked after everything else. Hand the returned events to the logbook and `announceUnlocks`
  * after the commit.
@@ -62,6 +63,7 @@ export async function recordProgress(
   events: readonly PlaytestCompletionEvent[],
   changes: readonly CounterChange[] = []
 ): Promise<AchievementUnlockedEvent[]> {
+  await recordContractWork(tx, at, events.flatMap(contractWorkOf));
   const merged = mergeChanges([...events.flatMap(progressOf), ...changes]);
   if (merged.length === 0) return [];
   const values = await changeCounters(tx, merged, HIGHEST);

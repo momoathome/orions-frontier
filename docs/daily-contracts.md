@@ -1,7 +1,8 @@
 # Spec: daily contracts from the Orion Relay
 
-Status: draft from 2026-12-31. Built so far: slice 1, with all kinds except salvage. The admin panel shows the
-offers as a trial run (`/admin/contracts`); no player sees them yet. All numbers are starting values for a playtest.
+Status: playable since 2027-01-01, with all kinds except salvage and with ships as a reward. Not built yet: salvage
+contracts, contracts for bots and the figures in the admin panel. `/admin/contracts` shows what the Relay would offer
+each player now. All numbers are starting values for a playtest.
 
 ## Goal
 
@@ -41,8 +42,9 @@ worth it.
 
 1. **Offer.** A contract day begins at 04:00 UTC. The five offers of the day stand on the contract board and can be
    accepted until the next one begins. Nobody has to fly anywhere for them.
-2. **Accept.** Up to three per contract day. From then on progress counts. What was finished before does not count; what
-   was started before and finishes afterwards does.
+2. **Accept.** Up to three per contract day. From then on mining and ships count; what was started before and finishes
+   afterwards does too. For upgrades and research the level counts that is reached, also if part of the way was done
+   between the offer and accepting.
 3. **Deadline.** 24 hours from acceptance. Upgrades and research get 24 hours plus the duration of all levels asked for.
 4. **Collect.** A fulfilled contract can be collected for 7 days after its deadline.
 5. **Expiry.** An unfulfilled contract disappears without a penalty and without a partial reward.
@@ -53,7 +55,8 @@ without any change.
 Further rules:
 
 - Contracts still running from yesterday do not use up today's three.
-- Never two running contracts for the same target, for example the same resource or the same building. Such an offer is
+- Never two running contracts for the same target, for example the same resource or the same building, also if only one of
+  several bundled upgrades is shared. Such an offer is
   locked until the older contract has ended.
 - A contract can be returned at any time. Its place for the day stays used.
 - No streaks, no weekly bonus, no rerolling, no warning symbol for new offers.
@@ -219,7 +222,8 @@ hours of income. Most offers are far smaller, so a usual day stays near a sixth 
 | Upgrade cancelled and restarted                 | Only a completed level counts                                                   |
 | Too many lists beside missions and achievements | One place in the overview; contracts only after chapter 1                       |
 
-**Bots** use the same service: they accept the offers that fit their current goal and collect what is fulfilled.
+**Bots** get no contracts yet. Later they use the same service: they accept the offers that fit their current goal and
+collect what is fulfilled.
 
 ## UI
 
@@ -245,30 +249,30 @@ The logbook foundation of the old draft is therefore no longer needed.
 
 ### Data
 
-New table `user_contracts` with migration and schema export: user, contract day, position, kind, target (key, station,
-amount, level), reward, progress, `accepted_at`, `ends_at`, `completed_at`, `returned_at`, `claimed_at`. Unique per user,
-contract day and position. It belongs to `achievements`, the lowest module that needs it, because progress is written
-there. Like `user_counters` it has no foreign key to `users`; deleting an account clears it by hand.
+Table `user_contracts`: user, contract day, position, target and reward as offered (JSON), effort and value for balancing,
+amount needed, progress, `accepted_at`, `ends_at`, `completed_at`, `returned_at`, `collected_at`. Unique per user, contract
+day and position. It belongs to `achievements`, the lowest module that needs it, because progress is written there. Like
+`user_counters` it has no foreign key to `users`; deleting an account clears it by hand.
 
 ### Service
 
-- **Offers** are created in a new folder `contracts` on layer 6, which may read `world`, `mining` and `ranking`. They are
-  created at the first read of the contract day, drawn from user ID and day, and stored with `ON CONFLICT DO NOTHING`.
-- **Accepting** locks the user row and checks the daily limit and running targets.
-- **Progress** is added in `recordProgress` to running contracts, in the same transaction as the work and only if `at` lies
-  between `accepted_at` and `ends_at`. So it counts once and survives crashes and downtime. It must run before the early
-  return for events without a counter. Shipyard contracts name the ship, so finished ships have to be passed with
-  their key; the counters `miners_built` and `warships_built` would also accept the cheapest one.
-- **Settling late work.** After a downtime a contract may look expired although work due before the deadline is not settled
-  yet. The display then shows “being checked” instead of “expired”.
-- **Collecting** credits the station first and then sets `claimed_at` only if it is empty; otherwise everything rolls back.
+- **Offers** are created in `contracts` on layer 6 at the first read of the contract day, drawn from user ID and day.
+  The user row is locked while they are stored, so two reads cannot mix two boards.
+- **Accepting** locks research or station besides the user row, so no level is settled between counting the levels already
+  there and accepting. It checks the daily limit and running targets.
+- **Progress** is added by `recordContractWork` (`achievements/contract-work.ts`) to running contracts, in the same
+  transaction as the work and only if it was due before `ends_at`, for mining and ships also after `accepted_at`. So it
+  counts once and survives crashes and downtime. Ships are passed with their key, one by one.
+- **Settling late work.** After a downtime a contract can show as expired until the tick has settled work due before its
+  deadline; then it is fulfilled after all.
+- **Collecting** credits the station first and then sets `collected_at` only if it is empty; otherwise everything rolls back.
   This keeps the lock order of settlements: station first, contract last.
 - Time always comes from the `GameExecutionContext`.
 
 ### API
 
 - `GET /me/contracts`: offers, running contracts with progress, daily limit, next change.
-- `POST /me/contracts/:id/accept`, `/return`, `/claim` (with `stationId`).
+- `POST /me/contracts/:id/accept`, `/return`, `/collect` (with `stationId`).
 
 ### Tests
 
@@ -302,10 +306,9 @@ With only a few players the figures of step 4 say little; asking them is worth m
 
 ## Slices
 
-1. **Drawing and measuring:** effort, offers for mining, building and research, profile test, and the trial run in the admin
-   panel. Players see nothing yet.
-2. **Playable:** accepting, progress, collecting, card and board, with supplies and grants. Playtest before it goes live.
-3. **Ships as a reward,** plus defense and shipyard contracts.
+1. **Drawing and measuring.** Done.
+2. **Playable:** accepting, progress, collecting, card and board, with all rewards. Done; playtest before it goes live.
+3. **Bots** and the **figures** in the admin panel.
 4. **Salvage.**
 
 ## Open decisions

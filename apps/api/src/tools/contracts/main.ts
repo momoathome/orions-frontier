@@ -1,11 +1,10 @@
 import { parseArgs } from 'node:util';
-import { entriesOf } from '@orions-frontier/shared';
+import { entriesOf, type ContractTarget } from '@orions-frontier/shared';
 import {
   drawOffers,
   incomeOf,
   targetKey,
   type ContractOffer,
-  type ContractTarget,
 } from '../../services/contracts/index.js';
 import { GENERATED_PLAYERS } from './generated.js';
 import { CONTRACT_PROFILES } from './profiles.js';

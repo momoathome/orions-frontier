@@ -3,11 +3,8 @@ import {
   defenseUpgradeKeys,
   researchKeys,
   resourceKeys,
-  type BuildingKey,
-  type DefenseUpgradeKey,
-  type ResearchKey,
+  type ContractTarget,
   type ResearchLane,
-  type ResourceKey,
   type ResourceMap,
 } from '@orions-frontier/shared';
 import {
@@ -56,23 +53,6 @@ interface Upgrades<K extends string> {
   upgrades: { key: K; fromLevel: number }[];
 }
 
-export type ContractTarget =
-  | {
-      kind: 'mining';
-      resourceKey: ResourceKey;
-      amount: number;
-      /** What the current pace brings in the same time. */
-      atCurrentPace: number;
-      share: number;
-      targetShare: number;
-    }
-  | ({ kind: 'building'; stationId: string } & Upgrades<BuildingKey>)
-  | ({ kind: 'defense'; stationId: string } & Upgrades<DefenseUpgradeKey>)
-  | ({ kind: 'research'; key: ResearchKey } & Levels)
-  | { kind: 'shipyard'; stationId: string; spacecraftKey: string; amount: number };
-
-export type ContractKind = ContractTarget['kind'];
-
 /** A contract the player could get today. */
 export interface ContractCandidate {
   target: ContractTarget;
@@ -97,6 +77,22 @@ export function targetKey(target: ContractTarget): string {
     case 'shipyard':
       return `shipyard:${target.spacecraftKey}`;
   }
+}
+
+/** The station an upgrade is asked for at; everything else counts wherever it is done. */
+export const stationOf = (target: ContractTarget): string | null =>
+  target.kind === 'building' || target.kind === 'defense' ? target.stationId : null;
+
+/** Whether the same work would count for both, also if only one of several upgrades is shared. */
+export function overlaps(a: ContractTarget, b: ContractTarget): boolean {
+  if (
+    (a.kind === 'building' || a.kind === 'defense') &&
+    (b.kind === 'building' || b.kind === 'defense')
+  ) {
+    const keys = new Set<string>(a.upgrades.map(({ key }) => key));
+    return a.stationId === b.stationId && b.upgrades.some(({ key }) => keys.has(key));
+  }
+  return targetKey(a) === targetKey(b);
 }
 
 const roundTarget = (amount: number) => {

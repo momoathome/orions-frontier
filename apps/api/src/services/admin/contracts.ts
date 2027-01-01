@@ -1,9 +1,4 @@
-import {
-  required,
-  type AdminContractOffer,
-  type AdminContracts,
-  type AdminContractTarget,
-} from '@orions-frontier/shared';
+import type { AdminContractOffer, AdminContracts } from '@orions-frontier/shared';
 import { getDb } from '../../lib/db/index.js';
 import {
   createRealtimeExecutionContext,
@@ -16,9 +11,9 @@ import {
   drawOffers,
   incomeOf,
   loadContractPlayer,
+  stationOf,
   targetKey,
   valueOf,
-  type ContractTarget,
 } from '../contracts/index.js';
 import { cached } from './cache.js';
 
@@ -27,30 +22,6 @@ const DAYS = 3;
 const VISITED_WITHIN_MS = 7 * 24 * 60 * 60 * 1_000;
 /** known-limit: one player after the other, so the list ends here; add pages with more players. */
 const MAX_PLAYERS = 50;
-
-/** Only what the panel shows, with the station's name instead of its id. */
-function describeTarget(
-  target: ContractTarget,
-  stationNames: ReadonlyMap<string, string>
-): AdminContractTarget {
-  switch (target.kind) {
-    case 'mining': {
-      const { kind, resourceKey, amount, atCurrentPace } = target;
-      return { kind, resourceKey, amount, atCurrentPace };
-    }
-    case 'building':
-    case 'defense': {
-      const { stationId, ...rest } = target;
-      return { ...rest, station: required(stationNames.get(stationId), 'station name') };
-    }
-    case 'research':
-      return target;
-    case 'shipyard': {
-      const { kind, spacecraftKey, amount } = target;
-      return { kind, spacecraftKey, amount };
-    }
-  }
-}
 
 /** The offers of the days, each knowing the day before; the first one has none before it. */
 function drawDays(
@@ -63,11 +34,12 @@ function drawDays(
     const offers = drawOffers(player, userId, day, yesterday);
     yesterday = new Set(offers.map(({ target }) => targetKey(target)));
     return offers.map(({ target, effort, hours, value, reward }) => ({
-      target: describeTarget(target, stationNames),
+      target,
+      station: stationNames.get(stationOf(target) ?? '') ?? null,
       effort,
       hours,
       value,
-      reward: { resources: reward.resources, spacecraft: reward.spacecraft, goal: reward.goal },
+      reward,
     }));
   });
 }
