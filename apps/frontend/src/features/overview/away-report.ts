@@ -75,6 +75,8 @@ function workOf(entry: LogbookEntry): Work | null {
       return { label: 'Frontier', section: 'overview', name: entry.summary };
     case 'colony_established':
       return { label: 'Colony', section: 'overview', name: entry.summary };
+    case 'station_changed_by_operator':
+      return { label: 'Operator', section: 'overview', name: entry.summary };
     default:
       return null;
   }

@@ -21,7 +21,7 @@ import {
   type LogbookEntryType,
   type ResourceMap,
 } from '@orions-frontier/shared';
-import { getDb, type QueryDb } from '../../lib/db/index.js';
+import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
   insertLogbookEntries,
   listLogbookEntriesByUser,
@@ -275,6 +275,40 @@ export async function recordAllianceEntries(
       summary: e.summary.slice(0, 255),
     }))
   );
+}
+
+/** Tells the owner that the operator changed a station, inside the caller's transaction. */
+export async function recordStationChange(
+  tx: Tx,
+  {
+    eventId,
+    userId,
+    stationId,
+    data,
+    occurredAt,
+  }: {
+    eventId: string;
+    userId: string;
+    stationId: string;
+    data: LogbookData['station_changed_by_operator'];
+    occurredAt: Date;
+  }
+) {
+  const { name, previousName, sector } = data;
+  const summary = sector
+    ? `The operator moved ${name} to sector ${sector.x}, ${sector.y}`
+    : `The operator renamed a station to ${name} (was ${previousName ?? 'unknown'})`;
+  await insertLogbookEntries(tx, [
+    {
+      userId,
+      eventId: `station_changed_by_operator:${eventId}`,
+      type: 'station_changed_by_operator',
+      stationId,
+      summary: summary.slice(0, 255),
+      data,
+      occurredAt,
+    },
+  ]);
 }
 
 const COMBAT_ENTRY_TYPES = new Set<LogbookEntryType>([

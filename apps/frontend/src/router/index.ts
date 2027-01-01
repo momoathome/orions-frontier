@@ -99,6 +99,15 @@ const routes: RouteRecordRaw[] = [
         props: ({ params, query }) => ({ ...params, query }),
       },
       {
+        path: 'alliances',
+        component: () => import('../features/admin/index.js').then((m) => m.AlliancesView),
+      },
+      {
+        path: 'alliances/:id',
+        component: () => import('../features/admin/index.js').then((m) => m.AllianceView),
+        props: true,
+      },
+      {
         path: 'balancing',
         component: () => import('../features/admin/index.js').then((m) => m.BalancingView),
         props: ({ query }) => ({ query }),

@@ -1,4 +1,4 @@
-import { WorldMissionSchema } from '@orions-frontier/shared';
+import { StationNameSchema, WorldMissionSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../../../middleware/auth.js';
 import { startColonization } from '../../../../services/missions/index.js';
@@ -8,7 +8,7 @@ import { defineRoute, stationParams, errorResponses } from '../../../../lib/rout
 const BodySchema = z.object({
   slotId: z.uuid(),
   cargo: z.record(z.string(), z.number().int().min(0).max(1_000_000)),
-  name: z.string().trim().min(1).max(128),
+  name: StationNameSchema,
   warp: z.boolean().default(false),
 });
 

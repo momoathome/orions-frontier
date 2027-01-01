@@ -178,6 +178,7 @@ function start(): () => void {
       void refreshStations();
       void refreshStation(stationId);
     }),
+    wsClient.on('stations_changed', () => void refreshStations()),
     wsClient.on('defense_upgrade_completed', ({ stationId }) => void refreshStation(stationId)),
     wsClient.on('spacecraft_build_completed', ({ stationId }) => void refreshStation(stationId)),
   ];

@@ -96,12 +96,16 @@ function start(): () => void {
     wsClient.on('spacecraft_build_completed', scheduleProgress),
     wsClient.on('world_mission_completed', scheduleAll),
     wsClient.on('world_mission_recalled', scheduleAll),
+    wsClient.on('stations_changed', scheduleAll),
     // Research changes station modifiers, and Parallel Construction starts queued upgrades.
     wsClient.on('research_completed', scheduleAll),
     wsClient.on('research_completed', scheduleInfluence),
     wsClient.on('incoming_attack', () => void combat.refreshCombats()),
     wsClient.on('message_received', messages.onMessageReceived),
     wsClient.on('alliance_requests_changed', () => void alliance.refreshAlliance()),
+    wsClient.on('alliance_changed', () => void alliance.refreshAlliance()),
+    // The logbook tells what the operator did.
+    wsClient.on('alliance_changed', scheduleAll),
     // Events sent while the socket was down are lost; reload everything once.
     wsClient.onReconnected(() => {
       void refreshAll();

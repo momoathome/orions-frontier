@@ -10,6 +10,7 @@ import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
 import OwnerName from './OwnerName.vue';
 import PlaceLink from './PlaceLink.vue';
+import StationActions from './StationActions.vue';
 import { pageOf } from './players-query.js';
 
 const { id, query } = defineProps<{ id: string; query: LocationQuery }>();
@@ -69,6 +70,7 @@ const openPage = (next: number) => router.push({ query: next > 1 ? { page: next 
             <tr>
               <th class="pb-1 font-normal" scope="col">Station</th>
               <th class="pb-1 font-normal" scope="col">Owner</th>
+              <th class="pb-1 font-normal" scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -81,6 +83,14 @@ const openPage = (next: number) => router.push({ query: next > 1 ? { page: next 
                 <PlaceLink :name="station.name" :x="station.x" :y="station.y" />
               </td>
               <td class="py-1.5"><OwnerName :owner="station.owner" /></td>
+              <td class="py-1.5">
+                <StationActions
+                  :station-id="station.id"
+                  :station-name="station.name"
+                  @changed="sector.reload()"
+                  @stale="sector.refresh()"
+                />
+              </td>
             </tr>
           </tbody>
         </table>

@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { StationVisualProfileSchema } from './world.js';
 
+export const STATION_NAME_MAX = 128;
+export const StationNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(STATION_NAME_MAX)
+  // PostgreSQL cannot store it.
+  .refine((name) => !name.includes('\0'), 'Must not contain a null character');
+
 export const StationSchema = z
   .object({
     id: z.string(),

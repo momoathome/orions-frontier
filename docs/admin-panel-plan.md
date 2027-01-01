@@ -86,15 +86,24 @@ Live figures of the universe. Every figure is split into **players and bots**, b
 
 ## Actions
 
-The panel reads first; actions come in their own slice. All of them need a reason, go into a log (`admin_actions`: who, whom,
-what, reason, when) and ask for the admin password again, because the login token lives in `localStorage` for seven days.
+The panel reads first; actions come in their own slice. All of them go into a log (`admin_actions`: who, whom,
+what, when). None asks for a reason or for the admin password again (decided on 2027-01-01): the panel already needs the admin login.
+Reasons of earlier actions stay in the log. Known limit: the login token lives in `localStorage` for seven days, so whoever has it can
+also lock accounts. Lift it by asking for the password again once more people are admins.
 
 - Lock and unlock an account. This needs a status of its own: `inactive` already means deleted.
 - Send the link for a new password.
 - Rename a player whose name is not acceptable.
 
-Deliberately not: logging in as a player, giving resources, editing the game state. They break the rule that everybody plays by the
-same costs, and nobody has needed them so far.
+**Interventions in the game state are allowed** (changed on 2027-01-01), because running the game sometimes needs them. Until then this
+plan ruled them out. Each one is an action of its own with the rules above, runs on the server with the locks and checks of the game,
+and is built only when there is a need for it. There is no free editing of values.
+
+- Rename and move a station: built as described in [admin-station-actions-plan.md](./admin-station-actions-plan.md).
+- Rename an alliance, add and remove players: built as described in
+  [admin-alliance-actions-plan.md](./admin-alliance-actions-plan.md).
+
+Still not: logging in as a player. The operator would act in their name and could read their private messages.
 
 ## Privacy
 
@@ -148,7 +157,8 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
   empty. "Universe now" shows both side by side. Balancing can add the switch to the same bar.
 - **Unlocked sectors are split by whose stations stand in them,** because nobody stored who unlocked a sector.
 - **The admin's own account counts as a player** in every figure and list (changed on 2026-12-30), because the operator plays with
-  it. It has a page like every player, but no actions. Its active days count only from this change on.
+  it. It has a page like every player, but no account actions; its stations and its alliance can be
+  changed. Its active days count only from this change on.
 - **Mined-out asteroids have a table of their own,** `mined_out_asteroids` in `map`: the settlement runs below the module `admin`.
   `daily_stats` stores its running totals.
 - **`daily_stats` keeps its sums as jsonb,** so later slices add figures without a migration.

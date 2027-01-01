@@ -202,6 +202,15 @@ export async function deleteTestData({
     .update(spawnSlots)
     .set({ stationId: null })
     .where(inArray(spawnSlots.stationId, allStationIds));
+  await db
+    .delete(adminActions)
+    .where(
+      or(
+        inArray(adminActions.userId, userIds),
+        inArray(adminActions.adminId, userIds),
+        inArray(adminActions.stationId, allStationIds)
+      )
+    );
   await db.delete(stations).where(inArray(stations.id, allStationIds));
   await db.delete(asteroids).where(inArray(asteroids.sectorId, sectorIds));
   await db.delete(spawnSlots).where(inArray(spawnSlots.sectorId, sectorIds));
@@ -218,8 +227,5 @@ export async function deleteTestData({
           .where(inArray(allianceMembers.userId, userIds))
       )
     );
-  await db
-    .delete(adminActions)
-    .where(or(inArray(adminActions.userId, userIds), inArray(adminActions.adminId, userIds)));
   await db.delete(users).where(inArray(users.id, userIds));
 }

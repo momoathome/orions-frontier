@@ -15,7 +15,11 @@ export { applyAdminAction } from './admin-actions.js';
 export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from './api-tokens.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.
-export { deleteAdminActionsOfUser, listAdminActions } from './repositories/admin-actions.js';
+export {
+  deleteAdminActionsOfUser,
+  insertAdminAction,
+  listAdminActions,
+} from './repositories/admin-actions.js';
 export { deleteApiTokensOfUser } from './repositories/api-tokens.js';
 export {
   countActivePlayers,

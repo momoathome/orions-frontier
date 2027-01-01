@@ -16,6 +16,7 @@ const REPORTED: LogbookEntryType[] = [
   'colony_established',
   'queue_job_dropped',
   'storage_full',
+  'station_changed_by_operator',
 ];
 
 // known-limit: older entries of a very long absence are only in the logbook; page them if players

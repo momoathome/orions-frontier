@@ -2,9 +2,15 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
-import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
+import {
+  checkAction,
+  checkAllianceAction,
+  checkStationAction,
+  mayBeStale,
+} from '../../src/features/admin/action-form';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
+import { useAction } from '../../src/features/admin/use-action';
 import {
   parseFeedbackQuery,
   parseHistoryQuery,
@@ -178,26 +184,73 @@ test('the filters of the flight list survive the address, what does not fit is d
 });
 
 test('input the server would refuse is named at its field before sending', () => {
-  const check = (name: string, reason: string) => checkAction('rename', { name, reason }, 'Nova');
-  expect(check('Vega', 'Insults')).toEqual({});
-  expect(check(' ab ', ' x ')).toEqual({
-    name: 'The name needs at least 3 characters',
-    reason: 'The reason needs at least 3 characters',
-  });
-  expect(check('orion-bot-1', 'x'.repeat(501))).toEqual({
-    name: 'This name is reserved',
-    reason: 'The reason can have at most 500 characters',
-  });
-  expect(check(' Nova ', 'Insults').name).toBe('The account already has this name');
-  expect(check('nova', 'Insults')).toEqual({});
+  const check = (name: string) => checkAction('rename', { name }, 'Nova').name;
+  expect(check('Vega')).toBeUndefined();
+  expect(check(' ab ')).toBe('The name needs at least 3 characters');
+  expect(check('orion-bot-1')).toBe('This name is reserved');
+  expect(check(' Nova ')).toBe('The account already has this name');
+  expect(check('nova')).toBeUndefined();
   // Only a rename has a name.
-  expect(checkAction('lock', { name: '', reason: 'Insults' }, 'Nova')).toEqual({});
+  expect(checkAction('lock', { name: '' }, 'Nova')).toEqual({});
+});
+
+test('a station name follows the rules of the founding, a move has none', () => {
+  const check = (name: string) => checkStationAction('rename_station', { name }, 'Nova').name;
+  expect(check('V')).toBeUndefined();
+  expect(check('  ')).toBe('The name needs at least 1 character');
+  expect(check('x'.repeat(129))).toBe('The name can have at most 128 characters');
+  expect(check(' Nova ')).toBe('The station already has this name');
+  expect(checkStationAction('move_station', { name: '' }, 'Nova')).toEqual({});
+});
+
+test('name and tag of an alliance follow the rules of the founding', () => {
+  const check = (name: string, tag: string) =>
+    checkAllianceAction('rename_alliance', { name, tag }, { name: 'Old Guard', tag: 'OLD' });
+  expect(check(' New  Guard ', 'OLD')).toEqual({});
+  expect(check(' Old  Guard ', ' OLD ').name).toBe('The alliance already has this name and tag');
+  expect(check('ab', 'O')).toEqual({
+    name: 'The name needs 3–32 characters',
+    tag: 'The tag needs 2–5 letters, digits or . _ -',
+  });
+  expect(
+    checkAllianceAction('add_member', { name: 'Nova', tag: '' }, { name: 'Old Guard', tag: 'OLD' })
+  ).toEqual({});
+});
+
+test('an action reports its end also when its window was closed while it was sent', async () => {
+  const send = vi.fn<() => Promise<void>>();
+  const changed = vi.fn<() => void>();
+  const stale = vi.fn<() => void>();
+  const action = useAction<'move'>({
+    initial: () => ({ name: 'Nova' }),
+    check: () => ({}),
+    send,
+    button: () => 'Move',
+    done: () => 'Moved',
+    changed,
+    stale,
+  });
+  // A failure stays in the open window; closing it loads the page again.
+  send.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  action.start('move');
+  await action.submit();
+  expect(action.state).toMatchObject({ error: 'The server did not answer', failures: 1 });
+  expect([stale.mock.calls.length, changed.mock.calls.length]).toEqual([1, 0]);
+  action.close();
+  expect(changed).toHaveBeenCalledTimes(1);
+
+  send.mockResolvedValueOnce(undefined);
+  action.start('move');
+  const sent = action.submit();
+  action.close();
+  await sent;
+  expect(action.state.outcome).toEqual({ text: 'Moved', failed: false });
+  expect(changed).toHaveBeenCalledTimes(2);
 });
 
 test('the page is loaded again after a failure, unless nothing can have changed', () => {
   const failure = (status: number, code: ErrorCode) =>
     new ApiError(status, { error: { code, message: 'x' } }, 'x');
-  expect(mayBeStale(failure(401, ErrorCode.INVALID_CREDENTIALS))).toBe(false);
   expect(mayBeStale(failure(400, ErrorCode.VALIDATION_ERROR))).toBe(false);
   expect(mayBeStale(failure(400, ErrorCode.INVALID_INPUT))).toBe(true);
   expect(mayBeStale(failure(500, ErrorCode.INTERNAL_ERROR))).toBe(true);

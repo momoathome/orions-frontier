@@ -22,6 +22,7 @@ export {
   listExpeditionUsers,
   listMovingWorldMissionsByStations,
   listMovingWorldMissionsInBounds,
+  listSettlerTargetSectors,
   listStuckWorldMissions,
   listWorldFlights,
   lockUserWorldMissions,

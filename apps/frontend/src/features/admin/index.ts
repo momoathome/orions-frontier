@@ -2,6 +2,8 @@ export { default as AdminShell } from './AdminShell.vue';
 export { default as OverviewView } from './OverviewView.vue';
 export { default as PlayersView } from './PlayersView.vue';
 export { default as PlayerView } from './PlayerView.vue';
+export { default as AlliancesView } from './AlliancesView.vue';
+export { default as AllianceView } from './AllianceView.vue';
 export { default as BalancingView } from './BalancingView.vue';
 export { default as WorldView } from './WorldView.vue';
 export { default as FlightsView } from './FlightsView.vue';

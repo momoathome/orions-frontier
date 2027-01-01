@@ -33,7 +33,6 @@ import {
 } from '../helpers/fixtures.js';
 
 const PASSWORD = 'correct-password';
-const REASON = 'Because of a test';
 const app = await buildApp({ jwtSecret: 'integration-test-secret', strictResponses: true });
 const userIds: string[] = [];
 const sectorIds: string[] = [];
@@ -84,7 +83,6 @@ const signUp = async (name = 'player') => {
   userIds.push(user.id);
   return { id: user.id, name: user.username, email };
 };
-/** An admin of its own, so no test spends another one's rate limit. */
 const addAdmin = async () => {
   const admin = await signUp('admin');
   await getDb().update(users).set({ role: 'admin' }).where(eq(users.id, admin.id));
@@ -121,17 +119,8 @@ after(async () => {
 
 const post = (url: string, payload: object, headers: Record<string, string> = {}) =>
   app.inject({ method: 'POST', url: `/api${url}`, payload, headers, remoteAddress });
-type Action = Omit<AdminActionRequest, 'reason' | 'password'> & {
-  name?: string;
-  reason?: string;
-  password?: string;
-};
-const act = (userId: string, action: Action) =>
-  post(
-    `/admin/players/${userId}/actions`,
-    { reason: REASON, password: PASSWORD, ...action },
-    adminHeaders
-  );
+const act = (userId: string, action: AdminActionRequest) =>
+  post(`/admin/players/${userId}/actions`, action, adminHeaders);
 const statusOf = async (response: ReturnType<typeof act>) => (await response).statusCode;
 const read = async <T>(url: string) => {
   const response = await app.inject({ url: `/api/admin${url}`, headers: adminHeaders });
@@ -233,66 +222,39 @@ test('a lock ends every access at once while the world goes on, and unlocking gi
   assert.equal(await statusOf(act(player.id, { action: 'unlock' })), 204);
   assert.deepEqual([await me(session), await stations(tool)], [200, 200]);
   assert.deepEqual(
-    (await logOf(player.id)).map(({ action, reason }) => [action, reason]),
-    [
-      ['unlock', REASON],
-      ['lock', REASON],
-    ]
+    (await logOf(player.id)).map(({ action }) => action),
+    ['unlock', 'lock']
   );
 });
 
-test('an action needs the right password, a player, a reason and a fitting state', async () => {
+test('an action needs a player and a fitting state', async () => {
   const player = await signUp();
-  const wrong = await act(player.id, { action: 'lock', password: 'wrong-password' });
-  assert.equal(wrong.statusCode, 401);
-  assert.equal(wrong.json<ErrorResponse>().error.code, 'INVALID_CREDENTIALS');
-  assert.equal(await me(adminHeaders), 200, 'the admin stays logged in');
-
   const bot = await createTestUser({ role: 'bot' });
   const gone = await createTestUser({ status: 'inactive' });
   userIds.push(bot.id, gone.id);
   for (const id of [bot.id, gone.id, adminId, randomUUID()]) {
     assert.equal(await statusOf(act(id, { action: 'lock' })), 404);
   }
-  await addAdmin();
-  for (const reason of ['', '  ab  ', 'x'.repeat(501), 'null\0byte']) {
-    assert.equal(await statusOf(act(player.id, { action: 'lock', reason })), 400);
-  }
   assert.equal(await statusOf(act(player.id, { action: 'unlock' })), 400);
   assert.deepEqual(await logOf(player.id), []);
 
-  const locks = await Promise.all(
-    [1, 2].map(() => statusOf(act(player.id, { action: 'lock', reason: '  Spam  ' })))
-  );
+  const locks = await Promise.all([1, 2].map(() => statusOf(act(player.id, { action: 'lock' }))));
   assert.deepEqual(locks.sort(), [204, 400]);
   assert.equal(await statusOf(act(player.id, { action: 'password_link' })), 400);
   const entries = await logOf(player.id);
   assert.deepEqual(
-    entries.map(({ action, reason, previousName }) => [action, reason, previousName]),
-    [['lock', 'Spam', null]]
+    entries.map(({ action, previousName }) => [action, previousName]),
+    [['lock', null]]
   );
   assert.match(entries[0]!.admin, /^admin-/);
 });
 
-test('the eleventh attempt within a minute is refused, wrong passwords included', async () => {
-  const player = await signUp();
-  const attempts = [];
-  for (let n = 0; n < 10; n += 1) {
-    attempts.push(await statusOf(act(player.id, { action: 'lock', password: 'guess' })));
-  }
-  assert.deepEqual(new Set(attempts), new Set([401]));
-  assert.equal(await statusOf(act(player.id, { action: 'lock' })), 429);
-  await addAdmin();
-  assert.equal(await statusOf(act(player.id, { action: 'lock' })), 204, 'counted per admin');
-});
-
 test('without its log entry an action changes nothing', async () => {
   const player = await signUp();
-  const request = { reason: REASON, password: PASSWORD };
   // No such admin, so the entry breaks its foreign key.
-  await assert.rejects(applyAdminAction(randomUUID(), player.id, { action: 'lock', ...request }));
+  await assert.rejects(applyAdminAction(randomUUID(), player.id, { action: 'lock' }));
   await assert.rejects(
-    applyAdminAction(randomUUID(), player.id, { action: 'rename', name: 'Someone', ...request })
+    applyAdminAction(randomUUID(), player.id, { action: 'rename', name: 'Someone' })
   );
   const [row] = await getDb().select().from(users).where(eq(users.id, player.id));
   assert.deepEqual([row?.status, row?.username], ['active', player.name]);
@@ -321,7 +283,7 @@ test('a password link is mailed once, works once and is logged nowhere', async (
   assert.equal((await logOf(player.id)).length, 2, 'the attempt stays in the log');
 
   assert.match(log, /"code":"E[A-Z]+".*could not be sent/, 'the log tells what went wrong');
-  for (const secret of [token, 'reset-password#', player.email, player.name, PASSWORD, REASON]) {
+  for (const secret of [token, 'reset-password#', player.email, player.name, PASSWORD]) {
     assert.ok(!log.includes(secret), 'nothing personal in the server log');
   }
 });
@@ -357,7 +319,7 @@ test('a new name must be free and allowed, and the list finds it at once', async
 test('two renames that swap names at the same moment are refused, not broken', async () => {
   const [one, two] = [await signUp(), await signUp()];
   const rename = (id: string, name: string) =>
-    applyAdminAction(adminId, id, { action: 'rename', name, reason: REASON, password: PASSWORD });
+    applyAdminAction(adminId, id, { action: 'rename', name });
   // Guards the outcome only: the deadlock such a swap can end in is too rare to be provoked here.
   for (let round = 0; round < 5; round += 1) {
     const results = await Promise.allSettled([rename(one.id, two.name), rename(two.id, one.name)]);

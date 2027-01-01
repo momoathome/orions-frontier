@@ -436,7 +436,7 @@ test('a player page shows everything but private words, and changes nothing', as
     email,
     status: 'active',
     isAdmin: false,
-    alliance: { tag: allianceTag, name: `Friends ${tag}`, role: 'founder' },
+    alliance: { id: allianceId, tag: allianceTag, name: `Friends ${tag}`, role: 'founder' },
     notifications: false,
     actions: [],
   });

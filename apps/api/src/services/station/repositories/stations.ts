@@ -123,12 +123,13 @@ export async function findStationForUpdate(tx: Tx, id: string) {
   return row;
 }
 
-/** The user's stations that were not destroyed. */
+/** The user's stations that were not destroyed, oldest first. */
 export function listActiveStationsByUser(db: QueryDb, userId: string) {
   return db
     .select()
     .from(stations)
-    .where(and(eq(stations.userId, userId), isNull(stations.destroyedAt)));
+    .where(and(eq(stations.userId, userId), isNull(stations.destroyedAt)))
+    .orderBy(asc(stations.createdAt), asc(stations.id));
 }
 
 /** One row per station the user ever founded, destroyed ones included. */
