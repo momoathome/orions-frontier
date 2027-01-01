@@ -50,8 +50,9 @@ export function formatDuration(hours: number): string {
   return `${(hours / 24).toFixed(1)} d`;
 }
 
-/** Per-hour yield: one decimal below 10, whole numbers above. */
+/** Per-hour yield: one decimal below 10, whole numbers above and for nothing at all. */
 export function formatRate(perHour: number): string {
+  if (perHour === 0) return '0';
   return perHour < 10 ? perHour.toFixed(1) : Math.round(perHour).toLocaleString('en-US');
 }
 
