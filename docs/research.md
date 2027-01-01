@@ -158,7 +158,8 @@ everything; the server reads the levels fresh from the database every time it ap
   There is no reordering. Bots do not use a queue.
 - **Stations:** limit = 1 + 2 with Colony Logistics + 1 per Frontier Charter level (up to 8).
   Colonizations in flight count.
-- **Expeditions:** Voyager drones need Long-Range Survey; their number is not limited.
+- **Expeditions:** Voyager drones need Long-Range Survey; their number is not limited, but each launch
+  doubles the next price for 48 hours.
 
 ## Bots
 

@@ -163,6 +163,26 @@ test('the voyager drone costs resources, leaves the fleet alone and is spent on 
   assert.equal((await completeDueWorldMissions(new Date('2100-01-01T00:00:00Z'))).completed, 0);
 });
 
+test('two drones launched at once pay the base price and the doubled one', async () => {
+  const context = createRealtimeExecutionContext();
+  // Long after the other launches here, so the price starts at its base.
+  const at = context.at(new Date(Date.now() + 400 * 24 * 3_600_000));
+  await setTestResources(secondStationId, 10_000);
+  const launched = await Promise.all(
+    [
+      { sectorX: 99, sectorY: 100 },
+      { sectorX: 100, sectorY: 99 },
+    ].map((target) =>
+      startExpedition({ userId: secondUserId, stationId: secondStationId, ...target }, at)
+    )
+  );
+  const left = await resourcesOf(secondStationId);
+  for (const [key, cost] of Object.entries(VOYAGER_DRONE.costs))
+    assert.equal(left[key], 10_000 - 3 * cost, key);
+  for (const { id } of launched)
+    await getDb().delete(worldMissions).where(eq(worldMissions.id, id));
+});
+
 test('an expedition the station cannot pay for is rejected', async () => {
   await setTestResources(originStationId, 0);
   await assert.rejects(
@@ -173,7 +193,8 @@ test('an expedition the station cannot pay for is rejected', async () => {
 
 test('simultaneous expeditions discover their shared target sector once', async () => {
   await Promise.all([
-    setTestResources(originStationId, 1000),
+    // The first user's price has doubled since the drone above.
+    setTestResources(originStationId, 2000),
     setTestResources(secondStationId, 1000),
   ]);
   const missions = await Promise.all([

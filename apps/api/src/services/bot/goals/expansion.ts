@@ -1,10 +1,10 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import {
+  dronePrice,
   MIN_COLONY_CARGO,
   requireSpacecraft,
   researchModifiers,
   SETTLER_KEY,
-  VOYAGER_DRONE,
 } from '@orions-frontier/game-config';
 import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
 import { getDb } from '../../../lib/db/index.js';
@@ -32,7 +32,8 @@ import {
 const asCosts = (map: ResourceMap) =>
   entriesOf(map).map(([resourceKey, amount]) => ({ resourceKey, amount }));
 
-export const droneCost = () => asCosts(VOYAGER_DRONE.costs);
+const droneCost = (state: GoalBotState) =>
+  asCosts(dronePrice(state.dronePriceBaseAt, state.now).costs);
 
 const hasDockedSettler = (station: StationSnapshot) =>
   station.fleets.some(
@@ -85,7 +86,7 @@ export function expansionOrigin(
   const ready = state.ownStations.filter((station) =>
     colonizing
       ? hasDockedSettler(station) || hasInBuild(station, SETTLER_KEY)
-      : canAfford(station, droneCost())
+      : canAfford(station, droneCost(state))
   );
   const candidateStations = ready.length > 0 ? ready : [...state.ownStations];
   return candidateStations.sort((a, b) => {
@@ -109,8 +110,10 @@ export async function generateExploreSectorCandidate(
   if (!researchModifiers(state.research.levels).canExplore) return null;
 
   // Snapshot checks first: the frontier lookup costs database round trips per station.
-  const affordable = canAfford(station, droneCost());
-  if (!affordable && !canAcquireCosts(state, station, droneCost())) return null;
+  const affordable = canAfford(station, droneCost(state));
+  // A raised price falls by itself, so bots save up only for the base price.
+  const raised = dronePrice(state.dronePriceBaseAt, state.now).step > 0;
+  if (!affordable && (raised || !canAcquireCosts(state, station, droneCost(state)))) return null;
 
   const nearest = (await getFrontierTargets(state.userId, station.id)).targets[0];
   if (!nearest) return null;
@@ -248,11 +251,11 @@ export async function stepExploreSector(
     };
   }
 
-  if (!canAfford(station, droneCost())) {
+  if (!canAfford(station, droneCost(_state))) {
     return waitForCosts(
       _state,
       station,
-      droneCost(),
+      droneCost(_state),
       `Saving resources for a drone to sector ${sectorX}:${sectorY}`,
       `Drone resources for sector ${sectorX}:${sectorY} are not reachable`
     );

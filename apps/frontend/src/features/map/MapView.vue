@@ -565,6 +565,8 @@ onMounted(async () => {
   };
   world.onFrontierClick = (target) => {
     missionLaunch.value = { kind: 'drone', target };
+    // Another tab may have launched a drone since, which raises the price.
+    void loadSectorMap();
   };
 
   // Empty space clicked → deselect all

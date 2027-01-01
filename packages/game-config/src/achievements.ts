@@ -206,7 +206,8 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     name: 'Into the Dark',
     goal: 'Complete {n} (expedition|expeditions)',
     counters: ['expeditions'],
-    tiers: [1, 5, 20, 60, 200],
+    // The drone price allows about 15 a month.
+    tiers: [1, 5, 15, 40, 100],
   },
   {
     key: 'new_horizons',

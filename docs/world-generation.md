@@ -99,8 +99,9 @@ The camera creates no world. New sectors come only from the Voyager drone or, wh
 any more, from the founding by a new player:
 
 1. The map shows the unknown orthogonal neighbors of known sectors as a nebula tile.
-2. A click launches a drone for resources (400 Hydrogenium, 150 Carbon, 150 Titanium). It ties up no
-   ship. This requires Long-Range Survey; the number of simultaneous drones is not limited.
+2. A click launches a drone for resources (800 Hydrogenium, 300 Carbon, 300 Titanium; each launch
+   doubles the next price, 48 hours halve it). It ties up no ship. This requires Long-Range Survey;
+   the number of simultaneous drones is not limited.
 3. On arrival the target sector is created idempotently and discovered for everyone. The drone does
    not return.
 

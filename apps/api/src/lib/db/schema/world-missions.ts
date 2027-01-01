@@ -42,6 +42,8 @@ export const worldMissions = pgTable(
     arrivesAt: timestamp('arrives_at').notNull(),
     /** Flew at warp speed. */
     warp: boolean('warp').notNull().default(false),
+    /** Drones only: when the account's drone price is back at its base after this launch. */
+    dronePriceBaseAt: timestamp('drone_price_base_at'),
     status: varchar('status', { length: 16 })
       .$type<WorldMissionStatus>()
       .notNull()

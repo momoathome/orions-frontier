@@ -87,7 +87,7 @@ estimated, because the bots fight too rarely. Check once more before the launch.
 
 | Achievement       | Goal                   |   I |  II | III |  IV |   V |
 | ----------------- | ---------------------- | --: | --: | --: | --: | --: |
-| **Into the Dark** | Complete … expeditions |   1 |   5 |  20 |  60 | 200 |
+| **Into the Dark** | Complete … expeditions |   1 |   5 |  15 |  40 | 100 |
 | **New Horizons**  | Found … colonies       |   1 |   2 |   4 |   6 |   8 |
 
 ### Combat

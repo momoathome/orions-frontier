@@ -11,6 +11,7 @@ import { listTravelingTripsByStations } from '../fleet/index.js';
 import { listUserResearch } from '../research/index.js';
 import {
   countArrivedExpeditionsByUser,
+  findDronePriceBaseAt,
   listMovingWorldMissionsByStations,
 } from '../missions/index.js';
 import { buildingKeys, defenseUpgradeKeys, isOneOf } from '@orions-frontier/shared';
@@ -56,10 +57,11 @@ export async function loadGoalBotState(
   const ownStationRows = await listActiveStationsWithSectorByUser(db, userId);
   if (ownStationRows.length === 0) return null;
 
-  const [own, coverages, completedExpeditions] = await Promise.all([
+  const [own, coverages, completedExpeditions, dronePriceBaseAt] = await Promise.all([
     loadOwnStations(db, userId, ownStationRows),
     getUserScannerCoverages(userId),
     countArrivedExpeditionsByUser(db, userId),
+    findDronePriceBaseAt(db, userId),
   ]);
   const world = await loadVisibleWorld(db, userId, coverages, own.research.levels, now);
 
@@ -67,6 +69,7 @@ export async function loadGoalBotState(
     userId,
     now,
     completedExpeditions,
+    dronePriceBaseAt,
     research: {
       ...own.research,
       slots: calculateResearchSlots(

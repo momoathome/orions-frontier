@@ -25,6 +25,7 @@ export {
   VOYAGER_DRONE,
 } from './spacecrafts.js';
 export type { SpacecraftSeedDefinition } from './spacecrafts.js';
+export { DRONE_PRICE, dronePrice, dronePriceBaseAfterLaunch } from './drone-price.js';
 export {
   buildings,
   getBuilding,

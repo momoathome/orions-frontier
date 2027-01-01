@@ -9,6 +9,8 @@ import {
 } from '@orions-frontier/shared';
 import {
   colonyCargoProblem,
+  dronePrice,
+  dronePriceBaseAfterLaunch,
   missionCraft,
   requireSpacecraft,
   SETTLER_KEY,
@@ -18,6 +20,7 @@ import {
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
 import {
   countMovingWorldMissionsByUser,
+  findDronePriceBaseAt,
   findDueWorldMissionForUpdate,
   hasTravelingWorldMission,
   insertWorldMission,
@@ -111,10 +114,11 @@ export async function getFrontierTargets(
   const station = await findOwnedStationWithSector(db, stationId, userId);
   if (!station) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
 
-  const [frontier, modifiers, limits] = await Promise.all([
+  const [frontier, modifiers, limits, priceBaseAt] = await Promise.all([
     listFrontierCoordinates(db, station, WORLD_CONFIG.SECTOR, 32),
     getStationResearchModifiers(db, stationId),
     worldMissionLimits(db, userId),
+    findDronePriceBaseAt(db, userId),
   ]);
 
   const targets = frontier
@@ -135,7 +139,9 @@ export async function getFrontierTargets(
         left.sectorY - right.sectorY ||
         left.sectorX - right.sectorX
     );
-  return { targets, ...limits };
+  const { costs, factor, halvesAt } = dronePrice(priceBaseAt, createRealtimeExecutionContext().now);
+  const price = { costs, factor, halvesAt: halvesAt?.toISOString() ?? null };
+  return { targets, ...limits, expeditions: { ...limits.expeditions, price } };
 }
 
 /** The map's sector layer: sectors, slots, settler travel times, frontier targets. */
@@ -234,9 +240,12 @@ export async function startExpedition(
     });
     if (active) throw new AppError(ErrorCode.ALREADY_EXISTS, 'Expedition already underway');
 
-    const short = await payStationCosts(tx, station.id, VOYAGER_DRONE.costs);
-    if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
     const departedAt = context.now;
+    // The lock above serializes the account's launches, so two at once never pay the same price.
+    const priceBaseAt = await findDronePriceBaseAt(tx, params.userId);
+    const { costs } = dronePrice(priceBaseAt, departedAt);
+    const short = await payStationCosts(tx, station.id, costs);
+    if (short) throw new AppError(ErrorCode.VALIDATION_ERROR, `Insufficient ${short.resourceKey}`);
     const target = sectorCenter(params.sectorX, params.sectorY);
     const distance = calcDistance(station, target);
     const warp = params.warp ?? false;
@@ -260,6 +269,7 @@ export async function startExpedition(
       departedAt,
       arrivesAt,
       warp,
+      dronePriceBaseAt: dronePriceBaseAfterLaunch(priceBaseAt, departedAt),
       createdAt: context.now,
     });
   });

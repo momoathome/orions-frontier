@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   lte,
+  max,
   or,
   sql,
   type SQLWrapper,
@@ -238,6 +239,15 @@ export async function countMovingWorldMissionsByUser(
       )
     );
   return row?.count ?? 0;
+}
+
+/** When the account's drone price is back at its base; null if no launch raised it yet. */
+export async function findDronePriceBaseAt(db: QueryDb, userId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: max(worldMissions.dronePriceBaseAt) })
+    .from(worldMissions)
+    .where(eq(worldMissions.userId, userId));
+  return row?.at ?? null;
 }
 
 /** Settlers and drones under way vanish with the account and free their reserved slot. */
