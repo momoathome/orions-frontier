@@ -22,12 +22,7 @@ import { createRealtimeExecutionContext, gameNow } from '../../lib/game-executio
 import { addDays, utcDay } from '../../lib/utc-day.js';
 import { getAchievements } from '../achievements/index.js';
 import { findMembership, getAllianceMemberships } from '../alliance/index.js';
-import {
-  findFirstCountedDay,
-  findUserById,
-  listActiveDays,
-  listAdminActions,
-} from '../auth/index.js';
+import { findFirstCountedDay, findUserById, listActiveDays } from '../auth/index.js';
 import { listCombatPartiesByIds } from '../combat/index.js';
 import { listTravelingTripsWithTargetByUser } from '../fleet/index.js';
 import { getLogbook } from '../logbook/index.js';
@@ -47,6 +42,7 @@ import {
 } from '../station/index.js';
 import { ACTIVITY_DAYS } from './players.js';
 import { flightKindOf, legOf } from './universe.js';
+import { getActionLog } from './action-log.js';
 
 // The tabs of a player's page. They only read: nothing here may change what the player sees.
 
@@ -262,7 +258,7 @@ export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccou
     getAllianceMemberships(db, [userId]),
     findMembership(db, userId),
     listNotifiableUsers([userId]),
-    listAdminActions(db, userId),
+    getActionLog({ userId }),
   ]);
   const alliance = alliances.get(userId);
   return {
@@ -271,9 +267,14 @@ export async function getPlayerAccount(userId: string): Promise<AdminPlayerAccou
     isAdmin: user.role === 'admin',
     alliance:
       alliance && membership
-        ? { tag: alliance.tag, name: alliance.name, role: membership.role }
+        ? {
+            id: membership.allianceId,
+            tag: alliance.tag,
+            name: alliance.name,
+            role: membership.role,
+          }
         : null,
     notifications: notifiable.has(userId),
-    actions: actions.map((entry) => ({ ...entry, createdAt: entry.createdAt.toISOString() })),
+    actions,
   };
 }

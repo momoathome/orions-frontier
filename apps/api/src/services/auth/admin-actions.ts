@@ -48,7 +48,6 @@ export async function applyAdminAction(
       adminId,
       userId,
       action: request.action,
-      reason: request.reason,
       previousName: request.action === 'rename' ? found.username : null,
       createdAt: now,
     });

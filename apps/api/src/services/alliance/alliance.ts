@@ -65,14 +65,15 @@ interface ProfileInput {
 }
 type Entry = Parameters<typeof recordAllianceEntries>[1][number];
 
-const fail = (code: ErrorCode, message: string): never => {
+export const fail = (code: ErrorCode, message: string): never => {
   throw new AppError(code, message);
 };
 
-const label = (alliance: Pick<AllianceRow, 'tag' | 'name'>) => `[${alliance.tag}] ${alliance.name}`;
+export const label = (alliance: Pick<AllianceRow, 'tag' | 'name'>) =>
+  `[${alliance.tag}] ${alliance.name}`;
 
 type EntryData = Entry['data'];
-const entryData = (
+export const entryData = (
   event: EntryData['event'],
   { id, tag, name }: AllianceRow,
   extra: Partial<Pick<EntryData, 'role' | 'relation'>> = {}
@@ -85,7 +86,7 @@ const relationData = (
   { id, tag, name }: AllianceRow
 ) => entryData(event, acting, { relation: { kind, with: { id, tag, name } } });
 
-const entry = (
+export const entry = (
   userId: string,
   event: string,
   summary: string,
@@ -100,7 +101,7 @@ const entry = (
 });
 
 /** Trims and checks tag, name and description against the alliance rules. */
-function validateProfile(input: ProfileInput): ProfileInput {
+export function validateProfile(input: ProfileInput): ProfileInput {
   const out: ProfileInput = {};
   if (input.tag !== undefined) {
     out.tag = input.tag.trim();
@@ -132,15 +133,15 @@ const joinBlockedUntil = (user: { allianceLeftAt: Date | null }, now: Date): Dat
   return until > now ? until : null;
 };
 
-/** Locks the player's row and rejects members, players in the join cooldown and bots. */
-async function lockFreePlayer(tx: Tx, userId: string, now: Date) {
+/** Locks the player's row and rejects members, bots and, unless waived, players in the join cooldown. */
+export async function lockFreePlayer(tx: Tx, userId: string, now: Date, waiveCooldown = false) {
   const user = await findUserForUpdate(tx, userId);
   if (!user) return fail(ErrorCode.NOT_FOUND, 'Player not found');
   if (user.role === 'bot') fail(ErrorCode.VALIDATION_ERROR, 'Bots do not join alliances');
   if (await findMembership(tx, userId)) {
     fail(ErrorCode.VALIDATION_ERROR, 'Player is already in an alliance');
   }
-  if (joinBlockedUntil(user, now)) {
+  if (!waiveCooldown && joinBlockedUntil(user, now)) {
     fail(ErrorCode.VALIDATION_ERROR, 'Player left an alliance less than 24 hours ago');
   }
   return user;
@@ -164,7 +165,7 @@ async function requireRight(
   return membership;
 }
 
-async function lockAlliance(tx: Tx, allianceId: string) {
+export async function lockAlliance(tx: Tx, allianceId: string) {
   return (
     (await findAllianceForUpdate(tx, allianceId)) ?? fail(ErrorCode.NOT_FOUND, 'Alliance not found')
   );
@@ -370,6 +371,22 @@ export async function invitePlayer(
 
 const requestGone = () => fail(ErrorCode.NOT_FOUND, 'Request not found or expired');
 
+/** Makes a player a member whose row `lockFreePlayer` locked; the alliance is locked as well. */
+export async function admitMember(
+  tx: Tx,
+  alliance: AllianceRow,
+  userId: string,
+  summary: string,
+  now: Date
+) {
+  await insertMember(tx, { userId, allianceId: alliance.id, role: 'member', joinedAt: now });
+  await bumpCoverageVersion(tx, alliance.id);
+  await deleteRequestsOfUser(tx, userId);
+  await recordAllianceEntries(tx, [
+    entry(userId, `${alliance.id}:joined`, summary, entryData('joined', alliance), now),
+  ]);
+}
+
 /**
  * Accepts an application (founder or officer) or an invitation (the invited player). The alliance
  * row lock serializes joins, so the member limit holds when two officers accept at once.
@@ -397,23 +414,7 @@ export async function acceptRequest(
     ) {
       fail(ErrorCode.VALIDATION_ERROR, 'Alliance is full');
     }
-    await insertMember(tx, {
-      userId: request.userId,
-      allianceId: alliance.id,
-      role: 'member',
-      joinedAt: now,
-    });
-    await bumpCoverageVersion(tx, alliance.id);
-    await deleteRequestsOfUser(tx, request.userId);
-    await recordAllianceEntries(tx, [
-      entry(
-        request.userId,
-        `${alliance.id}:joined`,
-        `You joined ${label(alliance)}`,
-        entryData('joined', alliance),
-        now
-      ),
-    ]);
+    await admitMember(tx, alliance, request.userId, `You joined ${label(alliance)}`, now);
   });
   await publishRequestChange(request.allianceId, request.userId);
   return getMyAlliance(actorId, now);
@@ -555,34 +556,41 @@ export async function removeAllianceMember(
 }
 
 /**
- * Takes a player out whose account is being deleted, with their posts and requests. A founder's role
- * goes to the longest-serving officer, else member; without anyone left the alliance ends.
+ * Takes a member out of a locked alliance. A founder's role goes to the longest-serving officer, else
+ * member; without anyone left the alliance ends. Returns who is left.
  */
+export async function takeOutMember(tx: Tx, alliance: AllianceRow, userId: string, now: Date) {
+  // The role is read under the lock; it may have passed on since an earlier read.
+  const members = await listMembers(tx, alliance.id);
+  const rest = members.filter((m) => m.userId !== userId);
+  const [successor] = rest;
+  await deleteMember(tx, userId);
+  if (!successor) {
+    await deleteAlliance(tx, alliance.id);
+    return rest;
+  }
+  if (members.some((m) => m.userId === userId && m.role === 'founder')) {
+    await setMemberRole(tx, successor.userId, 'founder');
+    await recordAllianceEntries(tx, [
+      entry(
+        successor.userId,
+        `${alliance.id}:succession`,
+        `You are now founder of ${label(alliance)}`,
+        entryData('role_changed', alliance, { role: 'founder' }),
+        now
+      ),
+    ]);
+  }
+  await bumpCoverageVersion(tx, alliance.id);
+  return rest;
+}
+
+/** Takes a player out whose account is being deleted, with their posts and requests. */
 export async function removeDeletedPlayer(tx: Tx, userId: string, now: Date): Promise<void> {
   const membership = await findMembership(tx, userId);
   if (membership) {
     const alliance = await lockAlliance(tx, membership.allianceId);
-    const members = await listMembers(tx, alliance.id);
-    const successor = members.find((m) => m.userId !== userId);
-    await deleteMember(tx, userId);
-    if (!successor) {
-      await deleteAlliance(tx, alliance.id);
-    } else {
-      // The role is read under the lock; it may have passed on since the first read.
-      if (members.some((m) => m.userId === userId && m.role === 'founder')) {
-        await setMemberRole(tx, successor.userId, 'founder');
-        await recordAllianceEntries(tx, [
-          entry(
-            successor.userId,
-            `${alliance.id}:succession`,
-            `You are now founder of ${label(alliance)}`,
-            entryData('role_changed', alliance, { role: 'founder' }),
-            now
-          ),
-        ]);
-      }
-      await bumpCoverageVersion(tx, alliance.id);
-    }
+    await takeOutMember(tx, alliance, userId, now);
   }
   await deletePostsOfUser(tx, userId);
   await deleteRequestsOfUser(tx, userId);

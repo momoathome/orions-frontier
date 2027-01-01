@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AchievementKeySchema } from './achievements.js';
-import { AllianceRoleSchema } from './alliance.js';
+import { AllianceProfileSchema, AllianceRoleSchema } from './alliance.js';
 import { AsteroidKindSchema, AsteroidSizeSchema } from './asteroid.js';
 import { UsernameSchema, UserRoleSchema, UserStatusSchema } from './auth.js';
 import { BotProfileSchema, GoalTypeSchema } from './bot.js';
@@ -9,6 +9,7 @@ import { DefenseUpgradeKeySchema } from './defense.js';
 import { logbookDataSchemas } from './logbook.js';
 import { OnboardingMissionKeySchema } from './onboarding.js';
 import { ResourceKeySchema, resourceKeys } from './resource.js';
+import { StationNameSchema } from './station.js';
 import { VisitLangSchema, VisitPageSchema } from './visit.js';
 
 // Schemas of the admin panel. None carries `.meta({ id })`: a named schema would become a
@@ -486,37 +487,77 @@ export const AdminHistoryEntrySchema = z.object({
 });
 export type AdminHistoryEntry = z.infer<typeof AdminHistoryEntrySchema>;
 
+/** What an admin does to the account of a player. */
 export const adminActions = ['lock', 'unlock', 'password_link', 'rename'] as const;
 export const AdminActionSchema = z.enum(adminActions);
 export type AdminAction = z.infer<typeof AdminActionSchema>;
+/** What an admin does to a station, whoever owns it. */
+export const adminStationActions = ['rename_station', 'move_station'] as const;
+export const AdminStationActionSchema = z.enum(adminStationActions);
+export type AdminStationAction = z.infer<typeof AdminStationActionSchema>;
+/** What an admin does to an alliance. */
+export const adminAllianceActions = ['rename_alliance', 'add_member', 'remove_member'] as const;
+export const AdminAllianceActionSchema = z.enum(adminAllianceActions);
+export type AdminAllianceAction = z.infer<typeof AdminAllianceActionSchema>;
 
-export const ADMIN_REASON_MIN = 3;
-export const ADMIN_REASON_MAX = 500;
-export const AdminReasonSchema = z
-  .string()
-  .trim()
-  .min(ADMIN_REASON_MIN)
-  .max(ADMIN_REASON_MAX)
-  // PostgreSQL cannot store it.
-  .refine((text) => !text.includes('\0'), 'Must not contain a null character');
-const actionFields = {
-  reason: AdminReasonSchema,
-  /** The admin's own, again. */
-  password: z.string().min(1).max(128),
-};
 export const AdminActionRequestSchema = z.discriminatedUnion('action', [
-  z.object({ action: AdminActionSchema.exclude(['rename']), ...actionFields }),
-  z.object({ action: z.literal('rename'), name: UsernameSchema, ...actionFields }),
+  z.object({ action: AdminActionSchema.exclude(['rename']) }),
+  z.object({ action: z.literal('rename'), name: UsernameSchema }),
 ]);
 export type AdminActionRequest = z.infer<typeof AdminActionRequestSchema>;
+export const AdminStationActionRequestSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('rename_station'), name: StationNameSchema }),
+  z.object({ action: z.literal('move_station'), slotId: z.uuid() }),
+]);
+export type AdminStationActionRequest = z.infer<typeof AdminStationActionRequestSchema>;
+
+/** The service checks tag and name, as at the founding. */
+export const AdminAllianceActionRequestSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('rename_alliance'),
+    tag: z.string().max(16),
+    name: z.string().max(64),
+  }),
+  z.object({ action: z.literal('add_member'), username: z.string().trim().min(1).max(64) }),
+  z.object({ action: z.literal('remove_member'), userId: z.uuid() }),
+]);
+export type AdminAllianceActionRequest = z.infer<typeof AdminAllianceActionRequestSchema>;
+
+/** Where a station can move to, and what the move would end. */
+export const AdminMoveTargetsSchema = z.object({
+  /** When the last known flight of an attack on or from the station lands; no move until then. */
+  blockedUntil: z.iso.datetime().nullable(),
+  miningGroups: z.number(),
+  /** Nearest first. */
+  slots: z.array(
+    z.object({
+      id: z.string(),
+      sectorX: z.number(),
+      sectorY: z.number(),
+      x: z.number(),
+      y: z.number(),
+      distance: z.number(),
+    })
+  ),
+});
+export type AdminMoveTargets = z.infer<typeof AdminMoveTargetsSchema>;
 
 const AdminActionEntrySchema = z.object({
   id: z.string(),
-  action: AdminActionSchema,
-  reason: z.string(),
+  action: z.enum([...adminActions, ...adminStationActions, ...adminAllianceActions]),
+  /** Only of older account actions, which asked for one. */
+  reason: z.string().nullable(),
   admin: z.string(),
+  /** Its name today; only of a station action. */
+  station: z.string().nullable(),
+  /** Its tag and name right after it; only of an alliance action. */
+  alliance: z.string().nullable(),
+  /** The account concerned; null when an alliance was renamed. */
+  player: z.string().nullable(),
   /** Only of a rename. */
   previousName: z.string().nullable(),
+  /** Only of a move. */
+  previousPosition: z.object({ x: z.number(), y: z.number() }).nullable(),
   createdAt: z.iso.datetime(),
 });
 export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
@@ -526,13 +567,22 @@ export const AdminPlayerAccountSchema = z.object({
   status: UserStatusSchema,
   /** Nobody can lock, rename or mail a password link to the admin's own account. */
   isAdmin: z.boolean(),
-  alliance: z.object({ tag: z.string(), name: z.string(), role: AllianceRoleSchema }).nullable(),
+  alliance: z
+    .object({ id: z.string(), tag: z.string(), name: z.string(), role: AllianceRoleSchema })
+    .nullable(),
   /** At least one browser gets push notifications. */
   notifications: z.boolean(),
-  /** What admins did to this account, newest first. */
+  /** What admins did to this account, its stations and its memberships, newest first. */
   actions: z.array(AdminActionEntrySchema),
 });
 export type AdminPlayerAccount = z.infer<typeof AdminPlayerAccountSchema>;
+
+export const AdminAllianceSchema = z.object({
+  profile: AllianceProfileSchema,
+  /** What admins did to this alliance, newest first. */
+  actions: z.array(AdminActionEntrySchema),
+});
+export type AdminAlliance = z.infer<typeof AdminAllianceSchema>;
 
 // World and bots
 

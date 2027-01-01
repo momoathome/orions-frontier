@@ -1,4 +1,4 @@
-import { StationSchema } from '@orions-frontier/shared';
+import { StationNameSchema, StationSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.js';
 import { createStation } from '../../services/station/index.js';
@@ -6,7 +6,7 @@ import { seedBotsForNewPlayer } from '../../services/bot/index.js';
 import { defineRoute, errorResponses } from '../../lib/route.js';
 
 const CreateStationSchema = z.object({
-  name: z.string().trim().min(1).max(128),
+  name: StationNameSchema,
   slotId: z.uuid().optional(),
 });
 

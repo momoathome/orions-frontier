@@ -1,23 +1,37 @@
 import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   addAssignmentRecallRequest,
+  deleteMinedOutAsteroid,
+  deleteStationAssignments,
   getUserRevealedAsteroidIds,
   isAsteroidScanned,
   findAsteroidForUpdate,
   findVisibleAsteroid,
+  hasAsteroidAssignments,
   insertAsteroidAssignment,
+  listAsteroidAssignmentsByStations,
   listStationAssignmentsWithAsteroid,
+  sumAsteroidRemainingAmount,
 } from '../map/index.js';
-import { insertTrip } from '../fleet/index.js';
+import { cancelTrip, insertTrip, listTravelingTripsBySpacecraftForUpdate } from '../fleet/index.js';
 import {
+  creditStationResources,
   findStationSpacecraftByKey,
+  listStationSpacecraftsByStations,
+  releaseSpacecraftClamped,
   reserveSpacecraft,
   findOwnedStation,
   findOwnedStationForUpdate,
   getUserScannerCoverages,
   payRequestedWarp,
 } from '../station/index.js';
-import { AppError, ErrorCode, type StationMiningAssignment } from '@orions-frontier/shared';
+import {
+  AppError,
+  entriesOf,
+  ErrorCode,
+  type ResourceMap,
+  type StationMiningAssignment,
+} from '@orions-frontier/shared';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import {
   canMineAsteroid,
@@ -30,12 +44,14 @@ import {
   createRealtimeExecutionContext,
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
+import { utcDay } from '../../lib/utc-day.js';
 
 // Assignment Service
 //
 // Manages the full lifecycle of asteroid mining assignments:
 //   createAsteroidAssignment   — assign spacecraft to an asteroid (lock ships)
 //   requestAsteroidAssignmentRecall — stop selected ships at their next station arrival
+//   endStationMining           — bring every group home at once, for a station that moves
 //   getStationMiningAssignments — list all assignments for a station
 
 export interface CreateAssignmentParams {
@@ -208,6 +224,52 @@ export const requestAsteroidAssignmentRecall = async (
     requestedAt: context.now,
   });
 };
+
+/** Locks the trips of the station's mining groups, which a tick claims before the station. */
+export async function lockStationMiningTrips(tx: Tx, stationId: string) {
+  const fleet = await listStationSpacecraftsByStations(tx, [stationId]);
+  if (fleet.length === 0) return [];
+  const trips = await listTravelingTripsBySpacecraftForUpdate(
+    tx,
+    fleet.map((row) => row.id)
+  );
+  return trips.filter((trip) => trip.purpose === 'mine' || trip.purpose === 'mining_return');
+}
+
+/**
+ * Ends the station's mining at once: ships dock, and their load is stored as far as it fits. The
+ * caller holds the trips (`lockStationMiningTrips`) and then the station.
+ */
+export async function endStationMining(tx: Tx, stationId: string, now: Date): Promise<void> {
+  // Again, for groups that left before the station was locked.
+  const trips = await lockStationMiningTrips(tx, stationId);
+  const cargo: ResourceMap = {};
+  for (const trip of trips) {
+    await cancelTrip(tx, trip.id);
+    for (const [key, amount] of entriesOf(trip.cargoManifest ?? {})) {
+      cargo[key] = (cargo[key] ?? 0) + amount;
+    }
+  }
+  await creditStationResources(tx, stationId, cargo);
+
+  const assignments = await listAsteroidAssignmentsByStations(tx, [stationId]);
+  const asteroidIds = [...new Set(assignments.map(({ asteroidId }) => asteroidId))].sort();
+  // Asteroids before assignments and fleet rows, like a returning group.
+  for (const id of asteroidIds) await findAsteroidForUpdate(tx, id);
+  await deleteStationAssignments(tx, stationId);
+  for (const trip of trips) {
+    await releaseSpacecraftClamped(tx, trip.stationSpacecraftId, trip.groupSize);
+  }
+  // Normally the last group to come home clears an empty asteroid away.
+  for (const id of asteroidIds) {
+    if (
+      (await sumAsteroidRemainingAmount(tx, id)) <= 0 &&
+      !(await hasAsteroidAssignments(tx, id))
+    ) {
+      await deleteMinedOutAsteroid(tx, id, utcDay(now));
+    }
+  }
+}
 
 export const getStationMiningAssignments = async (
   stationId: string,

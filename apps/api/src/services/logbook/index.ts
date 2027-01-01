@@ -3,6 +3,7 @@ export {
   getLogbookOfPeriod,
   recordAllianceEntries,
   recordLogbookEvents,
+  recordStationChange,
 } from './logbook.js';
 
 // Reads and writes other modules may use; the tables stay owned by this module.

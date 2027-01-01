@@ -1,4 +1,5 @@
 export { actOnPlayer } from './actions.js';
+export { applyAllianceAction, getAdminAlliance } from './alliance-actions.js';
 export { getBalancing } from './balancing.js';
 export { getBots } from './bots.js';
 export { recordDailyStats } from './daily-stats.js';
@@ -13,5 +14,6 @@ export {
 } from './player-page.js';
 export { getPlayer, searchPlayers } from './players.js';
 export { getSector, getSectors } from './sectors.js';
+export { applyStationAction, getMoveTargets } from './station-actions.js';
 export { countVisit, isCrawler } from './visits.js';
 export { getWorld } from './world.js';

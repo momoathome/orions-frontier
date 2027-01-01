@@ -61,6 +61,7 @@ export const logbookDataSchemas = {
       'left',
       'kicked',
       'role_changed',
+      'renamed',
       'disbanded',
       'circular',
       'relation_proposed',
@@ -76,6 +77,15 @@ export const logbookDataSchemas = {
   }),
   onboarding_chapter_completed: z.object({ chapter: z.number() }),
   achievement_unlocked: z.object({ achievementKey: z.string(), tier: z.number() }),
+  station_changed_by_operator: z.object({
+    change: z.enum(['renamed', 'moved']),
+    name: z.string().describe('The name of the station after the change.'),
+    previousName: z.string().nullable().describe('With `renamed` only.'),
+    sector: z
+      .object({ x: z.number(), y: z.number() })
+      .nullable()
+      .describe('The new sector, with `moved` only.'),
+  }),
 };
 export type LogbookEntryType = keyof typeof logbookDataSchemas;
 export type LogbookData = {
@@ -116,6 +126,7 @@ export const LogbookEntrySchema = z
     entryOf('alliance', logbookDataSchemas.alliance),
     entryOf('onboarding_chapter_completed', logbookDataSchemas.onboarding_chapter_completed),
     entryOf('achievement_unlocked', logbookDataSchemas.achievement_unlocked),
+    entryOf('station_changed_by_operator', logbookDataSchemas.station_changed_by_operator),
   ])
   .meta({
     id: 'LogbookEntry',

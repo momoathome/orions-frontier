@@ -265,7 +265,7 @@ watch(
 
 // Scanner upgrades and new colonies change the scanned area.
 watch(
-  () => ownStations.value.map((s) => `${s.id}:${s.x}:${s.y}:${s.scannerRange}`).join(),
+  () => ownStations.value.map((s) => `${s.id}:${s.x}:${s.y}:${s.scannerRange}:${s.name}`).join(),
   () => {
     if (!renderer) return;
     renderer.setScannerStations(ownStations.value);
@@ -273,6 +273,15 @@ watch(
     void loadTrips();
   }
 );
+
+// The operator renamed or moved the station the map is drawn around.
+watch(stationInfo, (now, before) => {
+  if (!renderer || !now || now.id !== before?.id) return;
+  const moved = now.x !== before.x || now.y !== before.y;
+  if (!moved && now.name === before.name) return;
+  renderer.setActiveStation(toStationInfo(now));
+  if (moved) focusMap(now.x, now.y);
+});
 
 // Alliance radar: members' circles come from the server, the same list it filters the map with.
 let alliedScannerKey = '';
@@ -518,6 +527,8 @@ const unsubscribers = [
     scheduleMiningRefresh();
   }),
   wsClient.on('research_completed', () => void loadSectorMap()),
+  // One slot is free, another taken; distances and launch options start at the new place.
+  wsClient.on('stations_changed', () => void loadSectorMap()),
   // Chunks or trips that failed to load while offline are never retried on their own.
   wsClient.onReconnected(() => {
     void loadSectorMap();

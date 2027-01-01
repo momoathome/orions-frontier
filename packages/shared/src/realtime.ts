@@ -32,6 +32,9 @@ export const realtimeEventSchemas = {
   world_mission_recalled: z
     .object({ missionId: z.string() })
     .describe('A colony ship turned back; its slot is free again and it flies home as a trip.'),
+  stations_changed: z
+    .record(z.string(), z.never())
+    .describe('The operator renamed or moved one of your stations; load them again.'),
   research_completed: z
     .object({ technologyKey: z.string(), newLevel: z.number() })
     .describe('A research level finished.'),
@@ -44,6 +47,9 @@ export const realtimeEventSchemas = {
   alliance_requests_changed: z
     .record(z.string(), z.never())
     .describe('An invitation or application of yours or of your alliance came, or was settled.'),
+  alliance_changed: z
+    .record(z.string(), z.never())
+    .describe('The operator renamed your alliance, or added or removed a player; load it again.'),
   achievement_unlocked: z
     .record(z.string(), z.never())
     .describe('Load `/me/achievements` for what the player has not been shown.'),
