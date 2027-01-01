@@ -103,6 +103,11 @@ const routes: RouteRecordRaw[] = [
         props: ({ query }) => ({ query }),
       },
       {
+        path: 'contracts',
+        component: () => import('../features/admin/index.js').then((m) => m.ContractsView),
+        props: ({ query }) => ({ query }),
+      },
+      {
         path: 'world',
         component: () => import('../features/admin/index.js').then((m) => m.WorldView),
       },

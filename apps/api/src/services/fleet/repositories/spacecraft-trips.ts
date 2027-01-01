@@ -435,13 +435,17 @@ export function sumMiningLoads(db: QueryDb) {
     .groupBy(resourceKey);
 }
 
-/** Cargo the player's ships brought home in the period, or lost to full storage, per station. */
+/**
+ * Cargo the player's ships brought home in the period, or lost to full storage, per station; with
+ * `spacecraftKeys` only that of these ships.
+ */
 export function sumArrivedCargo(
   db: QueryDb,
   userId: string,
   period: { since: Date; until: Date },
   cargo: 'cargoManifest' | 'cargoLost',
-  purposes: TripRow['purpose'][]
+  purposes: TripRow['purpose'][],
+  spacecraftKeys?: string[]
 ) {
   const resourceKey = sql<ResourceKey>`cargo.key`;
   return db
@@ -460,6 +464,7 @@ export function sumArrivedCargo(
         eq(stations.userId, userId),
         eq(spacecraftTrips.status, 'arrived'),
         inArray(spacecraftTrips.purpose, purposes),
+        spacecraftKeys && inArray(stationSpacecrafts.spacecraftKey, spacecraftKeys),
         gt(spacecraftTrips.arrivesAt, period.since),
         lte(spacecraftTrips.arrivesAt, period.until)
       )

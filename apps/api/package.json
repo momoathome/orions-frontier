@@ -12,7 +12,8 @@
     "test:integration": "node --import tsx --import ./test/helpers/require-test-database.ts --test --test-concurrency=1 test/integration/*.test.ts",
     "typecheck": "tsc --noEmit && tsc -p test --noEmit",
     "db:migrate": "tsx src/lib/db/migrate.ts",
-    "world:report": "node --import tsx src/tools/world-report.ts"
+    "world:report": "node --import tsx src/tools/world-report.ts",
+    "contracts:report": "node --import tsx src/tools/contracts/main.ts"
   },
   "dependencies": {
     "@fastify/autoload": "^6.5.1",

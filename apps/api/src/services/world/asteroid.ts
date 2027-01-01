@@ -1,6 +1,10 @@
 import { getDb } from '../../lib/db/index.js';
 import { listTravelingTripsByAsteroid } from '../fleet/index.js';
-import { requireSpacecraft, type ResearchModifiers } from '@orions-frontier/game-config';
+import {
+  canMineAsteroid,
+  requireSpacecraft,
+  type ResearchModifiers,
+} from '@orions-frontier/game-config';
 import {
   isOneOf,
   resourceKeys as allResourceKeys,
@@ -26,6 +30,7 @@ import {
   listAsteroidSummariesInChunks,
   listAsteroidsWithResourceInChunks,
   listAsteroidVeins,
+  listAsteroidVeinsInChunks,
   isPointVisible,
   scannerChunkBounds,
 } from '../map/index.js';
@@ -127,6 +132,27 @@ export async function searchVisibleResource(
     hits: hits.slice(0, RESOURCE_SEARCH_LIMIT),
     truncated: hits.length > RESOURCE_SEARCH_LIMIT,
   };
+}
+
+/** What is left in the scanned asteroids that one of the given ships can mine; no salvage. */
+export async function sumMineableReserves(
+  userId: string,
+  spacecraftKeys: readonly string[]
+): Promise<ResourceMap> {
+  const db = getDb();
+  const [coverages, { visibleResources }] = await Promise.all([
+    getUserScannerCoverages(userId, db),
+    getResearchModifiers(userId, db),
+  ]);
+  const bounds = scannerChunkBounds(coverages, WORLD_CONFIG.CHUNK_SIZE);
+  const reserves: ResourceMap = {};
+  if (bounds.length === 0) return reserves;
+  for (const row of await listAsteroidVeinsInChunks(db, bounds, visibleResources)) {
+    if (row.kind !== 'asteroid' || !isPointVisible(coverages, row)) continue;
+    if (!spacecraftKeys.some((key) => canMineAsteroid(key, row.size, row.kind))) continue;
+    reserves[row.resourceKey] = (reserves[row.resourceKey] ?? 0) + row.remainingAmount;
+  }
+  return reserves;
 }
 
 export const getAsteroidById = async (

@@ -31,6 +31,7 @@
     "clean": "npm run clean --workspaces --if-present",
     "db:migrate": "npm run db:migrate --workspace @orions-frontier/api",
     "world:report": "npm run world:report --workspace @orions-frontier/api",
+    "contracts:report": "npm run contracts:report --workspace @orions-frontier/api --",
     "playtest": "node scripts/run-playtest.mjs",
     "playtest:smoke": "npm run playtest -- --config configs/playtest/smoke.json",
     "playtest:baseline": "node scripts/run-playtest-baseline.mjs",

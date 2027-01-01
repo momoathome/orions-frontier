@@ -142,6 +142,11 @@ Each one can go live alone.
 
 Slices 1 to 3 are enough for the first test with 5 to 10 players.
 
+## Added later
+
+- **Orion Relay** (`/admin/contracts`): trial run of the [daily contracts](./daily-contracts.md#balancing-and-testing). It shows what the
+  players of the last 7 days would be offered; nothing is stored.
+
 ## Deviations in slices 1 and 2
 
 - **No switch "players or bots" in the overview.** Bots have no active days, signups or closed accounts, so most of it would be

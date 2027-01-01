@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue';
 import { ErrorCode, FlightKindSchema, type AuthenticatedUser } from '@orions-frontier/shared';
 import { useAuthStore } from '../../src/features/auth/store';
 import { checkAction, mayBeStale } from '../../src/features/admin/action-form';
+import { describeReward, describeTarget } from '../../src/features/admin/contracts';
 import { formatShare } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import {
@@ -240,4 +241,53 @@ test('the world counts flights of every kind and leg, and asteroids somebody min
 
   const total = { total: 10, playersOnly: 2, botsOnly: 3, both: 1, neither: 4 };
   expect(countMined({ total: { ...total, unitsLeft: 5, unitsAtStart: 9 } })).toBe(6);
+});
+
+test('a mining contract shows the current pace, an upgrade its station', () => {
+  expect(
+    describeTarget({
+      kind: 'mining',
+      resourceKey: 'carbon',
+      amount: 90_000,
+      atCurrentPace: 60_000,
+    })
+  ).toEqual({ kind: 'Mining', text: 'Mine 90,000 Carbon', note: 'At the current pace: 60,000' });
+  expect(
+    describeTarget({
+      kind: 'building',
+      station: 'Home',
+      toLevel: 6,
+      upgrades: [{ key: 'scanner', fromLevel: 1 }],
+    })
+  ).toEqual({ kind: 'Building', text: 'Scanner from 1 to 6', note: 'Home' });
+});
+
+test('one defense reads like a building, several name their common level', () => {
+  const target = { kind: 'defense', station: 'Home', toLevel: 5 } as const;
+  const minefield = { key: 'minefield', fromLevel: 0 } as const;
+  expect(describeTarget({ ...target, upgrades: [minefield] }).text).toBe('Minefield from 0 to 5');
+  expect(
+    describeTarget({ ...target, upgrades: [minefield, { key: 'armor_plating', fromLevel: 3 }] })
+  ).toEqual({
+    kind: 'Defense',
+    text: '2 defenses to level 5',
+    note: 'Home: Minefield from 0, Armor Plating from 3',
+  });
+});
+
+test('a reward names its ships first and what a grant is for', () => {
+  expect(
+    describeReward({
+      resources: { titanium: 4_600 },
+      spacecraft: { key: 'hauler', amount: 1 },
+      goal: null,
+    })
+  ).toEqual({ text: '1 × Hauler, 4,600 Titanium', note: '' });
+  expect(
+    describeReward({
+      resources: { kyber_crystal: 100, carbon: 500 },
+      spacecraft: null,
+      goal: { kind: 'building', key: 'scanner', level: 7, covered: 0.4 },
+    }).note
+  ).toBe('40% of what Scanner 7 still needs');
 });

@@ -205,6 +205,80 @@ export const AdminBalancingSchema = BalancingFiguresSchema.extend({
 });
 export type AdminBalancing = z.infer<typeof AdminBalancingSchema>;
 
+// Orion Relay
+
+/** One upgrade, or several up to one common level; `station` is the name of their station. */
+const contractUpgrades = <K extends z.ZodType>(key: K) => ({
+  station: z.string(),
+  toLevel: z.number(),
+  upgrades: z.array(z.object({ key, fromLevel: z.number() })),
+});
+export const AdminContractTargetSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('mining'),
+    resourceKey: ResourceKeySchema,
+    amount: z.number(),
+    atCurrentPace: z.number(),
+  }),
+  z.object({ kind: z.literal('building'), ...contractUpgrades(BuildingKeySchema) }),
+  z.object({ kind: z.literal('defense'), ...contractUpgrades(DefenseUpgradeKeySchema) }),
+  z.object({
+    kind: z.literal('research'),
+    key: z.string(),
+    fromLevel: z.number(),
+    toLevel: z.number(),
+  }),
+  z.object({ kind: z.literal('shipyard'), spacecraftKey: z.string(), amount: z.number() }),
+]);
+export type AdminContractTarget = z.infer<typeof AdminContractTargetSchema>;
+
+export const AdminContractOfferSchema = z.object({
+  target: AdminContractTargetSchema,
+  /** Hours of the player's income that the contract diverts. */
+  effort: z.number(),
+  /** Time to fulfil it. */
+  hours: z.number(),
+  /** The reward in units of the basic resources. */
+  value: z.number(),
+  reward: z.object({
+    resources: z.partialRecord(ResourceKeySchema, z.number()),
+    spacecraft: z.object({ key: z.string(), amount: z.number() }).nullable(),
+    /** What the resources are meant for and the part of it they cover. */
+    goal: z
+      .object({
+        kind: z.enum(['building', 'research']),
+        key: z.string(),
+        level: z.number(),
+        covered: z.number(),
+      })
+      .nullable(),
+  }),
+});
+export type AdminContractOffer = z.infer<typeof AdminContractOfferSchema>;
+
+/** What the Relay would offer; nobody but the panel sees it, and nothing of it is stored. */
+export const AdminContractsSchema = z.object({
+  computedAt: z.iso.datetime(),
+  /** Today and the days after it, all drawn from the state of now. */
+  days: z.array(DaySchema),
+  /** Players with a station who were here in the last seven days, last visit first. */
+  players: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      influence: z.number(),
+      /** Per hour in units of the basic resources, as the contracts are measured. */
+      income: z.number(),
+      /** Whether that is the least income for the Influence, because less is mined. */
+      incomeIsFloor: z.boolean(),
+      minedPerHour: z.partialRecord(ResourceKeySchema, z.number()),
+      /** One list per day of `days`. */
+      offers: z.array(z.array(AdminContractOfferSchema)),
+    })
+  ),
+});
+export type AdminContracts = z.infer<typeof AdminContractsSchema>;
+
 // Feedback
 
 export const feedbackStates = ['open', 'done'] as const;

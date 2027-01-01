@@ -3,6 +3,7 @@ export { default as OverviewView } from './OverviewView.vue';
 export { default as PlayersView } from './PlayersView.vue';
 export { default as PlayerView } from './PlayerView.vue';
 export { default as BalancingView } from './BalancingView.vue';
+export { default as ContractsView } from './ContractsView.vue';
 export { default as WorldView } from './WorldView.vue';
 export { default as FlightsView } from './FlightsView.vue';
 export { default as SectorsView } from './SectorsView.vue';

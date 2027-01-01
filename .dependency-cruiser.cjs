@@ -10,7 +10,7 @@ const LAYERS = [
   ['station'],
   ['missions'],
   ['world', 'mining', 'combat', 'ranking', 'onboarding'],
-  ['transport', 'account'],
+  ['transport', 'account', 'contracts'],
   ['bot'],
   ['simulation', 'admin'],
 ];

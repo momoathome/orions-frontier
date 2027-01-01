@@ -1,278 +1,315 @@
-# Spec: daily contracts
+# Spec: daily contracts from the Orion Relay
 
-Status: draft from 2026-12-19, none of it is built. Decided on 2026-12-24: contracts give resources, as a limited
-exception to the design compass. Backlog item 5 in the [design compass](./design-compass.md#backlog). Name in the
-game: **Orion Contracts**.
+Status: draft from 2026-12-31. Built so far: slice 1, with all kinds except salvage. The admin panel shows the
+offers as a trial run (`/admin/contracts`); no player sees them yet. All numbers are starting values for a playtest.
 
 ## Goal
 
-A small occasion every day to do something different from yesterday. The player chooses up to three of five offers,
-keeps playing normally and collects the reward. Whoever looks in once in the evening manages this just as well as
-somebody who is there every ten minutes.
+A daily reason to run the station differently from yesterday. The Relay sees what a player neglects and pays with what
+they lack. A contract that is fulfilled by simply playing on is not offered.
 
-## Short answers
+## Decided
 
-| Question                               | Proposal                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| Does everything rotate every 24 hours? | The offers do, at 04:00 UTC. Accepted contracts do not.                     |
-| What happens to half-finished ones?    | They keep running until the end of the following day, that is, 24–48 hours. |
-| Does everyone get the same ones?       | No. Everyone gets their own, matching their progress.                       |
-| Can I choose?                          | Yes, up to three of five, one per category.                                 |
-| Who do they come from?                 | From the Orion Relay, an ancient automatic transmitter station.             |
-| What do they give?                     | Resources, about 1 to 1.5 hours of income per contract.                     |
-| Do the rewards scale?                  | Yes, in five tiers by influence.                                            |
-| Beginners and players with 4 stations? | Same rules, different targets, amounts and kinds of contract.               |
-| Is there influence?                    | Not directly. It rises only when the reward is built into something.        |
+- The contracts come from the **Orion Relay**. In the game they are called contracts, never quests.
+- Every player gets **five offers a day of their own and accepts up to three**.
+- The kinds vary from day to day; two mining contracts on one day are fine.
+- Targets are tailored to the player and require a change.
+- Contracts are not equal, so their rewards are not either. A building far behind the others takes several levels, not one.
+- Rewards are tailored too: what is missing right now, or resources for open research. Ships are possible.
+- All contracts of a day together stay around a sixth of a day's income
+  ([design compass](./design-compass.md#active-players)). In the trial the three best offers of a day pay 4.2 hours of
+  income in the middle, 7.5 at most.
+
+Everything below is the proposal that fills this frame.
 
 ## Story
 
-The **Orion Relay** dates from the time when a consortium wanted to open up the Frontier. The consortium has
-disappeared, the relay keeps transmitting. Every day it posts contracts and pays with cargo drones from depots that
-nobody has ever found. Whether anyone is still listening, nobody knows.
+The Relay is an ancient automatic transmitter from the time when a consortium wanted to open up the Frontier. The
+consortium has disappeared, the Relay keeps posting contracts and pays from depots nobody has ever found. A machine as
+the client explains why everyone is paid by the same rules and why it does not care who fights whom.
 
-- A machine as the client explains why the contracts arrive on time, why everyone is paid by the same rules and why it
-  does not care who fights whom.
-- It fits the ruins and megastructures on the map and leaves open whether the relay itself becomes a place one day.
-- Every contract carries one or two sentences in its dry tone, for example: “Carbon reserves below forecast. Forecast
-  is 212 years old. Deliver anyway.”
+> **Orion Relay · Carbon shortage**
+> “Carbon share of this station: 33%. Recommended: 50%. The recommendation is 212 years old. Deliver anyway.”
+>
+> **Target:** 90,000 Carbon in 24 hours (at your current pace: 60,000)
+> **Reward:** 15,000 Hydrogenium
+
+The line **“at your current pace”** is part of every mining contract. It shows how much has to change and whether that is
+worth it.
 
 ## Flow
 
-1. **Offer.** A new contract day begins at 04:00 UTC (05:00 or 06:00 German time). Every player gets five offers, one per
-   category. The time is at night so that no evening player has to change plans in the middle of a session.
-2. **Accept.** Up to three per contract day, free of charge. From now on progress counts; what was finished before does
-   not count. What was **started** before and finishes afterwards counts.
-3. **Duration.** An accepted contract ends with the **following** contract day. Whoever accepts at 8 p.m. has time until
-   early in the morning of the day after tomorrow and only needs to come back once the next evening.
-4. **Collect.** A fulfilled contract can still be collected for 7 days after its end.
-5. **Expiry.** A contract that is not fulfilled disappears at the end of its duration. There is no penalty and no partial
-   reward. Partial rewards would devalue the decision and make accepting all contracts always right.
+1. **Offer.** A contract day begins at 04:00 UTC. The five offers of the day stand on the contract board and can be
+   accepted until the next one begins. Nobody has to fly anywhere for them.
+2. **Accept.** Up to three per contract day. From then on progress counts. What was finished before does not count; what
+   was started before and finishes afterwards does.
+3. **Deadline.** 24 hours from acceptance. Upgrades and research get 24 hours plus the duration of all levels asked for.
+4. **Collect.** A fulfilled contract can be collected for 7 days after its deadline.
+5. **Expiry.** An unfulfilled contract disappears without a penalty and without a partial reward.
+
+A deadline of 24–48 hours, as in the old draft, does not work: at 2,500 Carbon per hour, 90,000 are done after 36 hours
+without any change.
 
 Further rules:
 
-- **One open contract per category.** If yesterday's construction contract is still running, today's construction offer
-  is locked until the old one is collected, returned or expired. This way the same action never counts for two contracts
-  of the same kind.
-- **Returning** is possible at any time without a penalty. The slot of the day is used up nevertheless.
-- **Offers that are not accepted** expire at the change and do not accumulate.
-- **No streaks, no weekly bonus, no rerolling.** Whoever misses a day loses the offers of that day and nothing else.
+- Contracts still running from yesterday do not use up today's three.
+- Never two running contracts for the same target, for example the same resource or the same building. Such an offer is
+  locked until the older contract has ended.
+- A contract can be returned at any time. Its place for the day stays used.
+- No streaks, no weekly bonus, no rerolling, no warning symbol for new offers.
+
+**Unlock:** chapter 1 of the beginner missions claimed, or the account is older than 24 hours.
+
+## Effort: one measure for all contracts
+
+Mining 90,000 Carbon and upgrading the weakest defense by one level are not worth the same. At 7,500 per hour, the first
+diverts about 4 hours of mining and the second less than half an hour. So every contract is measured in **effort: the hours
+of the player's own income that it diverts.**
+
+- **Income** is the total mining rate of the player over the last 72 hours, or over the last 6 hours if that is higher. A
+  player who doubles their miners would otherwise fulfil contracts by simply playing on. It is at least the value for
+  their influence, so players who live from raiding are not rated too low.
+- **Mining:** the amount beyond the current pace, divided by the income.
+- **Building, research, defense, shipyard:** the cost, divided by the income.
+- **Salvage:** the amount, divided by the income.
+- Kyber and Astatine count ten times in income, costs and amounts.
+
+| Influence      | under 300 | from 300 | from 1,000 | from 3,000 | from 10,000 |
+| -------------- | --------- | -------- | ---------- | ---------- | ----------- |
+| Minimum income | 1,000     | 1,500    | 1,750      | 2,500      | 3,500       |
+
+The five steps are the hourly incomes measured in the bot playtests; the upper two rest on hardly any data.
+
+**The Relay only offers contracts between 1 and 6 hours of effort.** What is smaller is bundled into more levels or a larger
+number, what is larger is not offered.
+
+### Bundled levels
+
+Running and queued upgrades and research count as done, or a contract would pay for what is already ordered.
+
+A building or defense at or below the station's middle building can be asked for. It gets as many levels as it takes to
+reach 2 hours of effort, but at most one level more than the middle building. If it stays below 1 hour, it is not offered.
+The further behind it is, the likelier it is drawn. Research is bundled the same way up to its highest open level.
+
+Buildings that would each stay below 1 hour are asked for **together**, and so are defenses: as many as needed, the weakest
+first, all up to one common level. Only if that is still below 1 hour does the level rise further, up to three above the
+middle building. The contract names each of them.
+
+| Player                         | Contract            | Effort | Reward          |
+| ------------------------------ | ------------------- | ------ | --------------- |
+| 1,000/h, others at level 3     | Scanner from 1 to 4 | 2.2 h  | 1,100           |
+| 2,000/h, others at level 8     | Scanner from 1 to 6 | 3.2 h  | 3,200           |
+| 2,000/h, others at level 8     | Armor from 1 to 7   | 2.1 h  | 2,100           |
+| 7,500/h, others at level 8     | Scanner from 1 to 8 | 2.1 h  | 8,000           |
+| 7,500/h, everything at level 8 | Core from 8 to 9    | 4.7 h  | 17,800          |
+| 7,500/h, everything at level 8 | Armor from 8 to 9   | 0.4 h  | only together   |
+| 2,000/h, everything at level 8 | Core from 8 to 9    | 17.7 h | none, too large |
 
 ## Kinds of contract
 
-Each category supplies exactly one offer. The relay only offers what the player can manage today. If nothing fits in a
-category, there is one offer less that day.
+| Kind         | The Relay asks for                                                | Offered if                                        |
+| ------------ | ----------------------------------------------------------------- | ------------------------------------------------- |
+| **Mining**   | an amount of a resource the player mines little of                | see [mining targets](#mining-targets)             |
+| **Building** | the next levels of the building that lags furthest behind         | their requirements are met                        |
+| **Research** | the next levels in a branch the player neglects                   | their requirements are met                        |
+| **Defense**  | the next levels of a weak defense, or of several together         | their requirements are met                        |
+| **Shipyard** | up to 50 of one miner or warship, whichever the fleet is short of | buildable, and the hangar has room                |
+| **Salvage**  | an amount from wrecks or debris                                   | a Salvager is available and a known target exists |
 
-| Category         | Contract                                           | Offered if                                  | Difficulty |
-| ---------------- | -------------------------------------------------- | ------------------------------------------- | ---------- |
-| **Extraction**   | Mine an amount of a certain basic resource         | always                                      | normal     |
-| **Construction** | Complete 2 upgrades, only 1 from tier 4            | always                                      | normal     |
-| **Research**     | Complete 1 research level                          | a research is possible                      | normal     |
-| **Survey**       | Bring 1 expedition to its target                   | Long-Range Survey researched                | hard       |
-|                  | or: salvage an amount from wrecks and debris       | a Salvager is available                     | hard       |
-| **Defense**      | Complete 1 defense upgrade                         | always                                      | normal     |
-|                  | or: win 1 attack in which the defender loses ships | own protection over, combat fleet available | hard       |
+Upgrades, research and ships are only offered if the player can afford them from their stock and one day of mining. If a
+basic resource is short, moving up to half of the miners counts too, as long as the player knows asteroids with enough of
+it; otherwise a single missing resource would block nearly every offer. A level that costs more than the station can store
+is never asked for. If a neglected research branch has nothing fitting, the next one moves up.
 
-- **“Always”** means: as long as something can be upgraded.
-- **Construction** counts buildings and defenses. From tier 4 one is enough, because an upgrade to level 15 already takes
-  14–27 hours.
-- **Every play style finds three.** Combat, expedition and salvage are never necessary to get to three offers. The relay
-  therefore offers the attack only if there is also a research offer; otherwise the defense upgrade comes.
-- **Combat against resistance.** An attack on an empty station does not count, otherwise abandoned stations would be the
-  fastest contract. Protection and alliance rules apply unchanged.
-- **Overlap.** A defense upgrade may count for Construction and Defense at the same time. Seeing such combinations is part
-  of the choice.
-- **Later:** transport between own stations (sending back and forth must not count) and shared alliance contracts.
+**Drawing the five**
 
-### Amount for Extraction and salvage
+- at most two of one kind, and then with different targets;
+- at least three different kinds;
+- at least three offers without salvage;
+- at most two offers above 4 hours of effort;
+- two mining contracts together ask for at most 90% of the mining rate;
+- a contract from the day before only if nothing else fits, which happens to new players;
+- fewer than five if nothing else fits. The Relay never offers something impossible.
 
-Extraction demands about **3 hours of income of the tier** in one resource, salvage about 2 hours in any resources. What
-arrives in storage is counted; what is lost because storage is full does not count.
+**Not part of it**
 
-## Tiers and rewards
+- **Attacks:** friends could arrange them, and abandoned stations would be the fastest contract.
+- **Transports between own stations:** sending goods back and forth is no work.
+- **Exploration:** every drone creates a sector for good. As a daily contract it would inflate the map and spread the few
+  players even further apart.
 
-The tier depends on the influence when the offers are created. Target and reward are fixed after that.
+### Mining targets
 
-| Tier | Influence   | Income/h (assumption) | Extraction | Reward normal | Reward hard |
-| ---- | ----------- | --------------------- | ---------- | ------------- | ----------- |
-| 1    | under 300   | 1,000                 | 3,000      | 1,000         | 1,500       |
-| 2    | from 300    | 1,500                 | 4,500      | 1,500         | 2,250       |
-| 3    | from 1,000  | 1,750                 | 5,250      | 1,750         | 2,600       |
-| 4    | from 3,000  | 2,500                 | 7,500      | 2,500         | 3,750       |
-| 5    | from 10,000 | 3,500                 | 10,500     | 3,500         | 5,250       |
+The basis is what the player's miners brought home per hour, over all stations and the last 72 hours. What was lost to
+full storage is included, otherwise a full warehouse would make the target easier. If the oldest station is younger, the time
+since it was founded counts, but at least 6 hours. If the last 6 hours brought more per hour, they count instead. Only asteroids inside the scanner that the player's own miners can work
+count as within reach.
 
-**Origin of the numbers.** From 13 existing playtest reports with 24 to 288 hours, only bots. The 168-hour run is missing
-because its report contains no influence. Delivered resources per day in the median, averaged over the whole run and
-sorted by the influence at the end:
+- A resource is eligible if it makes up **at most 40%** of the total rate.
+- **Target rate** = the current rate × 1.5, at least 25% of the total rate. That is 2 to 6 hours of effort.
+  Kyber and Astatine only get the × 1.5: a quarter of the fleet on Kyber would be far too much.
+- **Target** = target rate × 24 hours.
 
-| Influence   | Participants | per day | per hour |
-| ----------- | ------------ | ------- | -------- |
-| under 300   | 63           | 26,100  | 1,090    |
-| 300–999     | 137          | 38,300  | 1,600    |
-| 1,000–2,999 | 45           | 42,400  | 1,770    |
-| 3,000–9,999 | 2            | 63,200  | 2,630    |
+| Player      | Mines per hour               | Possible contract | Needed                           |
+| ----------- | ---------------------------- | ----------------- | -------------------------------- |
+| Established | 5,000 Titanium, 2,500 Carbon | 90,000 Carbon     | Carbon at 3,750 per hour         |
+| New         | 600 Titanium, 400 Carbon     | 6,000 Hydrogenium | first miners sent to Hydrogenium |
 
-- Tier 4 rests on two participants, tier 5 is estimated. Players with four or more stations also occur only once. Check
-  with a long playtest before the deploy.
-- Between the first and the third row, influence grows tenfold in the median, income only by a factor of 1.6. Hence fixed
-  tiers instead of a reward that grows linearly with influence.
+Two further checks:
 
-**What this means.** Three normal contracts bring 3 hours of income, that is, about 12% of a day. The maximum is two hard
-ones and one normal one: 4 hours or 17%. In tier 1 one contract pays for most of Core 3 (1,240), in tier 3 about an eighth
-of Core 8 (14,900).
+- **Storage.** Only what arrives in storage counts. If the target exceeds the free storage of all stations together,
+  amount and deadline are halved, in the example to 45,000 in 12 hours. If it still does not fit, the offer is dropped.
+- **Reach.** The player knows asteroids with enough of the resource, and their miners could deliver the target rate from
+  there. Kyber and Astatine need the matching research.
 
-**Mix.** Every offer shows its reward beforehand, in one of three mixes. This way one's own need also decides the choice:
+## Rewards
 
-| Mix        | Carbon | Titanium | Hydrogenium |
-| ---------- | ------ | -------- | ----------- |
-| Structural | 55%    | 35%      | 10%         |
-| Military   | 25%    | 50%      | 25%         |
-| Fuel       | 20%    | 25%      | 55%         |
+**Value: half the effort.** Four hours of effort bring two hours of income. The player also keeps what they mined
+or built, so the reward is a bonus for the detour and not a wage.
 
-No ships, no speedups, no premium currency. For now there is no Kyber and no Astatine, because wrecks and combat should
-remain their source.
+| Contract                          | Effort | Reward |
+| --------------------------------- | ------ | ------ |
+| Established player, 90,000 Carbon | 4 h    | 15,000 |
+| New player, 6,000 Hydrogenium     | 6 h    | 3,000  |
 
-### Influence
+Since at most two offers lie above 4 hours, three contracts come to at most 16 hours of effort and pay at most 8
+hours of income. Most offers are far smaller, so a usual day stays near a sixth of the daily income.
 
-Influence is the sum of the invested resources divided by 100 and not a balance. Direct points would break this rule and
-turn the ranking into an attendance list. If a player builds something with a reward of 1,000, their influence rises by 10,
-in ships by 5.
+**Kinds of reward**
 
-### Relation to the design compass
+| Kind         | Content                                                                    | Example                     |
+| ------------ | -------------------------------------------------------------------------- | --------------------------- |
+| **Supplies** | the resource the player lacks most                                         | 15,000 Hydrogenium          |
+| **Grant**    | resources in the mix of an open upgrade or research; free to use otherwise | covers part of Weapons 5    |
+| **Ships**    | ships the player can already build, the rest in resources                  | 1 Hauler and 4,600 Titanium |
 
-The compass says: “No mechanical yield bonus for being active.” Daily contracts are a small bonus for dropping by, that
-cannot be argued away. It is justifiable because it is strictly limited: at most three per day, one visit a day is enough,
-more clicking brings nothing. The exception is decided and stated in the [compass](./design-compass.md#active-players).
+- **What is missing** follows from the costs of the next levels the player could start, minus the stock. Resources a
+  station has room for come first. Only with every storage full does the player have to make room.
+- **Grants** pay only what the goal still needs beyond the stock and cover at least a fifth of that; otherwise the contract
+  pays supplies.
+- **No crumbs.** A resource or ships worth less than a tenth of the reward are left out.
+- **Mixed board.** The five offers carry at least two kinds of reward, so that the choice is between an easy task and a
+  fitting reward.
+- A mining contract never pays in the resource it asks for.
+- **No flood.** One resource comes in at most 6 hours of the player's own mining of it, the others pay the rest. What they
+  hardly mine counts with an average share of their basic mining. If all of them are at their most, the contract pays
+  less.
+- **Ships** make up at most half the value, at most five of them, at most two miners, and never Settlers. Without this limit a
+  reward of 15,000 would be 78 Moles.
+- **Kyber and Astatine** only if exactly they are missing and researched: one unit counts as ten basic ones. They make up
+  at most half the value and come in amounts of at least 100; a reward too small for that pays none.
+- Nothing increases influence directly. It rises when a reward is built into something, and through rewarded ships like
+  through any other ship.
+- Target and reward are fixed when the offer is created.
 
-## Beginners and large players
+**Later:** standing with the Relay, with ranks and titles but without advantages.
 
-- **Unlock:** Chapter 1 of the beginner missions claimed or account older than 24 hours. This way the contracts do not
-  compete with the first guidance, and whoever hides the missions is not locked out.
-- **Next to chapter 2:** Both run in parallel. The beginner missions lead, the contracts add resources. The same research
-  may count for both.
-- **Several stations:** Progress counts across all stations together. There are neither more contracts nor a factor per
-  station, otherwise expansion would be rewarded twice. Whoever has more stations fulfils more easily and rises in tier
-  through their influence.
+## Pitfalls
 
-## Edge cases
+| Case                                            | Behavior                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| Mining less on purpose to get easy targets      | Does not pay off: the reward falls too, and three days of mining are missing    |
+| It feels arbitrary                              | Every contract names its reason                                                 |
+| Storage or hangar full when collecting          | Rejected with the reason, nothing is capped; 7 days to make room                |
+| Several stations                                | Progress counts for the account. The player chooses the station when collecting |
+| Lagging building with several stations          | The contract names station and building                                         |
+| Named station destroyed                         | The contract ends, and its place for the day is free again                      |
+| All stations destroyed                          | Other contracts keep running; collecting needs an active station                |
+| Server offline at the deadline                  | What counts is when the work was due, not when it was settled                   |
+| Upgrade cancelled and restarted                 | Only a completed level counts                                                   |
+| Too many lists beside missions and achievements | One place in the overview; contracts only after chapter 1                       |
 
-| Case                                 | Behavior                                                                                                               |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Storage full                         | Collecting is rejected, nothing is capped. 7 days to make room.                                                        |
-| Several stations                     | The player chooses the target station when collecting, the oldest is preselected.                                      |
-| Station destroyed                    | The contract belongs to the account and keeps running. No collecting without an active station.                        |
-| Tier rises during a contract         | Target and reward stay, only new offers use the new tier.                                                              |
-| Influence falls through fleet losses | The next offers can be one tier lower.                                                                                 |
-| Server was offline at the expiry     | What counts is when the action was due, not when it was settled.                                                       |
-| Offer no longer fits                 | It stays, the player takes another one.                                                                                |
-| Second accounts                      | Limited per account. Moving between accounts remains the open question from the [transport plan](./transport-plan.md). |
-
-**Bots** use the same service: in the decision tick they accept the first three matching offers without an attack and
-collect what is fulfilled. They do not pursue contracts as a goal of their own. This keeps the comparison with players fair
-and supplies measurements in the playtest.
+**Bots** use the same service: they accept the offers that fit their current goal and collect what is fulfilled.
 
 ## UI
 
-- **Card “Orion Contracts”** in the situation overview below the briefing card: accepted contracts with progress and
-  remaining time, below it “2 of 3 accepted today”.
-- **Contract board** as a modal: five offers with the relay's text, target, reward as `CostList` and **Accept**. Locked offers
-  name the reason. Countdown to the next offers.
-- **Show** opens the matching panel, **Claim** credits, **Return** gives back.
-- A contract that can be collected appears in the attention bar. New offers do not, otherwise the occasion becomes a duty.
-- Every collection writes a logbook entry. No toasts.
+- **Card “Orion Relay”** in the situation overview: running contracts with progress and remaining time, below it “2 of 3
+  accepted today”.
+- **Contract board** as a modal: five offers with the Relay's text, reason, target, deadline and reward.
+- The board says that work finished before accepting does not count.
+- **Show** opens the matching panel. A contract that can be collected appears in the attention bar.
+- Every collection writes a logbook entry.
 
 ## Technology
 
+### What exists
+
+- `spacecraft_trips` keeps every `mining_return` with `arrives_at`, the credited cargo and `cargo_lost`. The mining rate
+  comes from there; Salvagers are left out by ship type.
+- `recordProgress(tx, at, events, changes)` in `achievements` runs in the transaction that settles the work. `at` is the
+  time the work was due, and the events carry resource, building, defense, research and level.
+- `creditStationResources` and `addRewardSpacecraft` pay out and respect storage and hangar.
+- `listInfluence(db, userId)` supplies the influence of one player.
+
+The logbook foundation of the old draft is therefore no longer needed.
+
 ### Data
 
-Kinds of contract, tiers, mixes and limits are pure data in `packages/game-config/src/contracts.ts`. New table with migration
-and schema export:
-
-```ts
-user_contracts(
-  id uuid primary key,
-  user_id uuid not null references users(id) on delete cascade,
-  contract_day date not null,          // contract day, changes at 04:00 UTC
-  category varchar(16) not null,
-  kind varchar(32) not null,
-  resource_key varchar(32),            // Extraction only
-  target integer not null,
-  reward jsonb not null,
-  accepted_at timestamp,
-  expires_at timestamp,                // set when accepted
-  returned_at timestamp,
-  claimed_at timestamp,
-  unique (user_id, contract_day, category)
-)
-```
-
-“One open contract per category” cannot be expressed as a unique index because “open” depends on time. The service checks the
-rule when accepting, under the lock of the user row.
+New table `user_contracts` with migration and schema export: user, contract day, position, kind, target (key, station,
+amount, level), reward, progress, `accepted_at`, `ends_at`, `completed_at`, `returned_at`, `claimed_at`. Unique per user,
+contract day and position. It belongs to `achievements`, the lowest module that needs it, because progress is written
+there. Like `user_counters` it has no foreign key to `users`; deleting an account clears it by hand.
 
 ### Service
 
-New folder `services/contracts` on **layer 6** next to `transport`: it reads `combat`, `ranking` and `onboarding` (layer 5), and
-`bot` (layer 7) uses it. To be entered in `.dependency-cruiser.cjs` and in the services README.
-
-- **Offers** are created at the first read of the contract day, with `SeededRng` from user ID and day, and stored with
-  `ON CONFLICT DO NOTHING`. No timed job; whoever does not come creates no rows. They are stored because tier and requirements
-  change in the course of the day.
-- **Accepting** locks the user row, checks the daily limit and open category and sets `accepted_at` and `expires_at`.
-- **Progress** is counted on read, in the window from `accepted_at` to `expires_at`.
-- **Collecting** checks the progress, sets `claimed_at` only if it is empty and credits with `creditStationResources`. The contract
-  row prevents double payment. The user row is **not** locked here: `startAttack` locks first the station, then the users, and the
-  reverse order could deadlock with it. If not everything fits into storage, the transaction rolls back, as with the beginner
-  missions.
-- Time always comes from the `GameExecutionContext` so that playtest and time-lapse are correct.
-
-For the tier, `ranking` needs a function for the influence of **one** player; today `getRanking` loads all.
-
-### Where the progress comes from
-
-| Contract                    | Source                                                                                      | State                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Extraction                  | `spacecraft_trips`, `mining_return`, `arrives_at`; manifest = credit                        | available, filter miners by ship type |
-| Salvage                     | as Extraction, Salvagers                                                                    | available                             |
-| Expedition                  | `world_missions`, `arrives_at`                                                              | add counting with a time window       |
-| Attack                      | `combat_missions` with `arrives_at` of the **outbound flight**, `winner`, `defender_losses` | add counting with a time window       |
-| Upgrades, defense, research | `logbook_entries`, type and `occurred_at`                                                   | see below                             |
-
-**Do not use `resolved_at`.** When the fleet returns, the combat overwrites the field with the return time. A fulfilled contract
-could thus fall out of the time window and be open again.
-
-**Weak point logbook.** Buildings and research store only their current level, not when it was reached. The only history is the
-logbook, and that is written after the completing transaction: a crash exactly in between loses the entry. For the display this was
-acceptable, for a reward it is not. Proposal: in future, write these three entries **in** the completing transaction. The logbook is
-unique per event, so writing twice does no harm. `logbook` is on layer 1 and reachable for `station`.
+- **Offers** are created in a new folder `contracts` on layer 6, which may read `world`, `mining` and `ranking`. They are
+  created at the first read of the contract day, drawn from user ID and day, and stored with `ON CONFLICT DO NOTHING`.
+- **Accepting** locks the user row and checks the daily limit and running targets.
+- **Progress** is added in `recordProgress` to running contracts, in the same transaction as the work and only if `at` lies
+  between `accepted_at` and `ends_at`. So it counts once and survives crashes and downtime. It must run before the early
+  return for events without a counter. Shipyard contracts name the ship, so finished ships have to be passed with
+  their key; the counters `miners_built` and `warships_built` would also accept the cheapest one.
+- **Settling late work.** After a downtime a contract may look expired although work due before the deadline is not settled
+  yet. The display then shows “being checked” instead of “expired”.
+- **Collecting** credits the station first and then sets `claimed_at` only if it is empty; otherwise everything rolls back.
+  This keeps the lock order of settlements: station first, contract last.
+- Time always comes from the `GameExecutionContext`.
 
 ### API
 
-- `GET /me/contracts`: offers, open contracts with progress, daily limit, next change.
+- `GET /me/contracts`: offers, running contracts with progress, daily limit, next change.
 - `POST /me/contracts/:id/accept`, `/return`, `/claim` (with `stationId`).
 
 ### Tests
 
-- Unit: offers are the same for the same inputs, offer only what is feasible, and every state from the unlock onwards gets at least
-  three offers without combat, expedition and salvage; tier limits; day change at 04:00 UTC.
-- Integration: simultaneous collecting pays once; simultaneous accepting does not exceed three; full storage rolls back; events
-  shortly before and after the expiry; contracts of others are neither readable nor collectable; upgrade and logbook entry are
-  created together.
-- Playtest over 72 hours with and without contracts: the second station stays in the band of 1–2 days, and the contracts are below 17%
-  of the mining yield.
+- **Unit:** same inputs give the same offers; drawing rules; effort, bundled levels and mining targets with the examples above, with full storage and
+  with a new account; no offer that is fulfilled at the current pace; reward limits for ships and rare resources.
+- **Integration:** simultaneous collecting pays once; simultaneous accepting does not exceed three; a full storage or hangar
+  rolls back; work due shortly before and after the deadline, also when settled late; contracts of others are neither
+  readable nor collectable.
 
-## Implementation in slices
+## Balancing and testing
 
-1. **Foundation:** logbook entries in the transaction, influence per player, counts with a time window.
-2. **First cut:** configuration, table, service, API, bots. Kinds of contract Extraction, Construction, Research and Defense
-   (upgrade). That is four offers and three slots.
-3. **Interface:** card, contract board, texts of the relay.
-4. **Playtest** and adjusting the numbers.
-5. **Second cut:** expedition, salvage, attack.
+All values lie in one file in `packages/game-config`: effort limits, reward share, bundling, and a **factor per kind** that
+starts at 1. If one kind turns out too easy or too tedious, only its factor changes, for offers created from then on.
 
-After that, only if needed: transport and alliance contracts, titles through “Fame and individuality”, the relay as a place on the
-map.
+1. **Profiles, automatic.** `contract-offers.test.ts` draws 300 days each for eleven invented players: new, middle, large, raider,
+   one-sided miner, one building far behind, everything maxed, several stations and more, plus 40 days each for a hundred
+   generated ones: ten stages from level 2 to 18 in ten styles, such as uneven buildings, only miners, many warships, full
+   storage with one resource missing, or a full hangar. It fails if an offer needs no
+   change, lies outside 1 to 6 hours of effort or if a day pays more than 8 hours of income. `npm run contracts:report`
+   prints the offers for reading, with `--profile "Level 8"` also those of the generated players.
+2. **Playtest with bots,** 72 hours with and without contracts. It shows whether contracts speed up growth too much: the
+   second station stays in the band of 1–2 days, rewards stay below 17% of the mining yield. It does not show whether
+   contracts are fun.
+3. **Trial run on the live server.** The Relay draws offers for the real players, but only the admin panel shows them.
+   Players notice nothing, and nothing is stored or paid. It covers the players of the last 7 days, with today and the next two
+   days drawn from the state of now. A few days are enough to see whether the offers fit real stations.
+4. **Live, with figures in the admin panel:** offered, accepted, fulfilled and returned per kind and income step. A kind that
+   is always accepted is too generous, one that is never accepted or often fails is too hard.
+
+With only a few players the figures of step 4 say little; asking them is worth more.
+
+## Slices
+
+1. **Drawing and measuring:** effort, offers for mining, building and research, profile test, and the trial run in the admin
+   panel. Players see nothing yet.
+2. **Playable:** accepting, progress, collecting, card and board, with supplies and grants. Playtest before it goes live.
+3. **Ships as a reward,** plus defense and shipyard contracts.
+4. **Salvage.**
 
 ## Open decisions
 
-1. **Name and story:** Orion Contracts from the Orion Relay, or Belt Bulletin or Frontier Contracts.
-2. **Attack contracts:** Should the relay encourage attacks on other players at all? The proposal is yes, because PvP is the first
-   pillar, but only in the second cut.
+1. Are 1.5 times the current rate, 24 hours and half the effort the right starting values?
+2. Is 100 the right least amount for Kyber and Astatine?
+3. Which standing, ranks and titles the Relay gives later.
