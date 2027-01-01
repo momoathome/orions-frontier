@@ -368,6 +368,11 @@ function openBuildingFromResearch(key: BuildingKey) {
   openFromResearch('buildings');
 }
 
+function openShipFromResearch(key: string) {
+  stationStore.state.focusShip = key;
+  openFromResearch('fleet');
+}
+
 function openFromResearch(section: StationSection) {
   research.closeView();
   if (stationId.value) openStation(stationId.value, section);
@@ -924,7 +929,8 @@ watch(canBypassScanner, (allowed) => {
             '@max-[860px]/window:absolute @max-[860px]/window:inset-x-0 @max-[860px]/window:bottom-0 @max-[860px]/window:max-h-[65%] @max-[860px]/window:rounded-t-xl @max-[860px]/window:border-t':
               researchSelected,
           }"
-          @build="openFromResearch"
+          @ship="openShipFromResearch"
+          @defense="openFromResearch('defense')"
           @building="openBuildingFromResearch"
           @close="researchSelected = null"
         />

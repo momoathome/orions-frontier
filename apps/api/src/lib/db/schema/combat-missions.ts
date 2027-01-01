@@ -66,7 +66,7 @@ export const combatMissions = pgTable(
 );
 
 /**
- * A fleet sent to defend an allied station. Its ships stay locked in the home station's fleet rows
+ * A fleet sent to defend another own or an allied station. Its ships stay locked in the home station's fleet rows
  * (they count for the owner, not the host) until the return leg releases them; `tripId` is the
  * current leg, null while stationed.
  */

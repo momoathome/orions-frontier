@@ -7,6 +7,7 @@ import {
   defenseEntries,
   researchEntries,
 } from '../../src/features/site/data-tables';
+import { miningYield } from '../../src/features/site/mining-yields';
 import { germanShipTexts, shipGroups } from '../../src/features/site/ship-texts';
 import { sitePages } from '../../src/shared/lib/site-pages';
 
@@ -57,4 +58,9 @@ test('the data page shows every level the way the game charges it', () => {
 test('every research effect has a German name', () => {
   const labels = researchDefinitions.flatMap(({ effect }) => (effect ? [effect.label] : []));
   expect(labels.filter((label) => !(label in germanResearchEffects))).toEqual([]);
+});
+
+test('the mining page calculates a round trip like the game', () => {
+  // Mole: 1,600 away at speed 80 is 15 minutes each way, and 100 cargo at 600 per hour take 10.
+  expect(miningYield('mole', 1_600)).toEqual({ minutes: 40, perHour: 150 });
 });

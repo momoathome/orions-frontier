@@ -39,6 +39,7 @@ import {
   addLockedSpacecraft,
   clearStationSpacecrafts,
   listStationSpacecraftsForUpdate,
+  releaseSpacecraft,
   releaseSpacecraftClamped,
   listOtherActiveStationPositionsByUser,
   updateStation,
@@ -99,8 +100,9 @@ async function tripGroups(
 }
 
 /**
- * Fleets stationed at allies keep defending: their locked ships move to the refuge's fleet rows,
- * which becomes their new home. Without a refuge they are lost.
+ * Stationed fleets keep defending: their locked ships move to the refuge's fleet rows, which
+ * becomes their new home. At an own station the refuge is the host itself: the ships dock there and
+ * the garrison ends. Without a refuge they are lost.
  */
 async function rehomeGarrisons(
   tx: Tx,
@@ -116,7 +118,13 @@ async function rehomeGarrisons(
       continue;
     }
     for (const [spacecraftKey, amount] of Object.entries(garrison.fleet)) {
-      if (amount > 0) await addLockedShips(tx, refuge.id, spacecraftKey, amount, context);
+      if (amount <= 0) continue;
+      const rowId = await addLockedShips(tx, refuge.id, spacecraftKey, amount, context);
+      if (refuge.id === garrison.hostStationId) await releaseSpacecraft(tx, rowId, amount);
+    }
+    if (refuge.id === garrison.hostStationId) {
+      await deleteGarrison(tx, garrison.id);
+      continue;
     }
     await updateGarrison(tx, garrison.id, { homeStationId: refuge.id });
   }

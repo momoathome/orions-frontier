@@ -1,7 +1,7 @@
 import { pageTitle } from './page-title.js';
 
 export type SiteLang = 'en' | 'de';
-export type SitePageKey = 'home' | 'guide' | 'ships' | 'data' | 'compare';
+export type SitePageKey = 'home' | 'guide' | 'mining' | 'ships' | 'data' | 'compare';
 
 export interface SitePage {
   key: SitePageKey;
@@ -26,7 +26,7 @@ export const sitePages: readonly SitePage[] = [
     title: "Orion's Frontier: Free Idle Space Strategy Browser Game",
     description:
       'Free-to-play space strategy in one persistent world. Mine asteroids, build stations and raid rivals. An idle game with a war in it: your miners keep hauling while you are offline.',
-    updated: '2026-12-29',
+    updated: '2027-01-01',
   },
   {
     key: 'home',
@@ -35,7 +35,7 @@ export const sitePages: readonly SitePage[] = [
     title: "Orion's Frontier: Kostenloses Weltraum-Browsergame",
     description:
       'Weltraum-Strategie für zwischendurch, free to play und ohne Download: Asteroiden abbauen, Stationen bauen, Rivalen angreifen. Wie im Idle Game läuft alles weiter, wenn du offline bist.',
-    updated: '2026-12-29',
+    updated: '2027-01-01',
   },
   {
     key: 'guide',
@@ -54,6 +54,24 @@ export const sitePages: readonly SitePage[] = [
     description:
       'So funktionieren Asteroidenabbau, Stationsbau, Erkundung, Belagerung, Bergung und Allianzen. Dazu ein Plan für deinen ersten Abend.',
     updated: '2026-12-28',
+  },
+  {
+    key: 'mining',
+    lang: 'en',
+    path: '/space-mining',
+    title: pageTitle('Space mining game: asteroids, not planets'),
+    description:
+      'A free space mining game in the browser. What a miner hauls per hour at each distance, which research pays off and what happens when an asteroid runs dry.',
+    updated: '2027-01-01',
+  },
+  {
+    key: 'mining',
+    lang: 'de',
+    path: '/de/weltraum-bergbau',
+    title: pageTitle('Weltraum-Bergbau: Asteroiden statt Planeten abbauen'),
+    description:
+      'Planeten abbauen im Browserspiel? Hier sind es Asteroiden. Was ein Miner je nach Entfernung pro Stunde bringt, welche Forschung sich lohnt und was passiert, wenn der Vorrat leer ist.',
+    updated: '2027-01-01',
   },
   {
     key: 'ships',
@@ -104,10 +122,10 @@ export const sitePages: readonly SitePage[] = [
     key: 'compare',
     lang: 'de',
     path: '/de/vergleich',
-    title: pageTitle('Die Stämme im All? Der Vergleich'),
+    title: pageTitle('Browsergame wie OGame? Die Stämme im All'),
     description:
       'Was dir aus Die Stämme und OGame bekannt vorkommt, was hier anders läuft und wann die Klassiker besser zu dir passen.',
-    updated: '2026-12-28',
+    updated: '2027-01-01',
   },
 ];
 

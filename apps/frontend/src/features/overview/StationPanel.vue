@@ -107,6 +107,7 @@ const crewTight = computed(
       v-if="section === 'defense'"
       :station-id="stationId"
       class="flex flex-1 flex-col overflow-hidden"
+      @fleet-change="overview.refreshTrips()"
     />
   </PanelShell>
 </template>
