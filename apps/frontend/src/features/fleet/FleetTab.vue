@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import type { SpacecraftRole } from '@orions-frontier/shared';
 import type { ShipStat } from './spacecraft-utils';
 import ProductionDock from './ProductionDock.vue';
@@ -9,7 +9,12 @@ import { useStationStore } from '../station/index.js';
 const { stationId } = defineProps<{ stationId: string }>();
 const stationStore = useStationStore();
 
-// The station store loads and refreshes the fleet; this tab only keeps which card is open.
+// The station store keeps the fleet current; opening the tab reloads it in case a refresh failed.
+watch(
+  () => stationId,
+  (id) => void stationStore.refreshStation(id),
+  { immediate: true }
+);
 const response = computed(() => stationStore.state.details[stationId]?.fleet ?? null);
 // Locked designs stay hidden until research and buildings unlock them; owned ships always show.
 const fleet = computed(() =>

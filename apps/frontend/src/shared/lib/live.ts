@@ -12,15 +12,21 @@ export const gameNow = (): number =>
 /** True in the dev time-lapse (`npm run time-lapse`). */
 export const timeLapse = timeLapseScale !== 1;
 
-/** Game clock (ticks while the overview runs) and whether the last API load succeeded. */
-export const live = reactive({ now: gameNow(), online: true });
+/**
+ * Game clock (ticks while the overview runs) and whether live updates have been missing for a few
+ * seconds; the WebSocket client reconnects by itself and reloads everything afterwards.
+ */
+export const live = reactive({ now: gameNow(), reconnecting: false });
 
-/** Runs a load and records whether the API answered; errors only flip `online`. */
-export async function guarded(load: () => Promise<unknown>): Promise<void> {
+/**
+ * Runs a background load and tells whether it succeeded. A failed one keeps the last state without
+ * a message: the player did not ask for it and cannot fix it.
+ */
+export async function guarded(load: () => Promise<unknown>): Promise<boolean> {
   try {
     await load();
-    live.online = true;
+    return true;
   } catch {
-    live.online = false;
+    return false;
   }
 }

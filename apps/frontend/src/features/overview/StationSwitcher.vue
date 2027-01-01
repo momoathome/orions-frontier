@@ -195,15 +195,18 @@ onUnmounted(() => {
       <span class="flex w-[180px] shrink-0 items-center gap-2 border-r border-ui-line pr-3 pl-3.5">
         <span
           class="h-2 w-2 shrink-0 rounded-full"
-          :class="live.online ? 'bg-ui-green' : 'bg-ui-red'"
-          :title="live.online ? 'Online' : 'Offline'"
+          :class="live.reconnecting ? 'bg-ui-amber' : 'bg-ui-green'"
+          :title="live.reconnecting ? 'Reconnecting' : 'Connected'"
         />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate text-[15px] font-semibold text-ui-bright">{{
             stationStore.stationName(stationId)
           }}</span>
-          <span class="truncate text-xs text-ui-muted">
-            <span v-if="!live.online" class="text-ui-red">Offline · </span>
+          <!-- Without live updates the rest may be out of date. -->
+          <span v-if="live.reconnecting" class="truncate text-xs text-ui-amber" role="status"
+            >Reconnecting…</span
+          >
+          <span v-else class="truncate text-xs text-ui-muted">
             <template v-if="rows.length > 1">{{ position }}/{{ rows.length }} · </template>
             <span v-if="attacked" class="text-ui-red">Attack: {{ attacked.name }}</span>
             <span v-else-if="attentionCount > 0" class="text-ui-amber"

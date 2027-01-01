@@ -69,7 +69,7 @@ among the children of `/admin`.
 ## Shared
 
 - `shared/api/`: HTTP and WebSocket client.
-- `shared/lib/`: formatting, debounce, resource names and colors, `live` (clock and online status).
+- `shared/lib/`: formatting, debounce, resource names and colors, `live` (clock and connection status).
 - `shared/ui/`: building blocks without domain knowledge (`UiModal`, `PanelShell`, `CostList`,
   `QueueDock`, …).
 
