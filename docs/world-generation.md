@@ -111,7 +111,7 @@ several times.
 
 A Settler (Shipyard, Colony Logistics 1, Shipyard 4) flies to a free slot in a known sector and
 reserves it at launch. The player chooses the cargo in the loading modal: at least the starting stock
-of a new station (250 Carbon, 300 Titanium, 275 Hydrogenium), at most the cargo hold (2,000). It is
+of a new station (250 Carbon, 300 Titanium, 275 Hydrogenium), at most the cargo hold (5,000). It is
 deducted from storage in the same transaction. The checks also cover ownership, the station limit
 from research (colonizations in flight count) and that the account has no station in the target
 sector yet.

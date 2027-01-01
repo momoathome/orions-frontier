@@ -157,6 +157,7 @@ test('the sector map shows slot states, settler times and the frontier, but no m
   const map = await fetchSectorMap(userId, station.id);
   const reserved = map.slots.find((slot) => slot.id === target.id)!;
   assert.deepEqual(Object.keys(reserved).sort(), [
+    'blockedBy',
     'distance',
     'id',
     'sectorX',
@@ -170,6 +171,15 @@ test('the sector map shows slot states, settler times and the frontier, but no m
   assert.equal(reserved.state, 'reserved');
   assert.equal(reserved.station, null);
   assert.ok(reserved.travelHours > 0);
+  assert.equal(reserved.blockedBy, 'settler');
+  // Only the own settler shows; to others the slot is just reserved.
+  const otherId = await newUser();
+  await grantResearch(otherId, { colony_logistics: 1 });
+  const other = await createStation(otherId, { name: 'Onlooker', sectorId });
+  const seen = (await fetchSectorMap(otherId, other.id)).slots;
+  const seenReserved = seen.find((slot) => slot.id === target.id);
+  assert.deepEqual([seenReserved?.state, seenReserved?.blockedBy], ['reserved', null]);
+  assert.ok(seen.filter((slot) => slot.sectorX === 610).every((s) => s.blockedBy === 'station'));
   const colonySector = map.sectors.find(
     (sector) => sector.sectorX === 611 && sector.sectorY === 600
   );

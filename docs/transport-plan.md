@@ -48,7 +48,7 @@ New role `transport` in `SpacecraftRoleSchema` (`packages/shared/src/station-spa
 (`FreighterClass`, `wreck-gen.ts`).
 
 Transports are worthwhile only from the second station, that is, from `colony_logistics` 1 and Shipyard 4 (like the Settler). Values placed between miners
-(Mole 100, Titan 400 cargo) and Settler (2000):
+(Mole 100, Titan 400 cargo) and Settler (2000, later raised to 5000):
 
 | Ship    | Cargo | Speed | Crew | Build time | Requirement                                             | Cost (C / Ti / H / Kyber) |
 | ------- | ----- | ----- | ---- | ---------- | ------------------------------------------------------- | ------------------------- |

@@ -295,10 +295,15 @@ export async function findOwnedStationWithSectorForUpdate(
   return row;
 }
 
-export function listActiveStationSectorIdsByUser(db: QueryDb, userId: string) {
+export function listActiveStationSectorsByUser(db: QueryDb, userId: string) {
   return db
-    .select({ sectorId: stations.sectorId })
+    .select({
+      sectorId: stations.sectorId,
+      sectorX: sectors.sectorX,
+      sectorY: sectors.sectorY,
+    })
     .from(stations)
+    .innerJoin(sectors, eq(stations.sectorId, sectors.id))
     .where(and(eq(stations.userId, userId), isNull(stations.destroyedAt)));
 }
 

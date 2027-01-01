@@ -112,7 +112,13 @@ New ship role `colony`. One ship to start with, built in the Shipyard.
 - On arrival the station is created on the slot with starting buildings as today. Its starting stock
   is exactly the cargo, capped by the storage of the new station. The ship is used up. The colony gets
   no further ships; it builds its first miner from the cargo.
-- If the origin station is destroyed during the flight, the ship flies on and founds the colony.
+- **One station per player and sector.** The map shows the other free slots of a sector with an own
+  station, or an own settler on its way, in gray; the launch window names the reason.
+- **Recall:** The owner can turn the ship back until it arrives. Ship and cargo fly home from where
+  they are and take as long as they were out; cargo without room in storage is lost. The slot is free
+  at once. Warp fuel is not refunded. Drones cannot be recalled.
+- If the origin station is destroyed during the flight, the ship flies on and founds the colony. If it
+  was already recalled, it heads for the nearest own station like any other ship.
 - Bombers and combat ships cannot intercept the colony ship on the way (no combat on trips, as today).
 - Starting values (playtest):
 
@@ -122,7 +128,7 @@ New ship role `colony`. One ship to start with, built in the Shipyard.
   | Role       | `colony`                                        |
   | Attack     | 0                                               |
   | Defense    | 20                                              |
-  | Cargo      | 2,000 (about 2.4 times the minimum cargo)       |
+  | Cargo      | 5,000 (about 6 times the minimum cargo)         |
   | Speed      | 60 (slower than Mole and Titan)                 |
   | Crew       | 10                                              |
   | Build time | 1,800                                           |
