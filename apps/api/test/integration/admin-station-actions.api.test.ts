@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   ErrorCode,
+  type AdminActionPage,
   type AdminMoveTargets,
   type AdminPlayerAccount,
   type ErrorResponse,
@@ -236,6 +237,26 @@ test('stations of bots and of the admin can be changed, destroyed and unknown on
   for (const id of [station.id, randomUUID()]) {
     assert.equal((await rename(id, 'Renamed')).statusCode, 404);
   }
+});
+
+test('the whole log shows actions on bots as well, newest first and in pages', async () => {
+  const botId = await addUser('bot');
+  const { station } = await settle(botId);
+  const before = await get<AdminActionPage>('/admin/actions?limit=1');
+  assert.equal((await rename(station.id, 'First')).statusCode, 204);
+  assert.equal((await rename(station.id, 'Second')).statusCode, 204);
+
+  const newest = await get<AdminActionPage>('/admin/actions?limit=2');
+  assert.equal(newest.total, before.total + 2);
+  assert.deepEqual(
+    newest.actions.map((entry) => [entry.player?.id, entry.player?.role, entry.previousName]),
+    [
+      [botId, 'bot', 'First'],
+      [botId, 'bot', station.name],
+    ]
+  );
+  const second = await get<AdminActionPage>('/admin/actions?limit=1&offset=1');
+  assert.deepEqual(second.actions, newest.actions.slice(1));
 });
 
 const give = (stationId: string, resources: object, ships: object[] = []) =>

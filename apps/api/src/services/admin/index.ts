@@ -1,3 +1,4 @@
+export { getActionPage } from './action-log.js';
 export { actOnPlayer } from './actions.js';
 export { applyAllianceAction, getAdminAlliance } from './alliance-actions.js';
 export { getBalancing } from './balancing.js';

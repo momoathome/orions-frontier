@@ -554,6 +554,10 @@ export const AdminMoveTargetsSchema = z.object({
 });
 export type AdminMoveTargets = z.infer<typeof AdminMoveTargetsSchema>;
 
+/** Only players have a page in the panel. */
+const OwnerSchema = z.object({ id: z.string(), name: z.string(), role: UserRoleSchema });
+export type AdminOwner = z.infer<typeof OwnerSchema>;
+
 const AdminActionEntrySchema = z.object({
   id: z.string(),
   action: z.enum([...adminActions, ...adminStationActions, ...adminAllianceActions]),
@@ -564,8 +568,10 @@ const AdminActionEntrySchema = z.object({
   station: z.string().nullable(),
   /** Its tag and name right after it; only of an alliance action. */
   alliance: z.string().nullable(),
-  /** The account concerned; null when an alliance was renamed. */
-  player: z.string().nullable(),
+  /** While that alliance exists. */
+  allianceId: z.string().nullable(),
+  /** The account concerned; null when it was the whole alliance. */
+  player: OwnerSchema.nullable(),
   /** Only of a rename. */
   previousName: z.string().nullable(),
   /** Only of a move. */
@@ -575,6 +581,13 @@ const AdminActionEntrySchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type AdminActionEntry = z.infer<typeof AdminActionEntrySchema>;
+
+/** Everything admins did, newest first. */
+export const AdminActionPageSchema = z.object({
+  total: z.number(),
+  actions: z.array(AdminActionEntrySchema),
+});
+export type AdminActionPage = z.infer<typeof AdminActionPageSchema>;
 
 export const AdminPlayerAccountSchema = z.object({
   email: z.string(),
@@ -602,10 +615,6 @@ export type AdminAlliance = z.infer<typeof AdminAllianceSchema>;
 
 const PositionSchema = z.object({ x: z.number(), y: z.number() });
 const PlaceSchema = PositionSchema.extend({ name: z.string() });
-/** Only players have a page in the panel. */
-const OwnerSchema = z.object({ id: z.string(), name: z.string(), role: UserRoleSchema });
-export type AdminOwner = z.infer<typeof OwnerSchema>;
-
 const MinedObjectsSchema = OwnerShareSchema.extend({
   unitsLeft: z.number(),
   unitsAtStart: z.number(),

@@ -105,6 +105,8 @@ and is built only when there is a need for it. There is no free editing of value
 - Grant resources and ships, and announcements to all players: built as described in
   [admin-grants-and-announcements-plan.md](./admin-grants-and-announcements-plan.md).
 
+- **Everything in one place:** the area “Log” lists all actions, newest first, with those on stations of bots, which have no page.
+
 Still not: logging in as a player. The operator would act in their name and could read their private messages.
 
 ## Privacy
@@ -204,7 +206,7 @@ Slices 1 to 3 are enough for the first test with 5 to 10 players.
 - **The player is not told automatically** about a lock or a new name; the window reminds the operator to write.
 - **Unlocking revives logins and API tokens** from before the lock. After a stolen account the password link is the right step.
 - **`admin_actions` belongs to `auth`,** not to `admin`: deleting an account runs in layer 6 and may not call layer 8.
-- **The log of a player is deleted with the account** and is shown per player only. A locked player can delete the account after
+- **The log of a player is deleted with the account,** also from the area “Log”. A locked player can delete the account after
   writing to the operator, who unlocks it for that.
 - **Visitors are page loads, not people,** counted by an own small table instead of a tool. The share of signups is a lower
   estimate, good for comparing weeks. Registration counts as a first page only.

@@ -18,6 +18,8 @@ export { createApiToken, findApiTokenUser, listApiTokens, revokeApiToken } from 
 export {
   deleteAdminActionsOfUser,
   insertAdminAction,
+  type ActionLogScope,
+  countAdminActions,
   listAdminActions,
 } from './repositories/admin-actions.js';
 export { deleteApiTokensOfUser } from './repositories/api-tokens.js';

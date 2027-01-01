@@ -179,7 +179,7 @@ function startRemoval(member: AllianceMember) {
         </table>
       </AdminBlock>
       <AdminBlock title="Actions">
-        <ActionLog :actions="data.actions" of-alliance />
+        <ActionLog :actions="data.actions" of="alliance" />
       </AdminBlock>
     </div>
   </LoadPanel>

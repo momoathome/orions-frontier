@@ -145,6 +145,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../features/admin/index.js').then((m) => m.FeedbackView),
         props: ({ query }) => ({ query }),
       },
+      {
+        path: 'log',
+        component: () => import('../features/admin/index.js').then((m) => m.LogView),
+        props: ({ query }) => ({ query }),
+      },
     ],
   },
   {
