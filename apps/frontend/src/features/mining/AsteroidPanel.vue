@@ -25,6 +25,7 @@ import {
   phaseDescription as phaseDescriptionAt,
   phaseLabel as phaseLabelAt,
   recalledHomecomings,
+  yieldPerVein,
   type Assignment,
   type Homecoming,
   type OperationGroup,
@@ -198,23 +199,18 @@ const totalExtractionPerHour = computed(
       0
     ) ?? 0
 );
-// Deep Core Drilling grows own deliveries but not the asteroid's loss, as in summarizeStationIncome.
-const totalDeliveryPerHour = computed(
-  () =>
-    asteroid.value?.assignments.reduce(
-      (sum, item) =>
-        sum +
-        (cycle(item)?.totalDeliveryPerHour ?? 0) *
-          (stationStore.state.stations.some((station) => station.id === item.stationId)
-            ? research.modifiers.yield
-            : 1),
-      0
-    ) ?? 0
-);
-
 /** Assignments of any of the player's stations; other players' stations stay hidden. */
 const ownAssignments = computed(() =>
   (asteroid.value?.assignments ?? []).filter((assignment) => assignment.stationId !== null)
+);
+/**
+ * What the player's own miners bring home per hour. Deep Core Drilling grows it but not the
+ * asteroid's loss, as in summarizeStationIncome.
+ */
+const totalDeliveryPerHour = computed(
+  () =>
+    ownAssignments.value.reduce((sum, item) => sum + (cycle(item)?.totalDeliveryPerHour ?? 0), 0) *
+    research.modifiers.yield
 );
 const recalledCount = computed(() =>
   ownAssignments.value.reduce((sum, item) => sum + item.recallRequestedAmount, 0)
@@ -261,12 +257,9 @@ function homeSummary(homes: readonly Homecoming[]): string | null {
     : `first home in ${homeIn(first)}, all in ${homeIn(last)}`;
 }
 
-/** Each cargo is split by remaining vein amounts, so a vein's yield is its share of the total. */
-function veinYield(vein: AsteroidVein): number {
-  return totalRemaining.value > 0
-    ? (totalDeliveryPerHour.value * vein.remainingAmount) / totalRemaining.value
-    : 0;
-}
+const veinYields = computed(() =>
+  yieldPerVein(asteroid.value?.veins ?? [], totalDeliveryPerHour.value)
+);
 
 const estimatedDepletionHours = computed(() =>
   totalExtractionPerHour.value > 0 ? totalRemaining.value / totalExtractionPerHour.value : 0
@@ -433,7 +426,7 @@ const PHASES = [
           </span>
           <ul v-if="asteroid.veins.length > 0" class="mt-1 flex flex-col gap-1.5">
             <li
-              v-for="vein in asteroid.veins"
+              v-for="{ vein, perHour } in veinYields"
               :key="vein.id"
               class="flex items-center justify-between gap-3 text-[13px]"
             >
@@ -452,8 +445,8 @@ const PHASES = [
               <span
                 v-if="totalDeliveryPerHour > 0"
                 class="ui-num w-16 text-right"
-                :class="veinYield(vein) >= 1 ? 'text-ui-cyan' : 'text-ui-dim'"
-                >~{{ formatRate(veinYield(vein)) }}/h</span
+                :class="perHour >= 1 ? 'text-ui-cyan' : 'text-ui-dim'"
+                >~{{ formatRate(perHour) }}/h</span
               >
             </li>
           </ul>
@@ -680,6 +673,7 @@ const PHASES = [
       :asteroid-size="asteroid?.size ?? 'small'"
       :asteroid-kind="asteroid?.kind ?? 'asteroid'"
       :station-id="stationId"
+      :veins="asteroid?.scanned ? asteroid.veins : null"
       :current-extraction-per-hour="totalExtractionPerHour"
       :current-yield-per-hour="totalDeliveryPerHour"
       @close="action = null"

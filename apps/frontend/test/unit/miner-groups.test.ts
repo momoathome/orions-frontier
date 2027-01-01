@@ -6,6 +6,7 @@ import {
   phaseLabel,
   planRecall,
   recalledHomecomings,
+  yieldPerVein,
   type Assignment,
 } from '../../src/features/mining/miner-groups';
 
@@ -140,4 +141,11 @@ test('new miners join the rate of the miners already there', () => {
   // 1000 left, 100/h from the new miners: 10 h alone, 2.5 h with another 300/h.
   expect(joinedDepletionHours(1000, 10, 0)).toBe(10);
   expect(joinedDepletionHours(1000, 10, 300)).toBe(2.5);
+});
+
+test('the yield splits over the veins by what is left in them and adds up to the total', () => {
+  const veins = [{ remainingAmount: 700 }, { remainingAmount: 300 }, { remainingAmount: 0 }];
+
+  expect(yieldPerVein(veins, 2000).map(({ perHour }) => perHour)).toEqual([1400, 600, 0]);
+  expect(yieldPerVein([{ remainingAmount: 0 }], 2000)[0]?.perHour).toBe(0);
 });

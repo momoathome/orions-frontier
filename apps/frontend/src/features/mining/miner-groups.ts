@@ -3,6 +3,7 @@ import {
   getMiningTripPhase,
   getMiningTripPhaseEndsAt,
   type AsteroidDetail,
+  type AsteroidVein,
   type MiningTripPhase,
 } from '@orions-frontier/shared';
 
@@ -52,6 +53,18 @@ export const joinedDepletionHours = (
   ownHours: number,
   currentPerHour: number
 ): number => remaining / (currentPerHour + remaining / ownHours);
+
+/** Every load takes from all veins by what is left in them, so a yield splits the same way. */
+export function yieldPerVein<Vein extends Pick<AsteroidVein, 'remainingAmount'>>(
+  veins: readonly Vein[],
+  perHour: number
+): { vein: Vein; perHour: number }[] {
+  const remaining = veins.reduce((sum, vein) => sum + vein.remainingAmount, 0);
+  return veins.map((vein) => ({
+    vein,
+    perHour: remaining > 0 ? (perHour * vein.remainingAmount) / remaining : 0,
+  }));
+}
 
 const tripTiming = (trip: NonNullable<Assignment['activeTrip']>) => ({
   purpose: trip.purpose,
