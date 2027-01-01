@@ -89,11 +89,16 @@ const pushedDuringLoad: Record<string, { request: number; resources: ResourceMap
 
 async function loadStationDetail(id: string): Promise<void> {
   const request = (stationRequests[id] = (stationRequests[id] ?? 0) + 1);
+  let miningError: unknown = null;
   const [resources, buildings, fleet, mining] = await Promise.all([
     apiClient.get<UserResourceSummary>('/me/resources', { params: { stationId: id } }),
     apiClient.get<StationBuildingsResponse>(`/stations/${id}/buildings`),
     apiClient.get<StationSpacecraftsResponse>(`/stations/${id}/spacecrafts`),
-    loadStationIncome(id),
+    // One asteroid that fails to load must not hold back new ships and buildings.
+    loadStationIncome(id).catch((cause: unknown) => {
+      miningError = cause;
+      return null;
+    }),
   ]);
   if (request !== stationRequests[id]) return;
   const pushed = pushedDuringLoad[id];
@@ -104,8 +109,11 @@ async function loadStationDetail(id: string): Promise<void> {
     buildings: buildings.buildings,
     buildSlots: buildings.buildSlots,
     fleet,
-    ...mining,
+    income: mining?.income ?? state.details[id]?.income ?? null,
+    assignments: mining?.assignments ?? state.details[id]?.assignments ?? [],
   };
+  // Still counts as a failed load, so the game shows that it is not up to date.
+  if (!mining) throw miningError;
 }
 
 const refreshStation = (id: string) => guarded(() => loadStationDetail(id));

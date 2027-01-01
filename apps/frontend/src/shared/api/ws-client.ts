@@ -7,7 +7,7 @@ interface ServerMessage {
   payload?: object;
 }
 
-/** Local event after a dropped connection is authenticated again; events in the gap are lost. */
+/** Local event once connected after a drop or a failed attempt; events in the gap are lost. */
 const RECONNECTED = 'local:reconnected';
 const MAX_RECONNECT_DELAY_MS = 30_000;
 // A half-open socket never answers; closing it hands over to reconnect().
@@ -21,7 +21,7 @@ class WebSocketClient {
   private messageHandlers = new Map<string, Set<(payload: object) => void>>();
   private pingInterval: number | null = null;
   private pongTimer: number | null = null;
-  private wasAuthenticated = false;
+  private missedEvents = false;
 
   constructor(private url: string) {}
 
@@ -45,8 +45,8 @@ class WebSocketClient {
           const message = JSON.parse(event.data) as ServerMessage;
           if (message.type === 'authenticated') {
             this.startPing();
-            if (this.wasAuthenticated) this.emit(RECONNECTED);
-            this.wasAuthenticated = true;
+            if (this.missedEvents) this.emit(RECONNECTED);
+            this.missedEvents = false;
           } else if (message.type === 'pong') {
             this.clearPongTimer();
           } else {
@@ -80,7 +80,7 @@ class WebSocketClient {
     });
   }
 
-  /** Fires after a reconnect; reload whatever realtime events keep current. */
+  /** Fires after a reconnect or a late first connection; reload whatever realtime events keep current. */
   onReconnected(callback: () => void): () => void {
     return this.subscribe(RECONNECTED, callback);
   }
@@ -121,6 +121,7 @@ class WebSocketClient {
   /** Retries until disconnect(): 1 s, 2 s, 4 s … capped at 30 s. */
   private reconnect() {
     if (!this.token) return;
+    this.missedEvents = true;
     const delay = Math.min(MAX_RECONNECT_DELAY_MS, 1_000 * 2 ** this.reconnectAttempts);
     this.reconnectAttempts++;
     this.reconnectTimer = window.setTimeout(() => {
@@ -136,7 +137,7 @@ class WebSocketClient {
   disconnect() {
     this.token = null;
     this.reconnectAttempts = 0;
-    this.wasAuthenticated = false;
+    this.missedEvents = false;
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.stopPing();
