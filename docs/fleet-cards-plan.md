@@ -1,6 +1,6 @@
 # Implementation plan: ship cards in the Fleet tab
 
-Status: steps 1 and 2 are built (2026-12-30), step 3 is open. Backlog item 20 in the [design compass](./design-compass.md#backlog).
+Status: all steps are built (2026-12-31). Backlog item 20 in the [design compass](./design-compass.md#backlog).
 
 ## Goal
 
@@ -78,8 +78,8 @@ Only the frontend changes, all of it in `apps/frontend/src/features/fleet`. API,
    scroll position.
 2. **Test:** `fleet.e2e.ts`: the only ship of a new pilot stands open; with two ships all start closed, opening one closes the
    other, the build button is in sight, and an order appears under "In production".
-3. **Link from research (small, can follow later):** "Build at Shipyard" opens the Fleet tab with the card of that ship open. The
-   links to buildings (`focusBuilding` in the station store) work the same way but are not merged yet, so this waits for them.
+3. **Link from research (small, can follow later):** "Build at Shipyard" opens the Fleet tab with the card of that ship open. It
+   works like the links to buildings (`focusShip` next to `focusBuilding` in the station store).
 
 ## Done when
 

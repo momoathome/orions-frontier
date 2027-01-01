@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue';
 import type { SpacecraftRole } from '@orions-frontier/shared';
 import type { ShipStat } from './spacecraft-utils';
 import ProductionDock from './ProductionDock.vue';
@@ -68,6 +68,24 @@ function follow(key: string) {
   };
   frame = requestAnimationFrame(step);
 }
+
+// A link to a ship elsewhere leads here: open its card and bring it into sight. A design this
+// station cannot build yet has no card, then the list just opens.
+watchEffect(
+  () => {
+    const key = stationStore.state.focusShip;
+    if (!key || !list.value) return;
+    stationStore.state.focusShip = null;
+    if (!fleet.value.some((e) => e.definition.key === key)) return;
+    roleFilter.value = 'all';
+    chosenKey.value = key;
+    cancelAnimationFrame(frame);
+    void nextTick(() => {
+      follow(key);
+    });
+  },
+  { flush: 'post' }
+);
 
 function setFilter(role: SpacecraftRole | 'all') {
   roleFilter.value = role;
