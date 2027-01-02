@@ -98,7 +98,6 @@ export const gameData = (): GameData => ({
       braceBase: SIEGE.BRACE_BASE,
       braceMin: SIEGE.BRACE_MIN,
       braceMax: SIEGE.BRACE_MAX,
-      sideHitShare: SIEGE.SIDE_HIT_SHARE,
       repairFactor: SIEGE.REPAIR_FACTOR,
     },
     protection: { hours: ATTACK_PROTECTION_DURATION_MS / 3_600_000 },

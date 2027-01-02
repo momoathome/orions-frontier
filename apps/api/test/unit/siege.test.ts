@@ -12,18 +12,18 @@ import {
   stationBrace,
   stationHull,
 } from '@orions-frontier/game-config';
-import { buildingKeys } from '@orions-frontier/shared';
+import { buildingKeys, type BuildingKey } from '@orions-frontier/shared';
 
 const allAt = (level: number) => Object.fromEntries(buildingKeys.map((key) => [key, level]));
 const siege = researchModifiers({ siege_doctrine: 5 }).siegeDamage;
 const control = researchModifiers({ damage_control: 1 }).integrityDamageTaken;
 
 /** Waves until the integrity is gone, one right after the other. */
-function waves(level: number, bombers: number, factor = 1, direct = true): number {
+function waves(level: number, bombers: number, factor = 1): number {
   let integrity = 100;
   let count = 0;
   while (integrity > 0) {
-    integrity -= integrityWaveDamage(bombers, allAt(level), factor, direct);
+    integrity -= integrityWaveDamage(bombers, allAt(level), factor);
     count++;
   }
   return count;
@@ -116,10 +116,35 @@ test('integrity: more levels need more bombers and more waves', () => {
   );
 });
 
-test('a hit on a building costs half the integrity and a beaten fleet none', () => {
+test('lost buildings weaken the hull: small fleets need fewer waves against a high station', () => {
+  /** The bombers always aim at the highest building. */
+  const wavesOnBuildings = (level: number, bombers: number) => {
+    let levels: Partial<Record<BuildingKey, number>> = allAt(level);
+    const leftover: Partial<Record<BuildingKey, number>> = {};
+    let integrity = 100;
+    let count = 0;
+    while (integrity > 0) {
+      integrity -= integrityWaveDamage(bombers, levels);
+      const highest = buildingKeys.reduce((a, b) => ((levels[b] ?? 0) > (levels[a] ?? 0) ? b : a));
+      const damage = (leftover[highest] ?? 0) + siegeDamage(bombers);
+      const hit = applySiegeDamage(highest, levels, damage);
+      levels = { ...levels, ...hit.levels };
+      leftover[highest] = hit.leftover;
+      count++;
+    }
+    return count;
+  };
+  const table = [5, 10, 20].map((l) => [4, 10, 20].map((b) => wavesOnBuildings(l, b)));
+  assert.deepEqual(table, [
+    [6, 3, 3],
+    [10, 4, 4],
+    [30, 12, 6],
+  ]);
+});
+
+test('a wave with survivors costs at least 1 integrity and a beaten fleet none', () => {
   assert.equal(integrityWaveDamage(10, allAt(5)), 35);
-  assert.equal(integrityWaveDamage(10, allAt(5), 1, false), 18);
-  assert.equal(integrityWaveDamage(1, allAt(20), control, false), 1);
+  assert.equal(integrityWaveDamage(1, allAt(20), control), 1);
   assert.equal(integrityWaveDamage(0, allAt(5)), 0);
   assert.equal(currentIntegrity(82, new Date(0), new Date(3_600_000)), 83);
 });

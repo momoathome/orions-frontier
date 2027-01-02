@@ -3,6 +3,7 @@ import {
   AppError,
   ErrorCode,
   type AttackForecast,
+  DEFAULT_BOMB_TARGET,
   type BombTarget,
   type CombatReport,
   type CombatScouting,
@@ -149,7 +150,7 @@ const toReport = (
     integrityDamage: row.integrityDamage,
     defenderIntegrity,
     stationDestroyed: row.stationDestroyed,
-    bombTarget: targetKnown && countBombers(row.attackerFleet) > 0 ? row.bombTarget : null,
+    bombTarget: targetKnown ? row.bombTarget : null,
     levelsLost: Object.values(row.levelsLost ?? {}).reduce(
       (sum, { from, to }) => sum + from - to,
       0
@@ -199,12 +200,17 @@ async function lockUsersAndCheckProtection(
 const defenderAudience = async (defenderUserId: string) =>
   new Set([defenderUserId, ...((await getSharingScope(getDb(), defenderUserId))?.memberIds ?? [])]);
 
-/** Only bombers choose a target; naming one without them is refused. */
-function checkBombTarget(fleet: Record<string, number>, bombTarget?: BombTarget): BombTarget {
-  if (bombTarget !== undefined && countBombers(fleet) === 0) {
-    throw new AppError(ErrorCode.VALIDATION_ERROR, 'Only bombers can aim at a target');
-  }
-  return bombTarget ?? 'integrity';
+/** What the fleet's bombers aim at, null without any; naming a target without them is refused. */
+function checkBombTarget(
+  fleet: Record<string, number>,
+  bombTarget?: BombTarget
+): BombTarget | null {
+  if (countBombers(fleet) > 0) return bombTarget ?? DEFAULT_BOMB_TARGET;
+  if (bombTarget === undefined) return null;
+  throw new AppError(
+    ErrorCode.VALIDATION_ERROR,
+    'Only bombers can aim at a target: add a bomber to the fleet or leave out bombTarget'
+  );
 }
 
 export async function startAttack(params: {
@@ -402,7 +408,7 @@ export async function getAttackForecast(params: {
   return {
     ...forecast,
     siege:
-      survivingBombers > 0
+      survivingBombers > 0 && bombTarget
         ? forecastSiege(bombers, bombTarget, profile, research.siegeDamage)
         : null,
   };
@@ -496,6 +502,7 @@ interface CombatOutcome {
   integrityDamage: number;
   defenderIntegrity: number | null;
   stationDestroyed: boolean;
+  bombTarget: BombTarget | null;
   levelsLost: LostLevels | null;
   leftoverDamage: number | null;
   scouting: CombatScouting | null;
@@ -525,7 +532,7 @@ async function plunderStation(
 
 /**
  * Surviving bombers of a won wave take levels off the building or the defense they aimed at, and
- * lower the integrity by the hull as it was before; at 0 the station is destroyed.
+ * always lower the integrity too, by the hull as it was before; at 0 the station is destroyed.
  */
 async function damageStation(
   tx: Tx,
@@ -550,22 +557,14 @@ async function damageStation(
   const levels = Object.fromEntries(
     (await listBuildingLevels(tx, defenderStation.id)).map((row) => [row.buildingKey, row.level])
   );
-  const hit =
-    target === 'integrity'
-      ? null
-      : await damageStationTarget(
-          tx,
-          defenderStation,
-          target,
-          siegeDamage(survivingBombers, damageFactor),
-          at
-        );
-  const integrityDamage = integrityWaveDamage(
-    survivingBombers,
-    levels,
-    damageFactor,
-    target === 'integrity'
+  const hit = await damageStationTarget(
+    tx,
+    defenderStation,
+    target,
+    siegeDamage(survivingBombers, damageFactor),
+    at
   );
+  const integrityDamage = integrityWaveDamage(survivingBombers, levels, damageFactor);
   const defenderIntegrity = Math.max(0, integrityBefore - integrityDamage);
   await updateStation(tx, defenderStation.id, {
     integrity: defenderIntegrity,
@@ -575,7 +574,7 @@ async function damageStation(
   if (defenderIntegrity === 0) {
     return { ...result, remains: await destroyStation(tx, defenderStation, context), ...none };
   }
-  const settled = hit ? await settleLostLevels(tx, defenderStation, hit.lost, at) : none;
+  const settled = await settleLostLevels(tx, defenderStation, hit.lost, at);
   return { ...result, remains: null, ...settled };
 }
 
@@ -610,7 +609,7 @@ function combatEvents(
       defenderIntegrity: outcome.defenderIntegrity,
       ...facts,
       stationDestroyed: outcome.stationDestroyed,
-      bombTarget: countBombers(mission.attackerFleet) > 0 ? mission.bombTarget : null,
+      bombTarget: outcome.bombTarget,
       levelsLost: outcome.levelsLost ?? {},
       leftoverDamage: outcome.leftoverDamage ?? 0,
       targetVisibilityVerified: true,
@@ -717,6 +716,9 @@ async function resolveOutboundCombat(
     integrityDamage: 0,
     defenderIntegrity: null,
     stationDestroyed: false,
+    // An attack launched before targets existed hits the default one.
+    bombTarget:
+      countBombers(mission.attackerFleet) > 0 ? (mission.bombTarget ?? DEFAULT_BOMB_TARGET) : null,
     levelsLost: null,
     leftoverDamage: null,
     scouting: null,
@@ -804,7 +806,7 @@ async function resolveOutboundCombat(
         survivingBombers:
           outcome.winner === 'attacker' ? countBombers(Object.fromEntries(survivors)) : 0,
         damageFactor: attackerResearch.siegeDamage * defenderResearch.integrityDamageTaken,
-        target: mission.bombTarget,
+        target: outcome.bombTarget ?? DEFAULT_BOMB_TARGET,
       },
       defenderResearch.maxIntegrity,
       trip.arrivesAt,

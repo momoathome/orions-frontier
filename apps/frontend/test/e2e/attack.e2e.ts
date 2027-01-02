@@ -9,6 +9,7 @@ const CHUNK_SIZE = 1_000;
 const TARGET_OFFSET = 150;
 
 test('a pilot opens the attack modal from a foreign station and launches', async ({ page }) => {
+  test.setTimeout(60_000);
   const sql = devDb();
   try {
     const pilot = await registerAndFound(page);
@@ -69,8 +70,27 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     const bombTarget = modal.getByRole('combobox', { name: 'Bomber target' });
     await expect(bombTarget).toHaveCount(0);
     await modal.getByRole('button', { name: 'Max Hammer' }).click();
-    await expect(bombTarget).toHaveValue('integrity');
+    await expect(bombTarget).toHaveValue('station_defense');
     await bombTarget.selectOption({ label: 'Hangar' });
+    // However the bomber leaves, no request names a target; the choice returns with the bomber.
+    const hammer = modal.getByRole('spinbutton', { name: 'Hammer to send' });
+    for (const removeBomber of [
+      () => hammer.fill(''),
+      async () => {
+        await modal.getByRole('button', { name: 'Clear' }).click();
+        await modal.getByRole('button', { name: 'Max Merlin' }).click();
+      },
+    ]) {
+      const forecast = page.waitForRequest(
+        (request) =>
+          request.url().endsWith('/attacks/forecast') && !request.postData()?.includes('hammer')
+      );
+      await removeBomber();
+      await expect(bombTarget).toHaveCount(0);
+      expect((await forecast).postDataJSON()).not.toHaveProperty('bombTarget');
+      await modal.getByRole('button', { name: 'Max Hammer' }).click();
+      await expect(bombTarget).toHaveValue('hangar');
+    }
     await expect(modal).toContainText('Levels lost');
     await modal.getByRole('button', { name: 'Attack with 2 ships' }).click();
     await expect(modal).toBeHidden();

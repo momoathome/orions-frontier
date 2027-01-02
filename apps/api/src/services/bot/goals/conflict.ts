@@ -497,7 +497,7 @@ export async function stepRaid(
     };
   }
 
-  // Docked bombers join the raid; they only add integrity damage if the fighters win.
+  // Docked bombers join the raid; if the fighters win, they hit the default target.
   const fleet: Record<string, number> = { [group.spacecraftKey]: group.amount };
   for (const row of station.fleets) {
     const available = row.amount - row.lockedAmount;

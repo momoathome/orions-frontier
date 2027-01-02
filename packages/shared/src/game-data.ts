@@ -104,11 +104,10 @@ export const GameDataSchema = z
             braceBase: z.number(),
             braceMin: z.number(),
             braceMax: z.number(),
-            sideHitShare: z.number(),
             repairFactor: z.number(),
           })
           .describe(
-            'A level withstands toughnessBase × toughnessGrowth^(level − 1), rounded; the hull is that sum over all seven buildings. A won attack takes min(brace, surviving bombers × bomberDamage ÷ hull × 100) off the integrity, with brace = braceBase − average building level between braceMin and braceMax; Siege Doctrine and Damage Control multiply that result, rounded, at least 1. Aimed at a building or the station defense, the same damage takes levels from the top and the integrity loses sideHitShare of a direct hit. Leftover damage heals healSharePerHour of the level per hour. Levels a station had before cost repairFactor of the resources and time. A station regains 1 integrity per hour.'
+            'A level withstands toughnessBase × toughnessGrowth^(level − 1), rounded; the hull is that sum over all seven buildings. Every won attack with surviving bombers takes min(brace, surviving bombers × bomberDamage ÷ hull × 100) off the integrity, with brace = braceBase − average building level between braceMin and braceMax; Siege Doctrine and Damage Control multiply that result, rounded, at least 1. The same wave takes levels off the top of the building or station defense it aims at, bomberDamage per surviving bomber. Leftover damage heals healSharePerHour of the level per hour. Levels a station had before cost repairFactor of the resources and time. A station regains 1 integrity per hour.'
           ),
         protection: z
           .object({ hours: z.number() })

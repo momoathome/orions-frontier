@@ -20,8 +20,6 @@ export const SIEGE = {
   BRACE_BASE: 40,
   BRACE_MIN: 20,
   BRACE_MAX: 35,
-  /** A hit on a building or the defense also costs this share of a direct hit on the integrity. */
-  SIDE_HIT_SHARE: 0.5,
   /** Cost and time of a level the station had before. */
   REPAIR_FACTOR: 0.5,
 } as const;
@@ -55,20 +53,11 @@ export function stationBrace(levels: Levels): number {
   return Math.min(SIEGE.BRACE_MAX, Math.max(SIEGE.BRACE_MIN, SIEGE.BRACE_BASE - average));
 }
 
-/**
- * Integrity a won wave costs, by the building levels before the hit. `direct`: the bombers aimed at
- * the integrity itself, not at a building or the defense.
- */
-export function integrityWaveDamage(
-  survivingBombers: number,
-  levels: Levels,
-  factor = 1,
-  direct = true
-): number {
+/** Integrity a won wave costs by the building levels before the hit, whatever its target is. */
+export function integrityWaveDamage(survivingBombers: number, levels: Levels, factor = 1): number {
   if (survivingBombers <= 0) return 0;
   const share = ((survivingBombers * SIEGE.BOMBER_DAMAGE) / stationHull(levels)) * 100;
-  const full = Math.max(1, Math.round(Math.min(stationBrace(levels), share) * factor));
-  return direct ? full : Math.max(1, Math.round(full * SIEGE.SIDE_HIT_SHARE));
+  return Math.max(1, Math.round(Math.min(stationBrace(levels), share) * factor));
 }
 
 /** Leftover damage after healing; `level` is the building's, or the highest defense upgrade's. */

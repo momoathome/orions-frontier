@@ -142,7 +142,8 @@ const definitions: Omit<SpacecraftSeedDefinition, 'crewBuilding'>[] = [
   {
     key: 'hammer',
     name: 'Hammer',
-    description: 'Slow siege bomber. Survivors of a won battle wear down station integrity.',
+    description:
+      'Slow siege bomber. Survivors of a won battle take levels and integrity off the station.',
     role: 'bomber',
     image: '/assets/spacecrafts/hammer.webp',
     attack: 10,

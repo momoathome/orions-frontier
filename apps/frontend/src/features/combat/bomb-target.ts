@@ -1,14 +1,28 @@
-import { getBuilding } from '@orions-frontier/game-config';
-import { isOneOf, buildingKeys, type BombTarget } from '@orions-frontier/shared';
+import { computed, ref } from 'vue';
+import { getBuilding, getSpacecraft } from '@orions-frontier/game-config';
+import { DEFAULT_BOMB_TARGET, type BombTarget } from '@orions-frontier/shared';
 
-export const bombTargetName = (target: BombTarget): string => {
-  if (target === 'integrity') return 'Integrity';
-  return target === 'station_defense' ? 'Station defense' : getBuilding(target).name;
-};
+export const bombTargetName = (target: BombTarget): string =>
+  target === 'station_defense' ? 'Station defense' : getBuilding(target).name;
+
+/**
+ * The target of an attack dialog. `aim` is the part of the forecast and launch request that names
+ * it: always read off the fleet, so it is empty without a bomber, however the last one left. The
+ * choice itself stays for when bombers come back.
+ */
+export function useBombTarget(fleet: () => Record<string, number>) {
+  const bombTarget = ref(DEFAULT_BOMB_TARGET);
+  const hasBombers = computed(() =>
+    Object.entries(fleet()).some(
+      ([key, amount]) => amount > 0 && getSpacecraft(key)?.role === 'bomber'
+    )
+  );
+  const aim = computed(() => (hasBombers.value ? { bombTarget: bombTarget.value } : {}));
+  return { bombTarget, hasBombers, aim };
+}
 
 /** What a hit on the target does to its owner, for the attack dialog. */
 const EFFECTS: Record<BombTarget, string> = {
-  integrity: 'The fastest way to destroy the station.',
   station_defense: 'Lowers the defense your next wave meets. The highest upgrade falls first.',
   core: 'Slows down every building and defense upgrade.',
   shipyard: 'Slows down ship building and can lock ship classes.',
@@ -19,8 +33,6 @@ const EFFECTS: Record<BombTarget, string> = {
   laboratory: 'Slows down research and can lock a research tier.',
 };
 export const bombTargetEffect = (target: BombTarget): string => EFFECTS[target];
-
-export const isBuildingTarget = (target: BombTarget) => isOneOf(buildingKeys, target);
 
 /** "3", or "2–4". */
 export const rangeText = ({ min, max }: { min: number; max: number }): string =>

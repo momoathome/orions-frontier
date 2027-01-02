@@ -99,13 +99,10 @@ export function forecastSiege(
   const hullAt = (end: keyof Range): Levels =>
     Object.fromEntries(buildingKeys.map((key) => [key, levelsOf(key)[end]]));
   const low = siegeResearch * DAMAGE_CONTROL;
-  const direct = target === 'integrity';
   const integrityDamage = {
-    min: integrityWaveDamage(bombers.min, hullAt('max'), low, direct),
-    max: integrityWaveDamage(bombers.max, hullAt('min'), siegeResearch, direct),
+    min: integrityWaveDamage(bombers.min, hullAt('max'), low),
+    max: integrityWaveDamage(bombers.max, hullAt('min'), siegeResearch),
   };
-  if (direct) return { integrityDamage, levelsLost: null, bombersPerLevel: null };
-
   const ranges: LevelRanges =
     target === 'station_defense'
       ? Object.fromEntries(

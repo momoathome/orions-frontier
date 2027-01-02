@@ -47,12 +47,7 @@ test('anyone can load the complete game data, also from another domain', async (
   const brace = Math.min(f.braceMax, Math.max(f.braceMin, f.braceBase - 8));
   for (const bombers of [1, 3, 20]) {
     const base = Math.min(brace, ((bombers * f.bomberDamage) / hull) * 100);
-    const full = Math.round(base * 1.5);
-    assert.equal(integrityWaveDamage(bombers, levels, 1.5), full);
-    assert.equal(
-      integrityWaveDamage(bombers, levels, 1.5, false),
-      Math.round(full * f.sideHitShare)
-    );
+    assert.equal(integrityWaveDamage(bombers, levels, 1.5), Math.round(base * 1.5));
   }
 });
 

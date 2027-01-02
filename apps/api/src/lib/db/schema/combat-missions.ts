@@ -54,11 +54,8 @@ export const combatMissions = pgTable(
     /** Defender integrity after this wave; null when no battle took place. */
     defenderIntegrity: integer('defender_integrity'),
     stationDestroyed: boolean('station_destroyed').notNull().default(false),
-    /** What the bombers aim at, chosen at launch. */
-    bombTarget: varchar('bomb_target', { length: 32 })
-      .$type<BombTarget>()
-      .notNull()
-      .default('integrity'),
+    /** What the bombers aim at, chosen at launch; null without bombers and for earlier attacks. */
+    bombTarget: varchar('bomb_target', { length: 32 }).$type<BombTarget>(),
     /** Levels the hit took; null without one. Exact levels and leftover are for the defender only. */
     levelsLost: jsonb('levels_lost').$type<LostLevels>(),
     leftoverDamage: integer('leftover_damage'),

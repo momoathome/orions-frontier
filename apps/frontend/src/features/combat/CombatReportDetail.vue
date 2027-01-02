@@ -180,10 +180,10 @@ const loot = computed(() =>
     .map(([resourceKey, amount]) => ({ resourceKey, amount }))
 );
 const integrity = computed(() => Math.max(0, Math.min(100, report.value?.defenderIntegrity ?? 0)));
-/** What the bombers hit besides the integrity; exact levels only in the defender's own report. */
+/** What the bombers hit, next to the integrity; exact levels only in the defender's own report. */
 const hit = computed(() => {
   const current = report.value;
-  if (!current?.bombTarget || current.bombTarget === 'integrity' || current.integrityDamage === 0) {
+  if (!current?.bombTarget || current.integrityDamage === 0) {
     return null;
   }
   const { bombTarget, levelsLost, buildingDamage } = current;

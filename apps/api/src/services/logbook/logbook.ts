@@ -55,9 +55,8 @@ type BuiltLevel = Pick<BuildingCompletedEvent, 'repaired' | 'newLevel'>;
 
 /** "Dock lost 2 levels"; both sides learn how many, only the defender which and what is left. */
 function hitText(event: CombatResolvedEvent): string {
-  if (event.bombTarget === null || event.bombTarget === 'integrity') return '';
-  // No bomber came through, so nothing was hit.
-  if (event.integrityDamage === 0) return '';
+  // Without damage to the integrity no bomber came through, so nothing was hit.
+  if (event.bombTarget === null || event.integrityDamage === 0) return '';
   const name =
     event.bombTarget === 'station_defense' ? 'Station defense' : getBuilding(event.bombTarget).name;
   const lost = levelCount(event.levelsLost);

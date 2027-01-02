@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { TRAVEL_SPEED_FACTOR, WARP, warpCost } from '@orions-frontier/game-config';
-import { bombTargets, type BombTarget } from '@orions-frontier/shared';
+import { bombTargets } from '@orions-frontier/shared';
 import type {
   AttackForecast,
   CombatScouting,
@@ -22,7 +22,7 @@ import {
 } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
-import { bombTargetEffect, bombTargetName, rangeText } from './bomb-target.js';
+import { bombTargetEffect, bombTargetName, rangeText, useBombTarget } from './bomb-target.js';
 import { useCombatStore } from './store.js';
 import ScoutedShips from './ScoutedShips.vue';
 
@@ -77,16 +77,7 @@ const shipCount = computed(() =>
   Object.values(fleet.value).reduce((sum, amount) => sum + amount, 0)
 );
 const hasShips = computed(() => shipCount.value > 0);
-/** Only bombers that come through a won battle hit the target. */
-const hasBombers = computed(
-  () =>
-    !allied &&
-    fighters.some(
-      (entry) => entry.definition.role === 'bomber' && fleet.value[entry.definition.key]
-    )
-);
-const bombTarget = ref<BombTarget>('integrity');
-const aim = computed(() => (hasBombers.value ? { bombTarget: bombTarget.value } : {}));
+const { bombTarget, hasBombers, aim } = useBombTarget(() => (allied ? {} : fleet.value));
 const warp = ref(false);
 const selected = computed(() => fighters.filter((entry) => fleet.value[entry.definition.key]));
 // The fleet flies at its slowest ship; an attack prepays the way home, support stays open-ended.
@@ -224,14 +215,10 @@ const siegeLines = computed(() => {
   if (!siege) return [];
   const { integrityDamage, levelsLost, bombersPerLevel } = siege;
   return [
-    ...(levelsLost
-      ? [
-          {
-            label: 'Levels lost',
-            value: bombersPerLevel ? rangeText(levelsLost) : 'None left to lose',
-          },
-        ]
-      : []),
+    {
+      label: 'Levels lost',
+      value: bombersPerLevel ? rangeText(levelsLost) : 'None left to lose',
+    },
     ...(bombersPerLevel
       ? [{ label: 'Bombers for the first level', value: rangeText(bombersPerLevel) }]
       : []),
@@ -414,7 +401,9 @@ async function send() {
                 </option>
               </select>
             </label>
-            <p class="text-[13px] text-ui-soft">{{ bombTargetEffect(bombTarget) }}</p>
+            <p class="text-[13px] text-ui-soft">
+              {{ bombTargetEffect(bombTarget) }} Every hit also costs the station integrity.
+            </p>
             <div
               class="flex flex-col gap-1 transition-opacity"
               :class="{ 'opacity-60': forecastLoading }"

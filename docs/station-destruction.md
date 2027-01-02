@@ -11,7 +11,7 @@ Stations can be destroyed. This makes PvP the core, and a second station becomes
 The player flow:
 
 1. An attacker beats the defense with fighters and gets bombers through.
-2. Surviving bombers lower the integrity of the station, or shoot levels off the building or the station
+2. Surviving bombers lower the integrity of the station and shoot levels off the building or the station
    defense they aim at. One wave is never enough to destroy.
 3. The defender sees the attack coming and can react: build a fleet, upgrade defenses, empty the
    storage or strike back.
@@ -100,8 +100,8 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
   Siege Doctrine raises the result by 10% per level, also above the brace; Damage Control lowers it by
   40%. Two full waves are enough only against a young station with Siege Doctrine 5.
 
-- **Target:** an attack with bombers names one target, integrity by default, the station defense or one
-  of the seven buildings. Every other target costs the station half of the wave damage in integrity.
+- **Target:** an attack with bombers names one of the seven buildings or the station defense, which is also
+  the default. The wave damage above is the same for every target, also when it has no level left to lose.
   The chosen target gets `surviving bombers × 10` damage, changed by the same two technologies:
   - Each level withstands its toughness. Damage takes levels off the top, a building stops at level 1.
     Of the station defense the highest upgrade falls first, down to 0.
@@ -237,4 +237,4 @@ One focused test each:
 ## Open after the first cut
 
 - Bots do not build bombers yet; they only take existing bombers along in raids, always
-  against integrity.
+  against the station defense.

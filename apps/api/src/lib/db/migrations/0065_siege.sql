@@ -12,8 +12,9 @@ ALTER TABLE stations
   ADD COLUMN defense_damage double precision NOT NULL DEFAULT 0,
   ADD COLUMN defense_damaged_at timestamp;
 --> statement-breakpoint
+-- Earlier attacks have no target: finished ones keep showing only their integrity damage.
 ALTER TABLE combat_missions
-  ADD COLUMN bomb_target varchar(32) NOT NULL DEFAULT 'integrity',
+  ADD COLUMN bomb_target varchar(32),
   ADD COLUMN levels_lost jsonb,
   ADD COLUMN leftover_damage integer;
 --> statement-breakpoint

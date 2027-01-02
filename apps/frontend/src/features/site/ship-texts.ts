@@ -53,7 +53,8 @@ export const germanShipTexts: Record<string, string> = {
   javelin: 'Schwerer Angriffsjäger mit starker Bewaffnung und dicker Panzerung.',
   sentinel: 'Schweres Geleitschiff mit starker Verteidigung.',
   ares: 'Schweres Großkampfschiff für Angriffe an vorderster Front.',
-  hammer: 'Langsamer Belagerungsbomber. Überlebt er einen Sieg, sinkt die Integrität der Station.',
+  hammer:
+    'Langsamer Belagerungsbomber. Überlebt er einen Sieg, verliert die Station Stufen und Integrität.',
   nova: 'Schlachtschiff für die Front mit extrem starker Verteidigung.',
   horus: 'Riesiger Dreadnought mit gewaltiger Feuerkraft und viel Laderaum.',
   reaper: 'Kolossales Kriegsschiff, gebaut, um ganze Flotten auszulöschen.',

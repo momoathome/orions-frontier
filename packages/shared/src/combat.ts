@@ -5,9 +5,11 @@ import { FleetSizeClassSchema } from './world.js';
 const ShipCountsSchema = z.record(z.string(), z.number());
 
 /** What the bombers of an attack aim at; `station_defense` is all four upgrades together. */
-export const bombTargets = ['integrity', 'station_defense', ...buildingKeys] as const;
+export const bombTargets = ['station_defense', ...buildingKeys] as const;
 export const BombTargetSchema = z.enum(bombTargets);
 export type BombTarget = z.infer<typeof BombTargetSchema>;
+/** Bombers sent without a target. */
+export const DEFAULT_BOMB_TARGET: BombTarget = 'station_defense';
 
 const LevelChangeSchema = z.object({ from: z.number(), to: z.number() });
 /** Levels before and after a hit, per building or defense upgrade that lost any. */
@@ -78,7 +80,7 @@ export const CombatReportSchema = z
     defenderIntegrity: z.number().nullable().describe("The defender's integrity afterwards."),
     stationDestroyed: z.boolean(),
     bombTarget: BombTargetSchema.nullable().describe(
-      'What the bombers aimed at. Null without bombers, and for the defender until the battle.'
+      'What the bombers aimed at. Null without bombers, for attacks from before targets existed, and for the defender until the battle.'
     ),
     levelsLost: z.number().describe('Levels the target lost, all defense upgrades together.'),
     buildingDamage: z
@@ -164,7 +166,7 @@ export const AttackForecastSchema = z
     siege: z
       .object({
         integrityDamage: RangeSchema,
-        levelsLost: RangeSchema.nullable().describe('Null when the integrity is the target.'),
+        levelsLost: RangeSchema,
         bombersPerLevel: RangeSchema.nullable().describe(
           'Surviving bombers that take the next level; null when the integrity is the target or it has no level to lose.'
         ),

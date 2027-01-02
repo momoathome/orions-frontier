@@ -24,7 +24,6 @@ import type { SiteLang } from '../../shared/lib/site-pages.js';
 const percent = (share: number) => Math.round(share * 100);
 const maxTimeSaving = percent(1 - durationFactor(100));
 const protectionHours = ATTACK_PROTECTION_DURATION_MS / 3_600_000;
-const sideHit = percent(SIEGE.SIDE_HIT_SHARE);
 const healing = percent(SIEGE.HEAL_SHARE_PER_HOUR);
 const repair = percent(SIEGE.REPAIR_FACTOR);
 
@@ -106,7 +105,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrity',
-          `A station has ${BASE_STATION_INTEGRITY} integrity and regains 1 per hour. Its hull is the toughness of all seven buildings together. A won attack on the integrity takes surviving bombers × ${SIEGE.BOMBER_DAMAGE} ÷ hull × 100, but at most ${SIEGE.BRACE_BASE} − average building level, kept between ${SIEGE.BRACE_MIN} and ${SIEGE.BRACE_MAX}. Siege Doctrine and Damage Control then change that result, also beyond this limit. A hit on a building or the defense costs ${sideHit}% of it.`,
+          `A station has ${BASE_STATION_INTEGRITY} integrity and regains 1 per hour. Its hull is the toughness of all seven buildings together. Every won attack takes surviving bombers × ${SIEGE.BOMBER_DAMAGE} ÷ hull × 100, but at most ${SIEGE.BRACE_BASE} − average building level, kept between ${SIEGE.BRACE_MIN} and ${SIEGE.BRACE_MAX}. Siege Doctrine and Damage Control then change that result, also beyond this limit. It does not matter what the bombers aim at.`,
         ],
         [
           'Bomber damage',
@@ -202,7 +201,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrität',
-          `Eine Station hat ${BASE_STATION_INTEGRITY} Integrität und gewinnt 1 pro Stunde zurück. Ihre Hülle ist die Widerstandskraft aller sieben Gebäude zusammen. Ein gewonnener Angriff auf die Integrität kostet überlebende Bomber × ${SIEGE.BOMBER_DAMAGE} ÷ Hülle × 100, aber höchstens ${SIEGE.BRACE_BASE} − durchschnittliche Gebäudestufe, begrenzt auf ${SIEGE.BRACE_MIN} bis ${SIEGE.BRACE_MAX}. Siege Doctrine und Damage Control verändern erst dieses Ergebnis, auch über die Grenze hinaus. Ein Treffer auf ein Gebäude oder die Verteidigung kostet davon ${sideHit} %.`,
+          `Eine Station hat ${BASE_STATION_INTEGRITY} Integrität und gewinnt 1 pro Stunde zurück. Ihre Hülle ist die Widerstandskraft aller sieben Gebäude zusammen. Jeder gewonnene Angriff kostet überlebende Bomber × ${SIEGE.BOMBER_DAMAGE} ÷ Hülle × 100, aber höchstens ${SIEGE.BRACE_BASE} − durchschnittliche Gebäudestufe, begrenzt auf ${SIEGE.BRACE_MIN} bis ${SIEGE.BRACE_MAX}. Siege Doctrine und Damage Control verändern erst dieses Ergebnis, auch über die Grenze hinaus. Worauf die Bomber zielen, spielt dafür keine Rolle.`,
         ],
         [
           'Bomberschaden',

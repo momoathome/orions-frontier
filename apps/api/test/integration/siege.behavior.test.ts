@@ -6,6 +6,7 @@ import {
   calculateBuildingBuildTime,
   calculateBuildingUpgradeCost,
   calculateStorageCapacity,
+  integrityWaveDamage,
   levelToughness,
 } from '@orions-frontier/game-config';
 import type { BombTarget, BuildingKey, ResourceKey } from '@orions-frontier/shared';
@@ -274,6 +275,34 @@ test('the station defense loses its highest upgrade first and shares the leftove
   assert.equal(row?.defenseDamage, count * 10 - levelToughness(3));
 });
 
+test('without a target the defense is hit, also by an attack from before targets existed', async () => {
+  // Nothing left to lose: the wave still costs the whole integrity damage.
+  for (const key of ['armor_plating', 'guardian_cannon', 'defense_drones', 'minefield'] as const) {
+    await setTestBuildingLevel(target, key, 0);
+  }
+  const { id, bombTarget } = await launch(8);
+  assert.equal(bombTarget, 'station_defense');
+  await getDb().update(combatMissions).set({ bombTarget: null }).where(eq(combatMissions.id, id));
+  const levels = Object.fromEntries(
+    (await getStationBuildings(target)).map((row) => [row.definition.key, row.level])
+  );
+  await land(id);
+  const report = await getUserCombatReport(defenderId, id);
+  assert.deepEqual([report.bombTarget, report.levelsLost], ['station_defense', 0]);
+  assert.equal(report.integrityDamage, integrityWaveDamage(await survivors(id), levels));
+
+  // A report finished before the release names no target.
+  await getDb()
+    .update(combatMissions)
+    .set({ bombTarget: null, levelsLost: null, leftoverDamage: null })
+    .where(eq(combatMissions.id, id));
+  const old = await getUserCombatReport(defenderId, id);
+  assert.deepEqual(
+    [old.bombTarget, old.buildingDamage, old.integrityDamage],
+    [null, null, report.integrityDamage]
+  );
+});
+
 test('only bombers aim, and the forecast answers in ranges from the scanned tiers', async () => {
   const fleet = { merlin: 20, hammer: 8 };
   const ask = (ships: Record<string, number>, bombTarget?: BombTarget) =>
@@ -296,6 +325,7 @@ test('only bombers aim, and the forecast answers in ranges from the scanned tier
     /Only bombers/
   );
   assert.equal((await ask({ merlin: 20 })).siege, null);
+  assert.deepEqual(await ask(fleet), await ask(fleet, 'station_defense'));
 
   await setTestBuildingLevel(target, 'dock', 5);
   const five = await ask(fleet, 'dock');
@@ -305,7 +335,7 @@ test('only bombers aim, and the forecast answers in ranges from the scanned tier
   await land(id);
   const report = await getUserCombatReport(attackerId, id);
   const { levelsLost, integrityDamage } = five.siege!;
-  assert.ok(levelsLost!.min <= report.levelsLost && report.levelsLost <= levelsLost!.max);
+  assert.ok(levelsLost.min <= report.levelsLost && report.levelsLost <= levelsLost.max);
   assert.ok(integrityDamage.min <= report.integrityDamage);
   assert.ok(report.integrityDamage <= integrityDamage.max);
 });
