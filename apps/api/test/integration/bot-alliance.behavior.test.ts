@@ -138,6 +138,33 @@ test('bots found one alliance, with six members and one strong bot at most', asy
   assert.equal((await getAlliance(alliance.id, monthLater)).members[0]?.userId, founder.id);
 });
 
+test('a founder nobody joined gives up after a day and applies elsewhere', async () => {
+  region += 100_000;
+  const [lonely, other, third] = [
+    await addBot('weak'),
+    await addBot('even', 9_000),
+    await addBot('weak', 9_500),
+  ];
+  await keepCompany(lonely.id, NOW);
+  const allianceOf = async (id: string, at: Date) => (await getMyAlliance(id, at)).alliance?.id;
+  const alone = required(await allianceOf(lonely.id, NOW), 'alliance');
+  // The others settle on an alliance of their own, so nobody is left for the first one.
+  const nearby = await found(other.id);
+  await join(other.id, third.id, nearby);
+
+  const soon = new Date(NOW.getTime() + 23 * HOUR);
+  await keepCompany(lonely.id, soon);
+  assert.equal(await allianceOf(lonely.id, soon), alone);
+  const nextDay = new Date(NOW.getTime() + 25 * HOUR);
+  await keepCompany(lonely.id, nextDay);
+  const mine = await getMyAlliance(lonely.id, nextDay);
+  assert.equal(mine.alliance, null);
+  assert.deepEqual(
+    mine.requests.map(({ allianceId }) => allianceId),
+    [nearby]
+  );
+});
+
 test('bots and players share neither alliance nor pact, and only players declare war', async () => {
   region += 100_000;
   const [bot, freeBot] = [await addBot('even'), await addBot('weak', 20_000)];

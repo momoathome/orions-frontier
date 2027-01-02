@@ -8,6 +8,7 @@ import {
   applyToAlliance,
   createAlliance,
   deleteAllianceRequest,
+  disbandAlliance,
   getMyAlliance,
 } from '../alliance/index.js';
 import { stableHash } from './profiles.js';
@@ -22,6 +23,8 @@ const SETTLED_MS = 24 * 3_600_000;
 export const COMPANY_REACH = 12_000;
 /** Nobody founds an alliance for fewer bots than this. */
 const MIN_COMPANY = 3;
+/** A founder still alone after this gives up; by then every bot in reach has looked in. */
+const ALONE_MS = 24 * 3_600_000;
 
 const COMPANY_NAMES: readonly (readonly [tag: string, name: string])[] = [
   ['IRON', 'Iron Talons'],
@@ -152,18 +155,22 @@ async function answerApplications(
 
 /**
  * What a bot does about its alliance when it looks in: answer applications as the founder, else
- * apply somewhere or found one.
- * known-limit: an alliance that shrinks below three members goes on; merge them if that gets common.
+ * apply somewhere or found one. A founder nobody joined starts over.
+ * known-limit: an alliance that shrinks to two members goes on; merge them if that gets common.
  */
 export async function keepCompany(userId: string, now: Date): Promise<void> {
   const mine = await getMyAlliance(userId, now);
   const { alliance } = mine;
   if (alliance) {
     const applications = mine.requests.filter((request) => request.allianceId === alliance.id);
-    if (applications.length === 0) return;
-    const bots = await listBotCompany(getDb());
-    await answerApplications(userId, alliance.id, applications, bots, now);
-    return;
+    if (applications.length > 0) {
+      const bots = await listBotCompany(getDb());
+      await answerApplications(userId, alliance.id, applications, bots, now);
+      return;
+    }
+    const age = now.getTime() - new Date(alliance.createdAt).getTime();
+    if (alliance.members.length > 1 || age < ALONE_MS) return;
+    await disbandAlliance(userId, alliance.id, now);
   }
   // One application at a time; an unanswered one expires after a week.
   if (mine.requests.length > 0) return;

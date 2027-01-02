@@ -225,7 +225,8 @@ the stalled goal keeps fading.
 Bots form alliances only among themselves (`company.ts`), through the services of the players, as the first thing they do on a visit:
 
 - A bot older than 24 h applies to the bot alliance with room whose founder lives nearest, within 12,000. If there is none and
-  at least two other free bots live in reach, it founds one under a name from a fixed list. Otherwise it stays alone.
+  at least two other free bots live in reach, it founds one under a name from a fixed list. Otherwise it stays alone. A founder
+  still alone after a day disbands the alliance and looks again.
 - The founder answers applications on its next visit. An alliance has at most 6 members, one of them strong.
 - No player gets in and no bot joins players, whichever way: application, invitation or operator. There are no pacts with
   bots, and bots declare no war.
