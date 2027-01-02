@@ -18,6 +18,7 @@ ALTER TABLE stations
 -- Earlier attacks have no target: finished ones keep showing only their integrity damage.
 ALTER TABLE combat_missions
   ADD COLUMN bomb_target varchar(32),
+  ADD COLUMN core_protected boolean,
   ADD COLUMN levels_lost jsonb,
   ADD COLUMN leftover_damage integer,
   ADD COLUMN bombers_shot_down integer NOT NULL DEFAULT 0;

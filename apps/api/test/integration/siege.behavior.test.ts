@@ -314,14 +314,66 @@ test('below half one hit takes the Core from any level to destruction', async ()
   assert.equal(report.defenderIntegrity, 0);
 });
 
-test('two waves at once destroy a station exactly once', async () => {
-  await siegeTarget(20);
-  const waves = [await launch(8, 'core'), await launch(8, 'core')];
-  const trips = await Promise.all(waves.map(({ id }) => outbound(id)));
-  await Promise.all([...trips, ...trips].map((trip) => settleTripArrival(trip)));
-  const reports = await Promise.all(waves.map(({ id }) => getUserCombatReport(attackerId, id)));
-  assert.equal(reports.filter((report) => report.stationDestroyed).length, 1);
-  assert.equal(reports.filter((report) => report.winner === null).length, 1);
+for (const [name, prepare] of [
+  ['a station below half', () => siegeTarget(20)],
+  ['a station that never grew', () => neverBuilt()],
+] as const)
+  test(`two waves at once destroy ${name} exactly once`, async () => {
+    await prepare();
+    const waves = [await launch(8, 'core'), await launch(8, 'core')];
+    const trips = await Promise.all(waves.map(({ id }) => outbound(id)));
+    await Promise.all([...trips, ...trips].map((trip) => settleTripArrival(trip)));
+    const reports = await Promise.all(waves.map(({ id }) => getUserCombatReport(attackerId, id)));
+    assert.equal(reports.filter((report) => report.stationDestroyed).length, 1);
+    assert.equal(reports.filter((report) => report.winner === null).length, 1);
+    assert.equal(await isDestroyed(), true);
+  });
+
+/** The whole target at level 1, as if nothing had ever been built higher; escorts for more waves. */
+const neverBuilt = async () => {
+  await getDb()
+    .update(stationSpacecrafts)
+    .set({ amount: 80 })
+    .where(
+      and(eq(stationSpacecrafts.stationId, base), eq(stationSpacecrafts.spacecraftKey, 'merlin'))
+    );
+  await setTestBuildingLevel(base, 'hangar', 20);
+  for (const key of buildingKeys) await setTestBuildingLevel(target, key, 1);
+};
+
+test('a station that never grew falls to one Core hit with 2 Hammers, not to 1 or elsewhere', async () => {
+  await neverBuilt();
+  const seen = await seenTarget();
+  assert.deepEqual([seen?.integrity, seen?.coreProtected], [100, false]);
+  for (const [hammers, bombTarget] of [
+    [6, 'dock'],
+    [6, 'station_defense'],
+    [1, 'core'],
+  ] as const) {
+    const { id } = await launch(hammers, bombTarget);
+    await land(id);
+    assert.equal(await isDestroyed(), false, bombTarget);
+    const report = await getUserCombatReport(attackerId, id);
+    assert.deepEqual([report.defenderIntegrity, report.coreProtected], [100, false]);
+  }
+
+  // Without the leftover of the single Hammer.
+  await damageTestBuilding(target, 'core', 1);
+  assert.notEqual((await forecast('core')).destroysStation, 'no');
+  await land((await launch(2, 'core')).id);
+  assert.equal(await isDestroyed(), true);
+});
+
+test('one level 2 building brings the 50 % rule, also after it was bombed down', async () => {
+  await neverBuilt();
+  await setTestBuildingLevel(target, 'dock', 2);
+  assert.equal((await seenTarget())?.coreProtected, true);
+  await land((await launch(6, 'core')).id);
+  assert.equal(await isDestroyed(), false);
+  await land((await launch(4, 'dock')).id);
+  const seen = await seenTarget();
+  assert.deepEqual([seen?.integrity, seen?.coreProtected], [0, false]);
+  await land((await launch(4, 'core')).id);
   assert.equal(await isDestroyed(), true);
 });
 
@@ -411,7 +463,13 @@ test('without a target the defense is hit, also by an attack from before targets
   // A report finished before the release names no target but keeps the integrity it cost.
   await getDb()
     .update(combatMissions)
-    .set({ bombTarget: null, levelsLost: null, leftoverDamage: null, integrityDamage: 30 })
+    .set({
+      bombTarget: null,
+      levelsLost: null,
+      leftoverDamage: null,
+      coreProtected: null,
+      integrityDamage: 30,
+    })
     .where(eq(combatMissions.id, id));
   const old = await getUserCombatReport(defenderId, id);
   assert.deepEqual(

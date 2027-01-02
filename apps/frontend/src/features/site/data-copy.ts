@@ -114,7 +114,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Destroying a station',
-          `Only a hit on the Core does it, and only if the integrity was below ${CORE_PROTECTION_INTEGRITY}% before the hit. Its damage must take every level of the Core, level 1 included.`,
+          `Only a hit on the Core does it, and only if the integrity was below ${CORE_PROTECTION_INTEGRITY}% before the hit or no building ever was above level 1. Its damage must take every level of the Core, level 1 included.`,
         ],
         [
           'Repair',
@@ -217,7 +217,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Eine Station zerstören',
-          `Das schafft nur ein Treffer auf den Core, und nur wenn die Integrität vor dem Treffer unter ${CORE_PROTECTION_INTEGRITY} % lag. Der Schaden muss dafür alle Stufen des Core wegnehmen, auch Stufe 1.`,
+          `Das schafft nur ein Treffer auf den Core, und nur wenn die Integrität vor dem Treffer unter ${CORE_PROTECTION_INTEGRITY} % lag oder noch nie ein Gebäude über Stufe 1 war. Der Schaden muss dafür alle Stufen des Core wegnehmen, auch Stufe 1.`,
         ],
         [
           'Reparatur',

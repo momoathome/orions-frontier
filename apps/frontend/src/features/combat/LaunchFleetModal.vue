@@ -243,6 +243,12 @@ const siegeLines = computed(() => {
       : []),
   ];
 });
+const coreNote = computed(() => {
+  if (station.coreProtected) return 'the integrity is 50% or more, so it stops at level 1.';
+  const reason =
+    station.integrity === 100 ? 'no building ever was above level 1' : 'the integrity is below 50%';
+  return `${reason}, so a strong enough hit destroys the station.`;
+});
 const siegeNote = computed(() => {
   if (!station.scanned) return 'The station is outside your scanner, so the result is unknown.';
   if (forecast.value && !forecast.value.siege) return 'Only bombers that survive a won battle hit.';
@@ -429,11 +435,7 @@ async function send() {
               data-core-protection
             >
               <span class="font-semibold">{{ coreProtectionText(station.coreProtected) }}:</span>
-              {{
-                station.coreProtected
-                  ? 'the integrity is 50% or more, so it stops at level 1.'
-                  : 'the integrity is below 50%, so a strong enough hit destroys the station.'
-              }}
+              {{ coreNote }}
             </p>
             <div
               class="flex flex-col gap-1 transition-opacity"

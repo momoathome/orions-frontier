@@ -23,8 +23,13 @@ test('integrity is the share of building levels above 1 that still stand', () =>
   // Neither the defense nor a stored peak below the level counts.
   assert.equal(stationIntegrity(rows(['core', 10, 0], ['minefield', 0, 20])), 100);
   // Rounded down: just below half never shows as 50.
-  const half = (standing: number) => stationIntegrity(rows(['core', standing + 1, 101]));
+  const half = (standing: number) => rows(['core', standing + 1, 101]);
+  assert.deepEqual([half(50), half(49)].map(stationIntegrity), [50, 49]);
   assert.deepEqual([half(50), half(49)].map(isCoreProtected), [true, false]);
+  // Never above level 1: no protection despite 100 %, and a defense level does not change that.
+  const fresh = [...all(1, 1), ...rows(['minefield', 5, 5])];
+  assert.deepEqual([isCoreProtected(fresh), isCoreProtected(all(1, 2))], [false, false]);
+  assert.equal(isCoreProtected(rows(['core', 1, 1], ['dock', 2, 2])), true);
   assert.equal(stationIntegrity(rows(['core', 10, 20], ['dock', 20, 20], ['hangar', 1, 20])), 49);
 });
 

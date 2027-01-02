@@ -54,6 +54,8 @@ export const combatMissions = pgTable(
     integrityDamage: integer('integrity_damage').notNull().default(0),
     /** Defender integrity after this wave; null when no battle took place. */
     defenderIntegrity: integer('defender_integrity'),
+    /** Whether the Core was protected after the hit; null without one. */
+    coreProtected: boolean('core_protected'),
     stationDestroyed: boolean('station_destroyed').notNull().default(false),
     /** What the bombers aim at, chosen at launch; null without bombers and for earlier attacks. */
     bombTarget: varchar('bomb_target', { length: 32 }).$type<BombTarget>(),

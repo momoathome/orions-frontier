@@ -14,7 +14,6 @@ import {
   calculateProtectedStorage,
   coarseIntegrity,
   isAttackProtected,
-  isCoreProtected,
   pointDefenseKills,
   requireSpacecraft,
   siegeDamage,
@@ -154,10 +153,7 @@ const toReport = (
     targetHit,
     integrityDamage: viewerUserId === defenderUserId ? row.integrityDamage : null,
     defenderIntegrity,
-    coreProtected:
-      row.levelsLost === null || row.defenderIntegrity === null
-        ? null
-        : isCoreProtected(row.defenderIntegrity),
+    coreProtected: row.coreProtected,
     stationDestroyed: row.stationDestroyed,
     bombTarget: targetKnown ? row.bombTarget : null,
     levelsLost: Object.values(row.levelsLost ?? {}).reduce(
@@ -425,7 +421,7 @@ export async function getAttackForecast(params: {
             bombTarget,
             profile,
             research.siegeDamage,
-            isCoreProtected(required(integrities.get(defender.id), 'target integrity'))
+            required(integrities.get(defender.id), 'target integrity').coreProtected
           )
         : null,
   };
@@ -520,6 +516,7 @@ interface CombatOutcome {
   defenderIntegrity: number | null;
   stationDestroyed: boolean;
   bombTarget: BombTarget | null;
+  coreProtected: boolean | null;
   levelsLost: LostLevels | null;
   leftoverDamage: number | null;
   bombersShotDown: number;
@@ -563,7 +560,10 @@ async function damageStation(
   const none = { overflow: {}, dropped: [] };
   if (survivingBombers === 0) {
     const integrities = await getStationIntegrities(tx, [defenderStation.id]);
-    const defenderIntegrity = required(integrities.get(defenderStation.id), 'integrity');
+    const { integrity: defenderIntegrity } = required(
+      integrities.get(defenderStation.id),
+      'integrity'
+    );
     return { integrityDamage: 0, defenderIntegrity, hit: null, remains: null, ...none };
   }
   const hit = await damageStationTarget(
@@ -727,6 +727,7 @@ async function resolveOutboundCombat(
     // An attack launched before targets existed hits the default one.
     bombTarget:
       countBombers(mission.attackerFleet) > 0 ? (mission.bombTarget ?? DEFAULT_BOMB_TARGET) : null,
+    coreProtected: null,
     levelsLost: null,
     leftoverDamage: null,
     bombersShotDown: 0,
@@ -837,6 +838,7 @@ async function resolveOutboundCombat(
     outcome.defenderIntegrity = damage.defenderIntegrity;
     outcome.stationDestroyed = damage.remains !== null;
     if (damage.hit) {
+      outcome.coreProtected = damage.hit.coreProtected;
       outcome.levelsLost = damage.hit.lost;
       outcome.leftoverDamage = Math.ceil(damage.hit.leftover);
     }

@@ -15,7 +15,8 @@ The player flow:
    levels lower the integrity.
 3. The defender sees the attack coming and can react: build a fleet, upgrade defenses, empty the
    storage or strike back.
-4. Below 50% integrity a strong enough hit on the Core destroys the station. A debris field remains.
+4. Below 50% integrity, or if no building ever was above level 1, a strong enough hit on the Core
+   destroys the station. A debris field remains.
 5. Whoever loses their last station starts over with a starter station.
 
 ## Not part of this spec
@@ -102,6 +103,8 @@ Bombers work only if the attacker wins the combat and at least one of them comes
   level above 1 has 100%. Time does not change it; lost levels lower it and repairs raise it.
 - **Core:** if the integrity before the hit is 50% or more, the Core is protected and stops at level 1. Below
   that, damage that also covers the toughness of level 1 destroys the station, from any level in one hit.
+  A station that never had a building above level 1 is unprotected too, although it shows 100%: 2 Hammers
+  destroy it. From the first level 2 on, the 50% rule applies.
 - Everything that depends on the level follows in the same transaction: a running upgrade of the hit row and
   its waiting levels stop with a refund, Warehouse stock above the new capacity goes into the debris field
   of the battle, research that lost its Laboratory level pauses. What a smaller Dock or Hangar means for its

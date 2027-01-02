@@ -29,7 +29,7 @@ const BEFORE = [
     ADD integrity integer NOT NULL DEFAULT 100,
     ADD integrity_updated_at timestamp NOT NULL DEFAULT now()`,
   `ALTER TABLE combat_missions DROP bomb_target, DROP levels_lost, DROP leftover_damage,
-    DROP bombers_shot_down`,
+    DROP bombers_shot_down, DROP core_protected`,
   'ALTER TABLE asteroid_assignments DROP waiting_amount',
   'ALTER TABLE transport_routes DROP waiting',
 ];

@@ -103,7 +103,7 @@ test('a mixed fleet travels at bomber speed, hides its composition and leaves th
   assert.equal(report?.winner, 'attacker');
   // The defense was hit: that never changes the integrity.
   assert.equal(report.defenderIntegrity, 100);
-  assert.equal(report.coreProtected, true);
+  assert.equal(report.coreProtected, false, 'no building was ever above level 1');
   assert.equal(report.stationDestroyed, false);
 });
 

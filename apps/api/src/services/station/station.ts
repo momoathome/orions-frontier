@@ -73,7 +73,12 @@ export const getUserStations = async (userId: string): Promise<Station[]> => {
     getStationIntegrities(db, ids),
   ]);
   return rows.map((row) =>
-    toStation(row, ranges.get(row.id) ?? 0, integrities.get(row.id), visualProfiles.get(row.id))
+    toStation(
+      row,
+      ranges.get(row.id) ?? 0,
+      integrities.get(row.id)?.integrity,
+      visualProfiles.get(row.id)
+    )
   );
 };
 

@@ -64,7 +64,7 @@ export async function damageStationTarget(
     target,
     levels,
     earlier + damage,
-    isCoreProtected(integrityBefore)
+    isCoreProtected([...rows.values()])
   );
 
   const lost: LostLevels = {};
@@ -85,16 +85,19 @@ export async function damageStationTarget(
   } else if (hit) {
     await updateStationBuilding(tx, hit.id, { damage: leftover, damagedAt });
   }
-  const integrityAfter = destroyed
-    ? 0
-    : stationIntegrity(
-        [...rows.values()].map((row) => ({
-          ...row,
-          level: lost[row.buildingKey]?.to ?? row.level,
-          peakLevel: peakLevelOf(row),
-        }))
-      );
-  return { lost, leftover, destroyed, integrityBefore, integrityAfter };
+  const after = [...rows.values()].map((row) => ({
+    ...row,
+    level: lost[row.buildingKey]?.to ?? row.level,
+    peakLevel: peakLevelOf(row),
+  }));
+  return {
+    lost,
+    leftover,
+    destroyed,
+    integrityBefore,
+    integrityAfter: destroyed ? 0 : stationIntegrity(after),
+    coreProtected: !destroyed && isCoreProtected(after),
+  };
 }
 
 /**

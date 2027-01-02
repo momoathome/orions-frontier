@@ -96,7 +96,7 @@ export const CombatReportSchema = z
       .boolean()
       .nullable()
       .describe(
-        'Whether the integrity still protects the Core after the hit; null without one and for older reports.'
+        'Whether the Core is protected after the hit; null without one and for older reports.'
       ),
     stationDestroyed: z.boolean(),
     bombTarget: BombTargetSchema.nullable().describe(

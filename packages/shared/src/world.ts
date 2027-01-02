@@ -51,7 +51,7 @@ export const VisibleStationSchema = z
       .boolean()
       .nullable()
       .describe(
-        'True from 50 % integrity on: no hit on the Core can destroy the station. Null outside coverage.'
+        'True from 50 % integrity on, unless no building ever was above level 1: no hit on the Core can destroy the station. Null outside coverage.'
       ),
   })
   .meta({ id: 'VisibleStation' });

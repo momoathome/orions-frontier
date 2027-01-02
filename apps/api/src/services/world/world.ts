@@ -18,7 +18,6 @@ import {
   fleetFormation,
   fleetSizeClass,
   isAttackProtected,
-  isCoreProtected,
   missionCraft,
   requireSpacecraft,
 } from '@orions-frontier/game-config';
@@ -132,7 +131,10 @@ export async function getVisibleChunkStations(
 
   return visibleRows.map((station) => {
     // Null outside the scanner.
-    const exact = integrities.get(station.id) ?? null;
+    const { integrity: exact, coreProtected } = integrities.get(station.id) ?? {
+      integrity: null,
+      coreProtected: null,
+    };
     return {
       ...station,
       allianceTag: tags.get(station.ownerId) ?? null,
@@ -140,7 +142,7 @@ export async function getVisibleChunkStations(
         ? required(visualProfiles.get(station.id), `visual profile ${station.id}`)
         : starterStationVisualProfile(),
       integrity: exact === null || station.isOwn ? exact : coarseIntegrity(exact),
-      coreProtected: exact === null ? null : isCoreProtected(exact),
+      coreProtected,
     };
   });
 }
