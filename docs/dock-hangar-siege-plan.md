@@ -143,10 +143,11 @@ the playtest, `COMBAT.LOOT_SHARE` (30%) is the lever.
 
 ### Choosing the target
 
-- A fleet with bombers picks **one** target at launch: integrity (default, as today) or one of the seven buildings.
-- It needs a won battle and surviving bombers. A building target leaves the integrity unchanged.
+- A fleet with bombers picks **one** target at launch: integrity (default, as today), one of the seven buildings, or the
+  **station defense** as a whole. Single defense upgrades are not selectable.
+- It needs a won battle and surviving bombers. A hit on a building or the defense also costs integrity, see
+  "Integrity depends on the buildings".
 - The defender sees the attack as today and learns the target only on impact.
-- Defense upgrades are not selectable in the first version: a won fight already bypasses them.
 
 ### Damage
 
@@ -175,6 +176,58 @@ Attacks with all 362 crew places of a Hangar 10 on a Dock 10:
 The last row is the harshest case: it needs 66,000 resources in Hammers and an undefended station. Station defenses
 alone (200 here) do not stop it. This is the value to watch in the playtest.
 
+### Integrity depends on the buildings
+
+Decided on 2027-01-02. Today a station with level 20 buildings falls in the same three waves, to the same four Hammers, as
+one with level 5 buildings. Damaging buildings would then be pointless. Integrity stays a value from 0 to 100 (125 with
+Structural Reinforcement) with +1 per hour, but the damage follows from the buildings:
+
+- **Hull** = the sum of the toughness of all seven buildings at their current level, without leftover damage.
+- **Brace** = the most one wave can take: `40 − average building level`, at least 20 and at most 35.
+- **Hit on the integrity:** `min(brace, bombers × 10 / hull × 100)`, rounded, at least 1. Siege Doctrine and Damage Control
+  multiply the result, also above the brace, as today.
+- **Hit on a building or the defense:** the levels fall as described above, and the station loses **half** the integrity a
+  direct hit would have cost, rounded, at least 1. Hull and brace count as they were before the hit. At 0 the station is
+  destroyed, whatever the target was.
+
+| All buildings at | Hull  | Brace | Hammers for a full wave | Waves, full | Waves with 4 Hammer | 10 Hammer | 20 Hammer |
+| ---------------- | ----- | ----- | ----------------------- | ----------- | ------------------- | --------- | --------- |
+| 1                | 140   | 35    | 5                       | 3           | 4                   | 3         | 3         |
+| 5                | 217   | 35    | 8                       | 3           | 6                   | 3         | 3         |
+| 10               | 385   | 30    | 12                      | 4           | 10                  | 4         | 4         |
+| 15               | 686   | 25    | 18                      | 4           | 17                  | 7         | 4         |
+| 20               | 1,204 | 20    | 25                      | 5           | 34                  | 13        | 6         |
+
+- **Full waves times Hammers:** level 5 needs 24 Hammers that get through, level 20 needs 125. Today it is 12 for both.
+- With Siege Doctrine 5 the full waves drop to 2 (up to level 5), 3 (level 10 and 15) and 4 (level 20). Damage Control
+  raises them to 5, 6, 7 and 9. The waves ignore the integrity that returns between them.
+- **Two ways to the same end.** The direct way is the fastest. Hitting buildings takes about twice as many waves, but the
+  victim loses economy or fleet room on the way, and every lost level makes the hull weaker for the next wave. Against a
+  high station a small fleet can no longer finish it, but it can still take levels.
+
+### Station defense as a target
+
+All four upgrades together are one target with one leftover damage.
+
+- A level withstands the same as a building level. Each time the **highest** upgrade loses a level; on a tie the order is
+  Armor Plating, Guardian Cannon, Defense Drones, Minefield. Without levels left the defense is at 0, which is its
+  starting level.
+- The leftover heals by a tenth of the highest upgrade's current toughness per hour. With every upgrade at 0 there is no
+  leftover, the hit then only costs integrity. A station without any defense level can still be chosen: the attacker may not
+  know.
+- The battle is fought with the defense as it was. The hit helps the **next** wave.
+- Each upgrade remembers its own highest level and is repaired on its own for half the price.
+
+| Levels (Armor, Cannon, Drones, Mines) | Score | 5 Hammer | 15 Hammer | 30 Hammer | Repair after 15 Hammer |
+| ------------------------------------- | ----- | -------- | --------- | --------- | ---------------------- |
+| 4, 2, 3, 2                            | 103   | 90       | 41        | 0         | 1,025                  |
+| 6, 4, 6, 4                            | 264   | 241      | 191       | 94        | 1,705                  |
+| 9, 7, 9, 6                            | 665   | 616      | 537       | 420       | 3,295                  |
+| 12, 10, 12, 10                        | 1,670 | 1,670    | 1,472     | 1,321     | 6,210                  |
+| 15, 12, 15, 12                        | 3,327 | 3,327    | 3,090     | 2,713     | 6,255                  |
+
+The repair is cheap next to a Dock level, because the upgrades are. The value of this target is the easier next wave.
+
 ### Effect per building
 
 | Target     | Effect                                                                                        |
@@ -186,6 +239,7 @@ alone (200 here) do not stop it. This is the value to watch in the playtest.
 | Core       | slower upgrades, missing requirement for some research                                        |
 | Scanner    | smaller radius, also for the alliance radar                                                   |
 | Laboratory | slower research, the next tier may be locked                                                  |
+| Defense    | lower defense score in the next battle                                                        |
 
 Research keeps using the highest level across all own stations. A hit on a laboratory therefore locks a tier only if no
 other station has the level: a second station is insurance. Research already running finishes. Waiting research whose
@@ -203,11 +257,11 @@ One rule for both buildings: **a flight may only start if the crew away plus the
 
 ### Repair
 
-- The station remembers the highest level each building ever had. Every level up to it costs **half the resources and half
+- The station remembers the highest level each building and each defense upgrade ever had. Every level up to it costs **half the resources and half
   the time**, before the usual bonuses.
 - The button says "Repair to level 9", with the old price struck through; the card shows "Damaged, was level 10".
-- A running upgrade of the hit building stops with a refund, and waiting levels of it are dropped with a refund. Otherwise
-  a player would have paid for level 11 and received level 8.
+- A running upgrade of a building or defense upgrade that lost a level stops with a refund, and waiting levels of it are
+  dropped with a refund. Otherwise a player would have paid for level 11 and received level 8.
 - Example: Hangar 10 costs 27,140 and 5.7 hours before bonuses, as a repair half of both.
 
 ### Order on impact
@@ -217,7 +271,7 @@ under the station lock.
 
 ### Reports
 
-- The attacker learns the target and the levels lost, if ships survive. The leftover damage stays hidden.
+- The attacker learns the target, the levels lost and the integrity in steps as today, if ships survive. The leftover damage stays hidden.
 - The defender sees everything, with a button to the repair.
 - The attack dialog shows the three rough building tiers the map already shows inside scanner range (1–4, 5–9, from 10) and gives the number
   of bombers as a range. Outside scanner range it shows no tiers. Exact levels are not revealed.
@@ -256,34 +310,35 @@ with one crew pool split by `minerCrewShare`, and that split disappears. Slice 1
 
 ## API changes
 
-| Place                                     | Slice | Change                                                                                        |
-| ----------------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
-| `GET /stations/:id/spacecrafts`           | 1     | new `dock: { capacity, used }`; `hangar` keeps its shape but **means warships only**          |
-| Ship definition                           | 1     | new `crewBuilding: 'dock' \| 'hangar'`, so clients need no rule of their own                  |
-| Building key and effect type              | 1     | new `dock` and `dock_capacity`                                                                |
-| `POST` for building ships                 | 1     | same request; rejection with `reason: 'dock_full'` or `'hangar_full'`                         |
-| Mission and contract rewards, admin gifts | 1     | the same two reasons                                                                          |
-| Public game data and guide                | 1     | both buildings, new cargo values                                                              |
-| `POST` attack and forecast                | 2     | optional `bombTarget`: `integrity` (default) or a building key; without bombers it is refused |
-| Combat report and logbook                 | 2     | `bombTarget` and `levelsLost`; the leftover damage only for the defender                      |
-| Building response                         | 2     | `peakLevel`, `damage` and `repair`; costs and time already halved                             |
-| Starts of mining, transport, Settler      | 2     | rejection `reason: 'grounded'`                                                                |
+| Place                                     | Slice | Change                                                                                                           |
+| ----------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------- |
+| `GET /stations/:id/spacecrafts`           | 1     | new `dock: { capacity, used }`; `hangar` keeps its shape but **means warships only**                             |
+| Ship definition                           | 1     | new `crewBuilding: 'dock' \| 'hangar'`, so clients need no rule of their own                                     |
+| Building key and effect type              | 1     | new `dock` and `dock_capacity`                                                                                   |
+| `POST` for building ships                 | 1     | same request; rejection with `reason: 'dock_full'` or `'hangar_full'`                                            |
+| Mission and contract rewards, admin gifts | 1     | the same two reasons                                                                                             |
+| Public game data and guide                | 1     | both buildings, new cargo values                                                                                 |
+| `POST` attack and forecast                | 2     | optional `bombTarget`: `integrity` (default), `station_defense` or a building key; without bombers it is refused |
+| Combat report and logbook                 | 2     | `bombTarget` and `levelsLost`; the leftover damage only for the defender                                         |
+| Building response                         | 2     | `peakLevel`, `damage` and `repair`; costs and time already halved                                                |
+| Starts of mining, transport, Settler      | 2     | rejection `reason: 'grounded'`                                                                                   |
 
 The changed meaning of `hangar` can surprise own scripts of players with an API token. It belongs into the announcement.
 
 ## Technical outline
 
-| Area            | Change                                                                                                     |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| Config          | `dock` in `buildingKeys`, pool per role, capacity formula, costs, cargo values, siege values               |
-| Database        | `station_buildings`: `peak_level`, `damage`, `damaged_at`; `combat_missions`: `bomb_target`, `levels_lost` |
-| Station         | `spacecraft.ts`: crew per pool for orders, gifts and the response                                          |
-| Starts          | one shared check for mining, transport, Settler, attack and support                                        |
-| Combat          | building damage next to `damageStation`; overflow as `extra` of `createDebrisFromLosses`                   |
-| Contracts       | `freeCrew` per pool for offers and ship rewards; the Dock joins the building contracts                     |
-| Client          | Dock card, two crew bars, target choice in the attack dialog, repair state, station picture                |
-| Image and texts | new image for the Dock; texts of Hangar and Fleet Coordination, guide and data page in both languages      |
-| Docs            | `station-capacities.md`, `station-destruction.md`, `bot-system.md`                                         |
+| Area            | Change                                                                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Config          | `dock` in `buildingKeys`, pool per role, capacity formula, costs, cargo values, siege values                                                                   |
+| Database        | `station_buildings`: `peak_level`, `damage`, `damaged_at`; `stations`: `defense_damage`, `defense_damaged_at`; `combat_missions`: `bomb_target`, `levels_lost` |
+| Station         | `spacecraft.ts`: crew per pool for orders, gifts and the response                                                                                              |
+| Starts          | one shared check for mining, transport, Settler, attack and support                                                                                            |
+| Combat          | building damage next to `damageStation`; overflow as `extra` of `createDebrisFromLosses`                                                                       |
+| Contracts       | `freeCrew` per pool for offers and ship rewards; the Dock joins the building contracts                                                                         |
+| Integrity       | hull and brace in `integrity.ts`; one function for battle, forecast, guide and bots                                                                            |
+| Client          | Dock card, two crew bars, target choice in the attack dialog, repair state, station picture                                                                    |
+| Image and texts | image for the Dock (done); texts of Hangar and Fleet Coordination, guide and data page in both languages                                                       |
+| Docs            | `station-capacities.md`, `station-destruction.md`, `bot-system.md`                                                                                             |
 
 ## Slices
 
@@ -291,7 +346,8 @@ The changed meaning of `hangar` can surprise own scripts of players with an API 
 2. **Bombers against buildings** with damage, grounded ships, overflow and repair.
 3. **Bots use building targets**, and more bots if the playtest supports it.
 
-Decided on 2027-01-02: slice 1 starts from `main`, slice 2 only after slice 1 has been played. `feat/smarter-bots` comes
+Decided on 2027-01-02: slice 1 starts from `main`. Slice 2 builds on it, after the changeover was tried on an anonymized
+copy of the live world. `feat/smarter-bots` comes
 after that and the contracts branch is left out for now. Both use the Hangar and have to be adapted when they follow.
 
 Each slice ends with `npm run verify`.
@@ -303,19 +359,23 @@ Each slice ends with `npm run verify`.
 - A full Dock does not block a Merlin, a full Hangar does not block a Mole; two orders at once never exceed a pool.
 - Damage: several levels, leftover, healing, level 1 as the floor, both researches.
 - Two waves at once: levels fall once per wave, overflow lands in exactly one debris field.
+- Integrity: a level 5 and a level 20 station lose different shares to the same bombers; a hit on a building costs half; at 0
+  exactly one destruction, also after a hit on a building.
+- Station defense: the highest upgrade falls first, the fixed order on a tie, 0 as the floor, one shared leftover.
 - Grounded miners keep their job and start again after the repair.
 - A repair costs half up to the old peak and the full price above it.
 
 ### What the playtest must show
 
-| Question                        | Target                                         |
-| ------------------------------- | ---------------------------------------------- |
-| Do raids pay?                   | loot above own losses in most raids            |
-| Do raids hurt too much?         | median below one hour of the victim's income   |
-| Does the economy jump?          | mining income at most 10% above the run before |
-| Is the military built?          | Hangar at least half as high as the Dock       |
-| Do building hits stay bearable? | repaired within a day, no station stuck at 1   |
-| Is anyone hit in series?        | count levels lost per station and day          |
+| Question                        | Target                                                    |
+| ------------------------------- | --------------------------------------------------------- |
+| Do raids pay?                   | loot above own losses in most raids                       |
+| Do raids hurt too much?         | median below one hour of the victim's income              |
+| Does the economy jump?          | mining income at most 10% above the run before            |
+| Is the military built?          | Hangar at least half as high as the Dock                  |
+| Do building hits stay bearable? | repaired within a day, no station stuck at 1              |
+| Is anyone hit in series?        | count levels lost per station and day                     |
+| Do stations fall too easily?    | bombers and waves per destroyed station, by average level |
 
 ## Open decisions
 

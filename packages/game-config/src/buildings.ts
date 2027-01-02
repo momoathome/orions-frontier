@@ -68,7 +68,6 @@ export const buildings: BuildingSeedDefinition[] = [
     name: 'Dock',
     description:
       'Houses the crews of miners, salvagers, freighters and Settlers. Warships need the Hangar.',
-    // known-limit: cut from the login picture (pages/hangar.webp); replace it with the Dock's own art.
     image: '/assets/buildings/dock.webp',
     baseBuildTime: 720,
     maxLevel: 20,
