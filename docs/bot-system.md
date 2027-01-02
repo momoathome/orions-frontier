@@ -138,6 +138,23 @@ Fewer visits and fewer miners mean less income, and that slows buildings, resear
 An even bot is meant to keep up with an active player; no playtest has confirmed these values yet. The playtest report names the strength of every bot and
 `scripts/compare-playtests.mjs` compares them.
 
+### Arrival and placement
+
+One bot arrives every 12 hours, whether or not any are missing (`provision.ts`), until the upper limit of 100 is reached.
+Interval, limit, mix and the share that settles near players are in the one row of `bot_settings`. The tick claims the due time first,
+so no arrival happens twice, and after a downtime one bot arrives, not several. A new player's first station brings two bots into
+reach, a weak one and one by the mix.
+
+Where a bot settles is in `placement.ts`, drawn from the world seed and the number of the arrival:
+
+- Only on a free slot, and only if two others in the sector stay free for players. Colonies of bots keep the same rule.
+  Bots never open a sector.
+- Three of four arrivals go near stations of players seen within seven days. Groups of players attract the most; bots
+  within 4,000 lower the attraction. The fourth goes anywhere.
+- No strong bot settles within 6,000 of a player who joined less than three days ago.
+
+A bot without a station and without a settler on its way loses its controller and decides no more.
+
 ### Visits
 
 A bot is not online all day. It looks in, decides about once a minute for 15 minutes and leaves until

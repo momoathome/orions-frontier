@@ -82,13 +82,16 @@ export async function findOwnedStationForUpdate(tx: Tx, stationId: string, userI
   return row;
 }
 
-/** Every station that still stands, with its owner and whether a bot controls them. */
+/** Every station that still stands, the oldest first, with its owner and whether a bot controls them. */
 export function listActiveStationOwners(db: QueryDb) {
   return db
     .select({
       stationId: stations.id,
       userId: users.id,
       username: users.username,
+      role: users.role,
+      joinedAt: users.createdAt,
+      lastSeenAt: users.lastSeenAt,
       botUserId: botControllers.userId,
       x: stations.x,
       y: stations.y,

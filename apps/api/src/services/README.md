@@ -38,7 +38,7 @@ functions others need, with a domain name (`payStationCosts`, `reserveSpacecraft
 | `missions`      | `world_missions`                                                                                                      |
 | `combat`        | `combat_missions`, `station_garrisons`                                                                                |
 | `alliance`      | `alliances`, `alliance_members`, `alliance_requests`, `alliance_posts`                                                |
-| `bot`           | `bot_controllers`                                                                                                     |
+| `bot`           | `bot_controllers`, `bot_settings`                                                                                     |
 | `onboarding`    | `user_onboarding`                                                                                                     |
 | `notifications` | `push_subscriptions`                                                                                                  |
 | `achievements`  | `user_counters`, `user_achievements`                                                                                  |

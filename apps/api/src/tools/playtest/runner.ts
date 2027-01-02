@@ -5,7 +5,13 @@ import { PlaytestAliasRegistry } from './aliases.js';
 import { bootstrapPlaytestWorld, type PlaytestBootstrapResult } from './bootstrap.js';
 import { PlaytestCollector } from './collector.js';
 import type { PlaytestConfig } from './config.js';
-import { joinSyntheticPlayer, PlaytestPopulationRegistry } from './population.js';
+import { runBotArrivalTick } from '../../services/bot/index.js';
+import {
+  joinSyntheticPlayer,
+  type PlaytestPopulationMember,
+  PlaytestPopulationRegistry,
+  registerResidents,
+} from './population.js';
 import { loadPlaytestSnapshot } from './snapshot-loader.js';
 import { PlaytestInvariantAuditor } from './invariants.js';
 import { PlaytestAggregator } from './aggregator.js';
@@ -85,6 +91,13 @@ export async function runPlaytest(
   let maximumControlledPopulation = 0;
   let faultInjected = false;
 
+  const registerMembers = (members: PlaytestPopulationMember[]) => {
+    for (const member of members) {
+      aliases.registerPopulationMember(member);
+      aggregator.registerPopulationMember(member);
+    }
+  };
+
   // The only writer of playerIndex, nextJoinAt and maximumControlledPopulation.
   const joinDuePlayers = async (now: Date): Promise<void> => {
     while (playerIndex < config.populationLimit && nextJoinAt.getTime() <= now.getTime()) {
@@ -98,10 +111,7 @@ export async function runPlaytest(
       );
       aliases.registerPopulationMember(joined.member);
       aggregator.registerPopulationMember(joined.member);
-      for (const resident of joined.registeredResidents) {
-        aliases.registerPopulationMember(resident);
-        aggregator.registerPopulationMember(resident);
-      }
+      registerMembers(joined.registeredResidents);
       playerIndex += 1;
       nextJoinAt = new Date(config.virtualStart.getTime() + playerIndex * config.joinIntervalMs);
       maximumControlledPopulation = Math.max(
@@ -149,6 +159,9 @@ export async function runPlaytest(
       }
 
       const tick = await runWorldTick(context.at(now));
+      if (await runBotArrivalTick(context.at(now))) {
+        registerMembers(await registerResidents(population));
+      }
       ticks += 1;
       collector.consumeWorldTick(tick);
       aggregator.consumeWorldTick(tick);

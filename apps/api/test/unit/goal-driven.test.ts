@@ -1534,10 +1534,10 @@ test('an incoming attack turns the stock into warships that are ready in time', 
 test('new bots keep the mix of strengths, also after bots left or the mix changed', () => {
   const mix = { weak: 60, even: 30, strong: 10 };
   const present = { weak: 0, even: 0, strong: 0 };
-  for (let n = 0; n < 100; n++) present[strengthBehindMix(present, mix)] += 1;
+  for (let n = 0; n < 100; n++) present[strengthsBehindMix(present, mix)[0]!] += 1;
   assert.deepEqual(present, mix);
-  assert.equal(strengthBehindMix({ weak: 6, even: 0, strong: 1 }, mix), 'even');
-  assert.equal(strengthBehindMix(present, { weak: 0, even: 0, strong: 100 }), 'strong');
+  assert.equal(strengthsBehindMix({ weak: 6, even: 0, strong: 1 }, mix)[0], 'even');
+  assert.equal(strengthsBehindMix(present, { weak: 0, even: 0, strong: 100 })[0], 'strong');
 });
 
 test('a weaker bot stops buying miners earlier and founds colonies later', async () => {
@@ -2045,7 +2045,7 @@ test('a full Hangar at its maximum level neither offers nor loops a strike force
 });
 
 import { estimateDefenseScore, expectedDefense } from '../../src/services/bot/conflict-intel.js';
-import { botTrait, strengthBehindMix } from '../../src/services/bot/profiles.js';
+import { botTrait, strengthsBehindMix } from '../../src/services/bot/profiles.js';
 import { isEligibleAttackSource, isRaidWorthwhile } from '../../src/services/bot/goals/conflict.js';
 
 test('a warlord builds Merlins until it can raid the weakest visible station', () => {

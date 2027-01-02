@@ -1,7 +1,6 @@
 import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   findOwnedStation,
-  findOwnedStationInSector,
   insertStation,
   listActiveStationsByUser,
   listStationDestroyedAtByUser,
@@ -103,12 +102,18 @@ export async function insertSeededStation(
 }
 
 /**
- * A player founds the first station on a free slot (the chosen one, else the preselection); a bot
- * gets a free slot in the given sector.
+ * A player founds the first station on a free slot (the chosen one, else the preselection). A bot
+ * gets one once in its life, on the chosen slot if its sector keeps `keepFree` others free.
  */
 export const createStation = async (
   userId: string,
-  data: { name: string; kind?: 'player' | 'bot'; slotId?: string; sectorId?: string },
+  data: {
+    name: string;
+    kind?: 'player' | 'bot';
+    slotId?: string;
+    sectorId?: string;
+    keepFree?: number;
+  },
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<Station> => {
   const db = getDb();
@@ -125,19 +130,13 @@ export const createStation = async (
       );
     };
     await lockStationCreation(tx);
-    let restart = false;
-    if (kind === 'player') {
-      const owned = await listStationDestroyedAtByUser(tx, userId);
-      if (owned.some((station) => !station.destroyedAt)) {
-        throw new AppError(ErrorCode.ALREADY_EXISTS, 'User already has an initial station');
-      }
-      restart = owned.length > 0;
-    } else if (data.sectorId) {
-      const existing = await findOwnedStationInSector(tx, userId, data.sectorId);
-      if (existing) return { station: await created(existing), unlocked: [] };
+    const owned = await listStationDestroyedAtByUser(tx, userId);
+    const restart = owned.length > 0;
+    if (kind === 'bot' ? restart : owned.some((station) => !station.destroyedAt)) {
+      throw new AppError(ErrorCode.ALREADY_EXISTS, 'User already has an initial station');
     }
 
-    const filter = { slotId: data.slotId, sectorId: data.sectorId };
+    const filter = { slotId: data.slotId, sectorId: data.sectorId, keepFree: data.keepFree };
     let slot = await findFreeSpawnSlotForUpdate(tx, filter);
     if (!slot && data.slotId) {
       throw new AppError(ErrorCode.ALREADY_EXISTS, 'This slot was just taken.', {

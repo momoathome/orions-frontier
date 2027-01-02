@@ -99,13 +99,13 @@ export const STRENGTH_PARAMS: Record<BotStrength, StrengthParams> = {
 
 export type StrengthMix = Record<BotStrength, number>;
 
-/** The strength that lags furthest behind its share of `mix`, the weaker one in a tie. */
-export function strengthBehindMix(present: StrengthMix, mix: StrengthMix): BotStrength {
+/** The strengths, the one that lags furthest behind its share of `mix` first. */
+export function strengthsBehindMix(present: StrengthMix, mix: StrengthMix): BotStrength[] {
   const sum = (of: StrengthMix) => botStrengths.reduce((total, key) => total + of[key], 0);
   const bots = sum(present) + 1;
   const shares = sum(mix) || 1;
   const gap = (key: BotStrength) => (mix[key] / shares) * bots - present[key];
-  return botStrengths.reduce((best, key) => (gap(key) > gap(best) ? key : best));
+  return [...botStrengths].sort((a, b) => gap(b) - gap(a));
 }
 
 /** FNV-1a: the same text always gives the same number. */

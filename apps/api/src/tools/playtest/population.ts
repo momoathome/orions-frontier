@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { getDb } from '../../lib/db/index.js';
 import {
@@ -90,8 +90,8 @@ function coordinateKey(value: number): string {
   return value < 0 ? `m${-value}` : `p${value}`;
 }
 
-async function registerResidents(
-  sectorId: string,
+/** Every bot the registry does not know yet. */
+export async function registerResidents(
   registry: PlaytestPopulationRegistry
 ): Promise<PlaytestPopulationMember[]> {
   const db = getDb();
@@ -110,19 +110,17 @@ async function registerResidents(
     .innerJoin(stations, eq(stations.userId, users.id))
     .innerJoin(sectors, eq(stations.sectorId, sectors.id))
     .innerJoin(botControllers, eq(botControllers.userId, users.id))
-    .where(and(eq(users.role, 'bot'), eq(stations.sectorId, sectorId)))
-    .orderBy(asc(users.username));
+    .where(eq(users.role, 'bot'))
+    .orderBy(asc(users.createdAt), asc(users.username), asc(stations.createdAt));
 
-  // Residents keep their first alias: bots join later and colonize other sectors.
-  const known = registry.snapshot();
-  const prefix = `resident-${coordinateKey(residents[0]?.sectorX ?? 0)}-${coordinateKey(
-    residents[0]?.sectorY ?? 0
-  )}-`;
-  let next = known.filter((member) => member.alias.startsWith(prefix)).length;
+  // Residents keep the alias of their first sector, though they colonize others.
   return residents.flatMap((resident) => {
+    const known = registry.snapshot();
     if (known.some((member) => member.userId === resident.userId)) return [];
+    const prefix = `resident-${coordinateKey(resident.sectorX)}-${coordinateKey(resident.sectorY)}-`;
+    const next = known.filter((member) => member.alias.startsWith(prefix)).length;
     const member: PlaytestPopulationMember = {
-      alias: `${prefix}${paddedIndex(next++)}`,
+      alias: `${prefix}${paddedIndex(next)}`,
       userId: resident.userId,
       initialStationId: resident.stationId,
       profile: resident.profile,
@@ -176,7 +174,7 @@ export async function joinSyntheticPlayer(
     { name: `Synthetic Station ${paddedIndex(options.playerIndex)}` },
     context
   );
-  await seedBotsForNewPlayer(user.id, station.sectorId, context);
+  await seedBotsForNewPlayer(user.id, station, context);
   await db.insert(botControllers).values({
     userId: user.id,
     strategy: GOAL_BOT_STRATEGY,
@@ -198,6 +196,6 @@ export async function joinSyntheticPlayer(
     populationKind: 'synthetic_player',
   };
   options.registry.register(member);
-  const registeredResidents = await registerResidents(station.sectorId, options.registry);
+  const registeredResidents = await registerResidents(options.registry);
   return { member, sectorId: station.sectorId, registeredResidents };
 }

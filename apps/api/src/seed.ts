@@ -68,6 +68,6 @@ export const seedAdminUser = async (email: string, password: string): Promise<vo
     .limit(1);
   if (!existingStation) {
     const station = await createStation(adminId, { name: 'Admin Station' });
-    await seedBotsForNewPlayer(adminId, station.sectorId);
+    await seedBotsForNewPlayer(adminId, station);
   }
 };

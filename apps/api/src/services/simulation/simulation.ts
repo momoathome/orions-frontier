@@ -15,7 +15,7 @@ import { logger as rootLogger } from '../../lib/logger.js';
 import { publishUserEvent } from '../../lib/realtime.js';
 import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import type { PlaytestCompletionEvent } from '../../lib/completion-events.js';
-import { type BotDecisionOutcome, runBotDecisionTick } from '../bot/index.js';
+import { type BotDecisionOutcome, runBotArrivalTick, runBotDecisionTick } from '../bot/index.js';
 import {
   advanceStationQueue,
   completeDueBuildings,
@@ -316,6 +316,9 @@ export function runExclusiveWorldTick(): Promise<WorldTickResult | undefined> {
   return withExclusiveLock('world-tick', async () => {
     const startedAt = Date.now();
     const result = await runWorldTick(createRealtimeExecutionContext(), BOT_DECISIONS_PER_TICK);
+    await runBotArrivalTick().catch((error: unknown) => {
+      logger.error({ error }, 'Bot arrival failed');
+    });
     lastTick = {
       finishedAt: new Date().toISOString(),
       durationMs: Date.now() - startedAt,

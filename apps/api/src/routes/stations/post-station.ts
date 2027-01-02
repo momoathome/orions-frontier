@@ -26,7 +26,7 @@ export default defineRoute(async (app) => {
       const { name, slotId } = request.body;
       const userId = request.user.userId;
       const station = await createStation(userId, { name, slotId });
-      void seedBotsForNewPlayer(userId, station.sectorId).catch((error: unknown) => {
+      void seedBotsForNewPlayer(userId, station).catch((error: unknown) => {
         app.log.error({ error, sectorId: station.sectorId }, 'Failed to provision player bots');
       });
 

@@ -33,6 +33,10 @@ export async function updateBotController(
   await db.update(botControllers).set(values).where(eq(botControllers.userId, userId));
 }
 
+export async function deleteBotController(db: QueryDb, userId: string) {
+  await db.delete(botControllers).where(eq(botControllers.userId, userId));
+}
+
 /**
  * Due bots, longest-waiting first; without a limit, all of them. `lastDecisionAt` is when each
  * looked last.

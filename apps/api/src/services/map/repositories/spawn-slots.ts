@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { aliasedTable, and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { required } from '@orions-frontier/shared';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
 import { playersAndBots } from '../../../lib/db/by-owner.js';
@@ -9,7 +9,20 @@ import { users } from '../../../lib/db/schema/users.js';
 import { worldMissions } from '../../../lib/db/schema/world-missions.js';
 
 /** A colony ship flying to the slot holds it. */
-export const reserved = sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${spawnSlots.id} and ${worldMissions.status} = 'traveling')`;
+const reservedSlot = (slot: typeof spawnSlots) =>
+  sql<boolean>`exists (select 1 from ${worldMissions} where ${worldMissions.targetSlotId} = ${slot.id} and ${worldMissions.status} = 'traveling')`;
+export const reserved = reservedSlot(spawnSlots);
+
+const neighbor = aliasedTable(spawnSlots, 'neighbor_slot');
+/** Free slots of the slot's sector, itself included. */
+const freeInSector = sql`(select count(*) from ${spawnSlots} neighbor_slot where ${neighbor.sectorId} = ${spawnSlots.sectorId} and ${neighbor.stationId} is null and not ${reservedSlot(neighbor)})`;
+
+export interface FreeSlotFilter {
+  slotId?: string | undefined;
+  sectorId?: string | undefined;
+  /** Only sectors that still have this many free slots after one more is taken. */
+  keepFree?: number | undefined;
+}
 
 /** Narrowed db so world generation can pass a transaction or a stub. */
 type InsertDb = Pick<ReturnType<typeof getDb>, 'insert'>;
@@ -19,13 +32,11 @@ export async function insertSpawnSlots(db: InsertDb, rows: (typeof spawnSlots.$i
 }
 
 /** Free slots (no station, no colony on its way), nearest the world center first, so the first one is the preselection. */
-export function listFreeSpawnSlots(
-  db: QueryDb,
-  filter: { slotId?: string; sectorId?: string } = {}
-) {
+export function listFreeSpawnSlots(db: QueryDb, filter: FreeSlotFilter = {}) {
   const conditions = [isNull(spawnSlots.stationId), sql`not ${reserved}`];
   if (filter.slotId) conditions.push(eq(spawnSlots.id, filter.slotId));
   if (filter.sectorId) conditions.push(eq(spawnSlots.sectorId, filter.sectorId));
+  if (filter.keepFree) conditions.push(sql`${freeInSector} > ${filter.keepFree}`);
   return db
     .select({
       slot: spawnSlots,
@@ -43,10 +54,7 @@ export function listFreeSpawnSlots(
 }
 
 /** Locks one free slot: the given one, else the preselection (of the sector, if given). */
-export async function findFreeSpawnSlotForUpdate(
-  tx: Tx,
-  filter: { slotId?: string; sectorId?: string } = {}
-) {
+export async function findFreeSpawnSlotForUpdate(tx: Tx, filter: FreeSlotFilter = {}) {
   const [row] = await listFreeSpawnSlots(tx, filter).limit(1).for('update');
   return row;
 }

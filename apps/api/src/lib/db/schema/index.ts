@@ -10,6 +10,7 @@ export * from './asteroids.js';
 export * from './spawn-slots.js';
 export * from './sectors.js';
 export * from './bot-controllers.js';
+export * from './bot-settings.js';
 export * from './world-missions.js';
 export * from './combat-missions.js';
 export * from './user-research.js';

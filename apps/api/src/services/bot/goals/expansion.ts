@@ -12,6 +12,7 @@ import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
 import { listFreeSpawnSlots } from '../../map/index.js';
 import { getFrontierTargets, getKnownSectors } from '../../missions/index.js';
+import { SLOTS_KEPT_FREE } from '../placement.js';
 import { PROFILE_PARAMS } from '../profiles.js';
 import { stepStabilizeStation } from './economy.js';
 import { nextIncomeCosts } from './investment.js';
@@ -51,9 +52,12 @@ export function colonizationCost(station: StationSnapshot) {
 export const canAffordColony = (station: StationSnapshot): boolean =>
   canAfford(station, colonizationCost(station));
 
-/** The free slot a colony would take in the sector, nearest the world center; undefined if full. */
+/**
+ * The free slot a colony would take in the sector, nearest the world center; undefined if only
+ * those are left that bots keep free for players.
+ */
 async function freeSlotIn(sectorId: string) {
-  const [row] = await listFreeSpawnSlots(getDb(), { sectorId }).limit(1);
+  const [row] = await listFreeSpawnSlots(getDb(), { sectorId, keepFree: SLOTS_KEPT_FREE }).limit(1);
   return row?.slot.id;
 }
 

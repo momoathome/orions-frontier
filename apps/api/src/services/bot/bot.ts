@@ -1,6 +1,7 @@
 import { getDb } from '../../lib/db/index.js';
 import {
   claimBotDecision,
+  deleteBotController,
   goalTypes,
   listDueBots,
   updateBotController,
@@ -26,6 +27,7 @@ import { initialStationId } from './goals/shared.js';
 import { loadRaidPlans } from './goals/raid-plan.js';
 import { queueAhead } from './queue-ahead.js';
 import { nextDecisionAt } from './visits.js';
+import { countMovingWorldMissionsByUser } from '../missions/index.js';
 import { listQueueOfUser } from '../station/index.js';
 import { AppError, ErrorCode, isOneOf, required } from '@orions-frontier/shared';
 import { claimOnboardingMission, getOnboarding } from '../onboarding/index.js';
@@ -67,6 +69,11 @@ export interface BotDecisionOutcome {
   conflictOpportunity: ConflictOpportunitySnapshot | null;
   /** The beginner chapter this decision finished by claiming its last reward. */
   onboardingChapterCompleted: number | null;
+}
+
+interface BotRun {
+  decisions: SlotDecision[];
+  update: BotControllerUpdate;
 }
 
 interface BotActionResult {
@@ -373,7 +380,7 @@ async function handleGoalV1(
   context: GameExecutionContext,
   known: Pick<GoalBotState, 'onboarding' | 'lastLookAt'>,
   observeConflictOpportunity?: (snapshot: ConflictOpportunitySnapshot) => void
-): Promise<{ decisions: SlotDecision[]; update: BotControllerUpdate }> {
+): Promise<BotRun | null> {
   const { now } = context;
   let raidBlockedOwners = controller.raidBlockedOwners;
   // An attack sends ships away and starts a cooldown; any other order leaves the raid plans and
@@ -389,22 +396,7 @@ async function handleGoalV1(
   };
   const home = homeSlot(controller);
   let state = await load();
-  if (!state || state.ownStations.length === 0) {
-    return {
-      decisions: [
-        {
-          action: 'wait',
-          reason: 'Bot has no station',
-          hasProgress: false,
-          completedGoalType: null,
-          stationId: null,
-          before: home,
-          after: home,
-        },
-      ],
-      update: {},
-    };
-  }
+  if (!state || state.ownStations.length === 0) return null;
 
   const profile = controller.profile;
   const weights = categoryWeightsFor(profile, controller.categoryWeights);
@@ -568,6 +560,17 @@ async function claimDoneOnboarding(
   }
 }
 
+/** A bot this young may still be founding its station. */
+const FOUNDING_MS = 3_600_000;
+
+/** A bot without a station and without a settler on its way is out of the game. */
+async function retireLostBot({ userId, joinedAt }: { userId: string; joinedAt: Date }, now: Date) {
+  if (now.getTime() - joinedAt.getTime() < FOUNDING_MS) return;
+  const db = getDb();
+  if ((await countMovingWorldMissionsByUser(db, userId, 'colonization')) > 0) return;
+  await deleteBotController(db, userId);
+}
+
 export async function runBotDecisionTick(
   contextOrNow?: GameExecutionContext | Date,
   limit?: number
@@ -584,11 +587,11 @@ export async function runBotDecisionTick(
     if (!claimed) continue;
 
     const home = homeSlot(claimed);
-    let run: { decisions: SlotDecision[]; update: BotControllerUpdate } = {
+    const idle = (action: string, reason: string): BotRun => ({
       decisions: [
         {
-          action: 'wait',
-          reason: `Unknown bot strategy: ${claimed.strategy}`,
+          action,
+          reason,
           hasProgress: false,
           completedGoalType: null,
           stationId: null,
@@ -597,7 +600,8 @@ export async function runBotDecisionTick(
         },
       ],
       update: {},
-    };
+    });
+    let run = idle('wait', `Unknown bot strategy: ${claimed.strategy}`);
     let conflictOpportunity: ConflictOpportunitySnapshot | null = null;
     let onboardingChapterCompleted: number | null = null;
     let onboarding: GoalBotState['onboarding'] = null;
@@ -611,7 +615,7 @@ export async function runBotDecisionTick(
     }
     try {
       if (claimed.strategy === 'goal_v1') {
-        run = await handleGoalV1(
+        const played = await handleGoalV1(
           bot.userId,
           claimed,
           context,
@@ -620,23 +624,12 @@ export async function runBotDecisionTick(
             conflictOpportunity = snapshot;
           }
         );
+        run = played ?? idle('wait', 'Bot has no station');
+        if (!played) await retireLostBot(bot, now);
       }
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot action failed');
-      run = {
-        decisions: [
-          {
-            action: 'wait_failed',
-            reason: error instanceof Error ? error.message : 'Unknown bot error',
-            hasProgress: false,
-            completedGoalType: null,
-            stationId: null,
-            before: home,
-            after: home,
-          },
-        ],
-        update: {},
-      };
+      run = idle('wait_failed', error instanceof Error ? error.message : 'Unknown bot error');
     }
 
     const decisions = run.decisions.map((decision) => ({

@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, like } from 'drizzle-orm';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { asteroids } from '../../src/lib/db/schema/asteroids.js';
+import { botControllers } from '../../src/lib/db/schema/bot-controllers.js';
+import { botSettings } from '../../src/lib/db/schema/bot-settings.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
 import { spawnSlots } from '../../src/lib/db/schema/spawn-slots.js';
 import { stations } from '../../src/lib/db/schema/stations.js';
 import { users } from '../../src/lib/db/schema/users.js';
 import { WORLD_CONFIG, worldSeed } from '../../src/lib/world-config.js';
+import { runBotDecisionTick } from '../../src/services/bot/bot.js';
+import { BOT_REACH } from '../../src/services/bot/placement.js';
 import {
-  botCountForPlayer,
   botUsername,
+  runBotArrivalTick,
   seedBotsForNewPlayer,
 } from '../../src/services/bot/provision.js';
 import { ensureSector, openSectorNearCenter } from '../../src/services/map/sector.js';
@@ -35,10 +40,25 @@ const slotsOf = (sectorId: string) =>
   getDb().select().from(spawnSlots).where(eq(spawnSlots.sectorId, sectorId));
 const botStationsIn = (sectorId: string) =>
   getDb()
-    .select({ id: stations.id, userId: stations.userId })
+    .select({ id: stations.id, userId: stations.userId, x: stations.x, y: stations.y })
     .from(stations)
     .innerJoin(users, eq(stations.userId, users.id))
     .where(and(eq(stations.sectorId, sectorId), eq(users.role, 'bot')));
+const strengthsOf = async (botIds: string[]) =>
+  (
+    await getDb()
+      .select({ strength: botControllers.strength })
+      .from(botControllers)
+      .where(inArray(botControllers.userId, botIds))
+  ).map((row) => row.strength);
+/** Destroys a station and frees its slot. */
+const destroy = async (stationId: string) => {
+  await getDb().update(stations).set({ destroyedAt: new Date() }).where(eq(stations.id, stationId));
+  await getDb()
+    .update(spawnSlots)
+    .set({ stationId: null })
+    .where(eq(spawnSlots.stationId, stationId));
+};
 /** Puts a placeholder station on each slot; a slot holds one station. */
 const occupy = async (slots: { id: string; sectorId: string }[]) => {
   const ownerId = await newPlayer();
@@ -86,7 +106,7 @@ test('every new sector gets 6 to 8 free slots clear of its asteroids', async () 
   }
 });
 
-test('a new player brings 1 or 2 bots into the sector, once, and a lost bot stays lost', async () => {
+test('a new player brings two bots into reach, once, and a lost bot stays lost', async () => {
   const sectorId = await newSector(422, 420);
   const playerId = await newPlayer();
   const pocketBefore = (
@@ -99,67 +119,99 @@ test('a new player brings 1 or 2 bots into the sector, once, and a lost bot stay
   assert.equal(pocketAfter - pocketBefore, 5);
 
   await Promise.all([
-    seedBotsForNewPlayer(playerId, station.sectorId),
-    seedBotsForNewPlayer(playerId, station.sectorId),
+    seedBotsForNewPlayer(playerId, station),
+    seedBotsForNewPlayer(playerId, station),
   ]);
-  const expected = botCountForPlayer(worldSeed(), playerId);
   const bots = await botStationsIn(sectorId);
-  assert.equal(bots.length, expected);
+  assert.equal(bots.length, 2);
+  for (const bot of bots) {
+    assert.ok(Math.hypot(bot.x - station.x, bot.y - station.y) <= BOT_REACH);
+  }
+  const strengths = await strengthsOf(bots.map((bot) => bot.userId));
+  assert.ok(strengths.includes('weak') && !strengths.includes('strong'), strengths.join());
 
   // A destroyed bot station frees its slot but must not come back on the next provisioning.
-  await getDb()
-    .update(stations)
-    .set({ destroyedAt: new Date() })
-    .where(eq(stations.id, bots[0]!.id));
-  await getDb()
-    .update(spawnSlots)
-    .set({ stationId: null })
-    .where(eq(spawnSlots.stationId, bots[0]!.id));
-  await seedBotsForNewPlayer(playerId, station.sectorId);
-  assert.equal((await botStationsIn(sectorId)).length, expected);
+  await destroy(bots[0]!.id);
+  await seedBotsForNewPlayer(playerId, station);
+  assert.equal((await botStationsIn(sectorId)).length, 2);
 });
 
 test('a bot whose callsign a player already took picks the next one', async () => {
   const sectorId = await newSector(422, 424);
   const playerId = await newPlayer();
-  const taken = botUsername(worldSeed(), playerId, 1, 0);
+  const botKey = `orion-bot-${playerId.replaceAll('-', '').slice(0, 24)}-1`;
+  const taken = botUsername(worldSeed(), botKey, 0);
   const squatter = await createTestUser({ username: taken.toUpperCase() });
   userIds.push(squatter.id);
   const station = await createStation(playerId, { name: 'Callsign Test', sectorId });
 
-  await seedBotsForNewPlayer(playerId, station.sectorId);
+  await seedBotsForNewPlayer(playerId, station);
   const names = await getDb()
     .select({ username: users.username })
     .from(users)
     .innerJoin(stations, eq(stations.userId, users.id))
     .where(and(eq(stations.sectorId, sectorId), eq(users.role, 'bot')));
-  assert.equal(names.length, botCountForPlayer(worldSeed(), playerId));
-  assert.ok(names.some((row) => row.username === botUsername(worldSeed(), playerId, 1, 1)));
+  assert.equal(names.length, 2);
+  assert.ok(names.some((row) => row.username === botUsername(worldSeed(), botKey, 1)));
   assert.match(names[0]!.username, /^[A-Z][a-z]+-\d{2}$/);
 });
 
-test('bots only take free slots of the sector and never open a new one', async () => {
+test('bots leave two slots of a sector free and never open a new one', async () => {
   const sectorId = await newSector(424, 420);
   const sectorsBefore = (await getDb().select({ id: sectors.id }).from(sectors)).length;
 
-  // Find a player who would bring two bots, so the single free slot is the limit.
-  let twoBotPlayer = await newPlayer();
-  while (botCountForPlayer(worldSeed(), twoBotPlayer) !== 2) twoBotPlayer = await newPlayer();
-  await fillSlots(sectorId, 2);
-  await createStation(twoBotPlayer, { name: 'Last But One', sectorId });
-  await seedBotsForNewPlayer(twoBotPlayer, sectorId);
+  // The player takes one of four, so one bot fits.
+  const first = await newPlayer();
+  await fillSlots(sectorId, 4);
+  await seedBotsForNewPlayer(first, await createStation(first, { name: 'Last But Two', sectorId }));
   assert.equal((await botStationsIn(sectorId)).length, 1);
 
-  const latePlayer = await newPlayer();
-  await getDb()
-    .update(spawnSlots)
-    .set({ stationId: null })
-    .where(eq(spawnSlots.sectorId, sectorId));
-  await fillSlots(sectorId, 1);
-  await createStation(latePlayer, { name: 'Last', sectorId });
-  await seedBotsForNewPlayer(latePlayer, sectorId);
-  assert.equal((await botStationsIn(sectorId)).length, 1, 'no slot left, no bot');
+  const late = await newPlayer();
+  await seedBotsForNewPlayer(late, await createStation(late, { name: 'Last', sectorId }));
+  assert.equal((await botStationsIn(sectorId)).length, 1, 'no slot for bots left');
   assert.equal((await getDb().select({ id: sectors.id }).from(sectors)).length, sectorsBefore);
+});
+
+test('a due arrival settles one bot, however many ticks look', async () => {
+  const db = getDb();
+  const sectorId = await newSector(430, 420);
+  const at = (hours: number) =>
+    createRealtimeExecutionContext(new Date(Date.parse('2100-01-01') + hours * 3_600_000));
+  await db.update(botSettings).set({ enabled: true, nextArrivalAt: null, maxBots: 500 });
+
+  assert.equal(await runBotArrivalTick(at(0)), false, 'the first look only sets the time');
+  assert.equal(await runBotArrivalTick(at(11)), false);
+  // A long time offline brings one bot as well, and the next one an interval later.
+  const ticks = await Promise.all([1, 2, 3].map(() => runBotArrivalTick(at(100))));
+  assert.deepEqual(ticks.filter(Boolean), [true]);
+  assert.equal(await runBotArrivalTick(at(111)), false);
+  const arrived = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(like(users.email, 'orion-arrival-%'));
+  userIds.push(...arrived.map((bot) => bot.id));
+  assert.equal(arrived.length, 1);
+
+  await db.update(botSettings).set({ maxBots: 0 });
+  assert.equal(await runBotArrivalTick(at(112)), false, 'the limit is reached');
+  await db.update(botSettings).set({ enabled: false, maxBots: 100 });
+  assert.equal(await runBotArrivalTick(at(200)), false, 'switched off');
+  assert.ok((await slotsOf(sectorId)).filter((slot) => !slot.stationId).length >= 2);
+});
+
+test('a bot that lost everything leaves the game', async () => {
+  const db = getDb();
+  const sectorId = await newSector(432, 420);
+  const bot = await createTestUser({ role: 'bot', createdAt: new Date(0) });
+  userIds.push(bot.id);
+  await db.insert(botControllers).values({ userId: bot.id, nextDecisionAt: new Date(0) });
+  const home = await createTestStation({ userId: bot.id, sectorId });
+  const controllers = () =>
+    db.select().from(botControllers).where(eq(botControllers.userId, bot.id));
+
+  await destroy(home.id);
+  await runBotDecisionTick(new Date(1_000 * 3_600_000));
+  assert.equal((await controllers()).length, 0);
 });
 
 test('a restart after losing every station brings no bots', async () => {
@@ -172,7 +224,7 @@ test('a restart after losing every station brings no bots', async () => {
     .set({ stationId: null })
     .where(eq(spawnSlots.stationId, first.id));
   const restart = await createStation(playerId, { name: 'Again', sectorId });
-  await seedBotsForNewPlayer(playerId, restart.sectorId);
+  await seedBotsForNewPlayer(playerId, restart);
   assert.equal((await botStationsIn(sectorId)).length, 0);
 });
 
