@@ -61,6 +61,7 @@ import {
   unwarpedGroup,
 } from './goals/shared.js';
 import { balanceStations } from './goals/logistics.js';
+import { stepHelpAlly } from './goals/support.js';
 
 // ---------------------------------------------------------------------------
 // Maintenance
@@ -72,14 +73,19 @@ const MISPLACED_MINER_SHARE = 0.5;
 const STARVED_MINER_SHARE = 0.2;
 
 /**
- * Check for urgent maintenance: prepare for an incoming attack, or reassign an idle miner to a visible asteroid.
+ * Check for urgent maintenance: prepare for an incoming attack, help an ally, or reassign an idle miner to a visible asteroid.
  * This is performed before the goal step and does not replace the active goal.
  */
-export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalResult | null> {
+export async function checkUrgentMaintenance(
+  state: GoalBotState,
+  profile: BotProfile = 'industrialist'
+): Promise<GoalResult | null> {
   for (const station of state.ownStations) {
     const defense = stepDefendStation(state, station);
     if (defense) return defense;
   }
+  const help = stepHelpAlly(state, profile);
+  if (help) return help;
   for (const station of prioritizeStationsForStabilization(state)) {
     const minerKey = pickAvailableMinerKey(station);
     if (!minerKey) continue;

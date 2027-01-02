@@ -6,6 +6,7 @@ import {
   type BotStrength,
   type GoalType,
 } from '../../../lib/db/schema/bot-controllers.js';
+import { allianceMembers } from '../../../lib/db/schema/alliances.js';
 import { stations } from '../../../lib/db/schema/stations.js';
 import { users } from '../../../lib/db/schema/users.js';
 
@@ -63,6 +64,30 @@ export function listDueBots(db: QueryDb, now: Date, limit?: number) {
     .where(lte(botControllers.nextDecisionAt, now))
     .orderBy(asc(botControllers.nextDecisionAt), asc(botControllers.userId));
   return limit === undefined ? query : query.limit(limit);
+}
+
+/**
+ * Every bot with a station: its strength, its home and its alliance. The players a playtest lets a
+ * bot run are none of them.
+ */
+export function listBotCompany(db: QueryDb) {
+  return db
+    .selectDistinctOn([botControllers.userId], {
+      userId: botControllers.userId,
+      strength: botControllers.strength,
+      joinedAt: users.createdAt,
+      allianceLeftAt: users.allianceLeftAt,
+      x: stations.x,
+      y: stations.y,
+      allianceId: allianceMembers.allianceId,
+      founder: sql<boolean>`${allianceMembers.role} is not distinct from 'founder'`,
+    })
+    .from(botControllers)
+    .innerJoin(users, eq(users.id, botControllers.userId))
+    .innerJoin(stations, and(eq(stations.userId, users.id), isNull(stations.destroyedAt)))
+    .leftJoin(allianceMembers, eq(allianceMembers.userId, users.id))
+    .where(and(eq(users.role, 'bot'), eq(users.status, 'active')))
+    .orderBy(botControllers.userId, asc(stations.createdAt), asc(stations.id));
 }
 
 /** Moves a due decision to `nextDecisionAt`; undefined if another tick claimed it first. */

@@ -1491,6 +1491,34 @@ test('bots never start a fight with a player but strike back', async () => {
   assert.equal(generateRetaliateCandidates(attacked, 'warlord').length, 1);
 });
 
+test('war makes members of the other alliance targets, and no bot plans a raid on an ally', async () => {
+  const station = baseStation({
+    fleets: [{ spacecraftKey: 'javelin', amount: 10, lockedAmount: 0 }],
+  });
+  const bot = foreignStation('target', 'opponent-1');
+  const player = { ...bot, ownerType: 'player' as const };
+  const raids = async (
+    target: typeof bot | typeof player,
+    members: string[],
+    enemies: string[]
+  ) => {
+    const state = baseState(station, {
+      visibleStations: [target],
+      alliance: {
+        memberIds: new Set(members),
+        enemyIds: new Set(enemies),
+        attacks: [],
+        fleets: [],
+      },
+    });
+    return generateRaidCandidates(await withPlans(state), 'warlord').length;
+  };
+  assert.equal(await raids(player, [], []), 0);
+  assert.equal(await raids(player, [], ['opponent-1']), 1);
+  assert.equal(await raids(bot, [], []), 1);
+  assert.equal(await raids(bot, ['opponent-1'], []), 0);
+});
+
 test('a won raid leaves the owner alone for a day', async () => {
   const station = baseStation({
     fleets: [{ spacecraftKey: 'javelin', amount: 10, lockedAmount: 0 }],

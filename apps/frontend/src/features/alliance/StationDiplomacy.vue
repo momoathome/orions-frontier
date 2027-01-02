@@ -144,7 +144,7 @@ const propose = (allianceId: string, targetAllianceId: string, kind: AllianceRel
 
     <div v-else class="flex flex-wrap gap-2">
       <button
-        v-for="kind in ['ally', 'nap'] as const"
+        v-for="kind in option.pacts ? (['ally', 'nap'] as const) : []"
         :key="kind"
         type="button"
         class="ui-btn"

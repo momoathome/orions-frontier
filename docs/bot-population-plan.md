@@ -1,6 +1,6 @@
 # Implementation plan: bot population, warp and bot alliances
 
-Status: proposal of 2027-01-02, revised the same day after the owner's answers and approved for building. Continues
+Status: approved on 2027-01-02. Stages 1 to 5 are built; stage 6 waits for the bombers. Continues
 [bot-intelligence-plan.md](./bot-intelligence-plan.md) on `feat/smarter-bots`. The rules in
 [bot-system.md](./bot-system.md) stay in force; each stage updates that document.
 
@@ -219,7 +219,7 @@ Decided: bots form alliances among themselves. Not all in the same one, and not 
 | Question                     | Rule                                                                                                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Who joins?                   | Every bot older than 24 h, of any strength                                                                                                                            |
-| How do they find each other? | By distance: home stations within 12,000. The nearest bot alliance with room comes first                                                                              |
+| How do they find each other? | By distance to the founder's home, within 12,000. The nearest bot alliance with room comes first                                                                      |
 | How large?                   | 3 to **6** members (players: up to 20), at most **one strong** bot per alliance. So no block arises that a single player cannot touch                                 |
 | Who founds?                  | A bot without an alliance in reach that has at least two other free bots in reach. So nobody founds one alone; remote bots stay alone                                 |
 | Can they mix with players?   | No. No joining, no application and no invitation in either direction                                                                                                  |

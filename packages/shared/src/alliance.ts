@@ -14,6 +14,7 @@ export const AllianceSummarySchema = z
     tag: z.string(),
     name: z.string(),
     memberCount: z.number(),
+    bots: z.boolean().describe('An alliance of bots: it takes no players and makes no pacts.'),
   })
   .meta({ id: 'AllianceSummary', description: 'One alliance in the public list.' });
 export type AllianceSummary = z.infer<typeof AllianceSummarySchema>;
@@ -36,6 +37,7 @@ export const AllianceProfileSchema = z
     description: z.string(),
     createdAt: z.iso.datetime(),
     maxMembers: z.number().nullable().describe('Null when the server has no member limit.'),
+    bots: z.boolean().describe('An alliance of bots: it takes no players and makes no pacts.'),
     members: z.array(AllianceMemberSchema).describe('Founder first, then officers, then members.'),
   })
   .meta({ id: 'AllianceProfile', description: 'Public alliance profile.' });

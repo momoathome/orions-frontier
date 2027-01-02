@@ -2,6 +2,7 @@ import {
   ALLIANCE,
   canAllianceAction,
   MAX_ALLIANCE_MEMBERS,
+  MAX_BOT_ALLIANCE_MEMBERS,
   type AllianceAction,
 } from '@orions-frontier/game-config';
 import {
@@ -133,11 +134,10 @@ const joinBlockedUntil = (user: { allianceLeftAt: Date | null }, now: Date): Dat
   return until > now ? until : null;
 };
 
-/** Locks the player's row and rejects members, bots and, unless waived, players in the join cooldown. */
+/** Locks the player's row and rejects members and, unless waived, players in the join cooldown. */
 export async function lockFreePlayer(tx: Tx, userId: string, now: Date, waiveCooldown = false) {
   const user = await findUserForUpdate(tx, userId);
   if (!user) return fail(ErrorCode.NOT_FOUND, 'Player not found');
-  if (user.role === 'bot') fail(ErrorCode.VALIDATION_ERROR, 'Bots do not join alliances');
   if (await findMembership(tx, userId)) {
     fail(ErrorCode.VALIDATION_ERROR, 'Player is already in an alliance');
   }
@@ -146,6 +146,23 @@ export async function lockFreePlayer(tx: Tx, userId: string, now: Date, waiveCoo
   }
   return user;
 }
+
+/** An alliance takes either players or bots: whoever founded it set the kind. */
+const isBotAlliance = async (db: QueryDb, allianceId: string) =>
+  (await listMembers(db, allianceId)).some((member) => member.bot);
+
+/** Bots and players never share an alliance, whichever way one of them would get in. */
+export async function requireSameKind(tx: Tx, allianceId: string, user: { role: string }) {
+  const bots = await isBotAlliance(tx, allianceId);
+  if (bots !== (user.role === 'bot')) {
+    fail(
+      ErrorCode.VALIDATION_ERROR,
+      bots ? 'This alliance takes only bots' : 'Bots do not join alliances of players'
+    );
+  }
+}
+
+const maxMembers = (bots: boolean) => (bots ? MAX_BOT_ALLIANCE_MEMBERS : MAX_ALLIANCE_MEMBERS);
 
 /** The actor's membership in this alliance, if their rank allows the action. */
 async function requireRight(
@@ -171,8 +188,9 @@ export async function lockAlliance(tx: Tx, allianceId: string) {
   );
 }
 
-const isInactive = (lastSeenAt: Date, now: Date) =>
-  now.getTime() - lastSeenAt.getTime() >= ALLIANCE.FOUNDER_INACTIVE_MS;
+/** Bots look in all the time, but nothing records it. */
+const isInactive = (member: { bot: boolean; lastSeenAt: Date }, now: Date) =>
+  !member.bot && now.getTime() - member.lastSeenAt.getTime() >= ALLIANCE.FOUNDER_INACTIVE_MS;
 
 /**
  * Hands the founder role to the longest-serving active officer (else member) once the founder has
@@ -182,15 +200,15 @@ const isInactive = (lastSeenAt: Date, now: Date) =>
 async function membersWithActiveFounder(allianceId: string, now: Date) {
   const members = await listMembers(getDb(), allianceId);
   const founder = members.find((m) => m.role === 'founder');
-  if (!founder || !isInactive(founder.lastSeenAt, now)) return members;
+  if (!founder || !isInactive(founder, now)) return members;
   return getDb().transaction(async (tx) => {
     const alliance = await findAllianceForUpdate(tx, allianceId);
     if (!alliance) return [];
     const current = await listMembers(tx, allianceId);
     const stale = current.find((m) => m.role === 'founder');
     // Listed founder first, then officers, each by join date: the first active one serves longest.
-    const successor = current.find((m) => m.role !== 'founder' && !isInactive(m.lastSeenAt, now));
-    if (!stale || !isInactive(stale.lastSeenAt, now) || !successor) return current;
+    const successor = current.find((m) => m.role !== 'founder' && !isInactive(m, now));
+    if (!stale || !isInactive(stale, now) || !successor) return current;
     await setMemberRole(tx, stale.userId, 'officer');
     await setMemberRole(tx, successor.userId, 'founder');
     await recordAllianceEntries(tx, [
@@ -217,13 +235,15 @@ export async function getAlliance(allianceId: string, now = gameNow()): Promise<
   const alliance = await findAlliance(getDb(), allianceId);
   if (!alliance) return fail(ErrorCode.NOT_FOUND, 'Alliance not found');
   const members = await membersWithActiveFounder(allianceId, now);
+  const bots = members.some((member) => member.bot);
   return {
     id: alliance.id,
     tag: alliance.tag,
     name: alliance.name,
     description: alliance.description,
     createdAt: alliance.createdAt.toISOString(),
-    maxMembers: MAX_ALLIANCE_MEMBERS,
+    maxMembers: maxMembers(bots),
+    bots,
     members: members.map((m) => ({
       userId: m.userId,
       username: m.username,
@@ -324,7 +344,7 @@ export async function applyToAlliance(
 ): Promise<MyAlliance> {
   await getDb().transaction(async (tx) => {
     if (!(await findAlliance(tx, allianceId))) fail(ErrorCode.NOT_FOUND, 'Alliance not found');
-    await lockFreePlayer(tx, userId, now);
+    await requireSameKind(tx, allianceId, await lockFreePlayer(tx, userId, now));
     const request = await upsertRequest(tx, {
       allianceId,
       userId,
@@ -350,7 +370,8 @@ export async function invitePlayer(
     await lockAlliance(tx, allianceId);
     await requireRight(tx, actorId, allianceId, 'manage_requests');
     const target = await findUserByUsername(tx, username.trim());
-    if (!target || target.role === 'bot') return fail(ErrorCode.NOT_FOUND, 'Player not found');
+    if (!target) return fail(ErrorCode.NOT_FOUND, 'Player not found');
+    await requireSameKind(tx, allianceId, target);
     if (await findMembership(tx, target.id)) {
       fail(ErrorCode.VALIDATION_ERROR, 'Player is already in an alliance');
     }
@@ -407,11 +428,10 @@ export async function acceptRequest(
     }
     const fresh = await findRequest(tx, requestId);
     if (!fresh || fresh.expiresAt <= now) requestGone();
-    await lockFreePlayer(tx, request.userId, now);
-    if (
-      MAX_ALLIANCE_MEMBERS !== null &&
-      (await countMembers(tx, alliance.id)) >= MAX_ALLIANCE_MEMBERS
-    ) {
+    const user = await lockFreePlayer(tx, request.userId, now);
+    await requireSameKind(tx, alliance.id, user);
+    const limit = maxMembers(user.role === 'bot');
+    if (limit !== null && (await countMembers(tx, alliance.id)) >= limit) {
       fail(ErrorCode.VALIDATION_ERROR, 'Alliance is full');
     }
     await admitMember(tx, alliance, request.userId, `You joined ${label(alliance)}`, now);
@@ -817,7 +837,8 @@ async function requireAllyRoom(tx: Tx, alliance: AllianceRow, extra: number) {
 
 /**
  * Proposes an alliance pact or NAP, which the other side accepts, or declares war, active at once.
- * One relation per pair: an existing one must be ended first.
+ * One relation per pair: an existing one must be ended first. With an alliance of bots there is only
+ * war, and only the players declare it.
  */
 export async function proposeRelation(
   actorId: string,
@@ -831,6 +852,12 @@ export async function proposeRelation(
   await getDb().transaction(async (tx) => {
     const [own, target] = await lockPair(tx, allianceId, input.targetAllianceId);
     await requireRight(tx, actorId, allianceId, 'diplomacy');
+    if (await isBotAlliance(tx, own.id)) {
+      fail(ErrorCode.VALIDATION_ERROR, 'Bots keep out of diplomacy');
+    }
+    if (input.kind !== 'war' && (await isBotAlliance(tx, target.id))) {
+      fail(ErrorCode.VALIDATION_ERROR, 'Alliances of bots make no pacts');
+    }
     if (await findRelationBetween(tx, own.id, target.id)) {
       fail(ErrorCode.VALIDATION_ERROR, 'End the current relation with this alliance first');
     }

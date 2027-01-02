@@ -8,7 +8,7 @@ import {
   startResearch,
 } from '../station/index.js';
 import { startColonization, startExpedition } from '../missions/index.js';
-import { startAttack } from '../combat/index.js';
+import { recallGarrison, startAttack, startSupport } from '../combat/index.js';
 import { startTransport } from '../transport/index.js';
 import {
   resolveGameExecutionContext,
@@ -47,6 +47,13 @@ export type BotIntent =
       cargo: ResourceMap;
       name: string;
     } & Warpable)
+  | ({
+      type: 'start_support';
+      stationId: string;
+      targetStationId: string;
+      fleet: Record<string, number>;
+    } & Warpable)
+  | { type: 'recall_support'; stationId: string; garrisonId: string }
   | { type: 'upgrade_defense'; stationId: string; upgradeKey: DefenseUpgradeKey }
   | ({
       type: 'start_attack';
@@ -185,6 +192,19 @@ export async function executeBotIntent(
           warp: Boolean(intent.warpFuel),
           context,
         });
+        break;
+      case 'start_support':
+        await startSupport({
+          userId,
+          stationId: intent.stationId,
+          targetStationId: intent.targetStationId,
+          fleet: intent.fleet,
+          warp: Boolean(intent.warpFuel),
+          context,
+        });
+        break;
+      case 'recall_support':
+        await recallGarrison(userId, intent.garrisonId, context);
         break;
       case 'start_transport':
         await startTransport({

@@ -17,7 +17,8 @@ export type StationDiplomacyOption =
   | { kind: 'invite'; allianceId: string; request: AllianceRequest | null }
   | { kind: 'apply'; tag: string; request: AllianceRequest | null }
   | { kind: 'relation'; relation: AllianceRelation }
-  | { kind: 'propose'; allianceId: string; tag: string };
+  /** Without `pacts` only war is left: bots make none. */
+  | { kind: 'propose'; allianceId: string; tag: string; pacts: boolean };
 
 /** What the player can do with the owner of a foreign station; null when there is nothing. */
 export function stationDiplomacy(
@@ -25,10 +26,12 @@ export function stationDiplomacy(
   mine: MyAlliance | null,
   relations: readonly AllianceRelation[]
 ): StationDiplomacyOption | null {
-  // Bots are in no alliance.
-  if (!mine || station.isOwn || station.ownerType === 'bot') return null;
+  if (!mine || station.isOwn) return null;
   const { alliance, role, requests } = mine;
   const tag = station.allianceTag;
+  const bot = station.ownerType === 'bot';
+  // Bots form alliances only among themselves.
+  if (bot && (tag === null || !alliance)) return null;
 
   if (tag === null) {
     if (!alliance || !role || !canAllianceAction(role, 'manage_requests')) return null;
@@ -45,6 +48,6 @@ export function stationDiplomacy(
   const relation = relations.find((r) => r.tag === tag);
   if (relation) return { kind: 'relation', relation };
   return role && canAllianceAction(role, 'diplomacy')
-    ? { kind: 'propose', allianceId: alliance.id, tag }
+    ? { kind: 'propose', allianceId: alliance.id, tag, pacts: !bot }
     : null;
 }

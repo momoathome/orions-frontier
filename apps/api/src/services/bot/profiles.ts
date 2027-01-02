@@ -94,6 +94,8 @@ export interface StrengthParams {
   hoursPerColony: number;
   /** The bot looks in this often, like a player who is not online all day. */
   visitEveryHours: number;
+  /** Share of its free warships it sends to an attacked member of its alliance. */
+  supportShare: number;
 }
 
 /**
@@ -101,9 +103,9 @@ export interface StrengthParams {
  * quality of the decisions does not. An even bot is meant to keep up with an active player.
  */
 export const STRENGTH_PARAMS: Record<BotStrength, StrengthParams> = {
-  weak: { maxPaybackHours: 5, hoursPerColony: 168, visitEveryHours: 4 },
-  even: { maxPaybackHours: 12, hoursPerColony: 60, visitEveryHours: 2 },
-  strong: { maxPaybackHours: Infinity, hoursPerColony: 0, visitEveryHours: 0.5 },
+  weak: { maxPaybackHours: 5, hoursPerColony: 168, visitEveryHours: 4, supportShare: 0.1 },
+  even: { maxPaybackHours: 12, hoursPerColony: 60, visitEveryHours: 2, supportShare: 0.3 },
+  strong: { maxPaybackHours: Infinity, hoursPerColony: 0, visitEveryHours: 0.5, supportShare: 0.6 },
 };
 
 export type StrengthMix = Record<BotStrength, number>;

@@ -26,7 +26,9 @@ import type { BotProfile, GoalType, StoredGoalSlot } from '../../lib/db/schema/b
 import { initialStationId } from './goals/shared.js';
 import { loadRaidPlans } from './goals/raid-plan.js';
 import { queueAhead } from './queue-ahead.js';
-import { nextDecisionAt, visitEndsAt } from './visits.js';
+import { keepCompany } from './company.js';
+import { nextDecisionAt, startsVisit, visitEndsAt } from './visits.js';
+import { removeDeletedPlayer } from '../alliance/index.js';
 import { countMovingWorldMissionsByUser } from '../missions/index.js';
 import { listQueueOfUser } from '../station/index.js';
 import { AppError, ErrorCode, isOneOf, required } from '@orions-frontier/shared';
@@ -430,7 +432,7 @@ async function handleGoalV1(
   // Urgent maintenance uses the regular dispatcher and consumes this interval's action. Miner
   // flights do not: with a large fleet they come up all the time, and the goal would never move.
   const upkeep: SlotDecision[] = [];
-  const maintenance = await checkUrgentMaintenance(state);
+  const maintenance = await checkUrgentMaintenance(state, profile);
   if (maintenance?.type === 'success') {
     const run = await runStep(userId, maintenance, context);
     upkeep.push({
@@ -443,8 +445,11 @@ async function handleGoalV1(
       after: home,
     });
     const { type } = maintenance.intent;
-    if (type !== 'assign_miner' && type !== 'recall_miner')
-      return { decisions: upkeep, update: {} };
+    const isSupport = type === 'start_support' || type === 'recall_support';
+    // Help that was refused must not keep the bot from its goal for the whole visit.
+    const goesOn =
+      type === 'assign_miner' || type === 'recall_miner' || (isSupport && run.type !== 'success');
+    if (!goesOn) return { decisions: upkeep, update: {} };
   }
 
   // With one station every goal is its own, as before stations had goal slots.
@@ -587,12 +592,15 @@ async function claimDoneOnboarding(
 /** A bot this young may still be founding its station. */
 const FOUNDING_MS = 3_600_000;
 
-/** A bot without a station and without a settler on its way is out of the game. */
+/** A bot without a station and without a settler on its way is out of the game and its alliance. */
 async function retireLostBot({ userId, joinedAt }: { userId: string; joinedAt: Date }, now: Date) {
   if (now.getTime() - joinedAt.getTime() < FOUNDING_MS) return;
   const db = getDb();
   if ((await countMovingWorldMissionsByUser(db, userId, 'colonization')) > 0) return;
-  await deleteBotController(db, userId);
+  await db.transaction(async (tx) => {
+    await removeDeletedPlayer(tx, userId, now);
+    await deleteBotController(tx, userId);
+  });
 }
 
 export async function runBotDecisionTick(
@@ -636,6 +644,13 @@ export async function runBotDecisionTick(
       ));
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot onboarding claim failed');
+    }
+    if (startsVisit(bot, now)) {
+      try {
+        await keepCompany(bot.userId, now);
+      } catch (error) {
+        logger.warn({ botUserId: bot.userId, error }, 'Bot alliance step failed');
+      }
     }
     try {
       if (claimed.strategy === 'goal_v1') {

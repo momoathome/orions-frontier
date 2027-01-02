@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
+import type { Ranking, RankingOwners } from '@orions-frontier/shared';
+import { guarded } from '../../shared/lib/live.js';
 import UiModal from '../../shared/ui/UiModal.vue';
 import { MessageButton } from '../messages/index.js';
 import { useRankingStore } from './store.js';
@@ -9,7 +11,23 @@ const emit = defineEmits<{ close: []; focus: [position: { x: number; y: number }
 
 const rankingStore = useRankingStore();
 void rankingStore.refreshRanking(true);
-const ranking = computed(() => rankingStore.state.ranking);
+const OWNERS: Record<RankingOwners, string> = { all: 'All', players: 'Players', bots: 'Bots' };
+const owners = ref<RankingOwners>('all');
+/** The ranking of the players or bots among themselves; null while it loads. */
+const filtered = shallowRef<Ranking | null>(null);
+const ranking = computed(() =>
+  owners.value === 'all' ? rankingStore.state.ranking : filtered.value
+);
+const show = (next: RankingOwners) => {
+  owners.value = next;
+  filtered.value = null;
+  if (next === 'all') return;
+  void guarded(async () => {
+    const loaded = await rankingStore.fetchRanking(next);
+    // Another filter may have been picked meanwhile.
+    if (owners.value === next) filtered.value = loaded;
+  });
+};
 const VIEWS = { players: 'Commanders', alliances: 'Alliances' };
 const view = ref<keyof typeof VIEWS>('players');
 
@@ -61,6 +79,19 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
         >
           {{ label }}
         </button>
+        <span class="ml-auto flex gap-1 pr-5" role="group" aria-label="Who is ranked">
+          <button
+            v-for="(label, key) in OWNERS"
+            :key="key"
+            type="button"
+            class="ui-tab"
+            :class="{ 'ui-tab-active': owners === key }"
+            :aria-pressed="owners === key"
+            @click="show(key)"
+          >
+            {{ label }}
+          </button>
+        </span>
       </nav>
     </template>
 
@@ -70,7 +101,7 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
     <div v-else class="ranking">
       <!-- A new tab starts at the top. -->
       <div
-        :key="view"
+        :key="`${view} ${owners}`"
         class="table-area"
         tabindex="0"
         role="region"
@@ -105,11 +136,7 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
                     >
                     {{ entry.username }}
                   </button>
-                  <span
-                    v-if="entry.ownerType === 'bot'"
-                    class="rounded border border-ui-line-strong px-1.5 text-[11px] text-ui-muted"
-                    >Bot</span
-                  >
+                  <span v-if="entry.ownerType === 'bot'" class="bot">Bot</span>
                   <MessageButton
                     v-else-if="entry.userId !== me?.userId"
                     :user-id="entry.userId"
@@ -144,6 +171,7 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
               <td>
                 <span class="name">
                   <span class="text-violet-300">[{{ entry.tag }}]</span> {{ entry.name }}
+                  <span v-if="entry.ownerType === 'bot'" class="bot">Bots</span>
                 </span>
               </td>
               <td class="figure ui-num">{{ format(entry.members) }}</td>
@@ -180,7 +208,13 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
           </dl>
           <p class="hint">Only you see how your influence is made up.</p>
         </template>
-        <p v-else class="text-ui-muted">Found a station to enter the ranking.</p>
+        <p v-else class="text-ui-muted">
+          {{
+            owners === 'bots'
+              ? 'The bots among themselves, without you.'
+              : 'Found a station to enter the ranking.'
+          }}
+        </p>
       </aside>
 
       <aside v-else class="standing" aria-label="Your alliance">
@@ -209,7 +243,13 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
             </li>
           </ol>
         </template>
-        <p v-else class="text-ui-muted">Join or found an alliance to rank together.</p>
+        <p v-else class="text-ui-muted">
+          {{
+            owners === 'bots'
+              ? 'Bots form alliances only among themselves.'
+              : 'Join or found an alliance to rank together.'
+          }}
+        </p>
       </aside>
     </div>
   </UiModal>
@@ -274,6 +314,14 @@ tbody tr.own {
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Like the mark beside a name on the map: what it is, not who. */
+.bot {
+  border: 1px solid var(--color-ui-line-strong);
+  border-radius: 4px;
+  padding-inline: 6px;
+  font-size: 11px;
+  color: var(--color-ui-muted);
 }
 td > .name {
   display: block;

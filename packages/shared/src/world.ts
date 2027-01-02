@@ -97,12 +97,17 @@ export const RankingEntrySchema = z
   });
 export type RankingEntry = z.infer<typeof RankingEntrySchema>;
 
+/** Whose ranking: everyone's, or the players or the bots among themselves. */
+export const RankingOwnersSchema = z.enum(['all', 'players', 'bots']);
+export type RankingOwners = z.infer<typeof RankingOwnersSchema>;
+
 export const AllianceRankingEntrySchema = z
   .object({
     rank: z.number(),
     allianceId: z.string(),
     tag: z.string(),
     name: z.string(),
+    ownerType: OwnerTypeSchema.describe('Alliances consist of players or of bots, never of both.'),
     members: z.number().describe('Members with at least one station.'),
     influence: z.number().describe("Sum of the members' Influence; the ranking sorts by it."),
     averageInfluence: z.number(),
@@ -119,14 +124,16 @@ export const RankingSchema = z
     me: RankingEntrySchema.extend({ breakdown: InfluenceBreakdownSchema })
       .nullable()
       .describe(
-        "The requesting player's own row with its breakdown; null until they found a station."
+        "The requesting player's own row with its breakdown; null until they found a station, and in the ranking of the bots."
       ),
     myAlliance: z
       .object({
-        entry: AllianceRankingEntrySchema.describe('The alliance row, ranked among all alliances.'),
+        entry: AllianceRankingEntrySchema.describe(
+          'The alliance row, ranked among the listed alliances.'
+        ),
         members: z
           .array(RankingEntrySchema)
-          .describe('Members with a station, by Influence, with their server-wide rank.'),
+          .describe('Members with a station, by Influence, with their rank.'),
       })
       .nullable()
       .describe("The requester's alliance; null without one or while no member has a station."),

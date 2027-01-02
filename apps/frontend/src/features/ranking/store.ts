@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import type { Ranking } from '@orions-frontier/shared';
+import type { Ranking, RankingOwners } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import { guarded } from '../../shared/lib/live.js';
 
@@ -14,10 +14,13 @@ const refreshRanking = (force = false) =>
   !force && Date.now() - loadedAt < MAX_AGE_MS
     ? Promise.resolve()
     : guarded(async () => {
-        state.ranking = await apiClient.get<Ranking>('/world/ranking', { params: { limit: 20 } });
+        state.ranking = await fetchRanking('all');
         loadedAt = Date.now();
       });
 
-const rankingStore = reactive({ state, refreshRanking });
+const fetchRanking = (owners: RankingOwners) =>
+  apiClient.get<Ranking>('/world/ranking', { params: { limit: 20, owners } });
+
+const rankingStore = reactive({ state, refreshRanking, fetchRanking });
 
 export const useRankingStore = () => rankingStore;

@@ -77,9 +77,11 @@ export function listAlliancesWithMemberCount(db: QueryDb) {
       tag: alliances.tag,
       name: alliances.name,
       memberCount: count(allianceMembers.userId),
+      bots: sql<boolean>`coalesce(bool_or(${users.role} = 'bot'), false)`,
     })
     .from(alliances)
     .leftJoin(allianceMembers, eq(allianceMembers.allianceId, alliances.id))
+    .leftJoin(users, eq(users.id, allianceMembers.userId))
     .groupBy(alliances.id)
     .orderBy(asc(alliances.tag));
 }
@@ -100,6 +102,7 @@ export function listMembers(db: QueryDb, allianceId: string) {
       userId: allianceMembers.userId,
       username: users.username,
       role: allianceMembers.role,
+      bot: sql<boolean>`${users.role} = 'bot'`,
       joinedAt: allianceMembers.joinedAt,
       lastSeenAt: sql<Date>`coalesce(${users.lastSeenAt}, ${users.createdAt})`.mapWith(
         (value: string | Date) => new Date(value)

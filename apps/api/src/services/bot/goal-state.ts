@@ -88,6 +88,18 @@ export interface RaidPlan {
   warpFuel?: number | undefined;
 }
 
+/** What a bot knows through its alliance, the same as a player would. */
+export interface BotAlliance {
+  /** The other members. */
+  memberIds: ReadonlySet<string>;
+  /** Everyone in an alliance at war with this one. */
+  enemyIds: ReadonlySet<string>;
+  /** Attacks on their way to a member's station. */
+  attacks: { stationId: string; name: string; x: number; y: number; arrivesAt: Date }[];
+  /** The bot's fleets at a member's station or on their way there. */
+  fleets: { id: string; homeStationId: string; hostStationId: string; hostStationName: string }[];
+}
+
 /** Account-wide snapshot built from publicly visible data only. */
 export interface GoalBotState {
   userId: string;
@@ -118,7 +130,10 @@ export interface GoalBotState {
     y: number;
     resources: ResourceMap;
   }[];
+  /** Only battles of the bot itself, so an ally's fights raise no fear and call for no revenge. */
   combatReports: CombatReport[];
+  /** Undefined without an alliance. */
+  alliance?: BotAlliance | undefined;
   /** Owners the bot learned are protected; raid and retaliation skip them for a while. */
   blockedRaidOwners?: ReadonlySet<string>;
   /** Forecast attacks by target station, loaded before the goals are scored. */

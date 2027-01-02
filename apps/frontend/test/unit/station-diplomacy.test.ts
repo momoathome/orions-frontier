@@ -30,6 +30,7 @@ const mine = (role: AllianceRole | null, requests: MyAlliance['requests'] = []):
     description: '',
     createdAt: '2026-01-01T00:00:00Z',
     maxMembers: 20,
+    bots: false,
     members: [],
   },
   role,
@@ -53,6 +54,17 @@ const relation = (tag: string): AllianceRelation => ({
 test('bots and members of the own alliance offer no diplomacy', () => {
   expect(stationDiplomacy(station(null, 'bot'), mine('founder'), [])).toBeNull();
   expect(stationDiplomacy(station('OWN'), mine('founder'), [])).toBeNull();
+});
+
+test('a bot alliance leaves only war, for those who may declare it', () => {
+  const bot = station('BOT', 'bot');
+  expect(stationDiplomacy(bot, mine('officer'), [])).toMatchObject({
+    kind: 'propose',
+    pacts: false,
+  });
+  expect(stationDiplomacy(station('ABC'), mine('officer'), [])).toMatchObject({ pacts: true });
+  expect(stationDiplomacy(bot, mine('member'), [])).toBeNull();
+  expect(stationDiplomacy(bot, mine(null), [])).toBeNull();
 });
 
 test('founders and officers invite a free player, once', () => {

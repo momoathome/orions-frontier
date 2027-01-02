@@ -4,6 +4,7 @@ import {
   listStationBuildingsByStations,
   listStationResourcesByStations,
   listStationSpacecraftsByStations,
+  findActiveStation,
   listActiveStationsWithSectorByUser,
   getUserScannerCoverages,
 } from '../station/index.js';
@@ -31,9 +32,14 @@ import {
   listAsteroidVeinsInChunks,
 } from '../map/index.js';
 import { getVisibleChunkStations } from '../world/index.js';
-import { getUserCombatReports, listUnresolvedCombatMissionsByUser } from '../combat/index.js';
+import {
+  getUserCombatReports,
+  listGarrisons,
+  listUnresolvedCombatMissionsByUser,
+} from '../combat/index.js';
+import { findMembership, listAllianceMemberIds, listAllianceRelations } from '../alliance/index.js';
 import { listInfluence } from '../ranking/index.js';
-import type { GoalBotState, StationSnapshot } from './goal-state.js';
+import type { BotAlliance, GoalBotState, StationSnapshot } from './goal-state.js';
 import type { BotControllerRow } from './repositories/bot-controllers.js';
 
 type Rows<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
@@ -77,6 +83,7 @@ export async function loadGoalBotState(
         influence: known.influence,
         visibleDebris: known.visibleDebris,
         combatReports: known.combatReports,
+        alliance: known.alliance,
         conflictDiagnostics: known.conflictDiagnostics,
       }
     : await loadVisibleWorld(db, userId, coverages, own.research.levels, now);
@@ -250,6 +257,47 @@ function toStationSnapshot(
   };
 }
 
+/** Allies, war enemies, attacks on allies and the fleets sent to them; undefined without an alliance. */
+async function loadAlliance(db: QueryDb, userId: string): Promise<BotAlliance | undefined> {
+  const membership = await findMembership(db, userId);
+  if (!membership) return undefined;
+  const { allianceId } = membership;
+  const [members, relations, shared, garrisons] = await Promise.all([
+    listAllianceMemberIds(db, allianceId),
+    listAllianceRelations(userId, allianceId),
+    // Attacks on their way come first, so the newest page holds them all.
+    getUserCombatReports(userId),
+    listGarrisons(userId),
+  ]);
+  const memberIds = new Set(members.filter((id) => id !== userId));
+  const enemies = await Promise.all(
+    relations
+      .filter(({ kind, status }) => kind === 'war' && status === 'active')
+      .map((relation) => listAllianceMemberIds(db, relation.allianceId))
+  );
+  const attacks = await Promise.all(
+    shared
+      .filter(({ winner, status, defenderUserId }) => {
+        return winner === null && status === 'traveling' && memberIds.has(defenderUserId);
+      })
+      .map(async ({ defenderStationId, arrivesAt }) => {
+        const station = await findActiveStation(db, defenderStationId);
+        if (!station) return [];
+        const { name, x, y } = station;
+        return [{ stationId: defenderStationId, name, x, y, arrivesAt: new Date(arrivesAt) }];
+      })
+  );
+  return {
+    memberIds,
+    enemyIds: new Set(enemies.flat()),
+    attacks: attacks.flat(),
+    fleets: garrisons.filter(
+      ({ ownerUserId, hostUserId, status }) =>
+        ownerUserId === userId && memberIds.has(hostUserId) && status !== 'returning'
+    ),
+  };
+}
+
 /** Asteroids, debris and scanned stations in the union of the bot's scanner coverages. */
 async function loadVisibleWorld(
   db: QueryDb,
@@ -269,7 +317,7 @@ async function loadVisibleWorld(
     { minChunkX: Infinity, maxChunkX: -Infinity, minChunkY: Infinity, maxChunkY: -Infinity }
   );
   const conflictDiagnostics = { now, protectedOwnerIds: new Set<string>() };
-  const [asteroidRows, viewStations, combatReports] = await Promise.all([
+  const [asteroidRows, viewStations, combatReports, alliance] = await Promise.all([
     coverageBounds.length > 0
       ? listAsteroidVeinsInChunks(
           db,
@@ -282,7 +330,9 @@ async function loadVisibleWorld(
       : Promise.resolve([]),
     getUserCombatReports(userId, {
       since: new Date(now.getTime() - 30 * 24 * 3_600_000),
+      own: true,
     }),
+    loadAlliance(db, userId),
   ]);
 
   // Bots act only on scanned stations; the map projection also lists unscanned ones.
@@ -321,6 +371,7 @@ async function loadVisibleWorld(
     visibleStations,
     influence: new Map(influence.map((entry) => [entry.userId, entry.influence.total])),
     visibleDebris,
+    alliance,
     // The report always names the attacker's ids; a player reads them only once the attack hit or
     // Signature Analysis shows the fleet, so the bot does not know them earlier either.
     combatReports: combatReports.map((report) =>

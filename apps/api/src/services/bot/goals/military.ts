@@ -416,14 +416,16 @@ export async function stepFortifyStation(
 const FAIR_INFLUENCE_SHARE = 0.5;
 
 /**
- * Bots never start a fight with a player and do not raid far smaller bots; retaliation is exempt.
- * The map names the kind of owner and the public ranking their Influence.
+ * Bots never raid an ally, never start a fight with a player unless the player's alliance declared
+ * war on theirs, and do not raid far smaller stations; retaliation is exempt. The map names the kind
+ * of owner and the public ranking their Influence.
  */
 export const isSpared = (
   state: GoalBotState,
   target: GoalBotState['visibleStations'][number]
 ): boolean =>
-  target.ownerType === 'player' ||
+  state.alliance?.memberIds.has(target.ownerId) === true ||
+  (target.ownerType === 'player' && !state.alliance?.enemyIds.has(target.ownerId)) ||
   (state.influence.get(target.ownerId) ?? 0) <
     (state.influence.get(state.userId) ?? 0) * FAIR_INFLUENCE_SHARE;
 

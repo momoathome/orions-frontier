@@ -36,7 +36,10 @@ const list = useLoader(
                 alliance.name
               }}</router-link>
             </th>
-            <td class="ui-num py-1.5 text-right">{{ alliance.memberCount }}</td>
+            <td class="ui-num whitespace-nowrap py-1.5 text-right">
+              <span v-if="alliance.bots" class="text-ui-muted">Bots</span>
+              {{ alliance.memberCount }}
+            </td>
           </tr>
         </tbody>
       </table>

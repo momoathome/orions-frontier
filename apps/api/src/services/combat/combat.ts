@@ -404,14 +404,20 @@ export async function toReports(
 
 /**
  * Newest first, one page at a time; incoming attacks are always on the first page. Includes the
- * alliance's reports from the viewer's membership on; leaving or a kick hides them at once.
+ * alliance's reports from the viewer's membership on, unless `own` leaves them out; leaving or a
+ * kick hides them at once.
  */
 export async function getUserCombatReports(
   userId: string,
-  { since, limit = 100, offset = 0 }: { since?: Date; limit?: number; offset?: number } = {}
+  {
+    since,
+    limit = 100,
+    offset = 0,
+    own = false,
+  }: { since?: Date; limit?: number; offset?: number; own?: boolean } = {}
 ): Promise<CombatReport[]> {
   const db = getDb();
-  const scope = await getSharingScope(db, userId);
+  const scope = own ? null : await getSharingScope(db, userId);
   const shared = scope && { userIds: scope.memberIds, since: scope.since };
   const rows = await listCombatMissionsByUser(db, userId, { since, limit, offset, shared });
   return toReports(db, rows, userId, scope?.memberIds ?? []);

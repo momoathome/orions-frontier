@@ -6,6 +6,9 @@ import type { AllianceRole } from '@orions-frontier/shared';
  */
 export const MAX_ALLIANCE_MEMBERS: number | null = 20;
 
+/** Bots keep to small alliances, so that no block arises a single player cannot touch. */
+export const MAX_BOT_ALLIANCE_MEMBERS = 6;
+
 export const ALLIANCE = {
   REQUEST_TTL_MS: 7 * 24 * 60 * 60 * 1_000,
   /** Blocks joining again after leaving or being removed, against tag hopping. */

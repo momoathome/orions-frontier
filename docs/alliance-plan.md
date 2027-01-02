@@ -110,9 +110,9 @@ combat and relocation). Moving resources opens the door to pushing through secon
 has to fight with rules and moderation. Help goes through ships, not through resources.
 
 **14. What do bots do?**
-Bots use the same services, so the attack protection within the alliance applies to them automatically. For now
-bots found no alliances and join none (decision C). They judge alliances only through the existing hostility
-(`calculateHostility`), for example as retaliation against the alliance of an attacker.
+Bots use the same services, so the attack protection within the alliance applies to them automatically. They form small
+alliances among themselves and help their members (decision C, see [bot-system.md](./bot-system.md#alliances)). An alliance
+consists of players or of bots, never of both; `requireSameKind` guards every way in.
 
 **15. How do we notice that it works?**
 In the playtest: share of active players in alliances, number of support fleets, share of attacks that are
@@ -245,7 +245,7 @@ Goal: a player sends combat ships to a member; they defend there until they are 
   garrisons turn out to be too cheap.
 - Red (integration): attack on a station with a garrison; losses distributed correctly between host and supporter;
   both get the report. Second test: leaving during the outbound flight, the fleet turns back without combat.
-- Bots: goal `support_ally` only when bots are in alliances (decision C).
+- Bots: they help as urgent upkeep, not as a goal (`bot/goals/support.ts`).
 
 ## Slice 5: diplomacy
 
@@ -326,7 +326,8 @@ Confirmed on 2026-11-30.
   configuration change, a limit introduced later forces alliances to dismiss members. In addition, with the radar the
   costs of every visibility query grow with the number of members.
 - **B. Founding:** without a requirement, every player can found immediately.
-- **C. Bots:** not in alliances for now.
+- **C. Bots:** not in alliances for now. Changed on 2027-01-02: only among themselves, at most 6, without pacts. Players may
+  declare war on them; they declare none.
 - **D. Attack within the own alliance:** hard lock.
 - **E. Joint attack (ACS):** not a feature. Simultaneous arrival of several attacks is player timing.
 - **F. Alliance radar:** comes, as the last slice (6) with a cache of the alliance coverage.

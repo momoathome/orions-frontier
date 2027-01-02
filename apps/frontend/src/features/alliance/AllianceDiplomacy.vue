@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { canAllianceAction } from '@orions-frontier/game-config';
 import type { AllianceRelation, AllianceRelationKind, AllianceRole } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client.js';
@@ -23,6 +23,14 @@ const candidates = computed(() =>
     (a) => a.id !== allianceId && !store.state.relations.some((r) => r.allianceId === a.id)
   )
 );
+
+/** Bots make no pacts, so all one can do is declare war on them. */
+const warOnly = computed(
+  () => candidates.value.find((alliance) => alliance.id === target.value)?.bots === true
+);
+watch(warOnly, (only) => {
+  if (only) kind.value = 'war';
+});
 
 async function run(call: () => Promise<AllianceRelation[]>) {
   busy.value = true;
@@ -126,12 +134,12 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
       <select v-model="target" class="ui-input min-w-44 flex-1" aria-label="Other alliance">
         <option value="" disabled>Choose an alliance</option>
         <option v-for="a in candidates" :key="a.id" :value="a.id">
-          [{{ a.tag }}] {{ a.name }}
+          [{{ a.tag }}] {{ a.name }}{{ a.bots ? ' (bots)' : '' }}
         </option>
       </select>
       <select v-model="kind" class="ui-input min-w-44 flex-1" aria-label="Relation">
-        <option value="ally">Alliance pact</option>
-        <option value="nap">Non-aggression pact</option>
+        <option value="ally" :disabled="warOnly">Alliance pact</option>
+        <option value="nap" :disabled="warOnly">Non-aggression pact</option>
         <option value="war">Declare war</option>
       </select>
       <button type="submit" class="ui-btn" :disabled="busy || !target">

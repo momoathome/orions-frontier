@@ -72,6 +72,7 @@ export async function loadRaidPlans(
   const options = state.visibleStations
     .flatMap((target) => {
       if (target.isOwn || state.blockedRaidOwners?.has(target.ownerId)) return [];
+      if (state.alliance?.memberIds.has(target.ownerId)) return [];
       if (hasCooldown(state, target.ownerId, state.now).onCooldown) return [];
       const source = raidSource(state, target.id, profile);
       if (!source) return [];

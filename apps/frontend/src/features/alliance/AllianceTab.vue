@@ -481,10 +481,18 @@ const ROLE_LABEL = { founder: 'Founder', officer: 'Officer', member: 'Member' } 
         >
           <span>
             <span class="text-violet-300">[{{ a.tag }}]</span> {{ a.name }}
-            <span class="text-xs text-ui-muted">{{ a.memberCount }} members</span>
+            <span class="text-xs text-ui-muted"
+              >{{ a.memberCount }} {{ a.bots ? 'bots' : 'members' }}</span
+            >
           </span>
+          <span
+            v-if="a.bots"
+            class="text-xs text-ui-muted"
+            title="Bots keep to themselves and take no players"
+            >Bots only</span
+          >
           <button
-            v-if="applicationTo(a.id)"
+            v-else-if="applicationTo(a.id)"
             type="button"
             class="ui-btn h-7 px-2 text-xs"
             :disabled="busy"

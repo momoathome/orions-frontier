@@ -3,7 +3,12 @@ import {
   isResearchKey,
   type InfluenceInput,
 } from '@orions-frontier/game-config';
-import type { AllianceRankingEntry, Ranking, RankingEntry } from '@orions-frontier/shared';
+import type {
+  AllianceRankingEntry,
+  Ranking,
+  RankingEntry,
+  RankingOwners,
+} from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import {
   listBuildingLevelsByStations,
@@ -26,14 +31,19 @@ function withRanks<T>(items: T[], value: (item: T) => number): (T & { rank: numb
 
 /** The player ranking's Influence summed per alliance; members without a station are not in it. */
 function rankAlliances(
-  players: { userId: string; influence: number }[],
+  players: Pick<RankingEntry, 'userId' | 'influence' | 'ownerType'>[],
   memberships: Awaited<ReturnType<typeof getAllianceMemberships>>
 ): AllianceRankingEntry[] {
   const sums = new Map<string, Omit<AllianceRankingEntry, 'rank' | 'averageInfluence'>>();
   for (const player of players) {
     const membership = memberships.get(player.userId);
     if (!membership) continue;
-    const sum = sums.get(membership.allianceId) ?? { ...membership, members: 0, influence: 0 };
+    const sum = sums.get(membership.allianceId) ?? {
+      ...membership,
+      ownerType: player.ownerType,
+      members: 0,
+      influence: 0,
+    };
     sum.members += 1;
     sum.influence += player.influence;
     sums.set(membership.allianceId, sum);
@@ -104,12 +114,19 @@ export async function listInfluence(db: QueryDb, onlyUserIds?: readonly string[]
   }));
 }
 
-/** Server-wide ranking by the Influence of every station and ship a player owns. */
-export async function getRanking(userId: string, limit: number): Promise<Ranking> {
+/**
+ * Server-wide ranking by the Influence of every station and ship a player owns. With `owners` the
+ * players or the bots are ranked among themselves.
+ */
+export async function getRanking(
+  userId: string,
+  limit: number,
+  owners: RankingOwners = 'all'
+): Promise<Ranking> {
   const db = getDb();
-  const sorted = (await listInfluence(db)).sort(
-    (a, b) => b.influence.total - a.influence.total || a.username.localeCompare(b.username)
-  );
+  const sorted = (await listInfluence(db))
+    .filter((entry) => owners === 'all' || `${entry.ownerType}s` === owners)
+    .sort((a, b) => b.influence.total - a.influence.total || a.username.localeCompare(b.username));
   const ranked = withRanks(
     sorted.map(({ influence, ...entry }) => ({
       ...entry,

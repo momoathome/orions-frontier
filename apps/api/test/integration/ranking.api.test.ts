@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Ranking } from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
+import { botControllers } from '../../src/lib/db/schema/bot-controllers.js';
 import { stationBuildings } from '../../src/lib/db/schema/station-buildings.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
 import {
@@ -62,10 +63,10 @@ after(async () => {
   await closeDb();
 });
 
-const fetchRanking = async (userId: string): Promise<Ranking> => {
+const fetchRanking = async (userId: string, filter = ''): Promise<Ranking> => {
   const response = await app.inject({
     method: 'GET',
-    url: '/api/world/ranking?limit=100',
+    url: `/api/world/ranking?limit=100${filter}`,
     headers: authHeaders(app, userId),
   });
   assert.equal(response.statusCode, 200);
@@ -119,4 +120,37 @@ test('players are ranked server-wide by the Influence of all their stations and 
 
   const unauthenticated = await app.inject({ method: 'GET', url: '/api/world/ranking' });
   assert.equal(unauthenticated.statusCode, 401);
+});
+
+test('players and bots are also ranked among themselves, before the list is cut', async () => {
+  const [leader = '', runnerUp = ''] = userIds;
+  const bot = await createTestUser({ role: 'bot' });
+  userIds.push(bot.id);
+  await getDb()
+    .insert(botControllers)
+    .values({ userId: bot.id, strength: 'strong', nextDecisionAt: new Date('2100-01-01') });
+  const home = await createTestStation({ userId: bot.id, sectorId });
+  await setCoreLevel(home.id, 8);
+  const [all, players, bots, cut] = await Promise.all([
+    fetchRanking(leader),
+    fetchRanking(leader, '&owners=players'),
+    fetchRanking(leader, '&owners=bots'),
+    app.inject({
+      method: 'GET',
+      url: '/api/world/ranking?limit=1&owners=players',
+      headers: authHeaders(app, leader),
+    }),
+  ]);
+  const rankOf = (ranking: Ranking, id: string) =>
+    ranking.top.find((entry) => entry.userId === id)?.rank;
+
+  assert.ok(players.top.every((entry) => entry.ownerType === 'player'));
+  assert.ok(bots.top.every((entry) => entry.ownerType === 'bot'));
+  assert.equal(players.totalPlayers + bots.totalPlayers, all.totalPlayers);
+  // The bot leads everyone, so without it the players move up by one at least.
+  assert.ok((players.me?.rank ?? 0) < (all.me?.rank ?? 0));
+  assert.equal(players.me?.rank, rankOf(players, leader));
+  assert.ok((rankOf(players, leader) ?? 0) < (rankOf(players, runnerUp) ?? 0));
+  assert.equal(bots.me, null);
+  assert.equal(cut.json<Ranking>().top[0]?.ownerType, 'player');
 });

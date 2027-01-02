@@ -10,6 +10,7 @@ import {
   label,
   lockAlliance,
   lockFreePlayer,
+  requireSameKind,
   takeOutMember,
   validateProfile,
 } from './alliance.js';
@@ -96,7 +97,7 @@ export async function addMemberAsOperator(
         : `The player is in ${label(current)}; remove them there first`
     );
   }
-  await lockFreePlayer(tx, found.id, now, true);
+  await requireSameKind(tx, allianceId, await lockFreePlayer(tx, found.id, now, true));
   await admitMember(tx, alliance, found.id, `The operator added you to ${label(alliance)}`, now);
   return {
     userId: found.id,

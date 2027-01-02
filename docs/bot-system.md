@@ -220,6 +220,27 @@ the stalled goal keeps fading.
   with less than half of the bot's Influence is not raided at all. The bot reads the same totals as
   the public ranking. Retaliation is exempt from the Influence rule.
 
+### Alliances
+
+Bots form alliances only among themselves (`company.ts`), through the services of the players, as the first thing they do on a visit:
+
+- A bot older than 24 h applies to the bot alliance with room whose founder lives nearest, within 12,000. If there is none and
+  at least two other free bots live in reach, it founds one under a name from a fixed list. Otherwise it stays alone.
+- The founder answers applications on its next visit. An alliance has at most 6 members, one of them strong.
+- No player gets in and no bot joins players, whichever way: application, invitation or operator. There are no pacts with
+  bots, and bots declare no war.
+- A bot that loses its last station leaves its alliance; the founder role passes on.
+
+**Help** (`goals/support.ts`) comes after the defense of the own stations and before the goal. A bot learns what a player in an
+alliance learns: that an attack is coming, where and when, not who or how many. It sends at most 10 % (weak), 30 % (even) or
+60 % (strong) of the warships above its reserve, one fleet per attacked station, and only if they land before the
+attack, at warp if they must. It sends nothing while an own station is under attack. Once no attack is left it calls the fleet home.
+
+Helpers do not strike back. Cooldown, fear and retaliation read only the bot's own battles, not the shared reports.
+
+**War:** while an alliance of players is at war with theirs, its members are raid targets like bots. Everything else that
+protects players stays: nobody below half the Influence, a day of peace after a won raid, attack protection.
+
 ### Several stations
 
 Each station uses its own local resources, ships and reserves. Profiles, goal scoring and conflict

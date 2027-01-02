@@ -29,6 +29,11 @@ function visitsOf({ userId, strength, joinedAt }: Visitor) {
   };
 }
 
+/** Whether the bot has not decided yet on the visit it is on. */
+export function startsVisit(bot: Visitor & { lastDecisionAt: Date }, now: Date): boolean {
+  return bot.lastDecisionAt.getTime() < visitEndsAt(bot, now).getTime() - VISIT_MS;
+}
+
 /** When the visit the bot is on ends. */
 export function visitEndsAt(bot: Visitor, now: Date): Date {
   const { startOf, numberAt } = visitsOf(bot);
