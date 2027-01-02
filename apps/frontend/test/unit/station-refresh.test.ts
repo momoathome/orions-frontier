@@ -97,6 +97,52 @@ test('a failed asteroid does not hold back new ships, and the station is tried a
   expect(stationLoads).toBe(5);
 });
 
+test('docked salvagers count as idle only while a wreck or debris is in scanner range', async () => {
+  let hits: unknown[] = [];
+  let docked = 2;
+  let searches = 0;
+  vi.stubGlobal('fetch', (url: URL) => {
+    const path = url.pathname;
+    if (path.endsWith('/resource-search')) searches += 1;
+    const collector = {
+      definition: { key: 'collector', role: 'salvager', miningRate: 500 },
+      amount: 3,
+      lockedAmount: 3 - docked,
+    };
+    const body = path.endsWith('/stations')
+      ? [{ id: 'home', x: 0, y: 0 }]
+      : path.endsWith('/resource-search')
+        ? { hits, truncated: false }
+        : path.endsWith('/mining-assignments')
+          ? { assignments: [] }
+          : path.endsWith('/spacecrafts')
+            ? { spacecrafts: [collector] }
+            : path.endsWith('/buildings')
+              ? { buildings: [], buildSlots: null }
+              : { resources: {} };
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  });
+  const store = useStationStore();
+  const stop = store.start();
+  await store.stationsLoaded();
+  await store.refreshStation('home');
+  const idle = () => store.stationFleet('home');
+
+  await store.refreshSalvage();
+  expect(idle()).toMatchObject({ idleSalvagers: 0, idleMiners: 0 });
+  hits = [{ id: 'debris' }];
+  await store.refreshSalvage();
+  expect(idle()).toMatchObject({ idleSalvagers: 2, idleMiners: 0 });
+
+  // All out: nothing to report and nothing to ask the server.
+  docked = 0;
+  await store.refreshStation('home');
+  await store.refreshSalvage();
+  expect(idle().idleSalvagers).toBe(0);
+  expect(searches).toBe(2);
+  stop();
+});
+
 test('a station list that fails to load is not taken for an empty one', async () => {
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 500 })));
   const store = useStationStore();

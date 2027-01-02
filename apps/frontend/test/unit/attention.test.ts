@@ -13,6 +13,7 @@ const station = (id: string, patch: Partial<StationStatus> = {}): StationStatus 
   name: id,
   attacks: [],
   idleMiners: 0,
+  idleSalvagers: 0,
   storage: { fill: 0.2, resourceKey: 'carbon' },
   freeBuildSlots: 0,
   ...patch,
@@ -22,11 +23,11 @@ test('lists what to do at each station, the busiest first, and keeps quiet ones'
   const list = stationsByTasks([
     station('quiet'),
     station('full', { storage: { fill: 0.967, resourceKey: 'titanium' } }),
-    station('busy', { idleMiners: 3, freeBuildSlots: 2 }),
+    station('busy', { idleMiners: 3, idleSalvagers: 1, freeBuildSlots: 2 }),
     station('over', { storage: { fill: 1.2, resourceKey: 'carbon' } }),
   ]);
   expect(list.map(({ station: s, tasks }) => [s.id, tasks.map((task) => task.title)])).toEqual([
-    ['busy', ['3 miners idle', '2 build slots free']],
+    ['busy', ['3 miners idle', '1 salvager idle', '2 build slots free']],
     ['full', ['Titanium storage 96%']],
     ['over', ['Carbon storage full']],
     ['quiet', []],

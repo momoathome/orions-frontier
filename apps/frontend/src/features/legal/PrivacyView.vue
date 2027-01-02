@@ -67,6 +67,12 @@ import { operator } from './operator.js';
       lit. f DSGVO). Hast du uns um Hilfe gebeten, gehört es zum Spiel (Art. 6 Abs. 1 lit. b DSGVO).
     </p>
     <p>
+      Der Betreiber kann sich zu einem Konto kurze Notizen machen, zum Beispiel, dass er dich
+      verwarnt hat. So erkennt er, ob sich etwas wiederholt (berechtigtes Interesse, Art. 6 Abs. 1
+      lit. f DSGVO). Nur er sieht sie. Sie werden nach zwölf Monaten gelöscht, und mit dem Konto
+      sofort. Auf Anfrage teilen wir dir mit, was dort über dich steht.
+    </p>
+    <p>
       Ist dein Konto gesperrt, kannst du dich nicht anmelden, und deine API-Tokens funktionieren
       nicht. Deine Stationen bleiben im Spiel.
     </p>
@@ -82,10 +88,11 @@ import { operator } from './operator.js';
       Schickst du uns über „Feedback“ eine Nachricht, speichern wir den Text, den Zeitpunkt, dein
       Konto und ob wir nachfragen dürfen. Der Betreiber liest sie zusammen mit deinem Spielernamen,
       um das Spiel zu verbessern und dir zu helfen (berechtigtes Interesse, Art. 6 Abs. 1 lit. f
-      DSGVO). Per E-Mail fragen wir nur nach, wenn du das Kästchen dafür ankreuzt (Einwilligung,
-      Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
-      Nachricht bleibt gespeichert, bis du dein Konto löschst, auf Anfrage löschen wir sie früher.
-      Sie geht an niemanden sonst.
+      DSGVO). Antwortet er dir im Spiel, speichern wir auch die Antwort und wann du sie geöffnet
+      hast. Per E-Mail fragen wir nur nach, wenn du das Kästchen dafür ankreuzt (Einwilligung, Art.
+      6 Abs. 1 lit. a DSGVO). Du widerrufst sie mit einer Nachricht an die Adresse oben. Die
+      Nachricht und die Antwort bleiben gespeichert, bis du dein Konto löschst, auf Anfrage löschen
+      wir sie früher. Sie gehen an niemanden sonst.
     </p>
 
     <h2>Besuche der öffentlichen Seiten</h2>
@@ -107,7 +114,8 @@ import { operator } from './operator.js';
       Server, ohne dein Konto zu nennen. Um Angriffe zu bremsen, hält der Server die volle
       IP-Adresse kurzzeitig im Arbeitsspeicher. Das brauchen wir für einen sicheren und stabilen
       Betrieb (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle sind in der Größe
-      begrenzt, die ältesten Einträge werden laufend überschrieben.
+      begrenzt, die ältesten Einträge werden laufend überschrieben. Fehlermeldungen zählen wir
+      außerdem für den Betreiber, ohne Konto und IP-Adresse, und löschen sie nach etwa einem Tag.
     </p>
 
     <h2>Speicher in deinem Browser</h2>
@@ -143,10 +151,10 @@ import { operator } from './operator.js';
     <p>
       Du kannst dein Konto jederzeit in den Einstellungen löschen. Spielername, E-Mail-Adresse,
       Passwort-Hash, Nachrichten, Beiträge, Feedback, Logbuch, Spielstand und die gespeicherten
-      Maßnahmen zu deinem Konto sind dann sofort weg. Kampfberichte anderer Spieler bleiben erhalten
-      und nennen statt deines Namens „Deleted commander“. In Logbüchern anderer Spieler kann dein
-      früherer Spielername in alten Einträgen stehen bleiben; auf Anfrage entfernen wir ihn. In
-      Sicherungskopien bleiben gelöschte Daten noch bis zu 14 Tage.
+      Maßnahmen und Notizen zu deinem Konto sind dann sofort weg. Kampfberichte anderer Spieler
+      bleiben erhalten und nennen statt deines Namens „Deleted commander“. In Logbüchern anderer
+      Spieler kann dein früherer Spielername in alten Einträgen stehen bleiben; auf Anfrage
+      entfernen wir ihn. In Sicherungskopien bleiben gelöschte Daten noch bis zu 14 Tage.
     </p>
     <p>
       Ist dein Konto gesperrt, schreib an die Adresse oben. Wir entsperren es dann, damit du es

@@ -6,17 +6,26 @@ import OwnerName from './OwnerName.vue';
 import { playerPath } from './players-query.js';
 import { flightsLink } from './world-query.js';
 
-const { attention, feedback } = defineProps<{
+const { attention, feedback, warnings } = defineProps<{
   attention: AdminOverview['attention'];
   feedback: AdminFeedbackPage;
+  /** Of the server. */
+  warnings: readonly string[];
 }>();
 const failingLink = flightsLink({ failing: true });
 </script>
 
 <template>
   <AdminBlock title="Needs attention">
-    <p v-if="attention.count === 0 && feedback.total === 0" class="text-ui-muted">
+    <p
+      v-if="attention.count === 0 && feedback.total === 0 && warnings.length === 0"
+      class="text-ui-muted"
+    >
       <span class="text-ui-green" aria-hidden="true">✓</span> Nothing needs attention
+    </p>
+    <p v-for="warning in warnings" :key="warning">
+      <span class="text-ui-orange" aria-hidden="true">⚠</span> {{ warning }}.
+      <router-link to="/admin/server" class="text-ui-cyan hover:underline">Server</router-link>
     </p>
     <template v-if="attention.count > 0">
       <p>

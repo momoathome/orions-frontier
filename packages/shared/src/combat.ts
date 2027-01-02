@@ -156,6 +156,10 @@ export const GarrisonSchema = z
     hostStationName: z.string(),
     fleet: ShipCountsSchema,
     status: z.enum(['outbound', 'stationed', 'returning']),
+    departedAt: z.iso
+      .datetime()
+      .nullable()
+      .describe('Start of the current flight; null while stationed.'),
     arrivesAt: z.iso
       .datetime()
       .nullable()

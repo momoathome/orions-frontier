@@ -15,6 +15,7 @@ const emit = defineEmits<{
   ranking: [];
   alliance: [];
   achievements: [];
+  news: [];
   feedback: [];
   settings: [];
   open: [stationId: string];
@@ -132,6 +133,7 @@ const runningResearch = computed(() => {
       <AccountMenu
         @ranking="emit('ranking')"
         @achievements="emit('achievements')"
+        @news="emit('news')"
         @feedback="emit('feedback')"
         @settings="emit('settings')"
       />

@@ -157,7 +157,7 @@ test('both sides and their alliance get the report, a scanner only sizes, others
   });
   const debris = chunks
     .json<WorldChunkResponse>()
-    .asteroids.find((rock) => rock.kind === 'debris' && rock.x === X + 90 && rock.y === 70);
+    .asteroids.find((rock) => rock.kind === 'debris' && Math.hypot(rock.x - X, rock.y) < 700);
   assert.ok(debris?.createdAt && debris.createdAt >= contact.arrivesAt);
 
   // The query asks for the bypass; only admins get it.

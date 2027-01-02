@@ -1,8 +1,10 @@
 import {
   activeMiners,
+  estimateAssignmentCycle,
   getMiningTripPhase,
   getMiningTripPhaseEndsAt,
   type AsteroidDetail,
+  type AsteroidVein,
   type MiningTripPhase,
 } from '@orions-frontier/shared';
 
@@ -52,6 +54,18 @@ export const joinedDepletionHours = (
   ownHours: number,
   currentPerHour: number
 ): number => remaining / (currentPerHour + remaining / ownHours);
+
+/** Every load takes from all veins by what is left in them, so a yield splits the same way. */
+export function yieldPerVein<Vein extends Pick<AsteroidVein, 'remainingAmount'>>(
+  veins: readonly Vein[],
+  perHour: number
+): { vein: Vein; perHour: number }[] {
+  const remaining = veins.reduce((sum, vein) => sum + vein.remainingAmount, 0);
+  return veins.map((vein) => ({
+    vein,
+    perHour: remaining > 0 ? (perHour * vein.remainingAmount) / remaining : 0,
+  }));
+}
 
 const tripTiming = (trip: NonNullable<Assignment['activeTrip']>) => ({
   purpose: trip.purpose,
@@ -136,6 +150,16 @@ export function planRecall(
       return taken > 0 ? [{ assignment, amount: taken, home: homeWith(assignment, taken) }] : [];
     });
 }
+
+/** What the asteroid loses less per hour once these miners are recalled. */
+export const recalledPerHour = (
+  plan: readonly { assignment: Assignment; amount: number }[]
+): number =>
+  plan.reduce(
+    (sum, { assignment, amount }) =>
+      sum + (estimateAssignmentCycle(assignment, 0)?.deliveryPerHourPerMiner ?? 0) * amount,
+    0
+  );
 
 export function phaseLabel(assignment: Assignment, now: number): string {
   const trip = assignment.activeTrip;

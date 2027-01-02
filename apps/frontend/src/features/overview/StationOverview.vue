@@ -61,6 +61,7 @@ const offDefense = [
   wsClient.on('spacecraft_build_completed', () => void loadDefense()),
   wsClient.on('research_completed', () => void loadDefense()),
   wsClient.on('incoming_attack', () => void loadDefense()),
+  wsClient.on('fleet_recalled', () => void loadDefense()),
   wsClient.onReconnected(() => void loadDefense()),
 ];
 onUnmounted(() => {

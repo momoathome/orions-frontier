@@ -177,13 +177,49 @@ test('leaving the alliance while flying out turns the fleet home without a fight
     fleet: { merlin: 2 },
   });
   const outbound = (await garrisonOf(member.id))!;
-  await rejects(recallGarrison(member.id, outbound.id), /stationed/);
   await removeAllianceMember(founder.id, alliance.id, member.id);
 
   await settleTrip(outbound.tripId!);
   const returning = (await garrisonOf(member.id))!;
   assert.equal(returning.status, 'returning');
   assert.notEqual(returning.tripId, outbound.tripId);
+
+  await settleTrip(returning.tripId!);
+  assert.equal(await garrisonOf(member.id), undefined);
+  const fleet = await homeFleet(home.id);
+  assert.deepEqual([fleet.amount, fleet.lockedAmount], [5, 0]);
+});
+
+test('support recalled on its way out turns around and docks at home', async () => {
+  const { founder, member, host, home } = await setup();
+  await startSupport({
+    userId: member.id,
+    stationId: home.id,
+    targetStationId: host.id,
+    fleet: { merlin: 2 },
+  });
+  const outbound = (await garrisonOf(member.id))!;
+  const [trip] = await getDb()
+    .select()
+    .from(spacecraftTrips)
+    .where(eq(spacecraftTrips.id, outbound.tripId!));
+  const half = new Date((trip!.departedAt.getTime() + trip!.arrivesAt.getTime()) / 2);
+  const context = resolveGameExecutionContext(half);
+  await rejects(recallGarrison(founder.id, outbound.id, context), /not found/);
+
+  await recallGarrison(member.id, outbound.id, context);
+  const returning = (await garrisonOf(member.id))!;
+  assert.equal(returning.status, 'returning');
+  const [back] = await getDb()
+    .select()
+    .from(spacecraftTrips)
+    .where(eq(spacecraftTrips.id, returning.tripId!));
+  assert.equal(
+    back!.arrivesAt.getTime() - half.getTime(),
+    half.getTime() - trip!.departedAt.getTime()
+  );
+  assert.equal((await settleTripArrival(trip!)).settled, false);
+  await rejects(recallGarrison(member.id, outbound.id, context), /already on its way home/);
 
   await settleTrip(returning.tripId!);
   assert.equal(await garrisonOf(member.id), undefined);
@@ -211,7 +247,7 @@ test('a kicked owner gets the stationed fleet sent home once; only the owner may
   assert.equal(returning.status, 'returning');
   await returnOrphanedGarrisons(context);
   assert.equal((await garrisonOf(member.id))!.tripId, returning.tripId, 'second sweep is a no-op');
-  await rejects(recallGarrison(member.id, stationed.id), /stationed/);
+  await rejects(recallGarrison(member.id, stationed.id), /already on its way home/);
 });
 
 test('when the home station falls, a stationed garrison moves its home to the nearest refuge', async () => {

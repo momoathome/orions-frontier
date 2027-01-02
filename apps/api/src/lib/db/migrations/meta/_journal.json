@@ -400,6 +400,55 @@
       "when": 1787428800000,
       "tag": "0056_drone_price",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1787515200000,
+      "tag": "0057_admin_station_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1787601600000,
+      "tag": "0058_admin_alliance_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1787688000000,
+      "tag": "0059_grants_and_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1787774400000,
+      "tag": "0060_flight_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1787860800000,
+      "tag": "0061_feedback_answers",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1787947200000,
+      "tag": "0062_server_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1788033600000,
+      "tag": "0063_player_notes",
+      "breakpoints": true
     }
   ]
 }

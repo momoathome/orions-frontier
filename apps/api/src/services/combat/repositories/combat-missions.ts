@@ -134,6 +134,44 @@ export function listCombatMissionsByUser(
   );
 }
 
+/**
+ * When the last known flight of an attack on the station or from it lands; null without one. A
+ * fleet sent from it still has its way home to fly then.
+ */
+export async function findOpenAttackLandsAt(db: QueryDb, stationId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({
+      at: sql<Date | null>`max(${spacecraftTrips.arrivesAt})`.mapWith(spacecraftTrips.arrivesAt),
+    })
+    .from(combatMissions)
+    .innerJoin(
+      spacecraftTrips,
+      eq(
+        spacecraftTrips.id,
+        sql`coalesce(${combatMissions.returnTripId}, ${combatMissions.outboundTripId})`
+      )
+    )
+    .where(
+      or(
+        and(
+          eq(combatMissions.attackerStationId, stationId),
+          inArray(combatMissions.status, ['traveling', 'returning'])
+        ),
+        and(eq(combatMissions.defenderStationId, stationId), eq(combatMissions.status, 'traveling'))
+      )
+    );
+  return row?.at ?? null;
+}
+
+/** The mission if this user flies it; not locked. */
+export async function findCombatMissionOfAttacker(db: QueryDb, id: string, userId: string) {
+  const [row] = await db
+    .select()
+    .from(combatMissions)
+    .where(and(eq(combatMissions.id, id), eq(combatMissions.userId, userId)));
+  return row;
+}
+
 /** Locks the mission whose outbound trip this is, while it is still traveling. */
 export async function findTravelingCombatMissionForUpdate(tx: Tx, outboundTripId: string) {
   const [row] = await tx

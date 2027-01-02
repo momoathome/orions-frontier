@@ -5,7 +5,17 @@
  * values, not through imports.
  */
 const LAYERS = [
-  ['auth', 'research', 'map', 'logbook', 'fleet', 'notifications', 'achievements', 'feedback'],
+  [
+    'auth',
+    'research',
+    'map',
+    'logbook',
+    'fleet',
+    'notifications',
+    'achievements',
+    'feedback',
+    'announcements',
+  ],
   ['alliance', 'messages', 'absence'],
   ['station'],
   ['missions'],

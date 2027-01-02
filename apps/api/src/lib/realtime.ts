@@ -46,6 +46,14 @@ export function publishUserEvent<K extends RealtimeEventType>(
   for (const socket of clients.get(userId) ?? []) send(socket, message);
 }
 
+/** Everyone online. */
+export function publishToEveryone<K extends RealtimeEventType>(
+  type: K,
+  payload: RealtimeEvents[K]
+): void {
+  for (const userId of clients.keys()) publishUserEvent(userId, type, payload);
+}
+
 type SessionCheck = { status: 'valid'; role: UserRole } | { status: 'invalid' | 'unavailable' };
 
 /** Null once the token is expired or was never ours. */

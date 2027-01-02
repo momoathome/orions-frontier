@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue';
 import { useStationStore } from '../station/index.js';
 import LaunchFleetModal from './LaunchFleetModal.vue';
-import { readyFighters } from './fighters.js';
+import { readyFighters, readyText } from './fighters.js';
 
-/** Sends combat ships from the player's other stations to defend this one. */
+/** Calls in combat ships from the player's other stations to defend this one. */
 const { stationId, urgent } = defineProps<{
   stationId: string;
   /** An attack is on its way here. */
@@ -28,11 +28,6 @@ const target = computed(() => {
   );
 });
 
-function readyText(ready: number): string {
-  if (ready === 0) return 'No combat ships ready';
-  return `${ready} combat ship${ready === 1 ? '' : 's'} ready`;
-}
-
 /** The other stations, nearest first: their ships arrive soonest. */
 const origins = computed(() => {
   const host = target.value;
@@ -40,15 +35,13 @@ const origins = computed(() => {
   return stationStore.state.stations
     .filter((s) => s.id !== stationId)
     .map((s) => {
-      const fighters = readyFighters(stationStore.state.details[s.id]);
-      const ready = fighters.reduce((sum, entry) => sum + entry.amount - entry.lockedAmount, 0);
+      const detail = stationStore.state.details[s.id];
       return {
         id: s.id,
         name: s.name,
         distance: Math.hypot(s.x - host.x, s.y - host.y),
-        fighters,
-        ready,
-        readyText: readyText(ready),
+        fighters: readyFighters(detail),
+        readyText: readyText(detail),
       };
     })
     .sort((a, b) => a.distance - b.distance);
@@ -66,27 +59,27 @@ function onLaunched() {
 
 <template>
   <template v-if="target && origins.length > 0">
-    <h3 class="ui-label mt-2">Send ships here</h3>
+    <h3 class="ui-label mt-2">Call in ships</h3>
     <div
       v-for="entry in origins"
       :key="entry.id"
       class="flex items-center justify-between gap-3 rounded-lg border border-ui-line px-3 py-2.5"
     >
       <div class="flex min-w-0 flex-col">
-        <span class="break-words text-ui-bright">{{ entry.name }}</span>
+        <span class="break-words text-ui-bright">From {{ entry.name }}</span>
         <span class="text-xs text-ui-muted">
-          {{ entry.readyText }} · {{ entry.distance.toFixed(0) }} u away
+          {{ entry.readyText }} · {{ entry.distance.toFixed(0) }} u
         </span>
       </div>
       <button
         type="button"
         class="ui-btn shrink-0"
-        :class="{ 'ui-btn-primary': urgent && entry.ready > 0 }"
-        :disabled="entry.ready === 0"
-        :aria-label="`Send support from ${entry.name}`"
+        :class="{ 'ui-btn-primary': urgent && entry.fighters.length > 0 }"
+        :disabled="entry.fighters.length === 0"
+        :aria-label="`Call in ships from ${entry.name}`"
         @click="originId = entry.id"
       >
-        Send support
+        Call in
       </button>
     </div>
     <LaunchFleetModal

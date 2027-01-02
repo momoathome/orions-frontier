@@ -48,8 +48,6 @@ const STATION_CLEARANCE = 110;
 /** Distance between the two front lines. */
 const FRONT_GAP = 48;
 const ARRIVAL_DISTANCE = 260;
-/** Where the server leaves the debris, relative to the station. */
-export const DEBRIS_OFFSET = { x: 90, y: 70 };
 const LIGHT_LENGTH = 18;
 const BLAST_SECONDS = 1.1;
 /** The white flash at the start of a blast. */
@@ -494,16 +492,16 @@ export function battleFrame(plan: BattlePlan, second: number): BattleFrame {
     const since = second - diesAt;
     const at = shipAt(plan, ship, diesAt);
     if (since < BLAST_SECONDS) frame.blasts.push(shipBlast(at, since, salt));
-    // Wrecks drift off slowly and gather where the debris field will lie.
-    const gather = 0.85 * ease(aftermath);
+    // Wrecks drift off slowly, then away from the station as the debris field appears.
+    const spread = 1 + 0.6 * ease(aftermath);
     const spin = ship.phase - 0.5;
     const drift = Math.min(since, 20);
     const x = at.x + Math.cos(ship.phase * 40) * drift * 0.7;
     const y = at.y + Math.sin(ship.phase * 40) * drift * 0.7;
     frame.wrecks.push({
       ship,
-      x: x + (DEBRIS_OFFSET.x - x) * gather,
-      y: y + (DEBRIS_OFFSET.y - y) * gather,
+      x: x * spread,
+      y: y * spread,
       angle: at.angle + spin * drift * 0.1,
       apart: Math.min(since * 1.5, ship.length * 0.35),
       turn: spin * Math.min(since * 0.25, 1.6),

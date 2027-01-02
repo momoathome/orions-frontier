@@ -49,6 +49,7 @@ async function refreshAll(): Promise<void> {
 async function refreshRest(): Promise<void> {
   await Promise.all([
     ...station.state.stations.map((s) => station.refreshStation(s.id)),
+    station.refreshSalvage(),
     refreshTrips(),
     combat.refreshCombats(),
     logbook.refreshLogbook(),
@@ -87,6 +88,10 @@ function start(): () => void {
       () => gameTitle(nextAttackAt.value, live.now),
       (title) => (document.title = title)
     ),
+    // Salvagers just loaded, built or back home.
+    watch(station.hasDockedSalvagers, (docked) => docked && void station.refreshSalvage()),
+    // A scanner upgrade can reveal a wreck.
+    wsClient.on('building_upgrade_completed', () => void station.refreshSalvage()),
     wsClient.on('mining_tick_completed', scheduleAll),
     wsClient.on('transport_tick_completed', scheduleAll),
     wsClient.on('building_upgrade_completed', scheduleProgress),
@@ -96,12 +101,17 @@ function start(): () => void {
     wsClient.on('spacecraft_build_completed', scheduleProgress),
     wsClient.on('world_mission_completed', scheduleAll),
     wsClient.on('world_mission_recalled', scheduleAll),
+    wsClient.on('fleet_recalled', scheduleAll),
+    wsClient.on('stations_changed', scheduleAll),
     // Research changes station modifiers, and Parallel Construction starts queued upgrades.
     wsClient.on('research_completed', scheduleAll),
     wsClient.on('research_completed', scheduleInfluence),
     wsClient.on('incoming_attack', () => void combat.refreshCombats()),
     wsClient.on('message_received', messages.onMessageReceived),
     wsClient.on('alliance_requests_changed', () => void alliance.refreshAlliance()),
+    wsClient.on('alliance_changed', () => void alliance.refreshAlliance()),
+    // The logbook tells what the operator did.
+    wsClient.on('alliance_changed', scheduleAll),
     // Events sent while the socket was down are lost; reload everything once.
     wsClient.onReconnected(() => {
       void refreshAll();
@@ -134,13 +144,23 @@ const alerts = computed<Alert[]>(() => {
     });
   }
   for (const own of station.state.stations) {
-    const idleMiners = station.stationFleet(own.id).idleMiners;
+    const { idleMiners, idleSalvagers } = station.stationFleet(own.id);
     if (idleMiners > 0) {
       list.push({
         key: `idle:${own.id}`,
         tone: 'warning',
         title: `${idleMiners} ${idleMiners === 1 ? 'miner' : 'miners'} idle`,
         detail: `${own.name}: assign them to an asteroid`,
+        stationId: own.id,
+        section: 'logistics',
+      });
+    }
+    if (idleSalvagers > 0) {
+      list.push({
+        key: `salvage:${own.id}`,
+        tone: 'warning',
+        title: `${idleSalvagers} ${idleSalvagers === 1 ? 'salvager' : 'salvagers'} idle`,
+        detail: `${own.name}: assign them to a wreck or debris field`,
         stationId: own.id,
         section: 'logistics',
       });

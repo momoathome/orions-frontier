@@ -1,6 +1,7 @@
 import { required } from '@orions-frontier/shared';
 import {
   createRealtimeExecutionContext,
+  gameNow,
   resolveGameExecutionContext,
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
@@ -307,11 +308,26 @@ export async function runWorldTick(
   };
 }
 
+/** Of this process, in real time. */
+let lastTick: { finishedAt: string; durationMs: number } | null = null;
+
 /** One world tick across all API processes; a process that finds another ticking skips this one. */
 export function runExclusiveWorldTick(): Promise<WorldTickResult | undefined> {
-  return withExclusiveLock('world-tick', () =>
-    runWorldTick(createRealtimeExecutionContext(), BOT_DECISIONS_PER_TICK)
-  );
+  return withExclusiveLock('world-tick', async () => {
+    const startedAt = Date.now();
+    const result = await runWorldTick(createRealtimeExecutionContext(), BOT_DECISIONS_PER_TICK);
+    lastTick = {
+      finishedAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
+    };
+    return result;
+  });
+}
+
+/** Whether the world keeps up: the last finished tick, and how long the oldest due work waits. */
+export async function getSimulationState(now = gameNow()) {
+  const dueAt = await findNextDueAt(null, now);
+  return { lastTick, waitingMs: dueAt ? now.getTime() - dueAt.getTime() : 0 };
 }
 
 export function startSimulationScheduler(intervalMs = 1_000): NodeJS.Timeout {

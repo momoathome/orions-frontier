@@ -13,6 +13,7 @@ import {
 import type {
   AsteroidKind,
   AsteroidSize,
+  AsteroidVein,
   MiningPreview,
   StationSpacecraftWithDefinition,
 } from '@orions-frontier/shared';
@@ -20,6 +21,7 @@ import { FleetPlan, planWindow, ShipPickCard, WarpOption } from '../fleet/index.
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import { joinedDepletionHours } from './miner-groups';
+import ResourceYields from './ResourceYields.vue';
 
 const {
   title,
@@ -27,6 +29,7 @@ const {
   asteroidSize,
   asteroidKind,
   stationId,
+  veins,
   currentExtractionPerHour,
   currentYieldPerHour,
 } = defineProps<{
@@ -35,9 +38,11 @@ const {
   asteroidSize: AsteroidSize;
   asteroidKind: AsteroidKind;
   stationId: string;
-  /** What the miners already there take per hour. */
+  /** What is left per resource; null while it is unknown outside the scanner. */
+  veins: readonly AsteroidVein[] | null;
+  /** What the miners already there take per hour, other players' included. */
   currentExtractionPerHour: number;
-  /** What they deliver per hour with research, as the panel's Yield shows it. */
+  /** What the player's own of them deliver per hour with research, as the panel's Yield shows it. */
   currentYieldPerHour: number;
 }>();
 
@@ -360,10 +365,17 @@ async function submit() {
       </template>
     </FleetPlan>
 
+    <ResourceYields
+      v-if="miners && miners.length > 0"
+      :veins="veins"
+      :current="currentYieldPerHour"
+      :after="forecast?.total ?? null"
+    />
+
     <template #footer>
-      <!-- The whole target, as the panel's Yield shows it, before and after these ships join. -->
+      <!-- Own yield of the whole target, as the panel shows it, before and after these ships join. -->
       <dl v-if="miners && miners.length > 0" class="mr-auto" aria-live="polite">
-        <dt class="text-xs text-ui-muted">Yield here</dt>
+        <dt class="text-xs text-ui-muted">Your yield here</dt>
         <dd class="flex flex-wrap items-baseline gap-x-2">
           <template v-if="currentYieldPerHour > 0">
             <span class="ui-num text-lg text-ui-soft"

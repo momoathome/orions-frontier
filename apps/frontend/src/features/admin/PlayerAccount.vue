@@ -9,7 +9,8 @@ import FeedbackList from './FeedbackList.vue';
 import { statusLabel } from './format.js';
 import { useLoader } from './loader.js';
 import LoadPanel from './LoadPanel.vue';
-import { pageOf } from './players-query.js';
+import NotesBlock from './NotesBlock.vue';
+import { alliancePath, pageOf } from './players-query.js';
 
 const { playerId, query } = defineProps<{
   playerId: string;
@@ -45,6 +46,7 @@ const facts = computed(() => {
     {
       label: 'Alliance',
       value: alliance ? `[${alliance.tag}] ${alliance.name}, ${alliance.role}` : 'None',
+      to: alliance ? alliancePath(alliance.id) : undefined,
     },
     { label: 'Notifications', value: data.notifications ? 'On' : 'Off' },
   ];
@@ -58,18 +60,31 @@ const facts = computed(() => {
         <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
           <template v-for="fact in facts" :key="fact.label">
             <dt class="text-ui-muted">{{ fact.label }}</dt>
-            <dd class="wrap-anywhere">{{ fact.value }}</dd>
+            <dd class="wrap-anywhere">
+              <router-link v-if="fact.to" :to="fact.to" class="text-ui-cyan hover:underline">{{
+                fact.value
+              }}</router-link>
+              <template v-else>{{ fact.value }}</template>
+            </dd>
           </template>
         </dl>
       </AdminBlock>
       <ActionsBlock
-        v-if="!data.isAdmin"
         :player-id="playerId"
         :player-name="playerName"
         :status="data.status"
+        :is-admin="data.isAdmin"
         :actions="data.actions"
         @changed="onChanged"
         @stale="onStale"
+      />
+      <NotesBlock
+        v-if="!data.isAdmin"
+        :player-id="playerId"
+        :player-name="playerName"
+        :notes="data.notes"
+        @changed="account.reload()"
+        @stale="account.refresh()"
       />
     </div>
   </LoadPanel>

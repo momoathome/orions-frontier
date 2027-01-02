@@ -85,6 +85,7 @@ export const playersLink = (filters: AdminPlayerFilters): RouteLocationRaw => ({
 });
 
 export const playerPath = (id: string): string => `/admin/players/${id}`;
+export const alliancePath = (id: string): string => `/admin/alliances/${id}`;
 
 /** Which entries of a player's history the address names; no type means all of them. */
 export const parseHistoryQuery = (

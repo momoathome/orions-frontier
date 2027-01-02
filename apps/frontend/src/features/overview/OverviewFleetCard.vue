@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { StationSpacecraftsResponse } from '@orions-frontier/shared';
+import { useStationStore } from '../station/index.js';
 import { fleetTiles } from './fleet-tiles.js';
 import OverviewCard from './OverviewCard.vue';
 import OverviewTile from './OverviewTile.vue';
@@ -9,9 +10,10 @@ import OverviewTile from './OverviewTile.vue';
 const { fleet } = defineProps<{ fleet: StationSpacecraftsResponse }>();
 const emit = defineEmits<{ open: [] }>();
 
+const stationStore = useStationStore();
 const SHOWN = 4;
 const expanded = ref(false);
-const tiles = computed(() => fleetTiles(fleet.spacecrafts));
+const tiles = computed(() => fleetTiles(fleet.spacecrafts, stationStore.state.salvageInRange));
 const visible = computed(() => (expanded.value ? tiles.value : tiles.value.slice(0, SHOWN)));
 const total = computed(() => tiles.value.reduce((sum, tile) => sum + tile.amount, 0));
 const crew = computed(() => {
