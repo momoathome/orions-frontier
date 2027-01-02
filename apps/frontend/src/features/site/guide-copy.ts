@@ -99,7 +99,7 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         text: [
           'Battles follow fixed rules without luck. The attack of the fleet meets the defense of the station and its docked ships, and the stronger side wins. The bigger your advantage, the fewer ships you lose. The winner takes up to 30% of every resource the warehouse does not protect.',
           'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it. The higher the buildings, the less each bomber does and the less a single wave can take: a young station falls after three strong waves, one with level 20 buildings after five. Siege Doctrine research helps the attacker, Damage Control the defender. One point grows back every hour, and the owner can see every wave coming.',
-          'Bombers can also aim at one building or at the station defense. Each hit then shoots levels off, and the station loses half the integrity. A smaller Dock or Hangar grounds the ships that no longer fit, a smaller Warehouse spills its stock into the debris. Lost levels come back for half the resources and half the time, and grounded miners go back to work by themselves.',
+          'Bombers can also aim at one building or at the station defense. Then they shoot levels off, and the wave takes only half as much integrity. A smaller Dock or Hangar grounds the ships that no longer fit, a smaller Warehouse spills its stock into the debris. Lost levels come back for half the resources and half the time, and grounded miners go back to work by themselves.',
           'At zero the station breaks apart into a debris field. If it was your last one, you start again with a new station and keep your research.',
         ],
       },
