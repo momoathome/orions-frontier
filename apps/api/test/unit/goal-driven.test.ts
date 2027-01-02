@@ -311,6 +311,7 @@ const baseStation = (overrides: Partial<StationSnapshot> = {}): StationSnapshot 
   buildings: [
     { buildingKey: 'shipyard', level: 1, upgradeEndsAt: null },
     { buildingKey: 'warehouse', level: 1, upgradeEndsAt: null },
+    { buildingKey: 'dock', level: 1, upgradeEndsAt: null },
     { buildingKey: 'hangar', level: 1, upgradeEndsAt: null },
     { buildingKey: 'laboratory', level: 1, upgradeEndsAt: null },
     { buildingKey: 'scanner', level: 1, upgradeEndsAt: null },
@@ -528,6 +529,7 @@ test('warlords without foreign contact prioritize scanner reach', () => {
                 shipyard: 0,
                 warehouse: 0,
                 scanner: 0,
+                dock: 0,
                 hangar: 0,
                 laboratory: 0,
               },
@@ -549,15 +551,15 @@ test('warlords without foreign contact prioritize scanner reach', () => {
   );
 });
 
-test('income expansion prepares enough hangar crew for a Titan', async () => {
+test('income expansion prepares enough Dock crew for a Titan, whatever the Hangar holds', async () => {
   const station = baseStation({
     resources: { carbon: 10_000, titanium: 10_000, hydrogenium: 10_000, kyber_crystal: 1_000 },
     buildings: baseStation().buildings.map((building) =>
       building.buildingKey === 'shipyard' ? { ...building, level: 5 } : building
     ),
     fleets: [
-      { spacecraftKey: 'mole', amount: 3, lockedAmount: 3 },
-      { spacecraftKey: 'merlin', amount: 14, lockedAmount: 0 },
+      { spacecraftKey: 'mole', amount: 9, lockedAmount: 9 },
+      { spacecraftKey: 'merlin', amount: 20, lockedAmount: 0 },
     ],
     research: { extraction_algorithms: 4, cargo_compression: 3 },
   });
@@ -565,7 +567,7 @@ test('income expansion prepares enough hangar crew for a Titan', async () => {
 
   assert.equal(result.type, 'success');
   assert.equal(result.intent.type, 'upgrade_building');
-  assert.equal(result.intent.buildingKey, 'hangar');
+  assert.equal(result.intent.buildingKey, 'dock');
 });
 
 test('income goal hands a Titan that lacks research to the research goal', () => {
@@ -1189,6 +1191,7 @@ test('raid sends the smallest sufficient fighter group with every docked bomber'
             shipyard: 0,
             warehouse: 0,
             scanner: 0,
+            dock: 0,
             hangar: 0,
             laboratory: 0,
           },
@@ -1238,6 +1241,7 @@ test('conflict opportunities record the authoritative exclusion stage', () => {
         shipyard: 0 as const,
         warehouse: 0 as const,
         scanner: 0 as const,
+        dock: 0 as const,
         hangar: 0 as const,
         laboratory: 0 as const,
       },
@@ -1460,6 +1464,7 @@ const foreignStation = (id: string, ownerId: string) => ({
       shipyard: 0 as const,
       warehouse: 0 as const,
       scanner: 0 as const,
+      dock: 0 as const,
       hangar: 0 as const,
       laboratory: 0 as const,
     },
@@ -1667,12 +1672,48 @@ test('a full Hangar at its maximum level neither offers nor loops a strike force
           : building
     ),
     research: { weapons: 1 },
-    fleets: [{ spacecraftKey: 'mole', amount: 100_000, lockedAmount: 0 }],
+    fleets: [{ spacecraftKey: 'hammer', amount: 1_000, lockedAmount: 0 }],
   });
   const state = baseState(station);
   assert.equal(generateBuildStrikeForceCandidate(state, station), null);
   const result = await stepBuildStrikeForce(state, station, 'station:station-1', 'warlord');
   assert.equal(result.type, 'blocked');
+});
+
+test('a bot plans miners by the Dock and warships by the Hangar', async () => {
+  const station = (moles: number, merlins: number) =>
+    baseStation({
+      storageCapacity: 10_000,
+      resources: { carbon: 5_000, titanium: 5_000, hydrogenium: 5_000 },
+      buildings: shipyardAt(2),
+      research: { weapons: 1 },
+      fleets: [
+        { spacecraftKey: 'mole', amount: moles, lockedAmount: 0 },
+        { spacecraftKey: 'merlin', amount: merlins, lockedAmount: 0 },
+      ],
+    });
+  const capacityTarget = (own: StationSnapshot) =>
+    generateIncreaseCapacityCandidate(baseState(own), own)?.targetRef;
+
+  // 22 crew places in the Dock, 20 in the Hangar at level 1.
+  const fullDock = station(11, 0);
+  assert.equal(capacityTarget(fullDock), 'station:station-1:dock');
+  const strike = await stepBuildStrikeForce(
+    baseState(fullDock),
+    fullDock,
+    'station:station-1',
+    'warlord'
+  );
+  assert.equal(strike.type, 'success');
+  assert.equal(strike.intent.type, 'build_spacecraft');
+  assert.equal(strike.intent.spacecraftKey, 'merlin');
+
+  const fullHangar = station(1, 20);
+  assert.equal(capacityTarget(fullHangar), 'station:station-1:hangar');
+  const income = await stepIncreaseIncome(baseState(fullHangar), fullHangar, 'warlord');
+  assert.equal(income.type, 'success');
+  assert.equal(income.intent.type, 'build_spacecraft');
+  assert.equal(income.intent.spacecraftKey, 'mole');
 });
 
 import { estimateDefenseScore } from '../../src/services/bot/conflict-intel.js';

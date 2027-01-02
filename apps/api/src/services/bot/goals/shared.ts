@@ -14,6 +14,7 @@ import {
   entriesOf,
   type BuildingKey,
   type BuildingLevels,
+  type CrewBuilding,
   type ResourceKey,
   type ResourceMap,
   type SpacecraftRole,
@@ -67,11 +68,6 @@ export const minerCount = (station: StationSnapshot): number =>
  */
 export const hasMinerSupply = (station: StationSnapshot): boolean =>
   minerCount(station) > 0 || hasMinerInBuild(station);
-
-export const getHangarLevel = (station: StationSnapshot): number => {
-  const b = station.buildings.find((bld) => bld.buildingKey === 'hangar');
-  return b?.level ?? 0;
-};
 
 export const stationBuildingLevels = (station: StationSnapshot): BuildingLevels =>
   Object.fromEntries(station.buildings.map((building) => [building.buildingKey, building.level]));
@@ -254,8 +250,8 @@ export function nextIncomeCosts(station: StationSnapshot): readonly ResourceCost
   const moleAmount = station.fleets.find((fleet) => fleet.spacecraftKey === 'mole')?.amount ?? 0;
   const moleInBuild = Number(hasInBuild(station, 'mole'));
   if (moleAmount + moleInBuild < 3) {
-    if (freeCrewCapacity(station) < (getSpacecraft('mole')?.crew ?? 0)) {
-      return buildingUpgradeCost(station, 'hangar');
+    if (freeCrewCapacity(station, 'dock') < (getSpacecraft('mole')?.crew ?? 0)) {
+      return buildingUpgradeCost(station, 'dock');
     }
     return moleCost();
   }
@@ -267,8 +263,8 @@ export function nextIncomeCosts(station: StationSnapshot): readonly ResourceCost
   if ((stationBuildingLevels(station).shipyard ?? 0) < 5) {
     return buildingUpgradeCost(station, 'shipyard');
   }
-  if (freeCrewCapacity(station) < (getSpacecraft('titan')?.crew ?? 0)) {
-    return buildingUpgradeCost(station, 'hangar');
+  if (freeCrewCapacity(station, 'dock') < (getSpacecraft('titan')?.crew ?? 0)) {
+    return buildingUpgradeCost(station, 'dock');
   }
   return TITAN_COST;
 }
@@ -432,12 +428,13 @@ export const primaryResource = (asteroid?: {
     null
   )?.[0] ?? null;
 
-/** Check hangar crew capacity remaining at a station. */
-export function freeCrewCapacity(station: StationSnapshot): number {
+/** Crew places still free in the station's Dock or Hangar. */
+export function freeCrewCapacity(station: StationSnapshot, building: CrewBuilding): number {
+  const level = stationBuildingLevels(station)[building] ?? 0;
   return (
-    calculateCrewCapacity(getHangarLevel(station), stationModifiers(station).crew) -
-    calculateCrewUsage(station.fleets) -
-    calculateCrewUsage(station.builds)
+    calculateCrewCapacity(building, level, stationModifiers(station).crew) -
+    calculateCrewUsage(building, station.fleets) -
+    calculateCrewUsage(building, station.builds)
   );
 }
 
@@ -482,7 +479,7 @@ export function stepTowardBuildingLevel(
   );
 }
 
-/** Next step toward one more spacecraft: wait, raise a required building or the Hangar, build. */
+/** Next step toward one more spacecraft: wait, raise a required building or its Dock or Hangar, build. */
 export function stepTowardSpacecraft(
   state: GoalBotState,
   station: StationSnapshot,
@@ -514,11 +511,11 @@ export function stepTowardSpacecraft(
   if (blockers.length > 0) {
     return { type: 'blocked', reason: `${definition.name} for ${purpose} needs research` };
   }
-  if (freeCrewCapacity(station) < definition.crew) {
+  if (freeCrewCapacity(station, definition.crewBuilding) < definition.crew) {
     return stepTowardBuildingLevel(
       state,
       station,
-      'hangar',
+      definition.crewBuilding,
       `${definition.name} crew for ${purpose}`
     );
   }

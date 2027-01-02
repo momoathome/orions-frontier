@@ -1,5 +1,6 @@
 import {
   required,
+  type CrewBuilding,
   type SpacecraftRole,
   type SpacecraftDefinitionCost,
   type Requirements,
@@ -23,12 +24,18 @@ export interface SpacecraftSeedDefinition {
   miningRate: number;
   buildTime: number;
   crew: number;
+  /** Where its crew lives, from the role. */
+  crewBuilding: CrewBuilding;
   /** Research and station buildings needed before the first one can be built. */
   requirements: Requirements;
   costs: SpacecraftDefinitionCost[];
 }
 
-export const spacecrafts: SpacecraftSeedDefinition[] = [
+/** The one rule for which building houses a ship's crew: warships the Hangar, all others the Dock. */
+const crewBuildingOf = (role: SpacecraftRole): CrewBuilding =>
+  role === 'fighter' || role === 'bomber' ? 'hangar' : 'dock';
+
+const definitions: Omit<SpacecraftSeedDefinition, 'crewBuilding'>[] = [
   {
     key: 'merlin',
     name: 'Merlin',
@@ -37,7 +44,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/merlin.webp',
     attack: 15,
     defense: 8,
-    cargo: 50,
+    cargo: 100,
     speed: 120,
     miningRate: 0,
     buildTime: 30,
@@ -56,7 +63,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/comet.webp',
     attack: 22,
     defense: 14,
-    cargo: 100,
+    cargo: 220,
     speed: 100,
     miningRate: 0,
     buildTime: 45,
@@ -76,7 +83,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/javelin.webp',
     attack: 35,
     defense: 20,
-    cargo: 100,
+    cargo: 250,
     speed: 100,
     miningRate: 0,
     buildTime: 75,
@@ -96,7 +103,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/sentinel.webp',
     attack: 20,
     defense: 30,
-    cargo: 35,
+    cargo: 80,
     speed: 90,
     miningRate: 0,
     buildTime: 90,
@@ -116,7 +123,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/ares.webp',
     attack: 225,
     defense: 130,
-    cargo: 200,
+    cargo: 600,
     speed: 90,
     miningRate: 0,
     buildTime: 360,
@@ -161,7 +168,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/nova.webp',
     attack: 140,
     defense: 275,
-    cargo: 250,
+    cargo: 600,
     speed: 80,
     miningRate: 0,
     buildTime: 400,
@@ -185,7 +192,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/horus.webp',
     attack: 800,
     defense: 900,
-    cargo: 1000,
+    cargo: 2000,
     speed: 60,
     miningRate: 0,
     buildTime: 1200,
@@ -210,7 +217,7 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
     image: '/assets/spacecrafts/reaper.webp',
     attack: 2000,
     defense: 2500,
-    cargo: 2000,
+    cargo: 4000,
     speed: 60,
     miningRate: 0,
     buildTime: 2400,
@@ -385,6 +392,11 @@ export const spacecrafts: SpacecraftSeedDefinition[] = [
   },
 ];
 
+export const spacecrafts: SpacecraftSeedDefinition[] = definitions.map((definition) => ({
+  ...definition,
+  crewBuilding: crewBuildingOf(definition.role),
+}));
+
 /**
  * Launched against resources, never built or docked; flies one way to chart a sector. `costs` is
  * the base price, see `dronePrice`.
@@ -440,11 +452,12 @@ export const canMineAsteroid = (
   );
 };
 
-/** Crew places the ships take, docked, away or still in the build queue. */
+/** Crew places the ships take in one building, docked, away or still in the build queue. */
 export const calculateCrewUsage = (
+  building: CrewBuilding,
   entries: readonly { spacecraftKey: string; amount: number }[]
 ): number =>
-  entries.reduce(
-    (used, entry) => used + entry.amount * requireSpacecraft(entry.spacecraftKey).crew,
-    0
-  );
+  entries.reduce((used, entry) => {
+    const { crew, crewBuilding } = requireSpacecraft(entry.spacecraftKey);
+    return crewBuilding === building ? used + entry.amount * crew : used;
+  }, 0);

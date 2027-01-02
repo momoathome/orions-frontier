@@ -336,7 +336,7 @@ export function generateBuildStrikeForceCandidate(
   // Without crew room and a Hangar level left the step could only block.
   if (
     !buildingCanUpgrade(station, 'hangar') &&
-    !bestFighter(station, freeCrewCapacity(station), () => true)
+    !bestFighter(station, freeCrewCapacity(station, 'hangar'), () => true)
   ) {
     return null;
   }
@@ -382,7 +382,7 @@ export async function stepBuildStrikeForce(
   if (unlockedFighters(station).length === 0) {
     return stepTowardSpacecraft(_state, station, 'merlin', 'strike force');
   }
-  const crew = freeCrewCapacity(station);
+  const crew = freeCrewCapacity(station, 'hangar');
   if (!bestFighter(station, crew, () => true)) {
     return stepTowardBuildingLevel(_state, station, 'hangar', 'fighter crew');
   }

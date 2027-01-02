@@ -1,7 +1,7 @@
 import { StationSpacecraftsResponseSchema } from '@orions-frontier/shared';
 import { authenticateRead } from '../../../middleware/auth.js';
 import {
-  getStationHangar,
+  getStationCrew,
   getStationShipyard,
   getStationSpacecrafts,
   ownStation,
@@ -24,13 +24,13 @@ export default defineRoute(async (app) => {
       const { stationId } = request.params;
       const ownedStationId = await ownStation(request.user.userId, stationId);
 
-      const [spacecrafts, hangar, shipyard] = await Promise.all([
+      const [spacecrafts, crew, shipyard] = await Promise.all([
         getStationSpacecrafts(ownedStationId),
-        getStationHangar(ownedStationId),
+        getStationCrew(ownedStationId),
         getStationShipyard(ownedStationId),
       ]);
 
-      return { stationId: ownedStationId, spacecrafts, hangar, ...shipyard };
+      return { stationId: ownedStationId, spacecrafts, ...crew, ...shipyard };
     }
   );
 });

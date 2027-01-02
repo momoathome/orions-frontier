@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ResourceCostSchema } from './building.js';
+import { CrewBuildingSchema, ResourceCostSchema } from './building.js';
 import { RequirementBlockerSchema, RequirementsSchema } from './research.js';
 
 export const SpacecraftRoleSchema = z.enum([
@@ -35,7 +35,8 @@ export const SpacecraftDefinitionSchema = z
       .number()
       .describe('Resource units per hour and ship while it mines, without research; 0 for others.'),
     buildTime: z.number().describe('Seconds per ship; multiply by `buildTimeFactor`.'),
-    crew: z.number().describe('Hangar crew places occupied by one spacecraft.'),
+    crew: z.number().describe('Crew places occupied by one spacecraft.'),
+    crewBuilding: CrewBuildingSchema.describe('The building whose crew places it occupies.'),
   })
   .meta({ id: 'SpacecraftDefinition' });
 export type SpacecraftDefinition = z.infer<typeof SpacecraftDefinitionSchema>;
@@ -68,11 +69,17 @@ export const StationSpacecraftWithDefinitionSchema = z
   .meta({ id: 'StationSpacecraft' });
 export type StationSpacecraftWithDefinition = z.infer<typeof StationSpacecraftWithDefinitionSchema>;
 
+const CrewPlacesSchema = z.object({ capacity: z.number(), used: z.number() });
+export type CrewPlaces = z.infer<typeof CrewPlacesSchema>;
+
 /** Response of `GET /api/stations/:stationId/spacecrafts`. */
 export const StationSpacecraftsResponseSchema = z.object({
   stationId: z.string(),
   spacecrafts: z.array(StationSpacecraftWithDefinitionSchema),
-  hangar: z.object({ capacity: z.number(), used: z.number() }).describe('Crew places.'),
+  dock: CrewPlacesSchema.describe(
+    'Crew places for miners, salvagers, freighters and Settlers; ships away and in the build queue count.'
+  ),
+  hangar: CrewPlacesSchema.describe('The same for warships: fighters and bombers.'),
   productionSlots: z.number().describe('Ships the shipyard builds at the same time.'),
   buildTimeFactor: z
     .number()

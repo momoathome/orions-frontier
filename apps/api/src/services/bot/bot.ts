@@ -526,7 +526,7 @@ async function claimDoneOnboarding(
       mission: next ? { key: next.key, done: next.done } : null,
     };
   } catch (error) {
-    // A full warehouse or hangar is retried on a later decision.
+    // A full Warehouse, Dock or Hangar is retried on a later decision.
     if (error instanceof AppError && error.code === ErrorCode.VALIDATION_ERROR) {
       return { chapter: null, mission: current };
     }

@@ -1,6 +1,6 @@
 /**
  * Seeds the one test account for checks in the local dev database: a home station and a colony
- * next door, Colony Logistics and Cargo Compression, a level 7 shipyard, Couriers, Haulers,
+ * next door, Colony Logistics and Cargo Compression, a level 7 shipyard, a Dock that holds them, Couriers, Haulers,
  * Merlins, a Settler and stock to ship. Kyber Crystal and Astatine stay unresearched, as for a
  * mid-game player. Rerunning reuses the account and tops everything up again.
  *
@@ -31,7 +31,7 @@ const RESEARCH = {
   colony_logistics: 1,
   cargo_compression: 2,
 };
-const BUILDINGS = { core: 5, shipyard: 7 };
+const BUILDINGS = { core: 5, shipyard: 7, dock: 3 };
 const SHIPS = { courier: 4, hauler: 2, merlin: 10, settler: 1 };
 const STOCK: ResourceMap = { carbon: 3_000, titanium: 2_500, hydrogenium: 1_500 };
 

@@ -447,7 +447,7 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'fleet_coordination',
     name: 'Fleet Coordination',
-    description: 'Raises the crew slots of every hangar.',
+    description: 'Raises the crew slots of every Dock and Hangar.',
     lane: 'military',
     tier: 4,
     kind: 'stat',

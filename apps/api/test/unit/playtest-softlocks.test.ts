@@ -207,6 +207,13 @@ test('every softlock detector has a positive evidence-backed path', () => {
       diagnostics: [],
     },
     {
+      code: 'dock_capacity_bottleneck',
+      candidate: bot(),
+      diagnostics: [0, 40, 80, 120].map((minutes) =>
+        decision(minutes, { resultKind: 'saving', normalizedReason: 'Saving for Dock' })
+      ),
+    },
+    {
       code: 'hangar_capacity_bottleneck',
       candidate: bot(),
       diagnostics: [0, 40, 80, 120].map((minutes) =>

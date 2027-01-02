@@ -7,6 +7,7 @@ import type {
   BuildingEffectType,
   BuildingUpgradeCost,
   BuildingEffect,
+  CrewBuilding,
 } from '@orions-frontier/shared';
 
 // Seed Definition
@@ -63,9 +64,20 @@ export const buildings: BuildingSeedDefinition[] = [
     effectType: 'scanner_range',
   },
   {
+    key: 'dock',
+    name: 'Dock',
+    description:
+      'Houses the crews of miners, salvagers, freighters and Settlers. Warships need the Hangar.',
+    // known-limit: cut from the login picture (pages/hangar.webp); replace it with the Dock's own art.
+    image: '/assets/buildings/dock.webp',
+    baseBuildTime: 720,
+    maxLevel: 20,
+    effectType: 'dock_capacity',
+  },
+  {
     key: 'hangar',
     name: 'Hangar',
-    description: 'Expands crew capacity, allowing the station to operate additional spacecraft.',
+    description: 'Houses the crews of fighters and bombers. Civilian ships need the Dock.',
     image: '/assets/buildings/hangar.webp',
     baseBuildTime: 720,
     maxLevel: 20,
@@ -94,6 +106,19 @@ export const getBuilding = (key: BuildingKey) =>
 /** Kyber and Astatine grow slower than the base costs, so the sector can carry them. */
 const RARE_GROWTH = 1.4;
 // Base growth 0.025 below the first cut: levels 1–8 stay close, level 12 costs ~13 % less.
+
+/** Dock and Hangar cost the same. */
+const CREW_BUILDING_COST: UpgradeCostConfig = {
+  factor: 1.525,
+  rareFactor: RARE_GROWTH,
+  resourceCosts: [
+    { resourceKey: 'carbon', baseAmount: 220 },
+    { resourceKey: 'titanium', baseAmount: 300 },
+    { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 4 },
+    { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
+    { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 11 },
+  ],
+};
 
 const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
   core: {
@@ -140,17 +165,8 @@ const UPGRADE_COST_CONFIG: Record<BuildingKey, UpgradeCostConfig> = {
       { resourceKey: 'astatine', baseAmount: 10, unlocksAtLevel: 13 },
     ],
   },
-  hangar: {
-    factor: 1.525,
-    rareFactor: RARE_GROWTH,
-    resourceCosts: [
-      { resourceKey: 'carbon', baseAmount: 220 },
-      { resourceKey: 'titanium', baseAmount: 300 },
-      { resourceKey: 'hydrogenium', baseAmount: 60, unlocksAtLevel: 4 },
-      { resourceKey: 'kyber_crystal', baseAmount: 40, unlocksAtLevel: 6 },
-      { resourceKey: 'astatine', baseAmount: 15, unlocksAtLevel: 11 },
-    ],
-  },
+  dock: CREW_BUILDING_COST,
+  hangar: CREW_BUILDING_COST,
   laboratory: {
     factor: 1.475,
     rareFactor: RARE_GROWTH,
@@ -219,8 +235,11 @@ export function calculateBuildingEffect(buildingKey: BuildingKey, level: number)
     case 'scanner':
       return [{ type: 'scanner_range', value: calculateScannerRange(level) }];
 
+    case 'dock':
+      return [{ type: 'dock_capacity', value: calculateCrewCapacity('dock', level) }];
+
     case 'hangar':
-      return [{ type: 'hangar_capacity', value: calculateHangarCapacity(level) }];
+      return [{ type: 'hangar_capacity', value: calculateCrewCapacity('hangar', level) }];
 
     case 'laboratory':
       return [{ type: 'research_speed', value: (Math.max(1, level) - 1) * LAB_SPEED_PER_LEVEL }];
@@ -252,18 +271,23 @@ export const calculateStorageCapacity = (warehouseLevel: number, factor = 1): nu
 export const calculateProtectedStorage = (warehouseLevel: number, factor = 1): number =>
   Math.round(warehouseLevel * 300 * factor);
 
-/**
- * Crew places provided by a station hangar; the square term keeps late levels worth their cost,
- * the 1.25 leaves room for a strike force beside the miners, and +10 % per level above 1 lets
- * late levels hold Horus and Reaper fleets.
- */
-export const calculateHangarCapacity = (hangarLevel: number): number =>
-  Math.floor(
-    (10 + hangarLevel * 10 + Math.max(0, hangarLevel - 1) ** 2) *
-      1.25 *
-      (1 + Math.max(0, hangarLevel - 1) * 0.1)
-  );
+/** The Dock holds 10 % more than the Hangar: an economy needs more ships than its guard. */
+const CREW_FACTOR: Record<CrewBuilding, number> = { dock: 1.1, hangar: 1 };
 
-/** Crew the hangar holds once Fleet Coordination (`crewFactor`) is applied. */
-export const calculateCrewCapacity = (hangarLevel: number, crewFactor: number): number =>
-  Math.floor(calculateHangarCapacity(hangarLevel) * crewFactor);
+/**
+ * Crew places of a Dock or Hangar; the square term keeps late levels worth their cost, and +10 %
+ * per level above 1 lets late levels hold Horus and Reaper fleets. `researchFactor` is the owner's
+ * Fleet Coordination.
+ */
+export const calculateCrewCapacity = (
+  building: CrewBuilding,
+  level: number,
+  researchFactor = 1
+): number => {
+  const places = Math.floor(
+    (10 + level * 10 + Math.max(0, level - 1) ** 2) *
+      CREW_FACTOR[building] *
+      (1 + Math.max(0, level - 1) * 0.1)
+  );
+  return Math.floor(places * researchFactor);
+};

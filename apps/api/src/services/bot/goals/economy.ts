@@ -18,7 +18,6 @@ import {
   scannerCouldFindCosts,
   canAfford,
   freeCrewCapacity,
-  getHangarLevel,
   hasActiveMining,
   hasInBuild,
   hasMinerInBuild,
@@ -125,13 +124,10 @@ export function generateIncreaseCapacityCandidate(
   profile: BotProfile = 'industrialist'
 ): GoalCandidate | null {
   // Find the bottleneck: which building is worth upgrading?
-  const hangar = getHangarLevel(station);
-
   const candidates: { key: BuildingKey; need: number }[] = [];
 
   const storagePressure = storageFillRatio(station);
   const storageTight = hasActiveMining(station) && storagePressure >= 0.85;
-  const crewBlocked = freeCrewCapacity(station) <= 0;
   // Capacity goals only exist for an observed bottleneck.
   if (storageTight && buildingCanUpgrade(station, 'warehouse')) {
     candidates.push({
@@ -139,8 +135,10 @@ export function generateIncreaseCapacityCandidate(
       need: Math.min(100, Math.round(50 + storagePressure * 50)),
     });
   }
-  if (crewBlocked && buildingCanUpgrade(station, 'hangar')) {
-    candidates.push({ key: 'hangar', need: Math.max(45, 70 - hangar * 5) });
+  for (const key of ['dock', 'hangar'] as const) {
+    if (freeCrewCapacity(station, key) > 0 || !buildingCanUpgrade(station, key)) continue;
+    const level = stationBuildingLevels(station)[key] ?? 0;
+    candidates.push({ key, need: Math.max(45, 70 - level * 5) });
   }
 
   const contactSearch = seeksMoreForeignContact(state, profile);

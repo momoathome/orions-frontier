@@ -23,6 +23,7 @@ const emptyModules = (): StationVisualProfile['modules'] => ({
   shipyard: 0,
   warehouse: 0,
   scanner: 0,
+  dock: 0,
   hangar: 0,
   laboratory: 0,
 });
@@ -68,8 +69,10 @@ export function buildStationVisualProfile(
     defense[upgrade.key] = levelVisualTier(level);
   }
 
+  // By the average level: all at 1, up to 3, up to 6, above.
+  const averageLevel = totalLevel / buildings.length;
   const scaleTier: StationVisualTier =
-    totalLevel <= buildings.length ? 0 : totalLevel <= 18 ? 1 : totalLevel <= 36 ? 2 : 3;
+    averageLevel <= 1 ? 0 : averageLevel <= 3 ? 1 : averageLevel <= 6 ? 2 : 3;
 
   return {
     scaleTier,

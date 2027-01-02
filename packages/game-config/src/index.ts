@@ -35,7 +35,6 @@ export {
   calculateBuildingEffect,
   calculateConstructionSpeedBonus,
   calculateCrewCapacity,
-  calculateHangarCapacity,
   calculateProtectedStorage,
   calculateScannerRange,
   calculateShipyardBuildBonus,

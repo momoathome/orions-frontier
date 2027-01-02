@@ -432,7 +432,7 @@ export async function recallColonization(
       now
     );
     await updateWorldMission(tx, flying.id, { status: 'cancelled' });
-    // known-limit: the returning crew may exceed the hangar if its places were filled meanwhile;
+    // known-limit: the returning crew may exceed the Dock if its places were filled meanwhile;
     // check the room here if players use this to grow beyond it.
     const rowId = await addLockedSpacecraft(tx, {
       id: context.nextId('station-spacecraft'),

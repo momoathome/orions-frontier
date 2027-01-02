@@ -68,14 +68,14 @@ export function balanceStations(state: GoalBotState): GoalResult | null {
     }
   }
 
-  // One Courier is enough to start; it goes to the station with the most room in its hangar.
+  // One Courier is enough to start; it goes to the station with the most room in its Dock.
   if (stations.some(ownsFreighter)) return null;
   const courier = requireSpacecraft(COURIER_KEY);
   const builder = stations.find(
     (station) =>
       requirementBlockers(courier.requirements, station.research, stationBuildingLevels(station))
         .length === 0 &&
-      freeCrewCapacity(station) >= courier.crew &&
+      freeCrewCapacity(station, courier.crewBuilding) >= courier.crew &&
       canAfford(station, courier.costs)
   );
   if (!builder) return null;

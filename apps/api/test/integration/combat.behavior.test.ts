@@ -17,7 +17,7 @@ import {
   recallAttack,
   startAttack,
 } from '../../src/services/combat/combat.js';
-import { getStationHangar } from '../../src/services/station/spacecraft.js';
+import { getStationCrew } from '../../src/services/station/spacecraft.js';
 import { createAsteroidAssignment } from '../../src/services/mining/assignment.js';
 import { resolveGameExecutionContext } from '../../src/lib/game-execution-context.js';
 import { resolveCombatMissionByTrip } from '../../src/services/combat/repositories/combat-missions.js';
@@ -75,8 +75,8 @@ beforeEach(async () => {
         eq(stationSpacecrafts.spacecraftKey, 'mole')
       )
     );
-  // Above the warehouse's protected 300: 60 Carbon and 210 Hydrogenium are up for plunder.
-  await setTestResources(defenderStationId, { carbon: 500, hydrogenium: 1_000 });
+  // Above the warehouse's protected 300: 120 Carbon and 420 Hydrogenium are up for plunder.
+  await setTestResources(defenderStationId, { carbon: 700, hydrogenium: 1_700 });
 });
 
 afterEach(async () => {
@@ -86,8 +86,11 @@ afterEach(async () => {
 after(closeDb);
 
 test('combat resolves attacker and defender losses', async () => {
-  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 5 });
-  assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 25, used: 6 });
+  assert.deepEqual(await getStationCrew(attackerStationId), {
+    dock: { capacity: 22, used: 2 },
+    hangar: { capacity: 20, used: 3 },
+  });
+  assert.equal((await getStationCrew(defenderStationId)).dock.used, 6);
 
   const report = await resolveAttack();
 
@@ -117,8 +120,11 @@ test('combat resolves attacker and defender losses', async () => {
   ]);
   assert.deepEqual(attackerFleet, { amount: 3, lockedAmount: 0 });
   assert.deepEqual(defenderFleet, { amount: 0, lockedAmount: 0 });
-  assert.deepEqual(await getStationHangar(attackerStationId), { capacity: 25, used: 5 });
-  assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 25, used: 0 });
+  assert.deepEqual(await getStationCrew(attackerStationId), {
+    dock: { capacity: 22, used: 2 },
+    hangar: { capacity: 20, used: 3 },
+  });
+  assert.equal((await getStationCrew(defenderStationId)).dock.used, 0);
 });
 
 test('combat and salvage returns discard cargo above warehouse capacity', async () => {
@@ -195,10 +201,10 @@ test('a resolved attack transfers bounded loot and creates debris', async () => 
 
   const report = await resolveAttack();
 
-  // 150 cargo for 60 Carbon and 210 Hydrogenium, split in proportion.
-  assert.deepEqual(report.loot, { carbon: 33, hydrogenium: 117 });
-  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 33);
-  assert.equal(await getCarbon(defenderStationId), defenderCarbonBefore - 33);
+  // 300 cargo for 120 Carbon and 420 Hydrogenium, split in proportion.
+  assert.deepEqual(report.loot, { carbon: 66, hydrogenium: 234 });
+  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 66);
+  assert.equal(await getCarbon(defenderStationId), defenderCarbonBefore - 66);
   const debris = await findDebris();
   assert.equal(debris.size, 'small');
   assert.deepEqual(debris.resources, { carbon: 72, titanium: 54, hydrogenium: 45 });
@@ -216,7 +222,7 @@ test('salvagers mine debris out like miners and combat keeps station ownership',
   });
   await salvageUntilEmpty(debris.id);
 
-  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 33 + 72);
+  assert.equal(await getCarbon(attackerStationId), attackerCarbonBefore + 66 + 72);
   assert.equal(
     (await getDb().select().from(asteroids).where(eq(asteroids.id, debris.id))).length,
     0
@@ -234,7 +240,7 @@ test('salvagers mine debris out like miners and combat keeps station ownership',
   assert.equal(defenderStation?.userId, defenderUserId);
 });
 
-// 3 Merlins (attack 15, cargo 50) against Moles (defense 3) and defense upgrades.
+// 3 Merlins (attack 15, cargo 100) against Moles (defense 3) and defense upgrades.
 const researchCases: {
   name: string;
   attacker?: ResearchLevels;
@@ -271,7 +277,7 @@ const researchCases: {
   {
     name: 'Cargo Compression carries more loot',
     attacker: { cargo_compression: 2 },
-    expected: { loot: { carbon: 40, hydrogenium: 140 } },
+    expected: { loot: { carbon: 80, hydrogenium: 280 } },
   },
   {
     // 24 against 45: (24/45)^1.5 of 3 Merlins.
@@ -454,9 +460,12 @@ test('a recall racing the arrival either fights or turns back, never both', asyn
   assert.equal((await missionRow(id)).winner !== null, fought);
 });
 
-test('Fleet Coordination raises the hangar crew capacity', async () => {
+test('Fleet Coordination raises the crew capacity of Dock and Hangar', async () => {
   await grantResearch(defenderUserId, { fleet_coordination: 2 });
-  assert.deepEqual(await getStationHangar(defenderStationId), { capacity: 27, used: 6 });
+  assert.deepEqual(await getStationCrew(defenderStationId), {
+    dock: { capacity: 24, used: 6 },
+    hangar: { capacity: 22, used: 0 },
+  });
 });
 
 test('attack on a young protected account is rejected', async () => {

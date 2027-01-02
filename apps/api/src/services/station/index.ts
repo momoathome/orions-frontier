@@ -21,7 +21,7 @@ export {
   assertKnownSpacecraftKeys,
   buildSpacecrafts,
   cancelBuildOrder,
-  getStationHangar,
+  getStationCrew,
   getStationShipyard,
   getStationSpacecrafts,
 } from './spacecraft.js';

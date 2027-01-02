@@ -18,20 +18,22 @@ import {
   type BuildOrderRow,
 } from './repositories/spacecraft-build-orders.js';
 import { listStationResources, payStationCosts } from './repositories/station-resources.js';
-import { findBuildingLevel, listBuildingLevels } from './repositories/station-buildings.js';
+import { listBuildingLevels } from './repositories/station-buildings.js';
 import { findOwnedStationForUpdate } from './repositories/stations.js';
 import {
   calculateCrewCapacity,
   calculateCrewUsage,
   calculateShipyardBuildBonus,
   durationFactor,
+  getBuilding,
   getSpacecraft,
-  requireSpacecraft,
   requirementBlockers,
   researchModifiers,
   spacecrafts,
 } from '@orions-frontier/game-config';
 import type {
+  CrewBuilding,
+  CrewPlaces,
   ResourceKey,
   ResourceMap,
   StationSpacecraftWithDefinition,
@@ -169,24 +171,14 @@ export const getStationShipyard = async (stationId: string) => {
   };
 };
 
-export async function getStationHangar(stationId: string): Promise<{
-  capacity: number;
-  used: number;
-}> {
+/** Crew places of the station's Dock and Hangar. */
+export async function getStationCrew(stationId: string): Promise<Record<CrewBuilding, CrewPlaces>> {
   const db = getDb();
-  const [hangarLevel, fleet, queued, unlocks] = await Promise.all([
-    findBuildingLevel(db, stationId, 'hangar'),
-    listSpacecraftAmounts(db, stationId),
-    listBuildOrderAmounts(db, stationId),
-    loadUnlockState(db, stationId),
-  ]);
-  return {
-    capacity: calculateCrewCapacity(hangarLevel ?? 0, unlocks.modifiers.crew),
-    used: calculateCrewUsage(fleet) + calculateCrewUsage(queued),
-  };
+  const { dock, hangar } = await loadCrew(db, stationId, await loadUnlockState(db, stationId));
+  return { dock, hangar };
 }
 
-/** Validates the orders and adds up what they cost in resources and crew. */
+/** Validates the orders and adds up what they cost. */
 function priceOrders(orders: BuildOrder[]) {
   if (orders.length === 0) {
     throw new AppError(ErrorCode.VALIDATION_ERROR, 'No orders provided');
@@ -221,8 +213,7 @@ function priceOrders(orders: BuildOrder[]) {
       );
     }
   }
-  const requestedCrew = lines.reduce((sum, { order, def }) => sum + order.amount * def.crew, 0);
-  return { defs, lines, totalCosts, requestedCrew };
+  return { defs, lines, totalCosts };
 }
 
 /**
@@ -255,7 +246,7 @@ export function planBuildSlots<T extends { order: BuildOrder; def: { buildTime: 
   });
 }
 
-/** Crew of docked, travelling and queued ships against the hangar's capacity. */
+/** Crew of docked, travelling and queued ships against the capacity of the Dock and the Hangar. */
 async function loadCrew(
   db: QueryDb,
   stationId: string,
@@ -265,24 +256,33 @@ async function loadCrew(
     listSpacecraftAmounts(db, stationId),
     listBuildOrderAmounts(db, stationId),
   ]);
-  return {
-    queued,
-    used: calculateCrewUsage(fleet) + calculateCrewUsage(queued),
-    capacity: calculateCrewCapacity(unlocks.buildings.hangar ?? 0, unlocks.modifiers.crew),
-  };
+  const places = (building: CrewBuilding): CrewPlaces => ({
+    capacity: calculateCrewCapacity(
+      building,
+      unlocks.buildings[building] ?? 0,
+      unlocks.modifiers.crew
+    ),
+    used: calculateCrewUsage(building, [...fleet, ...queued]),
+  });
+  return { queued, dock: places('dock'), hangar: places('hangar') };
 }
 
-function assertCrewRoom(crew: { used: number; capacity: number }, requestedCrew: number) {
-  if (crew.used + requestedCrew > crew.capacity) {
-    throw new AppError(
-      ErrorCode.VALIDATION_ERROR,
-      `Hangar crew capacity exceeded: ${crew.used}/${crew.capacity} occupied`,
-      { reason: 'hangar_full' }
-    );
+/** Each building is checked apart: a full Dock never blocks a warship, nor a full Hangar a miner. */
+function assertCrewRoom(crew: Record<CrewBuilding, CrewPlaces>, ships: readonly BuildOrder[]) {
+  for (const building of ['dock', 'hangar'] as const) {
+    const needed = calculateCrewUsage(building, ships);
+    const { used, capacity } = crew[building];
+    if (needed > 0 && used + needed > capacity) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        `Not enough room in the ${getBuilding(building).name}: ${used}/${capacity} crew places occupied, ${needed} needed`,
+        { reason: `${building}_full` }
+      );
+    }
   }
 }
 
-/** Docks gifted ships under the same hangar rule as built ones; the caller holds the station lock. */
+/** Docks gifted ships under the same crew rule as built ones; the caller holds the station lock. */
 export const addRewardSpacecraft = async (
   tx: Tx,
   stationId: string,
@@ -291,7 +291,7 @@ export const addRewardSpacecraft = async (
   context: GameExecutionContext
 ): Promise<void> => {
   const crew = await loadCrew(tx, stationId, await loadUnlockState(tx, stationId));
-  assertCrewRoom(crew, amount * requireSpacecraft(spacecraftKey).crew);
+  assertCrewRoom(crew, [{ spacecraftKey, amount }]);
   await addDockedSpacecraft(tx, {
     id: context.nextId('station-spacecraft'),
     stationId,
@@ -309,7 +309,7 @@ export const buildSpacecrafts = async (
   context: GameExecutionContext = createRealtimeExecutionContext()
 ): Promise<void> => {
   const db = getDb();
-  const { defs, lines, totalCosts, requestedCrew } = priceOrders(orders);
+  const { defs, lines, totalCosts } = priceOrders(orders);
 
   const resources = await db.transaction(async (tx) => {
     const station = await findOwnedStationForUpdate(tx, stationId, userId);
@@ -331,7 +331,7 @@ export const buildSpacecrafts = async (
     if (crew.queued.length + orders.length > QUEUE_LIMIT) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, `Queue is full (${QUEUE_LIMIT} orders)`);
     }
-    assertCrewRoom(crew, requestedCrew);
+    assertCrewRoom(crew, orders);
 
     const short = await payStationCosts(tx, stationId, Object.fromEntries(totalCosts));
     if (short) {

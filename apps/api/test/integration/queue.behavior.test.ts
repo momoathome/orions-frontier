@@ -355,7 +355,7 @@ test('a second ship order runs in a free production slot instead of waiting', as
   assert.equal((await getStationShipyard(stationId)).productionSlots, 1);
   await grantResearch(userId, { parallel_shipyards: 1 });
   assert.equal((await getStationShipyard(stationId)).productionSlots, 2);
-  await setLevel('hangar', 5); // crew for the ships earlier tests built
+  await setLevel('dock', 5); // crew for the ships earlier tests built
   const context = createRealtimeExecutionContext();
   await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 3 }], context);
   await buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }], context);

@@ -12,7 +12,7 @@ import {
   startDefenseUpgrade,
 } from '../../src/services/station/defense.js';
 import { runWorldTick } from '../../src/services/simulation/simulation.js';
-import { getStationHangar } from '../../src/services/station/spacecraft.js';
+import { getStationCrew } from '../../src/services/station/spacecraft.js';
 import {
   creditStationResources,
   getStationStorageCapacity,
@@ -57,12 +57,23 @@ afterEach(async () => {
 
 after(closeDb);
 
-test('a completed hangar upgrade increases the effective hangar capacity', async () => {
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 2 });
+test('completed Dock and Hangar upgrades raise only their own capacity', async () => {
+  assert.deepEqual(await getStationCrew(stationId), {
+    dock: { capacity: 22, used: 2 },
+    hangar: { capacity: 20, used: 0 },
+  });
+
+  await completeUpgrade('dock');
+  assert.deepEqual(await getStationCrew(stationId), {
+    dock: { capacity: 37, used: 2 },
+    hangar: { capacity: 20, used: 0 },
+  });
 
   await completeUpgrade('hangar');
-
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 42, used: 2 });
+  assert.deepEqual(await getStationCrew(stationId), {
+    dock: { capacity: 37, used: 2 },
+    hangar: { capacity: 34, used: 0 },
+  });
 });
 
 test('a completed warehouse upgrade increases per-resource storage capacity', async () => {
@@ -125,7 +136,9 @@ test('defense upgrades are managed outside station buildings', async () => {
   assert.deepEqual(after.effects, [{ type: 'defense_score', value: 12 }]);
 });
 
-async function completeUpgrade(buildingKey: 'hangar' | 'scanner' | 'warehouse'): Promise<void> {
+async function completeUpgrade(
+  buildingKey: 'dock' | 'hangar' | 'scanner' | 'warehouse'
+): Promise<void> {
   await startBuildingUpgrade(stationId, buildingKey, userId);
   await completeProgressRow(buildingKey);
 }

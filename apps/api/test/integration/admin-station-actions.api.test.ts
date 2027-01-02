@@ -262,7 +262,7 @@ test('the whole log shows actions on bots as well, newest first and in pages', a
 const give = (stationId: string, resources: object, ships: object[] = []) =>
   act(stationId, { action: 'grant', grant: { resources, ships } });
 
-test('a grant arrives once in storage, hangar, logbook and log', async () => {
+test('a grant arrives once in storage, fleet, logbook and log', async () => {
   for (const userId of [await addUser(), await addUser('bot'), adminId]) {
     const { station } = await settle(userId);
     await setTestResources(station.id, { carbon: 10 });
@@ -292,7 +292,8 @@ test('a grant that does not fit, or gives nothing real, changes nothing', async 
   const tooMany = 1_000_000;
   for (const [resources, ships, message] of [
     [{ titanium: 1, carbon: tooMany }, [], /room for only [\d,]+ more Carbon/],
-    [{ carbon: 5 }, [{ spacecraftKey: MINER, amount: tooMany }], /Hangar/],
+    [{ carbon: 5 }, [{ spacecraftKey: MINER, amount: tooMany }], /room in the Dock/],
+    [{ carbon: 5 }, [{ spacecraftKey: 'merlin', amount: tooMany }], /room in the Hangar/],
     [{ carbon: 5 }, [{ spacecraftKey: 'voyager', amount: 1 }], /no such ship/],
     [{}, [], null],
     [{ carbon: -5 }, [], null],

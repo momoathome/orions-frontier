@@ -28,6 +28,7 @@ test('station visual profile exposes modules and traffic without exact levels', 
   const profile = buildStationVisualProfile(
     {
       core: 11,
+      dock: 6,
       hangar: 7,
       scanner: 3,
       laboratory: 1,
@@ -45,6 +46,7 @@ test('station visual profile exposes modules and traffic without exact levels', 
 
   assert.deepEqual(profile.modules, {
     core: 3,
+    dock: 2,
     hangar: 2,
     scanner: 1,
     laboratory: 1,

@@ -6,6 +6,7 @@ export const buildingKeys = [
   'shipyard',
   'warehouse',
   'scanner',
+  'dock',
   'hangar',
   'laboratory',
 ] as const;
@@ -13,8 +14,13 @@ export const buildingKeys = [
 export const BuildingKeySchema = z.enum(buildingKeys);
 export type BuildingKey = z.infer<typeof BuildingKeySchema>;
 
+/** The buildings that house crews; `crewBuilding` in game-config says which ship belongs where. */
+export const CrewBuildingSchema = BuildingKeySchema.extract(['dock', 'hangar']);
+export type CrewBuilding = z.infer<typeof CrewBuildingSchema>;
+
 export const BuildingEffectTypeSchema = z.enum([
   'construction_speed',
+  'dock_capacity',
   'hangar_capacity',
   'spacecraft_production_bonus',
   'storage_capacity',
@@ -52,7 +58,7 @@ export const BuildingEffectSchema = z
     value: z
       .number()
       .describe(
-        'Percent off the time for construction_speed, spacecraft_production_bonus and research_speed; crew places for hangar_capacity; units per resource for storage_capacity and protected_storage; world units for scanner_range.'
+        'Percent off the time for construction_speed, spacecraft_production_bonus and research_speed; crew places for dock_capacity and hangar_capacity; units per resource for storage_capacity and protected_storage; world units for scanner_range.'
       ),
   })
   .meta({ id: 'BuildingEffect' });

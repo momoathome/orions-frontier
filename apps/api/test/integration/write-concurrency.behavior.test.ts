@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
+import { AppError, entriesOf, type ResourceMap } from '@orions-frontier/shared';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
@@ -8,6 +8,7 @@ import {
   calculateBuildingUpgradeCost,
   spacecrafts,
 } from '@orions-frontier/game-config';
+import { createRealtimeExecutionContext } from '../../src/lib/game-execution-context.js';
 import { closeDb, getDb, initDb, withExclusiveLock } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import { sectors } from '../../src/lib/db/schema/sectors.js';
@@ -25,8 +26,9 @@ import {
   startBuildingUpgrade,
 } from '../../src/services/station/buildings.js';
 import {
+  addRewardSpacecraft,
   buildSpacecrafts,
-  getStationHangar,
+  getStationCrew,
   getStationSpacecrafts,
   seedStationSpacecrafts,
 } from '../../src/services/station/spacecraft.js';
@@ -372,7 +374,7 @@ test('scanner visibility uses the authenticated users station building effect', 
   assert.equal((await getUserScannerCoverages(userId))[0]?.range, 1_000);
 });
 
-test('weighted fleet and queue crew cannot exceed hangar capacity concurrently', async () => {
+test('weighted fleet and queue crew cannot exceed the Dock concurrently', async () => {
   const db = getDb();
   await db.delete(spacecraftBuildOrders).where(eq(spacecraftBuildOrders.stationId, stationId));
   await db
@@ -381,7 +383,7 @@ test('weighted fleet and queue crew cannot exceed hangar capacity concurrently',
     .where(eq(stationSpacecrafts.stationId, stationId));
   await db
     .update(stationSpacecrafts)
-    .set({ amount: 9 })
+    .set({ amount: 8 })
     .where(
       and(eq(stationSpacecrafts.stationId, stationId), eq(stationSpacecrafts.spacecraftKey, 'mole'))
     );
@@ -400,14 +402,14 @@ test('weighted fleet and queue crew cannot exceed hangar capacity concurrently',
   });
   await setTestResources(stationId, 100_000);
 
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 22 });
+  assert.deepEqual((await getStationCrew(stationId)).dock, { capacity: 22, used: 20 });
 
   const results = await Promise.allSettled([
     buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }]),
     buildSpacecrafts(stationId, userId, [{ spacecraftKey: 'mole', amount: 1 }]),
   ]);
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 24 });
+  assert.deepEqual((await getStationCrew(stationId)).dock, { capacity: 22, used: 22 });
 
   const completedAt = new Date();
   await db
@@ -415,7 +417,69 @@ test('weighted fleet and queue crew cannot exceed hangar capacity concurrently',
     .set({ nextAt: completedAt, endsAt: completedAt })
     .where(eq(spacecraftBuildOrders.stationId, stationId));
   await runWorldTick(completedAt);
-  assert.deepEqual(await getStationHangar(stationId), { capacity: 25, used: 24 });
+  assert.deepEqual((await getStationCrew(stationId)).dock, { capacity: 22, used: 22 });
+});
+
+test('Dock and Hangar fill up apart, also under simultaneous orders', async () => {
+  const db = getDb();
+  await db.delete(spacecraftBuildOrders).where(eq(spacecraftBuildOrders.stationId, stationId));
+  await db.delete(stationSpacecrafts).where(eq(stationSpacecrafts.stationId, stationId));
+  await db
+    .update(stationBuildings)
+    .set({ level: 2 })
+    .where(
+      and(eq(stationBuildings.stationId, stationId), eq(stationBuildings.buildingKey, 'shipyard'))
+    );
+  await grantResearch(userId, { weapons: 1 });
+  const ships = (moles: number, merlins: number) => [
+    { stationId, spacecraftKey: 'mole', amount: moles, lockedAmount: moles },
+    { stationId, spacecraftKey: 'merlin', amount: merlins, lockedAmount: merlins },
+  ];
+  const order = (...keys: string[]) =>
+    buildSpacecrafts(
+      stationId,
+      userId,
+      keys.map((spacecraftKey) => ({ spacecraftKey, amount: 1 }))
+    );
+  const full = (building: 'dock' | 'hangar', message: RegExp) => (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.deepEqual(error.details, { reason: `${building}_full` });
+    assert.match(error.message, message);
+    return true;
+  };
+  const dockFull = full('dock', /^Not enough room in the Dock: 22\/22 .* 2 needed$/);
+  const hangarFull = full('hangar', /^Not enough room in the Hangar: 20\/20 .* 1 needed$/);
+  const reward = (key: string) =>
+    db.transaction((tx) =>
+      addRewardSpacecraft(tx, stationId, key, 1, createRealtimeExecutionContext())
+    );
+
+  // All ships are away. One place is left in the Hangar, none in the Dock.
+  await db.insert(stationSpacecrafts).values(ships(11, 19));
+  await setTestResources(stationId, 100_000);
+  await assert.rejects(order('mole'), dockFull);
+  await assert.rejects(reward('mole'), dockFull);
+  await assert.rejects(order('merlin', 'mole'), dockFull);
+  assert.equal((await getStationCrew(stationId)).hangar.used, 19);
+  const merlins = await Promise.allSettled([order('merlin'), order('merlin')]);
+  assert.deepEqual(merlins.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+  assert.deepEqual((await getStationCrew(stationId)).hangar, { capacity: 20, used: 20 });
+
+  // The other way round, with the last Merlin still in the queue.
+  await db
+    .update(stationSpacecrafts)
+    .set({ amount: 10, lockedAmount: 10 })
+    .where(
+      and(eq(stationSpacecrafts.stationId, stationId), eq(stationSpacecrafts.spacecraftKey, 'mole'))
+    );
+  await assert.rejects(order('merlin'), hangarFull);
+  await assert.rejects(reward('merlin'), hangarFull);
+  const mixed = await Promise.allSettled([order('mole'), order('merlin'), order('mole')]);
+  assert.equal(mixed.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.deepEqual(await getStationCrew(stationId), {
+    dock: { capacity: 22, used: 22 },
+    hangar: { capacity: 20, used: 20 },
+  });
 });
 
 test('parallel station creation claims different spawn slots atomically', async () => {

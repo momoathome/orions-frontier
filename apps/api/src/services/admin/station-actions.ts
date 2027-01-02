@@ -136,7 +136,7 @@ async function moveStation(
   };
 }
 
-/** Gives what the operator chose, all of it or nothing: storage and hangar keep their limits. */
+/** Gives what the operator chose, all of it or nothing: storage, Dock and Hangar keep their limits. */
 async function grantToStation(tx: Tx, station: Station, grant: AdminGrant, now: Date) {
   const unknown = grant.ships.find(({ spacecraftKey }) => !getSpacecraft(spacecraftKey));
   if (unknown) throw refuse('There is no such ship');

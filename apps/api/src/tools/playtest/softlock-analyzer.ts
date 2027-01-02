@@ -1,4 +1,5 @@
-import { required } from '@orions-frontier/shared';
+import { getBuilding } from '@orions-frontier/game-config';
+import { required, type CrewBuilding } from '@orions-frontier/shared';
 import type { PlaytestDiagnostic } from './collector.js';
 import type { SoftlockThresholds } from './config.js';
 import { resourceTotal, type BotMetrics, type PlaytestMetrics } from './metrics.js';
@@ -11,6 +12,7 @@ export type PlaytestWarningCode =
   | 'goal_churn'
   | 'unreachable_resource_without_expansion'
   | 'storage_capacity_bottleneck'
+  | 'dock_capacity_bottleneck'
   | 'hangar_capacity_bottleneck'
   | 'shipyard_capacity_bottleneck'
   | 'warlord_without_attack_chance'
@@ -416,22 +418,24 @@ function longestStuckEpisode(
   return longest;
 }
 
-function analyzeHangarBottleneck(
+function analyzeCrewBottleneck(
+  building: CrewBuilding,
   bot: BotMetrics,
   decisions: ReturnType<typeof decisionDiagnostics>,
   thresholds: SoftlockThresholds
 ): PlaytestWarning | null {
-  const hangarSpan = longestStuckEpisode(decisions, /hangar|crew capacity/i);
-  if (!hangarSpan || hangarSpan.end - hangarSpan.start < thresholds.capacityBottleneckMs) {
+  const { name } = getBuilding(building);
+  const span = longestStuckEpisode(decisions, new RegExp(`\\b${name}\\b`, 'i'));
+  if (!span || span.end - span.start < thresholds.capacityBottleneckMs) {
     return null;
   }
   return warning(
-    'hangar_capacity_bottleneck',
+    `${building}_capacity_bottleneck`,
     bot.botAlias,
-    hangarSpan.start,
-    hangarSpan.end,
-    { matchingDecisions: hangarSpan.count, durationMs: hangarSpan.end - hangarSpan.start },
-    'A station kept saving for or blocking on Hangar or crew capacity beyond the configured window.'
+    span.start,
+    span.end,
+    { matchingDecisions: span.count, durationMs: span.end - span.start },
+    `A station kept saving for or blocking on the ${name} beyond the configured window.`
   );
 }
 
@@ -549,7 +553,11 @@ function analyzeBot(
     ...analyzeUnstableColonies(bot, participation, thresholds),
     analyzeUnreachableResource(bot, decisions, participation, thresholds),
     ...analyzeStorageBottleneck(bot, participation, thresholds),
-    perStation((own) => analyzeHangarBottleneck(bot, decisionDiagnostics(own), thresholds)),
+    ...(['dock', 'hangar'] as const).map((building) =>
+      perStation((own) =>
+        analyzeCrewBottleneck(building, bot, decisionDiagnostics(own), thresholds)
+      )
+    ),
     analyzeShipyardBottleneck(bot, participation, thresholds),
     analyzeWarlordAttacks(bot, participation, thresholds),
     analyzePeacefulProgress(bot, participation, thresholds),
