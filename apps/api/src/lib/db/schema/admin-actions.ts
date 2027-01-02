@@ -1,6 +1,8 @@
 import type {
   AdminAction,
   AdminAllianceAction,
+  AdminBotAction,
+  AdminChange,
   AdminFlightAction,
   AdminGrant,
   AdminStationAction,
@@ -11,7 +13,7 @@ import { alliances } from './alliances.js';
 import { stations } from './stations.js';
 import { users } from './users.js';
 
-/** What an admin did to an account, a station or an alliance; deleted with the account concerned. */
+/** What an admin did to an account, a station, an alliance or the bots; deleted with the account concerned. */
 export const adminActions = pgTable(
   'admin_actions',
   {
@@ -19,10 +21,12 @@ export const adminActions = pgTable(
     adminId: uuid('admin_id')
       .notNull()
       .references(() => users.id),
-    /** Empty when an alliance was renamed, which concerns no single account. */
+    /** Empty when it concerns no single account, like a renamed alliance or the settings of bots. */
     userId: uuid('user_id').references(() => users.id),
     action: varchar('action', { length: 16 })
-      .$type<AdminAction | AdminStationAction | AdminFlightAction | AdminAllianceAction>()
+      .$type<
+        AdminAction | AdminStationAction | AdminFlightAction | AdminAllianceAction | AdminBotAction
+      >()
       .notNull(),
     /** Only of older account actions, which asked for one. */
     reason: varchar('reason', { length: 500 }),
@@ -39,6 +43,8 @@ export const adminActions = pgTable(
     previousY: integer('previous_y'),
     /** Only of a grant. */
     granted: jsonb('granted').$type<AdminGrant>(),
+    /** Old and new values; only of a bot action. */
+    change: jsonb('change').$type<AdminChange>(),
     /** What kind of flight; only of a flight action. */
     flight: varchar('flight', { length: 16 }).$type<FlightKind>(),
     createdAt: timestamp('created_at').notNull(),

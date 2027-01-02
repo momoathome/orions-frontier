@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { entriesOf, type AdminActionEntry, type AdminGrant } from '@orions-frontier/shared';
+import {
+  entriesOf,
+  type AdminActionEntry,
+  type AdminChange,
+  type AdminGrant,
+} from '@orions-frontier/shared';
 import { resourceName } from '../../shared/lib/resources.js';
-import { flightLabel, formatCount, formatDateTime } from './format.js';
+import { flightLabel, formatCount, formatDateTime, typeLabel } from './format.js';
 import { shipName } from './names.js';
 import OwnerName from './OwnerName.vue';
 import { alliancePath } from './players-query.js';
@@ -31,6 +36,11 @@ const ENTRY_LABEL: Record<AdminActionEntry['action'], string> = {
   remove_member: 'Removed from alliance',
   set_founder: 'Made founder',
   disband_alliance: 'Alliance disbanded',
+  bot_settings: 'Arrival of bots changed',
+  add_bots: 'Bots added',
+  bot_strength: 'Strength of bot changed',
+  bot_profile: 'Profile of bot changed',
+  remove_bot: 'Bot removed',
 };
 const grantText = ({ resources, ships }: AdminGrant) =>
   [
@@ -39,6 +49,16 @@ const grantText = ({ resources, ships }: AdminGrant) =>
       ({ spacecraftKey, amount }) => `${formatCount(amount)}× ${shipName(spacecraftKey)}`
     ),
   ].join(', ');
+/** "Interval minutes: 720 → 360", without an old value "Bots: 12". */
+const changeText = (change: AdminChange) =>
+  change
+    .map(({ field, from, to }) => {
+      const shown = [from, to].filter((value) => value !== null).map((value) => valueText(value));
+      return `${typeLabel(field)}: ${shown.join(' → ')}`;
+    })
+    .join(', ');
+const valueText = (value: string | number | boolean) =>
+  typeof value === 'boolean' ? (value ? 'on' : 'off') : typeLabel(String(value));
 const entries = computed(() =>
   actions.map((entry) => ({
     ...entry,
@@ -50,9 +70,11 @@ const entries = computed(() =>
       ? `${flightLabel(entry.flight)} flight`
       : entry.granted
         ? grantText(entry.granted)
-        : entry.previousPosition
-          ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
-          : entry.previousName && `was ${entry.previousName}`,
+        : entry.change
+          ? changeText(entry.change)
+          : entry.previousPosition
+            ? `was at ${entry.previousPosition.x}, ${entry.previousPosition.y}`
+            : entry.previousName && `was ${entry.previousName}`,
     time: formatDateTime(entry.createdAt),
   }))
 );

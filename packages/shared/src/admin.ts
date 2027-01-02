@@ -3,7 +3,7 @@ import { AchievementKeySchema } from './achievements.js';
 import { AllianceProfileSchema, AllianceRoleSchema } from './alliance.js';
 import { AsteroidKindSchema, AsteroidSizeSchema } from './asteroid.js';
 import { UsernameSchema, UserRoleSchema, UserStatusSchema } from './auth.js';
-import { BotProfileSchema, GoalTypeSchema } from './bot.js';
+import { BotProfileSchema, BotStrengthSchema, GoalTypeSchema } from './bot.js';
 import { BuildingKeySchema, QueuedJobKindSchema } from './building.js';
 import { DefenseUpgradeKeySchema } from './defense.js';
 import { logbookDataSchemas } from './logbook.js';
@@ -515,6 +515,17 @@ export const adminAllianceActions = [
 export const AdminAllianceActionSchema = z.enum(adminAllianceActions);
 export type AdminAllianceAction = z.infer<typeof AdminAllianceActionSchema>;
 
+/** What an admin does to the bots: how they arrive, new ones, or one of them. */
+export const adminBotActions = [
+  'bot_settings',
+  'add_bots',
+  'bot_strength',
+  'bot_profile',
+  'remove_bot',
+] as const;
+export const AdminBotActionSchema = z.enum(adminBotActions);
+export type AdminBotAction = z.infer<typeof AdminBotActionSchema>;
+
 export const AdminActionRequestSchema = z.discriminatedUnion('action', [
   z.object({ action: AdminActionSchema.exclude(['rename']) }),
   z.object({ action: z.literal('rename'), name: UsernameSchema }),
@@ -555,22 +566,29 @@ export const AdminAllianceActionRequestSchema = z.discriminatedUnion('action', [
 ]);
 export type AdminAllianceActionRequest = z.infer<typeof AdminAllianceActionRequestSchema>;
 
+/** Old and new values of what an admin changed. */
+const changedValue = z.union([z.string(), z.number(), z.boolean()]);
+export const AdminChangeSchema = z.array(
+  z.object({ field: z.string(), from: changedValue.nullable(), to: changedValue })
+);
+export type AdminChange = z.infer<typeof AdminChangeSchema>;
+
+export const AdminFreeSlotSchema = z.object({
+  id: z.string(),
+  sectorX: z.number(),
+  sectorY: z.number(),
+  x: z.number(),
+  y: z.number(),
+});
+export type AdminFreeSlot = z.infer<typeof AdminFreeSlotSchema>;
+
 /** Where a station can move to, and what the move would end. */
 export const AdminMoveTargetsSchema = z.object({
   /** When the last known flight of an attack on or from the station lands; no move until then. */
   blockedUntil: z.iso.datetime().nullable(),
   miningGroups: z.number(),
   /** Nearest first. */
-  slots: z.array(
-    z.object({
-      id: z.string(),
-      sectorX: z.number(),
-      sectorY: z.number(),
-      x: z.number(),
-      y: z.number(),
-      distance: z.number(),
-    })
-  ),
+  slots: z.array(AdminFreeSlotSchema.extend({ distance: z.number() })),
 });
 export type AdminMoveTargets = z.infer<typeof AdminMoveTargetsSchema>;
 
@@ -585,6 +603,7 @@ const AdminActionEntrySchema = z.object({
     ...adminStationActions,
     ...adminFlightActions,
     ...adminAllianceActions,
+    ...adminBotActions,
   ]),
   /** Only of older account actions, which asked for one. */
   reason: z.string().nullable(),
@@ -603,6 +622,8 @@ const AdminActionEntrySchema = z.object({
   previousPosition: z.object({ x: z.number(), y: z.number() }).nullable(),
   /** Only of a grant. */
   granted: AdminGrantSchema.nullable(),
+  /** Only of a bot action. */
+  change: AdminChangeSchema.nullable(),
   /** Only of a flight action. */
   flight: FlightKindSchema.nullable(),
   createdAt: z.iso.datetime(),
@@ -803,14 +824,15 @@ export type AdminBotTarget = z.infer<typeof BotTargetSchema>;
 export const AdminBotSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** Null for a bot that found no free slot and so never plays. */
-  profile: BotProfileSchema.nullable(),
+  profile: BotProfileSchema,
+  strength: BotStrengthSchema,
   /** Null before the first decision. */
   lastAction: z.object({ action: z.string(), reason: z.string(), at: z.iso.datetime() }).nullable(),
   /** The active ones, the home station first. */
   stations: z.array(
     PlaceSchema.extend({
       id: z.string(),
+      sectorId: z.string(),
       goal: z
         .object({
           type: GoalTypeSchema,
@@ -829,6 +851,62 @@ export type AdminBot = z.infer<typeof AdminBotSchema>;
 /** Most blocked first, then the longest without progress. */
 export const AdminBotPageSchema = z.object({ total: z.number(), bots: z.array(AdminBotSchema) });
 export type AdminBotPage = z.infer<typeof AdminBotPageSchema>;
+
+const percent = z.number().int().min(0).max(100);
+export const AdminBotSettingsSchema = z.object({
+  enabled: z.boolean(),
+  /** One bot arrives this often: an hour to a week. */
+  intervalMinutes: z.number().int().min(60).max(10_080),
+  /** Percent of the arrivals that settle near active players; the others go anywhere. */
+  nearPlayersShare: percent,
+  /** No bot arrives beyond it. */
+  maxBots: z.number().int().min(0).max(500),
+  mix: z
+    .object({ weak: percent, even: percent, strong: percent })
+    .refine(({ weak, even, strong }) => weak + even + strong === 100, 'The mix must add up to 100'),
+});
+export type AdminBotSettings = z.infer<typeof AdminBotSettingsSchema>;
+
+export const AdminBotArrivalsSchema = z.object({
+  settings: AdminBotSettingsSchema,
+  bots: z.number(),
+  /** Null while no bots arrive, or before the first tick. */
+  nextArrivalAt: z.iso.datetime().nullable(),
+  /** Free slots a bot may take; some in every sector stay for players. */
+  slotsForBots: z.number(),
+  /** Bot stations within that distance of the stations of active players. */
+  reach: z.object({
+    distance: z.number(),
+    stations: z.number(),
+    fewest: z.array(PlaceSchema.extend({ id: z.string(), owner: OwnerSchema, bots: z.number() })),
+  }),
+});
+export type AdminBotArrivals = z.infer<typeof AdminBotArrivalsSchema>;
+
+export const ADD_BOTS_MAX = 20;
+export const AdminAddBotsRequestSchema = z
+  .object({
+    count: z.number().int().min(1).max(ADD_BOTS_MAX),
+    /** Without one, the strength the mix lacks most. */
+    strength: BotStrengthSchema.optional(),
+    /** Without one, drawn per bot. */
+    profile: BotProfileSchema.optional(),
+    place: z.union([z.enum(['near_players', 'anywhere']), z.object({ slotId: z.uuid() })]),
+  })
+  .refine(
+    ({ count, place }) => typeof place === 'string' || count === 1,
+    'A chosen slot takes one bot'
+  );
+export type AdminAddBotsRequest = z.infer<typeof AdminAddBotsRequestSchema>;
+export const AdminAddedBotsSchema = z.object({ added: z.number() });
+export type AdminAddedBots = z.infer<typeof AdminAddedBotsSchema>;
+
+export const AdminBotActionRequestSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('bot_strength'), strength: BotStrengthSchema }),
+  z.object({ action: z.literal('bot_profile'), profile: BotProfileSchema }),
+  z.object({ action: z.literal('remove_bot') }),
+]);
+export type AdminBotActionRequest = z.infer<typeof AdminBotActionRequestSchema>;
 
 // Server
 

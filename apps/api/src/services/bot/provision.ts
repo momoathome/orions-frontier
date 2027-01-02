@@ -85,17 +85,24 @@ export function botUsername(worldSeed: string, botKey: string, attempt: number) 
   return `${rng.pick(BOT_CALLSIGNS)}-${rng.nextInt(10, 99)}`;
 }
 
+/** Whether the owner of a station is a player who looked in lately. */
+export const isActivePlayer = (
+  owner: { role: string; joinedAt: Date; lastSeenAt: Date | null },
+  now: Date
+): boolean =>
+  owner.role !== 'bot' &&
+  now.getTime() - (owner.lastSeenAt ?? owner.joinedAt).getTime() <= ACTIVE_MS;
+
 /** Every standing station as the placement sees it. */
 async function listSettledStations(db: QueryDb, now: Date): Promise<SettledStation[]> {
-  const since = (time: Date) => now.getTime() - time.getTime();
   return (await listActiveStationOwners(db)).map((station) => {
     const isBot = station.role === 'bot';
     return {
       x: station.x,
       y: station.y,
       owner: isBot ? 'bot' : 'player',
-      active: !isBot && since(station.lastSeenAt ?? station.joinedAt) <= ACTIVE_MS,
-      newcomer: !isBot && since(station.joinedAt) <= NEWCOMER_MS,
+      active: isActivePlayer(station, now),
+      newcomer: !isBot && now.getTime() - station.joinedAt.getTime() <= NEWCOMER_MS,
     };
   });
 }

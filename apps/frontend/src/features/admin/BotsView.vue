@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { useRouter, type LocationQuery } from 'vue-router';
 import {
   AdminBotGoalSchema,
@@ -7,19 +7,23 @@ import {
   AdminMissionStateSchema,
   BotProfileSchema,
   botProfiles,
+  botStrengths,
+  BotStrengthSchema,
   type AdminBot,
   type AdminBotPage,
   type AdminBotTarget,
 } from '@orions-frontier/shared';
 import { apiClient } from '../../shared/api/api-client.js';
 import ActiveFilters from './ActiveFilters.vue';
+import BotActions from './BotActions.vue';
+import BotArrivals from './BotArrivals.vue';
 import { formatDateTime, goalLabel, missionLabel, typeLabel } from './format.js';
 import { useLoader } from './loader.js';
 import { upgradeName } from './names.js';
 import OwnerName from './OwnerName.vue';
 import PagedPanel from './PagedPanel.vue';
 import PlaceLink from './PlaceLink.vue';
-import { botsLink, parseBotQuery, type BotFilters } from './world-query.js';
+import { botsLink, parseBotQuery, sectorPath, type BotFilters } from './world-query.js';
 
 const { query } = defineProps<{ query: LocationQuery }>();
 const router = useRouter();
@@ -28,11 +32,16 @@ const NOUNS = ['bot', 'bots'] as const;
 
 const shown = computed(() => parseBotQuery(query));
 const PROFILES = botProfiles.map((key) => ({ key, label: typeLabel(key) }));
+const STRENGTHS = botStrengths.map((key) => ({ key, label: typeLabel(key) }));
 const GOALS = adminBotGoals.map((key) => ({ key, label: goalLabel(key) }));
 const linkWith = (change: BotFilters) => botsLink({ ...shown.value.filters, ...change });
 const profile = computed({
   get: () => shown.value.filters.profile ?? '',
   set: (value) => void router.push(linkWith({ profile: BotProfileSchema.safeParse(value).data })),
+});
+const strength = computed({
+  get: () => shown.value.filters.strength ?? '',
+  set: (value) => void router.push(linkWith({ strength: BotStrengthSchema.safeParse(value).data })),
 });
 const goal = computed({
   get: () => shown.value.filters.goal ?? '',
@@ -50,6 +59,14 @@ const activeFilters = computed(() => {
           },
         ]
       : []),
+    ...(filters.strength
+      ? [
+          {
+            label: `Strength: ${typeLabel(filters.strength)}`,
+            to: linkWith({ strength: undefined }),
+          },
+        ]
+      : []),
     ...(filters.goal
       ? [{ label: `Goal: ${goalLabel(filters.goal)}`, to: linkWith({ goal: undefined }) }]
       : []),
@@ -64,6 +81,12 @@ const list = useLoader(
     })
 );
 
+const arrivals = useTemplateRef('arrivals');
+function reloadAll() {
+  void list.reload();
+  arrivals.value?.reload();
+}
+
 const topicText = ({ kind, key, level }: NonNullable<AdminBotTarget['topic']>) => {
   if (kind === 'mission') {
     const mission = AdminMissionStateSchema.safeParse(key).data;
@@ -73,6 +96,7 @@ const topicText = ({ kind, key, level }: NonNullable<AdminBotTarget['topic']>) =
 };
 const describe = ({ goal: current, ...station }: AdminBot['stations'][number]) => ({
   ...station,
+  sector: sectorPath(station.sectorId),
   goal: current && {
     label: goalLabel(current.type),
     target: current.target,
@@ -86,7 +110,7 @@ const describe = ({ goal: current, ...station }: AdminBot['stations'][number]) =
 const rows = computed(() =>
   (list.state.data?.bots ?? []).map(({ stations, lastAction, ...bot }) => ({
     ...bot,
-    profileText: bot.profile ? typeLabel(bot.profile) : 'None, found no free slot',
+    kindText: `${typeLabel(bot.profile)}, ${bot.strength}`,
     lastAction: lastAction && {
       action: typeLabel(lastAction.action),
       reason: lastAction.reason,
@@ -103,12 +127,22 @@ const rows = computed(() =>
     ← World & bots
   </router-link>
   <h1 class="text-xl font-semibold text-ui-bright">Bots</h1>
+  <BotArrivals ref="arrivals" @added="list.reload()" />
   <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-ui-muted">
     <label class="flex items-center gap-2">
       Profile
       <select v-model="profile" class="ui-input w-44">
         <option value="">All</option>
         <option v-for="option in PROFILES" :key="option.key" :value="option.key">
+          {{ option.label }}
+        </option>
+      </select>
+    </label>
+    <label class="flex items-center gap-2">
+      Strength
+      <select v-model="strength" class="ui-input w-32">
+        <option value="">All</option>
+        <option v-for="option in STRENGTHS" :key="option.key" :value="option.key">
           {{ option.label }}
         </option>
       </select>
@@ -157,7 +191,13 @@ const rows = computed(() =>
             :rowspan="bot.rows.length"
           >
             {{ bot.name }} <span class="font-normal text-ui-muted">(bot)</span>
-            <span class="block font-normal text-ui-muted">{{ bot.profileText }}</span>
+            <span class="block font-normal text-ui-muted">{{ bot.kindText }}</span>
+            <BotActions
+              :bot="bot"
+              :busy="list.state.loading"
+              @changed="reloadAll"
+              @stale="list.refresh()"
+            />
           </th>
           <td v-if="index === 0" class="min-w-48 px-2 py-2" :rowspan="bot.rows.length">
             <template v-if="bot.lastAction">
@@ -170,6 +210,12 @@ const rows = computed(() =>
           <template v-if="station">
             <td class="px-2 py-2">
               <PlaceLink :name="station.name" :x="station.x" :y="station.y" />
+              <router-link
+                :to="station.sector"
+                class="block text-xs text-ui-muted hover:text-ui-text"
+              >
+                Rename or move ›
+              </router-link>
             </td>
             <template v-if="station.goal">
               <td class="px-2 py-2">

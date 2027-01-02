@@ -3,11 +3,13 @@ import { z } from 'zod';
 import {
   AdminBotGoalSchema,
   BotProfileSchema,
+  BotStrengthSchema,
   FlightKindSchema,
   FlightOwnerSchema,
   type AdminBotGoal,
   type AdminFlightFilters,
   type BotProfile,
+  type BotStrength,
 } from '@orions-frontier/shared';
 import { pageOf } from './players-query.js';
 
@@ -42,20 +44,22 @@ export const flightsLink = (filters: AdminFlightFilters, page?: number): RouteLo
 /** The goal is that of the home station. */
 export interface BotFilters {
   profile?: BotProfile | undefined;
+  strength?: BotStrength | undefined;
   goal?: AdminBotGoal | undefined;
 }
 
 export const parseBotQuery = (query: LocationQuery): { filters: BotFilters; page: number } => ({
   filters: {
     profile: BotProfileSchema.safeParse(query['profile']).data,
+    strength: BotStrengthSchema.safeParse(query['strength']).data,
     goal: AdminBotGoalSchema.safeParse(query['goal']).data,
   },
   page: pageOf(query),
 });
 
-export const botsLink = ({ profile, goal }: BotFilters, page = 1): RouteLocationRaw => ({
+export const botsLink = ({ profile, strength, goal }: BotFilters, page = 1): RouteLocationRaw => ({
   path: '/admin/world/bots',
-  query: { profile, goal, ...pageQuery(page) },
+  query: { profile, strength, goal, ...pageQuery(page) },
 });
 
 export const sectorPath = (id: string): string => `/admin/world/sectors/${id}`;

@@ -27,8 +27,8 @@ const openPage = (next: number) => router.push({ query: next > 1 ? { page: next 
 <template>
   <h1 class="text-xl font-semibold text-ui-bright">Log</h1>
   <p class="text-[13px] text-ui-muted">
-    What admins did to accounts, stations, flights and alliances, newest first. Entries about a
-    player disappear with the account.
+    What admins did to accounts, stations, flights, alliances and bots, newest first. Entries about
+    a player disappear with the account.
   </p>
   <PagedPanel
     v-slot="{ data }"

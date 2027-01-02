@@ -87,6 +87,7 @@ export function listActiveStationOwners(db: QueryDb) {
   return db
     .select({
       stationId: stations.id,
+      name: stations.name,
       userId: users.id,
       username: users.username,
       role: users.role,

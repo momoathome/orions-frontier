@@ -9,7 +9,7 @@ import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { gameNow } from '../../lib/game-execution-context.js';
 import { SETTLE_FAILURES_NEEDING_REPAIR } from '../../lib/settle-failures.js';
 import { utcDay } from '../../lib/utc-day.js';
-import { countBotsByProfileAndGoal } from '../bot/index.js';
+import { countBotsByKind } from '../bot/index.js';
 import { countAttacksByDefender, countStationedGarrisons } from '../combat/index.js';
 import { countStuckTrips, sumMiningLoads, sumWorkingMiners } from '../fleet/index.js';
 import {
@@ -64,7 +64,7 @@ async function loadStations(db: QueryDb): Promise<AdminWorld['stations']> {
 }
 
 async function loadBots(db: QueryDb): Promise<AdminWorld['bots']> {
-  const rows = await countBotsByProfileAndGoal(db);
+  const rows = await countBotsByKind(db);
   const countOf = (matching: typeof rows) => sumOf(matching, (row) => row.bots);
   return {
     total: countOf(rows),

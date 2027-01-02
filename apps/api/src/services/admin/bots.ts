@@ -1,13 +1,7 @@
-import {
-  asteroidName,
-  type AdminBotGoal,
-  type AdminBotPage,
-  type AdminBotTarget,
-  type BotProfile,
-} from '@orions-frontier/shared';
+import { asteroidName, type AdminBotPage, type AdminBotTarget } from '@orions-frontier/shared';
 import { getDb, type QueryDb } from '../../lib/db/index.js';
 import { listUsersByIds } from '../auth/index.js';
-import { countBotsByProfileAndGoal, listBots, listStationsOfBots } from '../bot/index.js';
+import { type BotFilter, countBotsByKind, listBots, listStationsOfBots } from '../bot/index.js';
 import { listAsteroidsByIds } from '../map/index.js';
 import { listStationsWithOwnerByIds } from '../station/index.js';
 import { sectorPosition } from './sectors.js';
@@ -66,14 +60,11 @@ async function loadTargets(db: QueryDb, refs: string[]) {
 
 /** One page of the open bots; `goal` is that of the home station. */
 export async function getBots(
-  filter: { profile?: BotProfile | undefined; goal?: AdminBotGoal | undefined },
+  filter: BotFilter,
   page: { limit: number; offset: number }
 ): Promise<AdminBotPage> {
   const db = getDb();
-  const [counts, bots] = await Promise.all([
-    countBotsByProfileAndGoal(db),
-    listBots(db, filter, page),
-  ]);
+  const [counts, bots] = await Promise.all([countBotsByKind(db), listBots(db, filter, page)]);
   const stations = await listStationsOfBots(
     db,
     bots.map((bot) => bot.id)
@@ -85,33 +76,47 @@ export async function getBots(
   const matching = counts.filter(
     (row) =>
       (!filter.profile || row.profile === filter.profile) &&
+      (!filter.strength || row.strength === filter.strength) &&
       (!filter.goal || (row.goal ?? 'none') === filter.goal)
   );
   return {
     total: sumOf(matching, (row) => row.bots),
     bots: bots.map(({ lastAction, lastReason, decidedAt, ...bot }) => ({
       ...bot,
-      lastAction:
-        lastAction && decidedAt
-          ? { action: lastAction, reason: lastReason ?? '', at: decidedAt.toISOString() }
-          : null,
+      lastAction: lastAction
+        ? { action: lastAction, reason: lastReason ?? '', at: decidedAt.toISOString() }
+        : null,
       stations: stations
         .filter((station) => station.userId === bot.id)
-        .map(({ id, name, x, y, goalType, targetRef, startedAt, lastProgressAt, blocked }) => ({
-          id,
-          name,
-          x,
-          y,
-          goal: goalType
-            ? {
-                type: goalType,
-                target: targetOf(bot.id, goalType, targetRef ?? ''),
-                startedAt: startedAt?.toISOString() ?? null,
-                lastProgressAt: lastProgressAt?.toISOString() ?? null,
-                blocked,
-              }
-            : null,
-        })),
+        .map(
+          ({
+            id,
+            name,
+            x,
+            y,
+            sectorId,
+            goalType,
+            targetRef,
+            startedAt,
+            lastProgressAt,
+            blocked,
+          }) => ({
+            id,
+            name,
+            x,
+            y,
+            sectorId,
+            goal: goalType
+              ? {
+                  type: goalType,
+                  target: targetOf(bot.id, goalType, targetRef ?? ''),
+                  startedAt: startedAt?.toISOString() ?? null,
+                  lastProgressAt: lastProgressAt?.toISOString() ?? null,
+                  blocked,
+                }
+              : null,
+          })
+        ),
     })),
   };
 }

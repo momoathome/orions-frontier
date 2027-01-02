@@ -1,5 +1,5 @@
 import { and, asc, count, eq, inArray, isNull, lte, sql, type SQLWrapper } from 'drizzle-orm';
-import type { QueryDb } from '../../../lib/db/index.js';
+import type { QueryDb, Tx } from '../../../lib/db/index.js';
 import {
   botControllers,
   type BotProfile,
@@ -31,6 +31,15 @@ export async function updateBotController(
   values: BotControllerUpdate
 ) {
   await db.update(botControllers).set(values).where(eq(botControllers.userId, userId));
+}
+
+export async function findBotControllerForUpdate(tx: Tx, userId: string) {
+  const [row] = await tx
+    .select()
+    .from(botControllers)
+    .where(eq(botControllers.userId, userId))
+    .for('update');
+  return row;
 }
 
 export async function deleteBotController(db: QueryDb, userId: string) {
@@ -90,6 +99,7 @@ function botStations(db: QueryDb) {
       name: stations.name,
       x: stations.x,
       y: stations.y,
+      sectorId: stations.sectorId,
       home: isHome.as('home'),
       foundedAt: sql<Date>`${stations.createdAt}`.as('founded_at'),
       goalType: goalOf<GoalType | null>(
@@ -153,20 +163,26 @@ export async function countBotsByStrength(db: QueryDb): Promise<Record<BotStreng
   };
 }
 
-/** Every open bot account per profile and goal of the home station. */
-export function countBotsByProfileAndGoal(db: QueryDb) {
+/** Open bots per profile, strength and goal of the home station. */
+export function countBotsByKind(db: QueryDb) {
   const summaries = botSummaries(db);
   return db
-    .select({ profile: botControllers.profile, goal: summaries.homeGoal, bots: count() })
+    .select({
+      profile: botControllers.profile,
+      strength: botControllers.strength,
+      goal: summaries.homeGoal,
+      bots: count(),
+    })
     .from(users)
-    .leftJoin(botControllers, eq(botControllers.userId, users.id))
+    .innerJoin(botControllers, eq(botControllers.userId, users.id))
     .leftJoin(summaries, eq(summaries.userId, users.id))
     .where(and(eq(users.role, 'bot'), eq(users.status, 'active')))
-    .groupBy(botControllers.profile, summaries.homeGoal);
+    .groupBy(botControllers.profile, botControllers.strength, summaries.homeGoal);
 }
 
 export interface BotFilter {
   profile?: BotProfile | undefined;
+  strength?: BotStrength | undefined;
   /** Of the home station. */
   goal?: GoalType | 'none' | undefined;
 }
@@ -174,7 +190,7 @@ export interface BotFilter {
 /** Open bots: most blocked first, then the longest without progress. */
 export function listBots(
   db: QueryDb,
-  { profile, goal }: BotFilter,
+  { profile, strength, goal }: BotFilter,
   page: { limit: number; offset: number }
 ) {
   const summaries = botSummaries(db);
@@ -183,18 +199,20 @@ export function listBots(
       id: users.id,
       name: users.username,
       profile: botControllers.profile,
+      strength: botControllers.strength,
       lastAction: botControllers.lastAction,
       lastReason: botControllers.lastReason,
       decidedAt: botControllers.updatedAt,
     })
     .from(users)
-    .leftJoin(botControllers, eq(botControllers.userId, users.id))
+    .innerJoin(botControllers, eq(botControllers.userId, users.id))
     .leftJoin(summaries, eq(summaries.userId, users.id))
     .where(
       and(
         eq(users.role, 'bot'),
         eq(users.status, 'active'),
         profile && eq(botControllers.profile, profile),
+        strength && eq(botControllers.strength, strength),
         goal === 'none' ? isNull(summaries.homeGoal) : goal && eq(summaries.homeGoal, goal)
       )
     )

@@ -463,6 +463,13 @@
       "when": 1788206400000,
       "tag": "0065_bot_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1788292800000,
+      "tag": "0066_admin_action_change",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,13 @@ export { getActionPage } from './action-log.js';
 export { actOnPlayer } from './actions.js';
 export { applyAllianceAction, getAdminAlliance } from './alliance-actions.js';
 export { getBalancing } from './balancing.js';
+export {
+  addBots,
+  applyBotAction,
+  getBotArrivals,
+  listSlotsForBots,
+  saveBotSettings,
+} from './bot-actions.js';
 export { getBots } from './bots.js';
 export { recordDailyStats } from './daily-stats.js';
 export { getFeedback, setFeedbackDone } from './feedback.js';

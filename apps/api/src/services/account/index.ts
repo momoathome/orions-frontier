@@ -1,1 +1,1 @@
-export { deleteAccount } from './account.js';
+export { closeAccount, deleteAccount } from './account.js';

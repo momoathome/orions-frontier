@@ -59,6 +59,14 @@ const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(
 
 export const flightLabel = (kind: FlightKind): string => capitalized(kind);
 
+/** "5 h", "2 h 30 min", "40 min". */
+export function formatMinutes(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), Math.round(minutes % 60)];
+  return [hours > 0 && `${hours} h`, (rest > 0 || hours === 0) && `${rest} min`]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /** "building_completed" as "Building completed". */
 export const typeLabel = (type: string): string => capitalized(type.replaceAll('_', ' '));
 

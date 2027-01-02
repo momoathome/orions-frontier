@@ -30,6 +30,7 @@ export function listAdminActions(db: QueryDb, of: ActionLogScope) {
       previousX: adminActions.previousX,
       previousY: adminActions.previousY,
       granted: adminActions.granted,
+      change: adminActions.change,
       flight: adminActions.flight,
       createdAt: adminActions.createdAt,
     })

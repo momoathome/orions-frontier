@@ -3,6 +3,7 @@ import {
   findOwnedStation,
   insertStation,
   listActiveStationsByUser,
+  findOwnedStationInSector,
   listStationDestroyedAtByUser,
   lockStationCreation,
   type StationRow,
@@ -103,7 +104,8 @@ export async function insertSeededStation(
 
 /**
  * A player founds the first station on a free slot (the chosen one, else the preselection). A bot
- * gets one once in its life, on the chosen slot if its sector keeps `keepFree` others free.
+ * gets one once in its life, on the chosen slot if its sector keeps `keepFree` others free; with a
+ * `sectorId` one per sector, for the dev tools.
  */
 export const createStation = async (
   userId: string,
@@ -131,8 +133,11 @@ export const createStation = async (
     };
     await lockStationCreation(tx);
     const owned = await listStationDestroyedAtByUser(tx, userId);
-    const restart = owned.length > 0;
-    if (kind === 'bot' ? restart : owned.some((station) => !station.destroyedAt)) {
+    const restart = kind === 'player' && owned.length > 0;
+    if (kind === 'bot' && data.sectorId) {
+      const existing = await findOwnedStationInSector(tx, userId, data.sectorId);
+      if (existing) return { station: await created(existing), unlocked: [] };
+    } else if (kind === 'bot' ? owned.length > 0 : owned.some((station) => !station.destroyedAt)) {
       throw new AppError(ErrorCode.ALREADY_EXISTS, 'User already has an initial station');
     }
 

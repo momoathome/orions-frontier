@@ -15,7 +15,7 @@ import {
   grantOf,
   mayBeStale,
 } from '../../src/features/admin/action-form';
-import { formatShare, toLocalInput } from '../../src/features/admin/format';
+import { formatMinutes, formatShare, toLocalInput } from '../../src/features/admin/format';
 import { useLoader } from '../../src/features/admin/loader';
 import { serverWarnings } from '../../src/features/admin/server-state';
 import { useAction } from '../../src/features/admin/use-action';
@@ -185,6 +185,8 @@ test('the filters of the flight list survive the address, what does not fit is d
   expect(
     parseFlightQuery({ kind: 'walk', owner: 'admin', sector: '7', failing: 'no', page: '-1' })
   ).toEqual({ filters: none, page: 1 });
+  expect([40, 60, 150, 0].map(formatMinutes)).toEqual(['40 min', '1 h', '2 h 30 min', '0 min']);
+  expect(parseBotQuery({ strength: 'weak' }).filters).toEqual({ strength: 'weak' });
   expect(parseBotQuery({ profile: 'warlord', goal: 'none' }).filters).toEqual({
     profile: 'warlord',
     goal: 'none',

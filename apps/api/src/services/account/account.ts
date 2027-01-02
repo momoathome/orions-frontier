@@ -3,8 +3,9 @@ import {
   DELETED_EMAIL_DOMAIN,
   DELETED_NAME_PREFIX,
   ErrorCode,
+  required,
 } from '@orions-frontier/shared';
-import { getDb } from '../../lib/db/index.js';
+import { getDb, type Tx } from '../../lib/db/index.js';
 import {
   createRealtimeExecutionContext,
   type GameExecutionContext,
@@ -35,6 +36,8 @@ import {
   updateStation,
 } from '../station/index.js';
 
+type User = NonNullable<Awaited<ReturnType<typeof findUserForUpdate>>>;
+
 /**
  * Deletes everything personal and every station, at once and for good. The user row stays without a
  * name, because the combat reports of other players hang on it.
@@ -50,47 +53,61 @@ export async function deleteAccount(
   if (confirmed.role !== 'player') {
     throw new AppError(ErrorCode.FORBIDDEN, 'Only player accounts can be deleted here');
   }
-  await getDb().transaction(async (tx) => {
-    // Lock order as everywhere: missions and research, alliance, user, then stations by id.
-    await lockUserWorldMissions(tx, userId);
-    await lockUserResearch(tx, userId);
-    await removeDeletedPlayer(tx, userId, context.now);
-    const user = await findUserForUpdate(tx, userId);
+  const mayDelete = (user: User | undefined) => {
     if (user?.status !== 'active' || user.tokenVersion !== confirmed.tokenVersion) {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Authentication required');
     }
-    // Before the stations, so no settler lands and no ship finds a refuge on a new colony.
-    await deleteWorldMissionsOfUser(tx, userId);
-    for (const { id } of (await listStationIdsByUser(tx, userId)).sort((a, b) =>
-      a.id.localeCompare(b.id)
-    )) {
-      const station = await findStationForUpdate(tx, id);
-      if (station && !station.destroyedAt) await destroyStation(tx, station, context);
-      await updateStation(tx, id, { name: 'Abandoned station' });
-    }
-    await deleteQueueOfUser(tx, userId);
-    await deleteResearchOfUser(tx, userId);
-    await deleteClaimsOfUser(tx, userId);
-    await deleteMessagesOfUser(tx, userId);
-    await deleteFeedbackOfUser(tx, userId);
-    await deleteLogbookOfUser(tx, userId);
-    await deleteSubscriptionsOfUser(tx, userId);
-    await deleteApiTokensOfUser(tx, userId);
-    await deleteAdminActionsOfUser(tx, userId);
-    await deletePlayerNotesOfUser(tx, userId);
-    await deleteAchievementsOfUser(tx, userId);
-    await deleteActivityOfUser(tx, userId);
-    await updateUser(tx, userId, {
-      username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,
-      email: `${userId}${DELETED_EMAIL_DOMAIN}`,
-      // Not a bcrypt hash, so no password matches it.
-      passwordHash: '',
-      status: 'inactive',
-      lastSeenAt: null,
-      awaySince: null,
-      awayUntil: null,
-      // Stays the time of the deletion, so closed accounts can be counted per day.
-      updatedAt: context.now,
-    });
+  };
+  await getDb().transaction((tx) => closeAccount(tx, userId, mayDelete, context));
+}
+
+/**
+ * The deletion itself. `check` throws if the locked account must stay. Returns the account as it was.
+ */
+export async function closeAccount(
+  tx: Tx,
+  userId: string,
+  check: (user: User | undefined) => void,
+  context: GameExecutionContext
+): Promise<User> {
+  // Lock order as everywhere: missions and research, alliance, user, then stations by id.
+  await lockUserWorldMissions(tx, userId);
+  await lockUserResearch(tx, userId);
+  await removeDeletedPlayer(tx, userId, context.now);
+  const user = await findUserForUpdate(tx, userId);
+  check(user);
+  // Before the stations, so no settler lands and no ship finds a refuge on a new colony.
+  await deleteWorldMissionsOfUser(tx, userId);
+  for (const { id } of (await listStationIdsByUser(tx, userId)).sort((a, b) =>
+    a.id.localeCompare(b.id)
+  )) {
+    const station = await findStationForUpdate(tx, id);
+    if (station && !station.destroyedAt) await destroyStation(tx, station, context);
+    await updateStation(tx, id, { name: 'Abandoned station' });
+  }
+  await deleteQueueOfUser(tx, userId);
+  await deleteResearchOfUser(tx, userId);
+  await deleteClaimsOfUser(tx, userId);
+  await deleteMessagesOfUser(tx, userId);
+  await deleteFeedbackOfUser(tx, userId);
+  await deleteLogbookOfUser(tx, userId);
+  await deleteSubscriptionsOfUser(tx, userId);
+  await deleteApiTokensOfUser(tx, userId);
+  await deleteAdminActionsOfUser(tx, userId);
+  await deletePlayerNotesOfUser(tx, userId);
+  await deleteAchievementsOfUser(tx, userId);
+  await deleteActivityOfUser(tx, userId);
+  await updateUser(tx, userId, {
+    username: `${DELETED_NAME_PREFIX} ${userId.slice(0, 8)}`,
+    email: `${userId}${DELETED_EMAIL_DOMAIN}`,
+    // Not a bcrypt hash, so no password matches it.
+    passwordHash: '',
+    status: 'inactive',
+    lastSeenAt: null,
+    awaySince: null,
+    awayUntil: null,
+    // Stays the time of the deletion, so closed accounts can be counted per day.
+    updatedAt: context.now,
   });
+  return required(user, 'closed account');
 }

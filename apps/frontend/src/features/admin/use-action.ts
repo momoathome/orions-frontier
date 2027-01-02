@@ -1,4 +1,5 @@
 import { reactive, shallowReactive, shallowRef } from 'vue';
+import type { BotProfile, BotStrength } from '@orions-frontier/shared';
 import { apiErrorMessage } from '../../shared/api/api-client.js';
 import { mayBeStale, type FieldErrors } from './action-form.js';
 
@@ -12,6 +13,12 @@ export interface ActionForm {
   until: string;
   /** What a grant gives, by resource and ship; an emptied field is ''. */
   amounts: Record<string, number | ''>;
+  /** How many bots to add; an emptied field is ''. */
+  count: number | '';
+  /** Of a bot; '' leaves it to the server. */
+  strength: BotStrength | '';
+  profile: BotProfile | '';
+  place: 'near_players' | 'anywhere' | 'slot';
 }
 
 /**
@@ -34,6 +41,10 @@ export function useAction<A extends string>(options: {
     body: '',
     until: '',
     amounts: {},
+    count: 1,
+    strength: '',
+    profile: '',
+    place: 'near_players',
   });
   const form = reactive<ActionForm>(empty());
   const open = shallowRef<A | null>(null);

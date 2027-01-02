@@ -155,6 +155,13 @@ Where a bot settles is in `placement.ts`, drawn from the world seed and the numb
 
 A bot without a station and without a settler on its way loses its controller and decides no more.
 
+### Operator controls
+
+The admin panel (World & bots → Bots) changes how bots arrive, adds up to 20 at once, near players, anywhere or on a chosen slot, and
+changes the strength or the profile of a single bot or removes it. Removing uses the same steps as deleting an account and is refused
+while an attack on or from the bot is under way. Every action is in the admin log, with old and new values
+(`services/admin/bot-actions.ts`). Lowering a value removes no bot.
+
 ### Visits
 
 A bot is not online all day. It looks in, decides about once a minute for 15 minutes and leaves until

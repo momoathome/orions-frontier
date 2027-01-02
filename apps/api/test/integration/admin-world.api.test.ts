@@ -561,6 +561,7 @@ test('bots come most blocked first, with the goal of every station', async () =>
     })
     .where(eq(botControllers.userId, second.userId));
   const homeless = await addBot({ ...raid, blockedCount: 4 }, 0);
+  // Without a controller it is out of the game.
   const slotless = await addUser({ role: 'bot' });
   const closed = await addUser({ role: 'bot', status: 'inactive' });
 
@@ -576,9 +577,8 @@ test('bots come most blocked first, with the goal of every station', async () =>
   const seen = all.bots.filter((bot) => mine.has(bot.id));
   assert.deepEqual(
     seen.map((bot) => bot.id),
-    [second.userId, longest.userId, waiting.userId, ...[homeless.userId, slotless].sort()]
+    [second.userId, longest.userId, waiting.userId, homeless.userId]
   );
-  assert.equal(seen.find((bot) => bot.id === slotless)?.profile, null);
   assert.deepEqual(seen.find((bot) => bot.id === homeless.userId)?.stations, []);
   assert.deepEqual(seen[1]?.stations[0]?.goal, {
     type: 'raid',
