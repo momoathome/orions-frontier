@@ -37,8 +37,8 @@ them follow the same persistent rules for travel, costs and time.
   there. Research allows up to ten colonies.
 - **Transports:** Freighters move resources from one of your stations to another, once or on fixed
   routes. Whatever does not fit into the target's storage flies back.
-- **PvP and destruction:** Attack stations, break their defense and wear down their integrity with
-  bombers until the station is destroyed. Research strengthens both siege and defense. New players
+- **PvP and destruction:** Attack stations, break their defense and shoot levels off their buildings with
+  bombers until the Core falls. Research strengthens both siege and defense. New players
   are protected for 24 hours.
 - **Salvage:** Battles leave debris asteroids behind, and wrecks drift in most sectors. Salvagers
   work them the same way miners work asteroids.

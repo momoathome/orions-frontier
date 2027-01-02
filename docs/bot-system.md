@@ -85,6 +85,13 @@ Bots count crew like players, per building: miners, freighters and Collectors ne
 Dock, warships in the Hangar. A ship that finds no place leads to an upgrade of its own building; a
 full Dock never holds back the strike force and a full Hangar never the miners.
 
+### Bombers
+
+Bots raid with fighters only. A `warlord` takes its docked bombers along when it retaliates against a player
+whose attack started the conflict, as far as the reports of the last 30 days show. It aims at the station
+defense while the scanner shows any, then at the highest building, never at the Core. Bots repair lost levels
+like players: half the resources, the full time. Bots do not build bombers yet.
+
 ### Goal commitment
 
 An active goal stays committed until another goal scores at least 25% higher, the goal is completed

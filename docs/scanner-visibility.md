@@ -66,7 +66,7 @@ frontend does not calculate it itself.
 - Wrecks show their shape everywhere so that ruins and gates stand out as targets; their contents and
   the assignment of Salvagers need the coverage.
 - The integrity of foreign stations is visible only inside the coverage, and then roughly in four
-  steps.
+  steps, with the note whether the Core is protected.
 - Exception: An attack on an own station is visible immediately as an incoming attack with arrival
   time, on the map as a marker at the station, without composition and origin of the fleet. With
   Signature Analysis the defender sees both in advance, on the map as a flight path. After the

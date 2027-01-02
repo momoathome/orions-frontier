@@ -66,40 +66,40 @@ Value lines have 5 levels. The exact requirements and maximum levels are in `res
 
 ## Effects
 
-| Research                 | Effect per level                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| Extraction Algorithms    | +10% mining rate                                                                            |
-| Cargo Compression        | +10% cargo space (mining, salvage, loot)                                                    |
-| Deep Core Drilling       | +6% delivery, the asteroid loses only the mined amount                                      |
-| Ion Propulsion           | Flight time ÷ (1 + 0.1 × level)                                                             |
-| Sensor Arrays            | +10% scanner range                                                                          |
-| Weapons                  | +10% attack of own ships, not of the station defense                                        |
-| Armor                    | +10% defense of own ships                                                                   |
-| Shields                  | +20% defense of the station                                                                 |
-| Fleet Coordination       | +5% crew slots                                                                              |
-| Damage Control           | −40% bomber damage to own stations                                                          |
-| Siege Doctrine           | +10% damage of surviving bombers                                                            |
-| Structural Reinforcement | Maximum integrity 125 instead of 100                                                        |
-| Prefab Colonies          | New colonies start with all buildings at level 5                                            |
-| Hardened Storage         | +20% storage capacity and protected stock                                                   |
-| Construction Robotics    | −6% build time of buildings and defenses, added to the Core bonus                           |
-| Fabrication Lines        | −6% ship build time, added to the Shipyard bonus                                            |
-| Nanite Assembly          | −5% building costs                                                                          |
-| Parallel Construction    | +1 construction slot (base 1)                                                               |
-| Research Network         | +1 research slot                                                                            |
-| Parallel Shipyards       | +1 production slot of the Shipyard (base 1; II with Shipyard 10)                            |
-| Colony Logistics         | Colonies and Settlers (with Shipyard 4), up to 2 colonies                                   |
-| Frontier Charter         | +1 colony per level, 8 levels up to 10 colonies                                             |
-| Long-Range Survey        | Voyager drones possible                                                                     |
-| Spectral Analysis        | Kyber veins visible and minable                                                             |
-| Deep Spectral Analysis   | Astatine veins visible and minable                                                          |
-| Signature Analysis       | Composition and origin of approaching fleets visible                                        |
-| Linked Alliance Scanner  | Alliance radar: scanner coverage of all members visible                                     |
-| Warp Drive               | Warp at departure: half the flight time for Hydrogenium (see below)                         |
-| Autonomous Rerouting     | Miners fly to the next suitable asteroid when theirs is empty                               |
-| Smart Miners             | Miners skip veins whose resource is full in storage; if everything is full, they return     |
-| Autonomous Mining Fl.    | New and free miners are assigned automatically                                              |
-| Capital Hulls            | I: Ares and Nova (Shipyard 8); II with lab 11: Horus (Shipyard 12) and Reaper (Shipyard 14) |
+| Research                | Effect per level                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Extraction Algorithms   | +10% mining rate                                                                            |
+| Cargo Compression       | +10% cargo space (mining, salvage, loot)                                                    |
+| Deep Core Drilling      | +6% delivery, the asteroid loses only the mined amount                                      |
+| Ion Propulsion          | Flight time ÷ (1 + 0.1 × level)                                                             |
+| Sensor Arrays           | +10% scanner range                                                                          |
+| Weapons                 | +10% attack of own ships, not of the station defense                                        |
+| Armor                   | +10% defense of own ships                                                                   |
+| Shields                 | +20% defense of the station                                                                 |
+| Fleet Coordination      | +5% crew slots                                                                              |
+| Damage Control          | −20% bomber damage to own stations                                                          |
+| Siege Doctrine          | +10% damage of surviving bombers                                                            |
+| Point Defense           | Shoots down 25% of the surviving bombers (rounded up) if any defense upgrade stands         |
+| Prefab Colonies         | New colonies start with all buildings at level 5                                            |
+| Hardened Storage        | +20% storage capacity and protected stock                                                   |
+| Construction Robotics   | −6% build time of buildings and defenses, added to the Core bonus                           |
+| Fabrication Lines       | −6% ship build time, added to the Shipyard bonus                                            |
+| Nanite Assembly         | −5% building costs                                                                          |
+| Parallel Construction   | +1 construction slot (base 1)                                                               |
+| Research Network        | +1 research slot                                                                            |
+| Parallel Shipyards      | +1 production slot of the Shipyard (base 1; II with Shipyard 10)                            |
+| Colony Logistics        | Colonies and Settlers (with Shipyard 4), up to 2 colonies                                   |
+| Frontier Charter        | +1 colony per level, 8 levels up to 10 colonies                                             |
+| Long-Range Survey       | Voyager drones possible                                                                     |
+| Spectral Analysis       | Kyber veins visible and minable                                                             |
+| Deep Spectral Analysis  | Astatine veins visible and minable                                                          |
+| Signature Analysis      | Composition and origin of approaching fleets visible                                        |
+| Linked Alliance Scanner | Alliance radar: scanner coverage of all members visible                                     |
+| Warp Drive              | Warp at departure: half the flight time for Hydrogenium (see below)                         |
+| Autonomous Rerouting    | Miners fly to the next suitable asteroid when theirs is empty                               |
+| Smart Miners            | Miners skip veins whose resource is full in storage; if everything is full, they return     |
+| Autonomous Mining Fl.   | New and free miners are assigned automatically                                              |
+| Capital Hulls           | I: Ares and Nova (Shipyard 8); II with lab 11: Horus (Shipyard 12) and Reaper (Shipyard 14) |
 
 Construction and ship build time can be shortened by at most 75%. Siege Doctrine and Damage Control
 act on the wave damage after its cap of 35 and are multiplied. `researchModifiers(levels)` combines

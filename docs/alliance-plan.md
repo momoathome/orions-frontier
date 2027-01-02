@@ -255,7 +255,7 @@ Goal: a player sends combat ships to a member; they defend there until they are 
 - Effect only in the presentation: map color allied or enemy, diplomacy list in the profile, logbook to all members
   of both sides.
 - War score: calculated from the combat reports between both alliances since the beginning of the war (destroyed
-  ships, lowered integrity, destroyed stations). No counter table of its own; `combat/war-score.ts` counts over the
+  ships, destroyed levels, destroyed stations). No counter table of its own; `combat/war-score.ts` counts over the
   current members (known-limit).
 - Limit: at most 3 pacts per alliance (like Travian), NAP and war unlimited. Own pact proposals count, incoming
   ones do not.

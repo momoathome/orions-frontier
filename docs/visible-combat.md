@@ -128,7 +128,7 @@ are counted.
 - **Explosion:** flash, sparks and shock wave. Capital ships burn for just under a second first.
 - **Station defense** visibly joins in the shooting and is never destroyed, exactly as in the rule.
 - **Nobody there:** If the attack meets no ships, the scene lasts only 12 seconds.
-- **Destruction:** If integrity falls to 0, the station breaks apart at the end.
+- **Destruction:** If the Core falls, the station breaks apart at the end.
 - **Debris:** The debris field from the combat appears only with the fade-out.
 - **Large fleets:** Up to ten ships of a type one to one, above that growing ever more slowly, as with
   the wedges today. At most about 60 ships per side. Every type is represented by at least one ship,

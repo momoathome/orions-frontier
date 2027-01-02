@@ -80,14 +80,13 @@ protection; the 72 h run had 57, of which 46 were won.
 
 ### Destroying a station
 
-- Every station has an **integrity** of 100. At 0 it is destroyed.
-- Only a **bomber** lowers integrity. It is expensive and slow and only has an effect if it survives
-  the battle. So the defense has to fall first.
-- Surviving bombers lower integrity by at most 20–35 per wave, less the higher the buildings are (fixed
-  formula, see the [spec](./station-destruction.md)), so it takes several waves. Each wave also aims at a
-  building or the station defense and shoots levels off; those come back at half the price.
-- Integrity regenerates slowly (proposal: +1 per hour). Destruction therefore needs coordinated
-  attacks within a time window, and the defender has time to react.
+- The **integrity** of a station is the share of its building levels that still stand. Below 50% a strong
+  enough hit on the Core destroys it.
+- Only a **bomber** takes levels. It is expensive and only has an effect if it survives the battle. So the defense has to fall first.
+- Each wave aims at one building or the station defense (fixed formula, see the
+  [spec](./station-destruction.md)). Lost levels come back at half the price in the full build time.
+- Integrity never regenerates by itself. Destruction needs several waves against a developed station, and
+  the defender has time to react between them.
 - What remains is a debris field as after a battle: the stock and part of the resources built into
   the station.
 

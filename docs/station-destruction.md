@@ -11,18 +11,18 @@ Stations can be destroyed. This makes PvP the core, and a second station becomes
 The player flow:
 
 1. An attacker beats the defense with fighters and gets bombers through.
-2. Surviving bombers lower the integrity of the station and shoot levels off the building or the station
-   defense they aim at. One wave is never enough to destroy.
+2. Surviving bombers shoot levels off the building or the station defense they aim at. Lost building
+   levels lower the integrity.
 3. The defender sees the attack coming and can react: build a fleet, upgrade defenses, empty the
    storage or strike back.
-4. At integrity 0 the station is destroyed. A debris field remains.
+4. Below 50% integrity a strong enough hit on the Core destroys the station. A debris field remains.
 5. Whoever loses their last station starts over with a starter station.
 
 ## Not part of this spec
 
 - taking over stations (remains ruled out);
 - alliances, joint attacks by several players, support fleets at allies;
-- repair of integrity for resources, shields or other new defense systems;
+- a repair lock, an emergency timer or a daily limit on attacks;
 - logistics between own stations.
 
 ## 1. Bombers
@@ -36,7 +36,7 @@ New ship role `bomber`. One ship to start with:
 | Attack     | 10                                                   |
 | Defense    | 60                                                   |
 | Cargo      | 0                                                    |
-| Speed      | 50 (slowest combat ship)                             |
+| Speed      | 75                                                   |
 | Crew       | 12                                                   |
 | Build time | 600                                                  |
 | Cost       | 800 Carbon, 900 Titanium, 500 Hydrogenium, 150 Kyber |
@@ -75,57 +75,49 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
 
 ## 3. Integrity
 
-- New columns in `stations`: `integrity integer not null default 100` and
-  `integrity_updated_at timestamptz not null`.
-- **Regeneration** is calculated on read, not per tick:
-  `current = min(max, stored + floor((now − integrity_updated_at) / 1 h))`; `max` is 100, with
-  Structural Reinforcement 125. Every change writes the current value and sets
-  `integrity_updated_at = now`.
-- **Damage** occurs only if the attacker wins the combat and at least one bomber survives:
-
-  ```text
-  hull        = Σ toughness(level) of all seven buildings      toughness(level) = 20 × 1.12^(level − 1)
-  brace       = 40 − average building level, kept between 20 and 35
-  wave damage = min(brace, 100 × surviving bombers × 10 ÷ hull)
-  ```
-
-  | All buildings at | Hull  | Brace | Hammers for a full wave | Full waves to 0 |
-  | ---------------- | ----- | ----- | ----------------------- | --------------- |
-  | 1                | 140   | 35    | 5                       | 3               |
-  | 5                | 217   | 35    | 8                       | 3               |
-  | 10               | 385   | 30    | 12                      | 4               |
-  | 15               | 686   | 25    | 17                      | 4               |
-  | 20               | 1,204 | 20    | 24                      | 5               |
-
-  Siege Doctrine raises the result by 10% per level, also above the brace; Damage Control lowers it by
-  40%. Two full waves are enough only against a young station with Siege Doctrine 5.
+Bombers work only if the attacker wins the combat and at least one of them comes through.
 
 - **Target:** an attack with bombers names one of the seven buildings or the station defense, which is also
-  the default. The wave damage above is the same for every target, also when it has no level left to lose.
-  The chosen target gets `surviving bombers × 10` damage, changed by the same two technologies:
-  - Each level withstands its toughness. Damage takes levels off the top, a building stops at level 1.
-    Of the station defense the highest upgrade falls first, down to 0.
-  - Leftover damage stays on the target and heals by 10% of the toughness per hour, on read.
-  - Everything that depends on the level follows in the same transaction: a running upgrade of the hit
-    row and its waiting levels stop with a refund, Warehouse stock above the new capacity goes into
-    the debris field of the battle, research that lost its Laboratory level pauses. What a smaller
-    Dock or Hangar means for its ships is in [station capacities](./station-capacities.md).
-- **Repair:** `peak_level` keeps the highest level ever. Levels up to it cost half the resources and
-  time and need no requirements. Cancelling refunds what was paid.
-- **Who sees what:** the defender learns the target on impact and gets the exact levels and the leftover
-  damage. The attacker learns only how many levels fell. The forecast shows ranges and only inside the
-  scanner coverage.
+  the default. Every bomber that comes through deals 10 damage to it, +10% per level of Siege Doctrine and
+  −20% with the defender's Damage Control.
+- **Point Defense:** with this research and at least one defense upgrade above 0, the station shoots down a
+  quarter of the bombers that survived the won battle, rounded up, before they hit. They count as losses;
+  the report names them for both sides.
+- **Levels:** each level withstands `round(12 × 1.2^(level − 1))`. Damage takes levels off the top, a
+  building stops at level 1 and the rest of the damage is lost. Of the station defense the highest upgrade
+  falls first, on a tie in the order Armor Plating, Guardian Cannon, Defense Drones, Minefield, down to 0.
 
-- The compass suggested a random value of 20–35. This spec takes a fixed formula because rules must be
-  deterministic and explainable (AGENTS.md). Whoever gets more bombers through deals more damage.
-- Integrity is visible to the owner, to others only inside the scanner coverage and then roughly in
-  steps (100–76, 75–51, 50–26, 25–1).
-- The combat report names the wave damage and the new integrity: to the defender exactly, to the
-  attacker only after damage and then in steps; without damage the attacker does not learn it.
+  | Level | Withstands | Hammers for this level | Damage down to nothing | Hammers for all of it |
+  | ----- | ---------- | ---------------------- | ---------------------- | --------------------- |
+  | 1     | 12         | 2                      | 12                     | 2                     |
+  | 5     | 25         | 3                      | 89                     | 9                     |
+  | 10    | 62         | 7                      | 312                    | 32                    |
+  | 15    | 154        | 16                     | 864                    | 87                    |
+  | 20    | 383        | 39                     | 2239                   | 224                   |
+
+- **Leftover damage** stays on the target and heals by 10% of the toughness per hour, on read.
+- **Integrity** is derived, never stored: building levels above 1 that still stand ÷ levels above 1 at the
+  highest level each building ever had (`station_buildings.peak_level`), in percent, rounded down. Every
+  level of every building counts the same, the station defense does not count. A station that never had a
+  level above 1 has 100%. Time does not change it; lost levels lower it and repairs raise it.
+- **Core:** if the integrity before the hit is 50% or more, the Core is protected and stops at level 1. Below
+  that, damage that also covers the toughness of level 1 destroys the station, from any level in one hit.
+- Everything that depends on the level follows in the same transaction: a running upgrade of the hit row and
+  its waiting levels stop with a refund, Warehouse stock above the new capacity goes into the debris field
+  of the battle, research that lost its Laboratory level pauses. What a smaller Dock or Hangar means for its
+  ships is in [station capacities](./station-capacities.md).
+- **Repair:** levels up to the peak cost half the resources, take the full build time with the usual bonuses
+  and need no requirements. Cancelling refunds what was paid.
+- **Who sees what:** the defender learns the target on impact and gets the exact levels, the integrity and
+  the leftover damage. The attacker learns how many levels fell and, if a bomber came through, the
+  integrity in steps (100–76, 75–51, 50–26, 25–1) and whether the Core is protected. The map shows others
+  the same two values inside the scanner coverage only. The forecast shows ranges from the scanned tiers.
+- The rules have no random part because they must be deterministic and explainable (AGENTS.md).
 
 ## 4. Destruction
 
-If integrity falls to 0, the station is destroyed in the same transaction as the combat:
+If a hit takes the last level of the Core, the station is destroyed in the same transaction as the combat.
+Nothing else destroys a station:
 
 1. **Debris field** near the station, like after any battle: 300 from it or, if asteroids or older
    debris are in the way, 450 or 600:
@@ -214,12 +206,12 @@ One focused test each:
 
 - Mixed fleet: proportional losses, the slowest speed determines the arrival, atomic locks.
 - Bombers without a victory or without survivors deal no damage.
-- Wave damage follows the formula (stations at level 1 to 20; 4, 10 and 20 bombers).
+- Toughness, leftover, healing, Siege Doctrine, Damage Control and Point Defense follow the formulas.
 - A hit on a building: levels, leftover, stopped upgrade with refund, overflow in exactly one debris field,
-  two waves at once, destruction through a building hit.
-- Regeneration: +1 per full hour, never above 100, without a tick.
-- Two simultaneous waves on a station with integrity 30: exactly one destruction, exactly one debris
-  field.
+  two waves at once.
+- Integrity from levels and peaks, unchanged by time and by hits on the defense. Exactly 50% protects the
+  Core, just below it a strong enough hit destroys.
+- Two simultaneous waves on an unprotected Core: exactly one destruction, exactly one debris field.
 - After the destruction: the station is neither on the map nor a target nor in the ranking; trips and
   assignments ended; combat reports still readable.
 - An incoming attack is visible to the defender without scanner coverage, without composition.
@@ -230,11 +222,11 @@ One focused test each:
 
 1. **Ships under way at a destruction** fly to the nearest own station (section 4).
 2. **Integrity for others** is visible only inside the scanner coverage, in four steps; the API
-   returns the upper limit of the step (25, 50, 75, 100).
-3. **Regeneration** stays at +1/h for now.
+   returns the upper limit of the step (25, 50, 75, 100) and whether the Core is protected, because the
+   step 50 covers both sides of the limit.
+3. **Integrity never regenerates.** Only repairs raise it.
 4. **The main station** gets no special protection.
 
 ## Open after the first cut
 
-- Bots do not build bombers yet; they only take existing bombers along in raids, always
-  against the station defense.
+- Bots do not build bombers yet. Which bots would send them is in the [bot contract](./bot-system.md).
