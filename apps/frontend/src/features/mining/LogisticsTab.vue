@@ -20,7 +20,13 @@ const selectedAsteroidId = ref<string | null>(null);
 const now = computed(() => live.now);
 const detail = computed(() => stationStore.state.details[stationId] ?? null);
 const income = computed(() => detail.value?.income ?? null);
-const idleMiners = computed(() => stationStore.stationFleet(stationId).idleMiners);
+const idleShips = computed(() => {
+  const { idleMiners, idleSalvagers } = stationStore.stationFleet(stationId);
+  return [
+    { count: idleMiners, name: 'miner' },
+    { count: idleSalvagers, name: 'salvager' },
+  ].filter(({ count }) => count > 0);
+});
 const rows = computed(() => {
   const summary = detail.value?.resources;
   if (!summary || !income.value) return [];
@@ -123,10 +129,11 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
             Sources ({{ workingMiners }} {{ workingMiners === 1 ? 'miner' : 'miners' }})
           </h3>
           <span
-            v-if="idleMiners > 0"
+            v-for="{ count, name } in idleShips"
+            :key="name"
             class="rounded bg-[#2a200b] px-2 py-0.5 text-xs text-ui-amber"
           >
-            {{ idleMiners }} idle
+            {{ count }} {{ count === 1 ? name : `${name}s` }} idle
           </span>
           <button
             v-if="sources.length > 1"

@@ -44,6 +44,7 @@ const research = useResearchStore();
 const status = computed<StationStatus[]>(() =>
   stationStore.state.stations.map((s) => {
     const slots = stationStore.state.details[s.id]?.buildSlots;
+    const { idleMiners, idleSalvagers } = stationStore.stationFleet(s.id);
     return {
       id: s.id,
       name: s.name,
@@ -51,7 +52,8 @@ const status = computed<StationStatus[]>(() =>
         .filter((report) => report.status === 'traveling' && report.defenderStationId === s.id)
         .map((report) => Date.parse(report.arrivesAt))
         .sort((a, b) => a - b),
-      idleMiners: stationStore.stationFleet(s.id).idleMiners,
+      idleMiners,
+      idleSalvagers,
       storage: stationStore.stationStorage(s.id),
       freeBuildSlots: slots ? Math.max(0, slots.total - slots.used) : 0,
     };
@@ -87,6 +89,7 @@ const wouldMissNews = computed(() => {
 
 const TASK_COLOR: Record<StationTask['key'], string> = {
   idle: 'text-ui-amber',
+  salvage: 'text-ui-amber',
   storage: 'text-ui-amber',
   build: 'text-ui-cyan',
 };

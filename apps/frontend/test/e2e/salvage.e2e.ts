@@ -51,6 +51,10 @@ for (const target of TARGETS) {
       await page.reload();
       const canvas = page.locator('canvas');
       await expect(canvas).toBeVisible({ timeout: 15_000 });
+      const idle = page
+        .getByRole('region', { name: 'Your stations' })
+        .getByRole('button', { name: '1 salvager idle' });
+      await expect(idle).toBeVisible({ timeout: 15_000 });
       const click = await besideStation(canvas, DEBRIS_OFFSET);
       // Chunks stream in after the first frame; retry the click until the panel opens.
       const panel = page.getByRole('complementary', { name: 'Asteroid details' });
@@ -66,6 +70,8 @@ for (const target of TARGETS) {
       await form.getByRole('button', { name: 'Assign 1 salvager' }).click();
       await expect(form).toBeHidden();
       await expect(panel).toContainText('Assigned salvagers (1)');
+
+      await expect(idle).toBeHidden();
 
       // Out, load, home: the cargo lands and the mined-out debris is gone.
       await expect
