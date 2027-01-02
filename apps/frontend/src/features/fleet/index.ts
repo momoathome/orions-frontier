@@ -1,3 +1,4 @@
+export { default as CrewBars } from './CrewBars.vue';
 export { default as FleetTab } from './FleetTab.vue';
 export { default as FleetPlan } from './FleetPlan.vue';
 export { default as ShipPickCard } from './ShipPickCard.vue';

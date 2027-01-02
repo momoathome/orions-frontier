@@ -100,6 +100,7 @@ export function formatBuildingEffect(
   switch (type) {
     case 'construction_speed':
       return { label: 'Upgrade time', display: value > 0 ? `-${value}%` : '0%' };
+    case 'dock_capacity':
     case 'hangar_capacity':
       return { label: 'Crew slots', display: `${value}` };
     case 'spacecraft_production_bonus':

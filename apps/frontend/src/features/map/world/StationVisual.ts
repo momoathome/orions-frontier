@@ -145,6 +145,7 @@ export function createStationVisual(model: StationVisualModel): StationVisual {
   addRingLights(container, coreRadius, owner, variation);
   addConnectors(container, profile, coreRadius, warehouseSide, variation);
 
+  // known-limit: the Dock has no module yet; draw profile.modules.dock once it has a design.
   addHangars(container, profile.modules.hangar, coreRadius, variation % 4);
   addScannerBase(container, profile.modules.scanner, coreRadius);
   const shipyardSignals = addShipyard(container, profile.modules.shipyard, coreRadius);

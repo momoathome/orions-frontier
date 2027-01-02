@@ -114,6 +114,7 @@ const claimLabel = computed(() => {
     return 'Continue';
   }
   if (onboarding.state.claimError === 'storage_full') return 'Storage full';
+  if (onboarding.state.claimError === 'dock_full') return 'Dock full';
   if (onboarding.state.claimError === 'hangar_full') return 'Hangar full';
   return 'Claim reward';
 });

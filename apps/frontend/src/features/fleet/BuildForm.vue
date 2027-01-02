@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { StationSpacecraftWithDefinition } from '@orions-frontier/shared';
+import { getBuilding } from '@orions-frontier/game-config';
+import type { CrewPlaces, StationSpacecraftWithDefinition } from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
 import { formatBuildTime } from '../../shared/lib/format';
 import { useStationStore } from '../station/index.js';
 import CostList from '../../shared/ui/CostList.vue';
 import { RequirementChips } from '../research/index.js';
 
-const { hangar, ship, stationId, buildTimeFactor } = defineProps<{
+const { crew, ship, stationId, buildTimeFactor } = defineProps<{
   stationId: string;
   ship: StationSpacecraftWithDefinition;
-  hangar: { used: number; capacity: number };
+  /** Crew places of the building this ship belongs in, Dock or Hangar. */
+  crew: CrewPlaces;
   /** Server factor from the Shipyard bonus and Fabrication Lines. */
   buildTimeFactor: number;
 }>();
@@ -33,7 +35,7 @@ const maxBuildable = computed(() => {
         : Infinity
     )
   );
-  const crewMaximum = Math.floor(Math.max(0, hangar.capacity - hangar.used) / ship.definition.crew);
+  const crewMaximum = Math.floor(Math.max(0, crew.capacity - crew.used) / ship.definition.crew);
   return Math.max(0, Math.min(resourceMaximum, crewMaximum));
 });
 
@@ -42,8 +44,9 @@ const hasValidAmount = computed(
 );
 const amount = computed(() => (hasValidAmount.value ? buildAmount.value : 1));
 const crewNeeded = computed(() => ship.definition.crew * amount.value);
+const crewBuilding = computed(() => getBuilding(ship.definition.crewBuilding).name);
 const exceedsCapacity = computed(
-  () => hasValidAmount.value && hangar.used + crewNeeded.value > hangar.capacity
+  () => hasValidAmount.value && crew.used + crewNeeded.value > crew.capacity
 );
 const totalCosts = computed(() =>
   ship.definition.costs
@@ -71,12 +74,12 @@ const canSubmit = computed(
 );
 const blocker = computed(() => {
   if (exceedsCapacity.value)
-    return `Not enough hangar space: needs ${crewNeeded.value} crew, ${Math.max(0, hangar.capacity - hangar.used)} free`;
+    return `Not enough room in the ${crewBuilding.value}: ${crew.used}/${crew.capacity} crew places occupied, ${crewNeeded.value} needed`;
   if (lacksResources.value) return 'Not enough resources for this amount';
   return null;
 });
-const hangarPercent = (value: number) =>
-  hangar.capacity > 0 ? Math.min(100, (value / hangar.capacity) * 100) : 0;
+const crewPercent = (value: number) =>
+  crew.capacity > 0 ? Math.min(100, (value / crew.capacity) * 100) : 0;
 
 function setMaxAmount() {
   buildAmount.value = Math.max(1, maxBuildable.value);
@@ -171,18 +174,18 @@ async function submitBuild() {
             Crew <span class="ui-num text-ui-bright">{{ crewNeeded }}</span>
           </span>
           <span class="text-ui-muted">
-            Crew slots
+            {{ crewBuilding }}
             <span class="ui-num" :class="exceedsCapacity ? 'text-ui-red' : 'text-ui-bright'"
-              >{{ hangar.used + crewNeeded }} / {{ hangar.capacity }}</span
+              >{{ crew.used + crewNeeded }} / {{ crew.capacity }}</span
             >
           </span>
         </div>
         <div class="ui-bar flex">
-          <div class="h-full bg-ui-soft/50" :style="{ width: `${hangarPercent(hangar.used)}%` }" />
+          <div class="h-full bg-ui-soft/50" :style="{ width: `${crewPercent(crew.used)}%` }" />
           <div
             class="h-full"
             :class="exceedsCapacity ? 'bg-ui-red' : 'bg-ui-cyan'"
-            :style="{ width: `${hangarPercent(crewNeeded)}%` }"
+            :style="{ width: `${crewPercent(crewNeeded)}%` }"
           />
         </div>
       </div>

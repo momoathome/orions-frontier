@@ -281,7 +281,7 @@ async function submit() {
     :dirty="edited && total > 0"
     @close="emit('close')"
   >
-    <span v-if="miners === null" class="ui-late px-5 py-4 text-ui-muted">Loading hangar…</span>
+    <span v-if="miners === null" class="ui-late px-5 py-4 text-ui-muted">Loading Dock…</span>
     <div v-else-if="miners.length === 0" class="flex flex-col gap-1 px-5 py-4">
       <span class="font-semibold text-ui-bright">{{ emptyTitle }}</span>
       <span class="text-ui-soft">

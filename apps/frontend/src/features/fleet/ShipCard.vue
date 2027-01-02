@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import type { StationSpacecraftWithDefinition } from '@orions-frontier/shared';
+import type { CrewPlaces, StationSpacecraftWithDefinition } from '@orions-frontier/shared';
 import ShipSilhouette from '../../shared/ui/ShipSilhouette.vue';
 import BuildForm from './BuildForm.vue';
 import { hideBrokenImage, roleThemes, type ShipStat } from './spacecraft-utils';
@@ -10,7 +10,8 @@ const { ship, open, statMaxima } = defineProps<{
   stationId: string;
   ship: StationSpacecraftWithDefinition;
   open: boolean;
-  hangar: { used: number; capacity: number };
+  /** Crew places of the building this ship belongs in. */
+  crew: CrewPlaces;
   buildTimeFactor: number;
   /** Highest value of each stat in the fleet, the full length of its bar. */
   statMaxima: Record<ShipStat, number>;
@@ -145,7 +146,7 @@ const stats = computed(() => {
           <BuildForm
             :station-id="stationId"
             :ship="ship"
-            :hangar="hangar"
+            :crew="crew"
             :build-time-factor="buildTimeFactor"
           />
           <dl class="grid grid-cols-2 gap-x-5 gap-y-2.5 border-t border-ui-line pt-3 text-[13px]">

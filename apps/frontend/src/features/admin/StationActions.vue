@@ -33,7 +33,7 @@ const TEXTS: Record<AdminStationAction, { button: string; explains: string; done
   grant: {
     button: 'Give something',
     explains:
-      'Resources go to the storage of this station, ships to its hangar. All of it has to fit, otherwise nothing is given.',
+      'Resources go to the storage of this station, ships to its Dock or Hangar. All of it has to fit, otherwise nothing is given.',
     done: 'Given',
   },
 };

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import type { SpacecraftRole } from '@orions-frontier/shared';
 import type { ShipStat } from './spacecraft-utils';
+import CrewBars from './CrewBars.vue';
 import ProductionDock from './ProductionDock.vue';
 import ShipCard from './ShipCard.vue';
 import { useStationStore } from '../station/index.js';
@@ -137,6 +138,8 @@ const statMaxima = computed<Record<ShipStat, number>>(() => {
       </button>
     </div>
 
+    <CrewBars :fleet="response" class="shrink-0 border-b border-ui-line px-[18px] py-2.5" />
+
     <!-- The list places its cards itself, so the browser must not correct the scroll position too. -->
     <div ref="list" class="min-h-0 flex-1 overflow-y-auto px-[18px] py-3.5 [overflow-anchor:none]">
       <ul class="flex flex-col gap-1" aria-label="Spacecraft">
@@ -147,7 +150,7 @@ const statMaxima = computed<Record<ShipStat, number>>(() => {
           :station-id="stationId"
           :ship="entry"
           :open="openKey === entry.definition.key"
-          :hangar="response.hangar"
+          :crew="response[entry.definition.crewBuilding]"
           :build-time-factor="response.buildTimeFactor"
           :stat-maxima="statMaxima"
           @toggle="toggle(entry.definition.key)"

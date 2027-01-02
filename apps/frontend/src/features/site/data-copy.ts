@@ -133,6 +133,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
       storage_capacity: 'Storage per resource',
       protected_storage: 'Protected per resource',
       scanner_range: 'Scan range',
+      dock_capacity: 'Crew slots',
       hangar_capacity: 'Crew slots',
       research_speed: 'Research time',
     },
@@ -228,6 +229,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
       storage_capacity: 'Lager je Ressource',
       protected_storage: 'Geschützt je Ressource',
       scanner_range: 'Scanreichweite',
+      dock_capacity: 'Crewplätze',
       hangar_capacity: 'Crewplätze',
       research_speed: 'Forschungszeit',
     },
@@ -266,7 +268,8 @@ export const germanDataTexts: Record<BuildingKey | DefenseUpgradeKey | ResearchK
   warehouse: 'Vergrößert das Lager und schützt einen Teil der Ressourcen vor Plünderern.',
   scanner:
     'Vergrößert den Umkreis, in dem deine Station Asteroiden, Wracks und feindliche Schiffe erkennt.',
-  hangar: 'Bringt mehr Crewplätze, damit die Station mehr Schiffe betreiben kann.',
+  dock: 'Bietet Crewplätze für Miner, Bergungsschiffe, Frachter und Settler. Kampfschiffe brauchen den Hangar.',
+  hangar: 'Bietet Crewplätze für Jäger und Bomber. Zivile Schiffe brauchen das Dock.',
   laboratory:
     'Öffnet neue Forschungs-Tiers und beschleunigt die Forschung. Weitere hoch ausgebaute Laboratorys bringen zusätzliche Forschungsplätze.',
   armor_plating: 'Verstärkte Panzerplatten erhöhen die Verteidigung der Station.',
@@ -310,7 +313,7 @@ export const germanDataTexts: Record<BuildingKey | DefenseUpgradeKey | ResearchK
   shields: 'Erhöht die Verteidigung jeder Station.',
   damage_control: 'Bomber beschädigen die Integrität deiner Stationen weniger.',
   structural_reinforcement: 'Erhöht die maximale Integrität jeder Station.',
-  fleet_coordination: 'Bringt in jedem Hangar mehr Crewplätze.',
+  fleet_coordination: 'Bringt in jedem Dock und jedem Hangar mehr Crewplätze.',
   capital_hulls: 'Öffnet die Großkampfschiffe: zuerst Ares und Nova, danach Horus und Reaper.',
   siege_doctrine: 'Überlebende Bomber richten mehr Integritätsschaden an.',
 };

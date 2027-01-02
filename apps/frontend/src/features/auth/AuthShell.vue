@@ -13,7 +13,7 @@ defineSlots<{ default(): unknown; switch(): unknown }>();
 const arts = {
   hangar: {
     src: '/assets/pages/hangar.webp',
-    alt: 'A loaded Mole mining ship floating into the station hangar, past crates full of ore',
+    alt: 'A loaded Mole mining ship floating into the station dock, past crates full of ore',
     crop: 'object-center',
   },
   emptyScan: {

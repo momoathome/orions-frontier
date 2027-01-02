@@ -62,13 +62,17 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         title: 'Building your station',
         image: { src: '/assets/buildings/core.webp', alt: 'The core module of a space station' },
         text: [
-          'Six buildings make up a station. None of them is optional for long, so the real question is always which one comes next.',
+          'Seven buildings make up a station. None of them is optional for long, so the real question is always which one comes next.',
         ],
         list: [
           ['Core', 'Shortens every building and defense upgrade.'],
           ['Warehouse', 'Holds more cargo and hides part of it from raiders.'],
           ['Shipyard', 'Builds ships, unlocks bigger classes and gets faster.'],
-          ['Hangar', 'Houses crews. No crew places, no more ships.'],
+          [
+            'Dock',
+            'Houses the crews of miners, salvagers and freighters. No free places, no more of them.',
+          ],
+          ['Hangar', 'Houses the crews of your warships, apart from the Dock.'],
           [
             'Scanner',
             'Widens the circle in which you identify asteroids, wrecks and other stations.',
@@ -180,13 +184,17 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         title: 'Die Station ausbauen',
         image: { src: '/assets/buildings/core.webp', alt: 'Das Kernmodul einer Raumstation' },
         text: [
-          'Eine Station hat sechs Gebäude. Auf Dauer brauchst du alle, die Frage ist nur, welches als Nächstes drankommt. Das Spiel ist auf Englisch, deshalb stehen hier die englischen Namen.',
+          'Eine Station hat sieben Gebäude. Auf Dauer brauchst du alle, die Frage ist nur, welches als Nächstes drankommt. Das Spiel ist auf Englisch, deshalb stehen hier die englischen Namen.',
         ],
         list: [
           ['Core', 'Der Kern verkürzt jeden Ausbau von Gebäuden und Verteidigung.'],
           ['Warehouse', 'Das Lager fasst mehr Fracht und schützt einen Teil vor Plünderern.'],
           ['Shipyard', 'Die Werft baut Schiffe, schaltet größere Klassen frei und wird schneller.'],
-          ['Hangar', 'Bietet Platz für die Crews. Ohne freie Plätze gibt es keine neuen Schiffe.'],
+          [
+            'Dock',
+            'Bietet Platz für die Crews von Minern, Bergungsschiffen und Frachtern. Ist es voll, gibt es keine neuen.',
+          ],
+          ['Hangar', 'Bietet Platz für die Crews deiner Kampfschiffe, getrennt vom Dock.'],
           [
             'Scanner',
             'Vergrößert den Kreis, in dem du Asteroiden, Wracks und andere Stationen erkennst.',

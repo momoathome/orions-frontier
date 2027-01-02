@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { getBuilding } from '@orions-frontier/game-config';
 import { DefenseTab } from '../combat/index.js';
 import { FleetTab } from '../fleet/index.js';
 import { LogisticsTab } from '../mining/index.js';
@@ -30,13 +31,21 @@ function onTransportSent() {
   void overview.refreshTrips();
   void stationStore.refreshStation(stationId);
 }
-const hangar = computed(() => stationStore.state.details[stationId]?.fleet?.hangar ?? null);
 const damaged = computed(
   () => !!station.value && station.value.integrity < station.value.maxIntegrity
 );
-const crewTight = computed(
-  () => !!hangar.value && hangar.value.used >= hangar.value.capacity * 0.9
-);
+const crews = computed(() => {
+  const fleet = stationStore.state.details[stationId]?.fleet;
+  return (['dock', 'hangar'] as const).map((key) => {
+    const places = fleet?.[key];
+    return {
+      key,
+      name: getBuilding(key).name,
+      text: places ? `${places.used}/${places.capacity}` : '—',
+      tight: !!places && places.used >= places.capacity * 0.9,
+    };
+  });
+});
 </script>
 
 <template>
@@ -53,10 +62,10 @@ const crewTight = computed(
           station ? `${station.integrity}/${station.maxIntegrity}` : '—'
         }}</span></span
       >
-      <span title="Crew slots used by ships"
-        >Crew
-        <span class="ui-num" :class="crewTight ? 'text-ui-amber' : 'text-ui-text'">{{
-          hangar ? `${hangar.used}/${hangar.capacity}` : '—'
+      <span v-for="crew in crews" :key="crew.key" title="Crew slots used by ships"
+        >{{ crew.name }}
+        <span class="ui-num" :class="crew.tight ? 'text-ui-amber' : 'text-ui-text'">{{
+          crew.text
         }}</span></span
       >
     </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { StationSpacecraftsResponse } from '@orions-frontier/shared';
+import { CrewBars } from '../fleet/index.js';
 import { useStationStore } from '../station/index.js';
 import { fleetTiles } from './fleet-tiles.js';
 import OverviewCard from './OverviewCard.vue';
@@ -16,11 +17,6 @@ const expanded = ref(false);
 const tiles = computed(() => fleetTiles(fleet.spacecrafts, stationStore.state.salvageInRange));
 const visible = computed(() => (expanded.value ? tiles.value : tiles.value.slice(0, SHOWN)));
 const total = computed(() => tiles.value.reduce((sum, tile) => sum + tile.amount, 0));
-const crew = computed(() => {
-  const { used, capacity } = fleet.hangar;
-  const percent = capacity > 0 ? Math.min(100, (used / capacity) * 100) : 0;
-  return { used, capacity, percent, free: Math.max(0, capacity - used), tight: percent >= 90 };
-});
 </script>
 
 <template>
@@ -62,23 +58,6 @@ const crew = computed(() => {
     >
       {{ expanded ? 'Show less' : `+${tiles.length - SHOWN} more` }}
     </button>
-    <div class="flex flex-col gap-1.5 text-xs text-ui-muted">
-      <div class="flex justify-between gap-3">
-        <span
-          >Crew <span class="ui-num text-ui-text">{{ crew.used }}/{{ crew.capacity }}</span></span
-        >
-        <span :class="{ 'text-ui-amber': crew.tight }"
-          ><span class="ui-num" :class="{ 'text-ui-text': !crew.tight }">{{ crew.free }}</span>
-          free</span
-        >
-      </div>
-      <div class="ui-bar">
-        <div
-          class="h-full rounded-full"
-          :class="crew.tight ? 'bg-ui-amber' : 'bg-ui-cyan'"
-          :style="{ width: `${crew.percent}%` }"
-        />
-      </div>
-    </div>
+    <CrewBars :fleet="fleet" />
   </OverviewCard>
 </template>

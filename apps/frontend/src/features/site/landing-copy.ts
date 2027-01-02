@@ -68,7 +68,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
     claim: 'Claim asteroids, build stations, burn rival ones down.',
     lead: "One persistent world, shared by everyone. Your miners keep hauling while you're offline. You decide where they dig, whom to raid and whom to trust.",
     sceneAlt:
-      'A space station at the edge of an asteroid belt, mining ships flying home to its hangar',
+      'A space station at the edge of an asteroid belt, mining ships flying home to its dock',
     pause: 'Pause motion',
     resume: 'Play motion',
     loop: {
@@ -255,7 +255,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
     claim: 'Asteroiden sichern, Stationen bauen, Rivalen vernichten.',
     lead: 'Eine persistente Welt für alle. Deine Miner liefern weiter, während du offline bist. Du entscheidest, wo sie abbauen, wen du überfällst und wem du traust.',
     sceneAlt:
-      'Eine Raumstation am Rand eines Asteroidengürtels, Abbauschiffe fliegen zurück in den Hangar',
+      'Eine Raumstation am Rand eines Asteroidengürtels, Abbauschiffe fliegen zurück in ihr Dock',
     pause: 'Bewegung anhalten',
     resume: 'Bewegung abspielen',
     loop: {
