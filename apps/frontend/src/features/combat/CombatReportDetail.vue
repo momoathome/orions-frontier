@@ -363,13 +363,13 @@ const time = computed(() =>
   }
   .outcome {
     grid-area: 1 / 1 / auto / span 2;
-    flex-direction: row;
+    flex-flow: row wrap;
     gap: 12px 24px;
     padding: 12px 14px;
     text-align: left;
   }
   .outcome > header {
-    flex: 1;
+    flex: 1 1 11rem;
   }
   .subtitle {
     overflow: hidden;
@@ -394,9 +394,6 @@ const time = computed(() =>
   }
 }
 @container report (max-width: 760px) {
-  .outcome {
-    flex-wrap: wrap;
-  }
   .outcome > header {
     flex-basis: 100%;
   }
