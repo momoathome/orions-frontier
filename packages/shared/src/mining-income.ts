@@ -34,8 +34,12 @@ export interface StationIncome {
   sources: IncomeSource[];
 }
 
-export const activeMiners = (assignment: AsteroidDetailAssignment) =>
+export const recallableMiners = (assignment: AsteroidDetailAssignment) =>
   assignment.assignedAmount - assignment.recallRequestedAmount;
+
+/** Ships that keep working: a recall stops those waiting at the Dock first. */
+export const activeMiners = (assignment: AsteroidDetailAssignment) =>
+  assignment.assignedAmount - Math.max(assignment.recallRequestedAmount, assignment.waitingAmount);
 
 /**
  * Repeating cycle of one assignment, timed by its current trip leg; null when nothing is active

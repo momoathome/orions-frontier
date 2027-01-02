@@ -28,12 +28,15 @@ import {
   insertTransportRoute,
   insertTrip,
   listTransportRoutesByStations,
+  listWaitingTransportRoutes,
+  updateTransportRoute,
   updateTripCargo,
   type TransportRouteRow,
   type TripRow,
 } from '../fleet/index.js';
 import { applyTravelSpeed, getStationResearchModifiers } from '../research/index.js';
 import {
+  assertRoomInFlight,
   creditStationResources,
   findActiveStation,
   findOwnedStationForUpdate,
@@ -47,6 +50,7 @@ import {
   payStationCosts,
   releaseSpacecraftClamped,
   reserveSpacecraft,
+  shipsWithRoomInFlight,
 } from '../station/index.js';
 
 // Transports
@@ -85,6 +89,7 @@ async function reserveFreighters(
     fail('Only freighters carry transports');
   }
   if (!Number.isInteger(params.amount) || params.amount < 1) fail('Send at least one freighter');
+  await assertRoomInFlight(tx, home.id, [params]);
   const row = await findStationSpacecraftByKey(tx, home.id, params.spacecraftKey);
   if (!row || !(await reserveSpacecraft(tx, row.id, params.amount))) {
     fail('Not enough freighters ready at this station');
@@ -223,6 +228,7 @@ const toRoute = (row: TransportRouteRow): TransportRoute => ({
   amount: row.amount,
   resourceKey: row.resourceKey,
   keepAmount: row.keepAmount,
+  waiting: row.waiting,
 });
 
 /** The standing routes that start at the user's stations. */
@@ -384,28 +390,70 @@ export async function handleTransportReturnArrival(
   const route = trip.routeId ? await findTransportRouteForUpdate(tx, trip.routeId) : undefined;
   const target = route ? await findActiveStation(tx, route.toStationId) : undefined;
   if (route && home && !home.destroyedAt && target?.userId === home.userId) {
-    const { cargo } = await getStationResearchModifiers(tx, home.id);
-    const capacity = Math.floor(
-      trip.groupSize * requireSpacecraft(route.spacecraftKey).cargo * cargo
-    );
-    // An empty hold still flies the loop: the next departure loads what came in meanwhile.
-    await departTransport(
-      tx,
-      {
-        home,
-        target,
-        stationSpacecraftId: trip.stationSpacecraftId,
-        spacecraftKey: route.spacecraftKey,
-        amount: trip.groupSize,
-        cargo: await routeLoad(tx, home.id, route.resourceKey, route.keepAmount, capacity),
-        warp: false,
-        routeId: route.id,
-        departedAt: trip.arrivesAt,
-      },
-      context
-    );
-    return;
+    const ships = { spacecraftKey: route.spacecraftKey, amount: trip.groupSize };
+    const room = await shipsWithRoomInFlight(tx, home.id, ships, trip.groupSize);
+    if (room === trip.groupSize) {
+      const leg = { home, target, stationSpacecraftId: trip.stationSpacecraftId };
+      await flyRoute(tx, route, { ...leg, amount: trip.groupSize }, trip.arrivesAt, context);
+      return;
+    }
+    // A damaged Dock grounds them: they wait docked and the route goes on once they fit again.
+    await updateTransportRoute(tx, route.id, { waiting: true, amount: trip.groupSize });
+  } else if (route) {
+    await deleteTransportRoute(tx, route.id);
   }
-  if (route) await deleteTransportRoute(tx, route.id);
   await releaseSpacecraftClamped(tx, trip.stationSpacecraftId, trip.groupSize);
+}
+
+/** The next outbound leg of a route, for freighters reserved at its origin. */
+async function flyRoute(
+  tx: Tx,
+  route: TransportRouteRow,
+  leg: { home: Station; target: Station; stationSpacecraftId: string; amount: number },
+  departedAt: Date,
+  context: GameExecutionContext
+) {
+  const { cargo } = await getStationResearchModifiers(tx, leg.home.id);
+  const capacity = Math.floor(leg.amount * requireSpacecraft(route.spacecraftKey).cargo * cargo);
+  // An empty hold still flies the loop: the next departure loads what came in meanwhile.
+  await departTransport(
+    tx,
+    {
+      ...leg,
+      spacecraftKey: route.spacecraftKey,
+      cargo: await routeLoad(tx, leg.home.id, route.resourceKey, route.keepAmount, capacity),
+      warp: false,
+      routeId: route.id,
+      departedAt,
+    },
+    context
+  );
+}
+
+/**
+ * Starts grounded routes again once all their freighters fit in flight. Freighters lost or sent
+ * elsewhere meanwhile have left the route; without any it ends. A rerun is a no-op.
+ */
+export async function resumeWaitingRoutes(context: GameExecutionContext): Promise<void> {
+  const db = getDb();
+  for (const { id, fromStationId } of await listWaitingTransportRoutes(db)) {
+    await db.transaction(async (tx) => {
+      const home = await findStationForUpdate(tx, fromStationId);
+      const route = await findTransportRouteForUpdate(tx, id);
+      if (!route?.waiting || !home || home.destroyedAt) return;
+      const target = await findActiveStation(tx, route.toStationId);
+      const row = await findStationSpacecraftByKey(tx, home.id, route.spacecraftKey);
+      const amount = Math.min(route.amount, row ? row.amount - row.lockedAmount : 0);
+      if (!row || amount <= 0 || target?.userId !== home.userId) {
+        await deleteTransportRoute(tx, id);
+        return;
+      }
+      const ships = { spacecraftKey: route.spacecraftKey, amount };
+      if ((await shipsWithRoomInFlight(tx, home.id, ships)) < amount) return;
+      if (!(await reserveSpacecraft(tx, row.id, amount))) return;
+      await updateTransportRoute(tx, id, { waiting: false, amount });
+      const leg = { home, target, stationSpacecraftId: row.id, amount };
+      await flyRoute(tx, route, leg, context.now, context);
+    });
+  }
 }

@@ -24,6 +24,7 @@ import {
   createTestUser,
   deleteTestData,
   setTestResources,
+  setTestBuildingLevel,
 } from '../helpers/fixtures.js';
 
 const PASSWORD = 'correct-password';
@@ -87,6 +88,7 @@ async function shipment(userId: string) {
   await getDb()
     .insert(stationSpacecrafts)
     .values({ stationId: home.id, spacecraftKey: 'hauler', amount: 20 });
+  await setTestBuildingLevel(home.id, 'dock', 10);
   await setTestResources(home.id, { carbon: 3_000 });
   await setTestResources(colony.id, 0);
   const send = async () => {

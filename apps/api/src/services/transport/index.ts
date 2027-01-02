@@ -5,5 +5,6 @@ export {
   createTransportRoute,
   deleteUserTransportRoute,
   listTransportRoutes,
+  resumeWaitingRoutes,
   startTransport,
 } from './shipments.js';

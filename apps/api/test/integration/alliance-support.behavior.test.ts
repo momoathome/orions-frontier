@@ -31,6 +31,7 @@ import {
   createTestStation,
   createTestUser,
   deleteTestData,
+  setTestBuildingLevel,
 } from '../helpers/fixtures.js';
 
 const userIds: string[] = [];
@@ -112,6 +113,7 @@ test('a stationed garrison defends the ally; losses come off the owner fleet and
   await getDb()
     .insert(stationSpacecrafts)
     .values({ stationId: enemy.id, spacecraftKey: 'merlin', amount: 30 });
+  await setTestBuildingLevel(enemy.id, 'hangar', 10);
   await rejects(
     startSupport({
       userId: outsider.id,

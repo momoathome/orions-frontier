@@ -50,6 +50,7 @@ import { insertTrip } from '../fleet/index.js';
 import {
   addDockedSpacecraft,
   addLockedSpacecraft,
+  assertRoomInFlight,
   creditStationResources,
   insertSeededStation,
   payStationCosts,
@@ -350,6 +351,7 @@ export async function startColonization(
       throw new AppError(ErrorCode.ALREADY_EXISTS, 'You already have a settler on its way there');
     }
 
+    await assertRoomInFlight(tx, station.id, [{ spacecraftKey: SETTLER_KEY, amount: 1 }]);
     const settler = await findStationSpacecraftByKey(tx, station.id, SETTLER_KEY);
     if (!settler || !(await reserveSpacecraft(tx, settler.id, 1))) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, 'No settler is available');

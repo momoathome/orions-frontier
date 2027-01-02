@@ -16,6 +16,7 @@ import { WORLD_CONFIG } from '../../lib/world-config.js';
 import {
   findStationSpacecraftByKey,
   reserveSpacecraft,
+  shipsWithRoomInFlight,
   findStationForUpdate,
   getUserScannerCoverages,
   resourcesWithRoom,
@@ -183,7 +184,9 @@ export async function assignIdleMiners(
     params.spacecraftKey
   );
   if (!stationSpacecraft) return null;
-  if (!(await reserveSpacecraft(tx, stationSpacecraft.id, params.amount))) return null;
+  // What the Dock has no room for takes the job too, and waits.
+  const starting = await shipsWithRoomInFlight(tx, params.stationId, params);
+  if (!(await reserveSpacecraft(tx, stationSpacecraft.id, starting))) return null;
 
   const assignmentId = await launchReservedMiners(
     tx,
@@ -192,7 +195,8 @@ export async function assignIdleMiners(
       stationSpacecraftId: stationSpacecraft.id,
       spacecraftKey: params.spacecraftKey,
       asteroid: target,
-      amount: params.amount,
+      amount: starting,
+      waitingAmount: params.amount - starting,
       departedAt: params.departedAt,
     },
     context

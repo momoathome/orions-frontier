@@ -19,6 +19,7 @@ function assignment(
     spacecraftName: 'Mole',
     spacecraftMiningRate: 100,
     spacecraftCargo: 100,
+    waitingAmount: 0,
     assignedAmount: 2,
     assignedAt: new Date(0).toISOString(),
     recallRequestedAt: null,

@@ -200,6 +200,8 @@ function normalizeCompletion(
         winner: event.winner,
         attackerLosses: event.attackerLosses,
         defenderLosses: event.defenderLosses,
+        bombTarget: event.bombTarget,
+        levelsLost: event.levelsLost,
         targetVisibilityVerified: event.targetVisibilityVerified,
       });
       break;

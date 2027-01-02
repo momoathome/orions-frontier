@@ -1,4 +1,4 @@
-import { and, between, eq, exists, inArray, ne, or, sql, sum } from 'drizzle-orm';
+import { and, between, eq, exists, gt, inArray, ne, or, sql, sum } from 'drizzle-orm';
 import { required, type ResourceKey } from '@orions-frontier/shared';
 import { ownerFlags, ownerShare, playersAndBots } from '../../../lib/db/by-owner.js';
 import type { getDb, QueryDb, Tx } from '../../../lib/db/index.js';
@@ -272,6 +272,7 @@ export function listStationAssignmentsWithAsteroid(
       asteroidId: asteroidAssignments.asteroidId,
       spacecraftKey: asteroidAssignments.spacecraftKey,
       assignedAmount: asteroidAssignments.assignedAmount,
+      waitingAmount: asteroidAssignments.waitingAmount,
       assignedAt: asteroidAssignments.assignedAt,
       status: asteroidAssignments.status,
       recallRequestedAt: asteroidAssignments.recallRequestedAt,
@@ -299,6 +300,7 @@ export function listAsteroidAssignmentsWithOwner(db: QueryDb, asteroidId: string
       stationId: asteroidAssignments.stationId,
       spacecraftKey: asteroidAssignments.spacecraftKey,
       assignedAmount: asteroidAssignments.assignedAmount,
+      waitingAmount: asteroidAssignments.waitingAmount,
       assignedAt: asteroidAssignments.assignedAt,
       recallRequestedAt: asteroidAssignments.recallRequestedAt,
       recallRequestedAmount: asteroidAssignments.recallRequestedAmount,
@@ -365,6 +367,7 @@ export async function findAssignmentRouteForUpdate(tx: Tx, id: string) {
       asteroidX: asteroids.x,
       asteroidY: asteroids.y,
       recallRequestedAmount: asteroidAssignments.recallRequestedAmount,
+      waitingAmount: asteroidAssignments.waitingAmount,
       warp: asteroidAssignments.warp,
     })
     .from(asteroidAssignments)
@@ -373,6 +376,27 @@ export async function findAssignmentRouteForUpdate(tx: Tx, id: string) {
     .where(eq(asteroidAssignments.id, id))
     .for('update', { of: asteroidAssignments });
   return row;
+}
+
+/** Stations with miners grounded by a damaged Dock. */
+export async function listStationsWithWaitingMiners(db: QueryDb): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ stationId: asteroidAssignments.stationId })
+    .from(asteroidAssignments)
+    .where(gt(asteroidAssignments.waitingAmount, 0))
+    .orderBy(asteroidAssignments.stationId);
+  return rows.map((row) => row.stationId);
+}
+
+/** Oldest job first. */
+export function listWaitingAssignments(db: QueryDb, stationId: string) {
+  return db
+    .select({ id: asteroidAssignments.id, asteroidId: asteroidAssignments.asteroidId })
+    .from(asteroidAssignments)
+    .where(
+      and(eq(asteroidAssignments.stationId, stationId), gt(asteroidAssignments.waitingAmount, 0))
+    )
+    .orderBy(asteroidAssignments.assignedAt, asteroidAssignments.id);
 }
 
 export async function updateAsteroidAssignment(

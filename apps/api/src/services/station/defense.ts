@@ -1,9 +1,13 @@
 import {
+  applyBuildingCostDiscount,
   calculateDefenseUpgradeBuildTime,
   calculateDefenseUpgradeCost,
   calculateDefenseUpgradeEffect,
+  currentDamage,
   defenseUpgrades,
   getDefenseUpgrade,
+  levelToughness,
+  repairFactor,
   requirementBlockers,
   researchModifiers,
 } from '@orions-frontier/game-config';
@@ -28,6 +32,8 @@ import {
   queueStationUpgrade,
 } from './construction.js';
 import { toBuildingLevels } from './research-queue.js';
+import { highestDefenseLevel, peakLevelOf } from './peak-level.js';
+import { findStation } from './repositories/stations.js';
 import { listStationQueue } from './repositories/queued-jobs.js';
 import {
   createRealtimeExecutionContext,
@@ -48,6 +54,7 @@ export const seedStationDefenseUpgrades = async (
       stationId,
       buildingKey: upgrade.key,
       level: upgrade.startingLevel,
+      peakLevel: upgrade.startingLevel,
       createdAt: context.now,
       updatedAt: context.now,
     }))
@@ -98,26 +105,49 @@ export const getStationDefenseUpgrades = async (
     const isAtMax = level >= definition.maxLevel;
     const queuedLevel = planned.get(definition.key) ?? level;
     const queuedMax = queuedLevel >= definition.maxLevel;
+    const peakLevel = Math.max(level, peakLevelOf(row));
+    const nextFactor = repairFactor(queuedLevel + 1, peakLevel);
+    const fullCosts = queuedMax ? [] : calculateDefenseUpgradeCost(definition.key, queuedLevel + 1);
 
     return {
       definition,
       level,
+      peakLevel,
+      repair: nextFactor < 1 ? { fullCosts } : null,
       upgradeEndsAt: upgradeEndsAt ? upgradeEndsAt.toISOString() : null,
       isUpgrading,
       effects: calculateDefenseUpgradeEffect(definition.key, level),
       nextLevelEffects: isAtMax ? null : calculateDefenseUpgradeEffect(definition.key, level + 1),
       queuedLevel,
-      upgradeCosts: queuedMax ? [] : calculateDefenseUpgradeCost(definition.key, queuedLevel + 1),
+      upgradeCosts: applyBuildingCostDiscount(fullCosts, nextFactor),
       upgradeDurationSeconds: queuedMax
         ? null
-        : Math.round(calculateDefenseUpgradeBuildTime(definition.key, queuedLevel + 1) * speed),
+        : Math.round(
+            calculateDefenseUpgradeBuildTime(definition.key, queuedLevel + 1) * nextFactor * speed
+          ),
       blockers:
-        queuedLevel > startingLevel
+        queuedLevel > startingLevel || peakLevel > queuedLevel
           ? []
           : requirementBlockers(definition.requirements, research, asBuildingLevels(planned)),
     };
   });
 };
+
+/** Leftover of bomber hits on the four upgrades together, and what takes the next level. */
+export async function getStationDefenseDamage(stationId: string, now: Date) {
+  const db = getDb();
+  const [station, rows] = await Promise.all([
+    findStation(db, stationId),
+    listBuildingLevels(db, stationId),
+  ]);
+  const level = highestDefenseLevel(rows);
+  return {
+    damage: station
+      ? Math.ceil(currentDamage(station.defenseDamage, station.defenseDamagedAt, now, level))
+      : 0,
+    toughness: levelToughness(level),
+  };
+}
 
 /** Defense power of the station's own upgrades, before research applies. */
 export async function getStationDefenseScore(db: QueryDb, stationId: string): Promise<number> {

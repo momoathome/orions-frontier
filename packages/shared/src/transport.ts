@@ -22,6 +22,9 @@ export const TransportRouteSchema = z
     amount: z.number().int(),
     resourceKey: ResourceKeySchema,
     keepAmount: z.number().int().describe('Stock the origin keeps; each leg loads only the rest.'),
+    waiting: z
+      .boolean()
+      .describe('Its freighters wait at the origin until the Dock has room for them in flight.'),
   })
   .meta({
     id: 'TransportRoute',

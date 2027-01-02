@@ -21,6 +21,7 @@ import {
   type TripRow,
 } from '../fleet/index.js';
 import {
+  assertRoomInFlight,
   creditStationResources,
   findStationSpacecraftByKey,
   listStationSpacecraftsByStations,
@@ -135,6 +136,7 @@ export const createAsteroidAssignment = async (
     if (!(await findAsteroidForUpdate(tx, asteroidId))) {
       throw new AppError(ErrorCode.NOT_FOUND, 'Asteroid not found');
     }
+    await assertRoomInFlight(tx, stationId, [{ spacecraftKey, amount: assignedAmount }]);
     if (!(await reserveSpacecraft(tx, stationScraft.id, assignedAmount))) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, 'Spacecraft were assigned by another request');
     }
@@ -163,35 +165,61 @@ export async function launchReservedMiners(
     stationSpacecraftId: string;
     spacecraftKey: string;
     asteroid: { id: string; x: number; y: number };
+    /** Ships that leave now. */
     amount: number;
+    /** Further ships of the group, docked and not reserved, that the Dock has no room for yet. */
+    waitingAmount?: number;
     departedAt: Date;
     // known-limit: rerouted and autonomous launches never warp; lift once players ask for it.
     warp?: boolean;
   },
   context: GameExecutionContext
 ): Promise<string> {
-  const { station, asteroid, departedAt } = params;
+  const { station, asteroid, departedAt, amount, waitingAmount = 0 } = params;
   const warp = params.warp ?? false;
-  const distance = calcDistance(station, asteroid);
-  const { speed, crew } = requireSpacecraft(params.spacecraftKey);
-  if (warp) await payRequestedWarp(tx, station.id, warpCost(distance, crew * params.amount, 2));
+  const { crew } = requireSpacecraft(params.spacecraftKey);
+  if (warp) {
+    const distance = calcDistance(station, asteroid);
+    await payRequestedWarp(tx, station.id, warpCost(distance, crew * amount, 2));
+  }
   const assignmentId = await insertAsteroidAssignment(tx, {
     id: context.nextId('assignment'),
     asteroidId: asteroid.id,
     stationId: station.id,
     spacecraftKey: params.spacecraftKey,
-    assignedAmount: params.amount,
+    assignedAmount: amount + waitingAmount,
+    waitingAmount,
     assignedAt: departedAt,
     status: 'traveling_to_asteroid',
     warp,
   });
+  if (amount > 0) await sendMinersOut(tx, { ...params, assignmentId, warp }, context);
+  return assignmentId;
+}
 
-  // The whole group launches together and fans out around the asteroid on the map.
-  const baseArrivesAt = calcArrivesAt(departedAt, distance, speed);
+/** The outbound leg of a mining group; the whole group launches together and fans out on the map. */
+export async function sendMinersOut(
+  tx: Tx,
+  params: {
+    station: { id: string; x: number; y: number };
+    asteroid: { id: string; x: number; y: number };
+    assignmentId: string;
+    stationSpacecraftId: string;
+    spacecraftKey: string;
+    amount: number;
+    departedAt: Date;
+    /** Paid by the caller. */
+    warp: boolean;
+  },
+  context: GameExecutionContext
+): Promise<void> {
+  const { station, asteroid, departedAt, warp } = params;
+  const { speed } = requireSpacecraft(params.spacecraftKey);
+  const baseArrivesAt = calcArrivesAt(departedAt, calcDistance(station, asteroid), speed);
   await insertTrip(tx, {
     id: context.nextId('trip'),
     stationSpacecraftId: params.stationSpacecraftId,
-    assignmentId,
+    assignmentId: params.assignmentId,
     groupSize: params.amount,
     fromType: 'station',
     fromId: station.id,
@@ -207,7 +235,6 @@ export async function launchReservedMiners(
     warp,
     createdAt: departedAt,
   });
-  return assignmentId;
 }
 
 export const requestAsteroidAssignmentRecall = async (
@@ -271,7 +298,7 @@ export async function endStationMining(tx: Tx, stationId: string, now: Date): Pr
 }
 
 /** Normally the last group to come home clears an empty asteroid away. */
-async function clearIfMinedOut(tx: Tx, asteroidId: string, now: Date) {
+export async function clearIfMinedOut(tx: Tx, asteroidId: string, now: Date) {
   if (
     (await sumAsteroidRemainingAmount(tx, asteroidId)) <= 0 &&
     !(await hasAsteroidAssignments(tx, asteroidId))
@@ -320,6 +347,7 @@ export const getStationMiningAssignments = async (
       spacecraftName: requireSpacecraft(r.spacecraftKey).name,
       spacecraftMiningRate: requireSpacecraft(r.spacecraftKey).miningRate,
       assignedAmount: r.assignedAmount,
+      waitingAmount: r.waitingAmount,
       assignedAt: r.assignedAt.toISOString(),
       status: r.status,
       recallRequestedAt: r.recallRequestedAt?.toISOString() ?? null,

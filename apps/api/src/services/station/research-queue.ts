@@ -108,6 +108,7 @@ export async function getResearchState(
   ]);
   const levels = toResearchLevels(rows);
   const planned = plannedResearch(rows, queue);
+  const before = plannedResearch(rows, []);
   const byKey = new Map(rows.map((row) => [row.technologyKey, row]));
   const laboratory = buildings.laboratory ?? 0;
   return {
@@ -115,6 +116,15 @@ export async function getResearchState(
     highestLaboratory: laboratory,
     laboratories,
     queue: queue.map(toQueuedJob),
+    pausedJobIds: queue
+      .filter((job) => {
+        const definition = getResearchDefinition(job.key);
+        if (!definition) return false;
+        const blockers = researchBlockers(definition.key, before, buildings);
+        before[definition.key] = job.targetLevel;
+        return blockers.some(needsBuilding);
+      })
+      .map((job) => job.id),
     technologies: researchDefinitions.map((definition) => {
       const row = byKey.get(definition.key);
       const level = levels[definition.key] ?? 0;
@@ -215,10 +225,15 @@ async function refundedStock(
   return stock;
 }
 
+/** Bombers or the fall of a station took the building: the job pauses until it is back. */
+const needsBuilding = (blocker: RequirementBlocker) =>
+  blocker.type === 'building' || blocker.type === 'lab_cap';
+
 /**
- * Re-checks the research queue as a chain: a job whose level no longer follows (an earlier level
- * was cancelled) or whose requirement fell away (a laboratory was destroyed) is dropped with a
- * refund, and so is everything that built on it. Call under the research lock.
+ * Re-checks the research queue as a chain: a job whose level or required research no longer
+ * follows (an earlier level was cancelled) is dropped with a refund, and so is everything that
+ * built on it. A job that only misses a building level stays and waits. Call under the research
+ * lock.
  */
 async function dropBrokenResearchJobs(
   tx: Tx,
@@ -238,7 +253,7 @@ async function dropBrokenResearchJobs(
     if (
       definition &&
       job.targetLevel === (planned[definition.key] ?? 0) + 1 &&
-      researchBlockers(definition.key, planned, buildings).length === 0
+      researchBlockers(definition.key, planned, buildings).every(needsBuilding)
     ) {
       planned[definition.key] = job.targetLevel;
       continue;
@@ -449,8 +464,8 @@ export async function removeQueuedResearch(
 }
 
 /**
- * Re-checks the queue in its own transaction, e.g. once a station holding the laboratory fell,
- * so jobs that can no longer start are refunded instead of waiting for good.
+ * Re-checks the queue in its own transaction once a station fell, whose paid jobs went with it, so
+ * jobs that built on those are refunded instead of waiting for good.
  */
 export async function recheckResearchQueue(
   userId: string,
@@ -465,7 +480,7 @@ export async function recheckResearchQueue(
   });
 }
 
-/** Starts waiting research once a Laboratory upgrade may have added a slot. */
+/** Starts waiting research once a building level may have added a slot or met a requirement. */
 export async function startWaitingResearch(userId: string, at: Date): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lockUserResearch(tx, userId);

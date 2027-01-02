@@ -10,7 +10,12 @@ import {
   updateAsteroidAssignment,
 } from '../map/index.js';
 import { insertTrip, updateTripCargo, type TripRow } from '../fleet/index.js';
-import { assignIdleMiners, claimMiningCargo, largestResource } from '../mining/index.js';
+import {
+  assignIdleMiners,
+  claimMiningCargo,
+  largestResource,
+  sendMinersOut,
+} from '../mining/index.js';
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { utcDay } from '../../lib/utc-day.js';
 import { requireSpacecraft, WARP, warpCost } from '@orions-frontier/game-config';
@@ -21,6 +26,7 @@ import {
   payStationCosts,
   releaseSpacecraftClamped,
   resourcesWithRoom,
+  shipsWithRoomInFlight,
 } from '../station/index.js';
 import { applySpeed, getStationResearchModifiers } from '../research/index.js';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
@@ -256,17 +262,32 @@ export async function handleMiningReturnArrival(
 
   if (continuingAmount <= 0) return events;
 
-  const departedAt = trip.arrivesAt;
-  const distance = calcDistance(
-    { x: assignment.stationX, y: assignment.stationY },
-    { x: assignment.asteroidX, y: assignment.asteroidY }
+  // A damaged Dock grounds what no longer fits: it waits docked and keeps its job.
+  const { spacecraftKey } = assignment;
+  const flyingAmount = await shipsWithRoomInFlight(
+    tx,
+    assignment.stationId,
+    { spacecraftKey, amount: continuingAmount },
+    continuingAmount
   );
+  const groundedAmount = continuingAmount - flyingAmount;
+  if (groundedAmount > 0) {
+    await releaseSpacecraftClamped(tx, trip.stationSpacecraftId, groundedAmount);
+    await updateAsteroidAssignment(tx, assignment.id, {
+      waitingAmount: assignment.waitingAmount + groundedAmount,
+    });
+  }
+  if (flyingAmount === 0) return events;
+
+  const departedAt = trip.arrivesAt;
+  const home = { id: assignment.stationId, x: assignment.stationX, y: assignment.stationY };
+  const target = { id: assignment.asteroidId, x: assignment.asteroidX, y: assignment.asteroidY };
   // Each cycle prepays both legs; short of Hydrogenium it flies at normal speed and warps again
   // once the stock allows. Only the switch to normal speed reaches the logbook.
   const warp =
     assignment.warp &&
-    !(await payStationCosts(tx, assignment.stationId, {
-      hydrogenium: warpCost(distance, spacecraft.crew * continuingAmount, 2),
+    !(await payStationCosts(tx, home.id, {
+      hydrogenium: warpCost(calcDistance(home, target), spacecraft.crew * flyingAmount, 2),
     }));
   if (assignment.warp && !warp && trip.warp && station) {
     events.push({
@@ -274,36 +295,25 @@ export async function handleMiningReturnArrival(
       eventId: completionEventId('warp_skipped', trip.id),
       occurredAt: departedAt,
       userId: station.userId,
-      stationId: assignment.stationId,
-      spacecraftKey: assignment.spacecraftKey,
-      amount: continuingAmount,
+      stationId: home.id,
+      spacecraftKey,
+      amount: flyingAmount,
     });
   }
-  const baseArrivesAt = calcArrivesAt(departedAt, distance, spacecraft.speed);
-  const arrivesAt = applySpeed(
-    baseArrivesAt,
-    departedAt,
-    modifiers.speed * (warp ? WARP.SPEED : 1)
+  await sendMinersOut(
+    tx,
+    {
+      station: home,
+      asteroid: target,
+      assignmentId: assignment.id,
+      stationSpacecraftId: trip.stationSpacecraftId,
+      spacecraftKey,
+      amount: flyingAmount,
+      departedAt,
+      warp,
+    },
+    context
   );
-  await insertTrip(tx, {
-    id: context.nextId('trip'),
-    stationSpacecraftId: trip.stationSpacecraftId,
-    assignmentId: assignment.id,
-    groupSize: continuingAmount,
-    fromType: 'station',
-    fromId: trip.toId,
-    fromX: assignment.stationX,
-    fromY: assignment.stationY,
-    toType: 'asteroid',
-    toId: assignment.asteroidId,
-    toX: assignment.asteroidX,
-    toY: assignment.asteroidY,
-    departedAt,
-    arrivesAt,
-    purpose: 'mine',
-    warp,
-    createdAt: departedAt,
-  });
 
   await updateAsteroidAssignment(tx, assignment.id, { status: 'traveling_to_asteroid' });
 

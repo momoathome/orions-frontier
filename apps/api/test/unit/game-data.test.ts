@@ -41,10 +41,18 @@ test('anyone can load the complete game data, also from another domain', async (
   assert.deepEqual(core.levels[2]?.costs, calculateBuildingUpgradeCost('core', 3));
 
   // The formula as described: research multiplies after the limit.
-  const { firstBomber, nextBomber, maxPerAttack } = data.formulas.integrity;
-  for (const bombers of [1, 3, 10]) {
-    const base = Math.min(maxPerAttack, firstBomber + nextBomber * (bombers - 1));
-    assert.equal(integrityWaveDamage(bombers, 1.5), Math.round(base * 1.5));
+  const f = data.formulas.integrity;
+  const levels = Object.fromEntries(buildingKeys.map((key) => [key, 8]));
+  const hull = buildingKeys.length * Math.round(f.toughnessBase * f.toughnessGrowth ** 7);
+  const brace = Math.min(f.braceMax, Math.max(f.braceMin, f.braceBase - 8));
+  for (const bombers of [1, 3, 20]) {
+    const base = Math.min(brace, ((bombers * f.bomberDamage) / hull) * 100);
+    const full = Math.round(base * 1.5);
+    assert.equal(integrityWaveDamage(bombers, levels, 1.5), full);
+    assert.equal(
+      integrityWaveDamage(bombers, levels, 1.5, false),
+      Math.round(full * f.sideHitShare)
+    );
   }
 });
 

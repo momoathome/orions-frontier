@@ -33,6 +33,8 @@ test('the forecast bands follow the battle rule against the estimated defense', 
     winChance: 'low',
     loot: {},
     basis: 'scanner',
+    siege: null,
+    survivingBombers: 0,
   });
   assert.equal(forecastAttack(merlins(8), target, research, stock).winChance, 'medium');
   assert.equal(forecastAttack(merlins(12), target, research, stock).winChance, 'high');
@@ -64,6 +66,7 @@ test('outside the scanner the last report stands in for the scanner, without loo
     winChance: 'low',
     loot: {},
     basis: 'last_report',
+    siege: null,
   });
   assert.equal(forecastFromScouting(merlins(4), scouting, research).winChance, 'medium');
   assert.equal(forecastFromScouting(merlins(6), scouting, research).winChance, 'high');

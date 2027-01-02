@@ -114,6 +114,9 @@ const battle: CombatResolvedEvent = {
   maxIntegrity: 1_000,
   payback: false,
   stationDestroyed: false,
+  bombTarget: null,
+  levelsLost: {},
+  leftoverDamage: 0,
   targetVisibilityVerified: true,
 };
 const counted = (event: Partial<CombatResolvedEvent>) =>

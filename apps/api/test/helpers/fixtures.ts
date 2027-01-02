@@ -91,6 +91,19 @@ export async function createTestStation({
   return station!;
 }
 
+export async function setTestBuildingLevel(
+  stationId: string,
+  buildingKey: string,
+  level: number
+): Promise<void> {
+  await getDb()
+    .update(stationBuildings)
+    .set({ level, peakLevel: level })
+    .where(
+      and(eq(stationBuildings.stationId, stationId), eq(stationBuildings.buildingKey, buildingKey))
+    );
+}
+
 /** Sets the given resources, or every resource of the station when `amounts` is a number. */
 export async function setTestResources(
   stationId: string,

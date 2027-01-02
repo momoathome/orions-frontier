@@ -1,6 +1,8 @@
 import {
   entriesOf,
   type AchievementKey,
+  type BombTarget,
+  type LostLevels,
   type QueuedJobKind,
   type ResourceMap,
 } from '@orions-frontier/shared';
@@ -70,12 +72,16 @@ export interface BuildingCompletedEvent extends CompletionEventBase {
   type: 'building_completed';
   buildingKey: string;
   newLevel: number;
+  /** The station had this level before bombers took it. */
+  repaired: boolean;
 }
 
 export interface DefenseCompletedEvent extends CompletionEventBase {
   type: 'defense_completed';
   defenseKey: string;
   newLevel: number;
+  /** The station had this level before bombers took it. */
+  repaired: boolean;
   /** Every defense of the station is at its highest level now. */
   allDefensesMaxed: boolean;
 }
@@ -135,6 +141,11 @@ export interface CombatResolvedEvent extends CompletionEventBase {
   /** The defender had attacked this attacker within the last day. */
   payback: boolean;
   stationDestroyed: boolean;
+  /** What the bombers aimed at; null for a fleet without bombers. */
+  bombTarget: BombTarget | null;
+  /** Exact levels and the leftover are for the defender only. */
+  levelsLost: LostLevels;
+  leftoverDamage: number;
   targetVisibilityVerified: boolean;
 }
 

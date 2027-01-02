@@ -245,7 +245,12 @@ function describeOperations(
 
   // Research is account-wide; only the viewer's own assignments show it.
   const assignments = assignmentRows
-    .filter((assignment) => isVisible(assignment.id))
+    .filter(
+      (assignment) =>
+        isVisible(assignment.id) &&
+        // What waits at a foreign Dock is not here to see.
+        (assignment.ownerUserId === userId || assignment.assignedAmount > assignment.waitingAmount)
+    )
     .map((assignment): AsteroidDetailAssignment => {
       const spacecraft = requireSpacecraft(assignment.spacecraftKey);
       const isOwnAssignment = assignment.ownerUserId === userId;
@@ -259,7 +264,9 @@ function describeOperations(
         spacecraftName: spacecraft.name,
         spacecraftMiningRate: miningRate,
         spacecraftCargo: cargo,
-        assignedAmount: assignment.assignedAmount,
+        assignedAmount:
+          assignment.assignedAmount - (isOwnAssignment ? 0 : assignment.waitingAmount),
+        waitingAmount: isOwnAssignment ? assignment.waitingAmount : 0,
         assignedAt: assignment.assignedAt.toISOString(),
         recallRequestedAt: assignment.recallRequestedAt?.toISOString() ?? null,
         recallRequestedAmount: assignment.recallRequestedAmount,

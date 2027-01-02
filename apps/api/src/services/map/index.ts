@@ -43,6 +43,8 @@ export {
   listAsteroidVeinsForUpdate,
   listAsteroidVeinsInChunks,
   listStationAssignmentsWithAsteroid,
+  listStationsWithWaitingMiners,
+  listWaitingAssignments,
   sumAsteroidRemainingAmount,
   sumAssignedShips,
   sumMinedOutByKind,

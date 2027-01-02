@@ -21,6 +21,7 @@ test('a building only counts once nothing else is being built', () => {
     type: 'building_completed',
     buildingKey: 'hangar',
     newLevel: 2,
+    repaired: false,
   } as const;
   assert.deepEqual(kindsOf(event), [['owner', 'construction']]);
   assert.deepEqual(kindsOf(event, true), []);
@@ -61,6 +62,9 @@ test('a battle tells both sides, a fleet that turned back only its owner', () =>
     integrityDamage: 0,
     defenderIntegrity: null,
     stationDestroyed: false,
+    bombTarget: null,
+    levelsLost: {},
+    leftoverDamage: 0,
     targetVisibilityVerified: true,
   });
   assert.deepEqual(kindsOf(battle('attacker')), [

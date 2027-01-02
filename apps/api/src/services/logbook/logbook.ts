@@ -19,6 +19,7 @@ import {
   type LogbookData,
   type LogbookEntry,
   type LogbookEntryType,
+  type LostLevels,
   type ResourceMap,
 } from '@orions-frontier/shared';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
@@ -28,7 +29,11 @@ import {
   listLogbookEntriesInPeriod,
   type NewLogbookEntry,
 } from './repositories/logbook-entries.js';
-import type { PlaytestCompletionEvent } from '../../lib/completion-events.js';
+import type {
+  BuildingCompletedEvent,
+  CombatResolvedEvent,
+  PlaytestCompletionEvent,
+} from '../../lib/completion-events.js';
 
 type NewEntry = NewLogbookEntry;
 
@@ -43,6 +48,24 @@ const MISSION_STAGE: Record<string, string> = {
   returned: 'returned home',
   arrived: 'arrived',
 };
+
+const completedText = (name: string, { repaired, newLevel }: BuiltLevel) =>
+  `${name} ${repaired ? 'repaired' : 'upgraded'} to level ${newLevel}`;
+type BuiltLevel = Pick<BuildingCompletedEvent, 'repaired' | 'newLevel'>;
+
+/** "Dock lost 2 levels"; both sides learn how many, only the defender which and what is left. */
+function hitText(event: CombatResolvedEvent): string {
+  if (event.bombTarget === null || event.bombTarget === 'integrity') return '';
+  // No bomber came through, so nothing was hit.
+  if (event.integrityDamage === 0) return '';
+  const name =
+    event.bombTarget === 'station_defense' ? 'Station defense' : getBuilding(event.bombTarget).name;
+  const lost = levelCount(event.levelsLost);
+  if (lost === 0) return ` ${name} hit, no level lost.`;
+  return ` ${name} lost ${lost} ${lost === 1 ? 'level' : 'levels'}.`;
+}
+const levelCount = (lost: LostLevels) =>
+  Object.values(lost).reduce((sum, { from, to }) => sum + from - to, 0);
 
 /** `data` keeps its documented fields only, so a whole event can be passed. */
 function entry<T extends LogbookEntryType>(
@@ -71,13 +94,13 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       const name = isOneOf(buildingKeys, event.buildingKey)
         ? getBuilding(event.buildingKey).name
         : event.buildingKey;
-      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`, event)];
+      return [entry(event, event.type, completedText(name, event), event)];
     }
     case 'defense_completed': {
       const name = isOneOf(defenseUpgradeKeys, event.defenseKey)
         ? getDefenseUpgrade(event.defenseKey).name
         : event.defenseKey;
-      return [entry(event, event.type, `${name} upgraded to level ${event.newLevel}`, event)];
+      return [entry(event, event.type, completedText(name, event), event)];
     }
     case 'spacecraft_completed': {
       const name = getSpacecraft(event.spacecraftKey)?.name ?? event.spacecraftKey;
@@ -178,6 +201,8 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         integrityDamage: event.integrityDamage,
         defenderIntegrity,
         stationDestroyed: event.stationDestroyed,
+        bombTarget: event.bombTarget,
+        levelsLost: levelCount(event.levelsLost),
       });
       // Like the combat report: the attacker learns the integrity only after damage, in coarse tiers.
       const attackerData = data(
@@ -205,7 +230,7 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         entry(
           event,
           event.type,
-          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${integrity(coarseIntegrity)}`,
+          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${hitText(event)}${integrity(coarseIntegrity)}`,
           attackerData
         ),
       ];
@@ -214,8 +239,12 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
           entry(
             event,
             'combat_defended',
-            `Station attacked, ${won ? 'defense broken' : 'attack repelled'} (${losses}).${integrity((value) => value)}`,
-            data(event.defenderIntegrity),
+            `Station attacked, ${won ? 'defense broken' : 'attack repelled'} (${losses}).${hitText(event)}${integrity((value) => value)}`,
+            {
+              ...data(event.defenderIntegrity),
+              lostLevels: event.levelsLost,
+              leftoverDamage: event.leftoverDamage,
+            },
             defenderUserId,
             event.defenderStationId
           )

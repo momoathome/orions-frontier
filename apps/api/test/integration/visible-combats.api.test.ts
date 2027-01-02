@@ -17,6 +17,7 @@ import {
   createTestStation,
   createTestUser,
   deleteTestData,
+  setTestBuildingLevel,
 } from '../helpers/fixtures.js';
 import { authHeaders, buildTestApp } from '../helpers/test-app.js';
 
@@ -60,6 +61,7 @@ before(async () => {
   await getDb()
     .insert(stationSpacecrafts)
     .values({ stationId: attackerStationId, spacecraftKey: 'merlin', amount: 60 });
+  await setTestBuildingLevel(attackerStationId, 'hangar', 10);
   await setMoles(12);
   const { alliance } = await createAlliance(ids.attacker, { name: `B ${X}`, tag: 'BTL' });
   allianceId = alliance!.id;

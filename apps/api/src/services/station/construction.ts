@@ -18,7 +18,9 @@ import {
   calculateDefenseUpgradeCost,
   discountedBuildingUpgradeCost,
   getBuilding,
+  applyBuildingCostDiscount,
   getDefenseUpgrade,
+  repairFactor,
   requirementBlockers,
   type ResearchModifiers,
 } from '@orions-frontier/game-config';
@@ -57,6 +59,7 @@ import {
 } from './research-queue.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import { creditStationResources } from './resources.js';
+import { peakLevelOf } from './peak-level.js';
 
 export type StationJobKind = 'building' | 'defense';
 
@@ -64,12 +67,14 @@ interface UpgradeRules {
   label: string;
   startingLevel: number;
   maxLevel: number;
-  cost: (level: number, modifiers: ResearchModifiers) => BuildingUpgradeCost[];
-  buildSeconds: (level: number) => number;
+  /** Costs, time and requirements of a level up to `peak`, the highest ever, are a repair's. */
+  cost: (level: number, modifiers: ResearchModifiers, peak: number) => BuildingUpgradeCost[];
+  buildSeconds: (level: number, peak: number) => number;
   blockers: (
     level: number,
     research: ResearchLevels,
-    built: BuildingLevels
+    built: BuildingLevels,
+    peak: number
   ) => RequirementBlocker[];
 }
 
@@ -80,8 +85,14 @@ function upgradeRules(kind: string, key: string): UpgradeRules | null {
       label: 'Building',
       startingLevel: 1,
       maxLevel: getBuilding(key).maxLevel,
-      cost: (level, modifiers) => discountedBuildingUpgradeCost(key, level, modifiers.buildingCost),
-      buildSeconds: (level) => calculateBuildingBuildTime(key, level),
+      cost: (level, modifiers, peak) =>
+        discountedBuildingUpgradeCost(
+          key,
+          level,
+          modifiers.buildingCost * repairFactor(level, peak)
+        ),
+      buildSeconds: (level, peak) =>
+        calculateBuildingBuildTime(key, level) * repairFactor(level, peak),
       blockers: () => [],
     };
   }
@@ -91,17 +102,25 @@ function upgradeRules(kind: string, key: string): UpgradeRules | null {
       label: 'Defense upgrade',
       startingLevel: def.startingLevel,
       maxLevel: def.maxLevel,
-      cost: (level) => calculateDefenseUpgradeCost(key, level),
-      buildSeconds: (level) => calculateDefenseUpgradeBuildTime(key, level),
-      // Requirements unlock the first level only.
-      blockers: (level, research, built) =>
-        level === def.startingLevel + 1
+      cost: (level, _modifiers, peak) =>
+        applyBuildingCostDiscount(
+          calculateDefenseUpgradeCost(key, level),
+          repairFactor(level, peak)
+        ),
+      buildSeconds: (level, peak) =>
+        calculateDefenseUpgradeBuildTime(key, level) * repairFactor(level, peak),
+      // Requirements unlock the first level only, and never block a repair.
+      blockers: (level, research, built, peak) =>
+        level === def.startingLevel + 1 && level > peak
           ? requirementBlockers(def.requirements, research, built)
           : [],
     };
   }
   return null;
 }
+
+const peakOf = (rows: StationBuildingRow[], key: string) =>
+  peakLevelOf(rows.find((row) => row.buildingKey === key));
 
 const countRunningUpgrades = (rows: StationBuildingRow[], now: Date) =>
   rows.filter((row) => row.upgradeEndsAt !== null && row.upgradeEndsAt > now).length;
@@ -128,12 +147,16 @@ export async function getBuildSlots(stationId: string, now: Date): Promise<Build
                 key: row.buildingKey,
                 targetLevel: row.level + 1,
                 endsAt: row.upgradeEndsAt.toISOString(),
+                repair: row.level < peakLevelOf(row),
               },
             ]
           : []
       )
       .sort((a, b) => a.endsAt.localeCompare(b.endsAt)),
-    queue: queue.map(toQueuedJob),
+    queue: queue.map((job) => ({
+      ...toQueuedJob(job),
+      repair: job.targetLevel <= peakOf(rows, job.key),
+    })),
   };
 }
 
@@ -228,7 +251,8 @@ async function dropBrokenStationJobs(
       rules !== null &&
       job.targetLevel === (planned.get(job.key) ?? rules.startingLevel) + 1 &&
       job.targetLevel <= rules.maxLevel &&
-      rules.blockers(job.targetLevel, research, asBuildingLevels(planned)).length === 0;
+      rules.blockers(job.targetLevel, research, asBuildingLevels(planned), peakOf(rows, job.key))
+        .length === 0;
     if (rules && follows) {
       planned.set(job.key, job.targetLevel);
       valid.push({ job, rules });
@@ -261,11 +285,14 @@ async function startWaitingStationJobs(
     // Later levels wait for the running one; a job waits for a requirement still in the queue.
     const row = byKey.get(job.key);
     if (busy.has(job.key) || job.targetLevel !== (row?.level ?? rules.startingLevel) + 1) continue;
-    if (rules.blockers(job.targetLevel, research, built).length > 0) continue;
+    const peak = peakLevelOf(row);
+    if (rules.blockers(job.targetLevel, research, built, peak).length > 0) continue;
 
     // Never before it was paid: a level queued after the slot freed starts when it was queued.
     const startAt = new Date(Math.max(at.getTime(), job.createdAt.getTime()));
-    const baseEndsAt = new Date(startAt.getTime() + rules.buildSeconds(job.targetLevel) * 1000);
+    const baseEndsAt = new Date(
+      startAt.getTime() + rules.buildSeconds(job.targetLevel, peak) * 1000
+    );
     const upgradeEndsAt = applyConstructionSpeed(
       modifiers.constructionBonus,
       built.core ?? 1,
@@ -352,16 +379,18 @@ export async function queueStationUpgrade(
     if (targetLevel > rules.maxLevel) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, `${rules.label} is already at max level`);
     }
+    const peak = peakOf(rows, key);
     const blockers = rules.blockers(
       targetLevel,
       research,
-      queue ? asBuildingLevels(planned) : toBuildingLevels(rows)
+      queue ? asBuildingLevels(planned) : toBuildingLevels(rows),
+      peak
     );
     if (blockers.length > 0) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, describeBlockers(blockers));
     }
 
-    const costs = rules.cost(targetLevel, modifiers);
+    const costs = rules.cost(targetLevel, modifiers, peak);
     const costMap = toResourceMap(costs);
     const short = await payStationCosts(tx, stationId, costMap);
     if (short) {

@@ -24,8 +24,20 @@ export interface StationSnapshot {
   createdAt: Date;
   storageCapacity: number;
   resources: ResourceMap;
-  buildings: { buildingKey: BuildingKey; level: number; upgradeEndsAt: Date | null }[];
-  defense: { upgradeKey: DefenseUpgradeKey; level: number; upgradeEndsAt: Date | null }[];
+  /** `peakLevel`: the highest ever; levels up to it are repairs at half the price. */
+  buildings: {
+    buildingKey: BuildingKey;
+    level: number;
+    peakLevel: number;
+    upgradeEndsAt: Date | null;
+  }[];
+  defense: {
+    upgradeKey: DefenseUpgradeKey;
+    level: number;
+    peakLevel: number;
+    upgradeEndsAt: Date | null;
+  }[];
+  /** Ships grounded by a damaged Dock or Hangar count as locked: no start would be accepted. */
   fleets: { spacecraftKey: string; amount: number; lockedAmount: number }[];
   builds: { spacecraftKey: string; amount: number }[];
   /** Account-wide research levels, copied onto every station for the station-level helpers. */

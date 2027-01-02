@@ -34,6 +34,7 @@ function completionEvents(): PlaytestCompletionEvent[] {
       eventId: `building:${sourceId}`,
       buildingKey: 'warehouse',
       newLevel: 2,
+      repaired: false,
     },
     {
       ...base,
@@ -41,6 +42,7 @@ function completionEvents(): PlaytestCompletionEvent[] {
       eventId: `defense:${sourceId}`,
       defenseKey: 'shield_array',
       newLevel: 2,
+      repaired: false,
       allDefensesMaxed: false,
     },
     {
@@ -91,6 +93,9 @@ function completionEvents(): PlaytestCompletionEvent[] {
       integrityDamage: 0,
       defenderIntegrity: null,
       stationDestroyed: false,
+      bombTarget: null,
+      levelsLost: {},
+      leftoverDamage: 0,
       targetVisibilityVerified: true,
     },
     {

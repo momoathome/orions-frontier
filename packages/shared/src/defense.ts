@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ResourceCostSchema } from './building.js';
+import { RepairSchema, ResourceCostSchema } from './building.js';
 import { RequirementBlockerSchema, RequirementsSchema } from './research.js';
 
 export const defenseUpgradeKeys = [
@@ -42,6 +42,8 @@ export const StationDefenseUpgradeWithDefinitionSchema = z
   .object({
     definition: DefenseUpgradeDefinitionSchema,
     level: z.number(),
+    peakLevel: z.number().describe('The highest level it ever had on this station.'),
+    repair: RepairSchema.nullable().describe('Set when the next level to order is a repair.'),
     upgradeEndsAt: z.iso.datetime().nullable(),
     isUpgrading: z.boolean(),
     effects: z.array(DefenseUpgradeEffectSchema),
@@ -78,5 +80,9 @@ export const StationDefenseResponseSchema = z.object({
   stationId: z.string(),
   upgrades: z.array(StationDefenseUpgradeWithDefinitionSchema),
   power: DefensePowerSchema,
+  damage: z
+    .number()
+    .describe('Leftover of bomber hits on all upgrades together, rounded up; heals over time.'),
+  toughness: z.number().describe('Damage that takes a level off the highest upgrade.'),
 });
 export type StationDefenseResponse = z.infer<typeof StationDefenseResponseSchema>;

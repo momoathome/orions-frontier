@@ -113,6 +113,7 @@ export function listDueBuildingUpgrades(db: QueryDb, now: Date) {
       stationId: stationBuildings.stationId,
       userId: stations.userId,
       buildingKey: stationBuildings.buildingKey,
+      peakLevel: stationBuildings.peakLevel,
       upgradeEndsAt: stationBuildings.upgradeEndsAt,
     })
     .from(stationBuildings)
@@ -121,6 +122,8 @@ export function listDueBuildingUpgrades(db: QueryDb, now: Date) {
     .orderBy(asc(stationBuildings.upgradeEndsAt), asc(stationBuildings.id));
 }
 
+// known-limit: leftover damage heals at the rate of the current level, so a finished upgrade also
+// speeds up the hours before it; store the healed rest here if that ever matters.
 /** Raises the level up to `maxLevel` if the upgrade is still due; undefined if it no longer is. */
 export async function completeBuildingUpgrade(
   db: QueryDb,
@@ -133,6 +136,7 @@ export async function completeBuildingUpgrade(
     .update(stationBuildings)
     .set({
       level: sql`least(${stationBuildings.level} + 1, ${maxLevel})`,
+      peakLevel: sql`greatest(${stationBuildings.peakLevel}, least(${stationBuildings.level} + 1, ${maxLevel}))`,
       upgradeEndsAt: null,
       upgradePaidCost: null,
       updatedAt: completedAt,

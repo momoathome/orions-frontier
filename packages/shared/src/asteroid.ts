@@ -113,7 +113,12 @@ export const AsteroidDetailAssignmentSchema = z
     spacecraftName: z.string(),
     spacecraftMiningRate: z.number().describe('Resource units per hour and ship.'),
     spacecraftCargo: z.number().describe('Cargo capacity per single spacecraft of this type.'),
-    assignedAmount: z.number().describe('Ships.'),
+    assignedAmount: z.number().describe("Ships; of other players' miners only those in flight."),
+    waitingAmount: z
+      .number()
+      .describe(
+        "Of `assignedAmount`: docked until the Dock has room for them in flight again. 0 for other players' miners."
+      ),
     assignedAt: z.iso.datetime(),
     recallRequestedAt: z.iso.datetime().nullable(),
     recallRequestedAmount: z.number().describe('Ships.'),
@@ -165,6 +170,9 @@ export const StationMiningAssignmentSchema = z
     spacecraftName: z.string(),
     spacecraftMiningRate: z.number(),
     assignedAmount: z.number(),
+    waitingAmount: z
+      .number()
+      .describe('Of `assignedAmount`: docked until the Dock has room for them in flight again.'),
     assignedAt: z.iso.datetime(),
     status: z.enum(['traveling_to_asteroid', 'traveling_to_station']),
     recallRequestedAt: z.iso.datetime().nullable(),

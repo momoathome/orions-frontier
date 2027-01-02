@@ -6,12 +6,18 @@ export {
   isAttackProtected,
   resources,
 } from './resources.js';
+export { BASE_STATION_INTEGRITY, currentIntegrity, coarseIntegrity } from './integrity.js';
 export {
-  BASE_STATION_INTEGRITY,
-  currentIntegrity,
+  applySiegeDamage,
+  currentDamage,
   integrityWaveDamage,
-  coarseIntegrity,
-} from './integrity.js';
+  levelToughness,
+  repairFactor,
+  SIEGE,
+  siegeDamage,
+  stationBrace,
+  stationHull,
+} from './siege.js';
 export {
   calculateCrewUsage,
   canMineAsteroid,

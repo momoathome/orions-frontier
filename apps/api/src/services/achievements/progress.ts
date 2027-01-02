@@ -109,10 +109,13 @@ export function progressOf(event: PlaytestCompletionEvent): CounterChange[] {
     case 'transport_delivered':
       return [own('shipped', total(event.delivered))];
     case 'building_completed': {
+      // A repair brings back a level that counted before.
+      if (event.repaired) return [];
       const highest = HIGHEST_LEVELS[event.buildingKey];
       return [own('building_levels'), ...(highest ? [own(highest, event.newLevel)] : [])];
     }
     case 'defense_completed':
+      if (event.repaired) return [];
       return [own('defense_levels'), ...(event.allDefensesMaxed ? [own('fortresses')] : [])];
     case 'research_completed':
       return [own('research_levels')];

@@ -38,6 +38,23 @@ export function listTransportRoutesByStations(db: QueryDb, stationIds: string[])
     .orderBy(transportRoutes.createdAt);
 }
 
+/** Routes whose freighters a damaged Dock grounded. */
+export function listWaitingTransportRoutes(db: QueryDb) {
+  return db
+    .select({ id: transportRoutes.id, fromStationId: transportRoutes.fromStationId })
+    .from(transportRoutes)
+    .where(eq(transportRoutes.waiting, true))
+    .orderBy(transportRoutes.createdAt, transportRoutes.id);
+}
+
+export async function updateTransportRoute(
+  tx: Tx,
+  id: string,
+  values: Partial<typeof transportRoutes.$inferInsert>
+) {
+  await tx.update(transportRoutes).set(values).where(eq(transportRoutes.id, id));
+}
+
 export async function deleteTransportRoute(tx: Tx, id: string) {
   await tx.delete(transportRoutes).where(eq(transportRoutes.id, id));
 }

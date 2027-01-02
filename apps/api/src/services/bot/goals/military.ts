@@ -1,7 +1,6 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import {
   getSpacecraft,
-  calculateDefenseUpgradeCost,
   calculateDefenseUpgradeEffect,
   getDefenseUpgrade,
   requireSpacecraft,
@@ -24,6 +23,8 @@ import {
   stationModifiers,
   stepTowardBuildingLevel,
   stepTowardSpacecraft,
+  defenseUpgradeCost,
+  isDamaged,
 } from './shared.js';
 
 // ---------------------------------------------------------------------------
@@ -44,16 +45,15 @@ function defenseScore(station: StationSnapshot): number {
 }
 
 /** Available defense upgrades that can still be raised. */
-function upgradeableDefenses(
-  station: StationSnapshot
-): { upgradeKey: DefenseUpgradeKey; level: number }[] {
+function upgradeableDefenses(station: StationSnapshot): StationSnapshot['defense'] {
   const buildings = stationBuildingLevels(station);
   return station.defense.filter((d) => {
     const def = getDefenseUpgrade(d.upgradeKey);
     return (
       d.level < def.maxLevel &&
       d.upgradeEndsAt === null &&
-      requirementBlockers(def.requirements, station.research, buildings).length === 0
+      (isDamaged(d) ||
+        requirementBlockers(def.requirements, station.research, buildings).length === 0)
     );
   });
 }
@@ -150,7 +150,9 @@ export function bestDefenseUpgrade(
   station: StationSnapshot,
   state?: GoalBotState
 ): { upgradeKey: DefenseUpgradeKey; targetLevel: number; gain: number } | null {
-  const candidates = upgradeableDefenses(station);
+  const upgradeable = upgradeableDefenses(station);
+  const damaged = upgradeable.filter(isDamaged);
+  const candidates = damaged.length > 0 ? damaged : upgradeable;
   if (candidates.length === 0) return null;
 
   let best: {
@@ -166,7 +168,7 @@ export function bestDefenseUpgrade(
     const nextEffect = calculateDefenseUpgradeEffect(d.upgradeKey, targetLevel);
     const gain =
       nextEffect.reduce((s, e) => s + e.value, 0) - currentEffect.reduce((s, e) => s + e.value, 0);
-    const costs = calculateDefenseUpgradeCost(d.upgradeKey, targetLevel);
+    const costs = defenseUpgradeCost(station, d.upgradeKey, targetLevel);
     if (state && !canAfford(station, costs) && !canAcquireCosts(state, station, costs)) continue;
     const totalCost = costs.reduce((s, c) => s + c.amount, 0);
     const costWeight = totalCost > 0 ? gain / totalCost : gain;
@@ -191,7 +193,7 @@ export function generateFortifyCandidate(
   station: StationSnapshot
 ): GoalCandidate | null {
   const current = defenseScore(station);
-  if (current >= TARGET_DEFENSE_SCORE) return null;
+  if (current >= TARGET_DEFENSE_SCORE && !station.defense.some(isDamaged)) return null;
   if (!bestDefenseUpgrade(station, _state)) return null;
 
   // Higher base need for new colonies, recently attacked, or valuable stations
@@ -203,7 +205,7 @@ export function generateFortifyCandidate(
   if (isNewColony) baseNeed += 20;
   if (wasRecentlyAttacked(_state, station, _state.now)) baseNeed += 25;
   if (totalBuildings > 5) baseNeed += 15;
-  baseNeed += Math.round((1 - current / TARGET_DEFENSE_SCORE) * 30);
+  baseNeed += Math.round(Math.max(0, 1 - current / TARGET_DEFENSE_SCORE) * 30);
 
   return {
     goalType: 'fortify_station',
@@ -226,7 +228,7 @@ export async function stepFortifyStation(
   _profile: BotProfile
 ): Promise<GoalResult> {
   const current = defenseScore(station);
-  if (current >= TARGET_DEFENSE_SCORE) {
+  if (current >= TARGET_DEFENSE_SCORE && !station.defense.some(isDamaged)) {
     return {
       type: 'complete',
       goalType: 'fortify_station',
@@ -252,7 +254,7 @@ export async function stepFortifyStation(
     };
   }
 
-  const costs = calculateDefenseUpgradeCost(best.upgradeKey, best.targetLevel);
+  const costs = defenseUpgradeCost(station, best.upgradeKey, best.targetLevel);
   if (!canAfford(station, costs)) {
     const supply = assignMinerTowardCosts(
       _state,

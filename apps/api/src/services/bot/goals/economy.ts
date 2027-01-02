@@ -3,7 +3,6 @@ import {
   getSpacecraft,
   requireSpacecraft,
   requirementBlockers,
-  calculateDefenseUpgradeCost,
 } from '@orions-frontier/game-config';
 import { buildingKeys, isOneOf, type BuildingKey } from '@orions-frontier/shared';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
@@ -25,6 +24,7 @@ import {
   hasStorageHeadroom,
   hasVisibleAsteroids,
   initialStationId,
+  isDamaged,
   isUpgrading,
   minerCount,
   moleCost,
@@ -37,6 +37,7 @@ import {
   stepTowardBuildingLevel,
   stepTowardSpacecraft,
   storageFillRatio,
+  defenseUpgradeCost,
 } from './shared.js';
 
 // ---------------------------------------------------------------------------
@@ -118,6 +119,9 @@ export function generateIncreaseIncomeCandidate(
   };
 }
 
+/** Grounded ships and spilled stock hurt at once, the rest can wait a little. */
+const REPAIR_NEED: Partial<Record<BuildingKey, number>> = { dock: 95, hangar: 85, warehouse: 85 };
+
 export function generateIncreaseCapacityCandidate(
   state: GoalBotState,
   station: StationSnapshot,
@@ -141,6 +145,14 @@ export function generateIncreaseCapacityCandidate(
     candidates.push({ key, need: Math.max(45, 70 - level * 5) });
   }
 
+  // Lost levels cost half: back to where the station was before anything new.
+  for (const building of station.buildings.filter(isDamaged)) {
+    const repair = { key: building.buildingKey, need: REPAIR_NEED[building.buildingKey] ?? 70 };
+    const listed = candidates.find(({ key }) => key === repair.key);
+    if (listed) listed.need = Math.max(listed.need, repair.need);
+    else candidates.push(repair);
+  }
+
   const contactSearch = seeksMoreForeignContact(state, profile);
   const nextDevelopmentCosts = nextIncomeCosts(station);
   const hasUnreachableCapacityCost = candidates.some((candidate) => {
@@ -153,7 +165,7 @@ export function generateIncreaseCapacityCandidate(
   });
   const defense = bestDefenseUpgrade(station);
   const defenseCosts = defense
-    ? calculateDefenseUpgradeCost(defense.upgradeKey, defense.targetLevel)
+    ? defenseUpgradeCost(station, defense.upgradeKey, defense.targetLevel)
     : [];
   const lacksVisibleDefenseResource =
     defenseCosts.length > 0 &&

@@ -15,8 +15,8 @@ const station = (id: string, overrides: Partial<StationSnapshot> = {}): StationS
   storageCapacity: 5_000,
   resources: { carbon: 1_000, titanium: 1_000, hydrogenium: 1_000 },
   buildings: [
-    { buildingKey: 'shipyard', level: 4, upgradeEndsAt: null },
-    { buildingKey: 'dock', level: 3, upgradeEndsAt: null },
+    { buildingKey: 'shipyard', level: 4, peakLevel: 4, upgradeEndsAt: null },
+    { buildingKey: 'dock', level: 3, peakLevel: 3, upgradeEndsAt: null },
   ],
   defense: [],
   fleets: [],

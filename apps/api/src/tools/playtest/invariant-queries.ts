@@ -59,7 +59,13 @@ export async function queryDatabaseInvariantState(
   });
   const lockHolders = unionAll(
     db
-      .select(holder(stationSpacecrafts.id, asteroidAssignments.assignedAmount))
+      .select(
+        holder(
+          stationSpacecrafts.id,
+          // Waiting miners are docked and not locked.
+          sql`${asteroidAssignments.assignedAmount} - ${asteroidAssignments.waitingAmount}`
+        )
+      )
       .from(asteroidAssignments)
       .innerJoin(
         stationSpacecrafts,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AllianceRelationKindSchema, AllianceRoleSchema } from './alliance.js';
 import { QueuedJobKindSchema } from './building.js';
+import { BombTargetSchema, LostLevelsSchema } from './combat.js';
 import { ResourceMapSchema } from './resource.js';
 
 const shipsSchema = z.object({ spacecraftKey: z.string(), amount: z.number() });
@@ -24,6 +25,12 @@ const combatOutcomeSchema = z.object({
       'Station integrity after the combat; the attacker sees it only after damage, in coarse steps.'
     ),
   stationDestroyed: z.boolean(),
+  bombTarget: BombTargetSchema.nullable()
+    .optional()
+    .describe('What the bombers aimed at; null without bombers, missing in older entries.'),
+  levelsLost: z.number().optional().describe('Levels the target lost; missing in older entries.'),
+  lostLevels: LostLevelsSchema.optional().describe('Per building or upgrade, defender only.'),
+  leftoverDamage: z.number().optional().describe('Damage that stayed, defender only.'),
 });
 
 /** What each entry type says, for tools and translations; `summary` is the same as a sentence. */

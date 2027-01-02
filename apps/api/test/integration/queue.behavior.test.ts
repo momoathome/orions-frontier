@@ -39,7 +39,6 @@ import {
   startBuildingUpgrade,
   startDefenseUpgrade,
   startResearch,
-  toResourceMap,
 } from '../../src/services/station/index.js';
 import {
   createTestSector,
@@ -75,7 +74,7 @@ beforeEach(async () => {
   await db.delete(spacecraftBuildOrders).where(eq(spacecraftBuildOrders.stationId, stationId));
   await db
     .update(stationBuildings)
-    .set({ level: 1, upgradeEndsAt: null, upgradePaidCost: null })
+    .set({ level: 1, peakLevel: 1, upgradeEndsAt: null, upgradePaidCost: null })
     .where(eq(stationBuildings.stationId, stationId));
   await setTestResources(stationId, STOCK);
 });
@@ -96,7 +95,7 @@ const queue = async () => (await getBuildSlots(stationId, new Date())).queue;
 const setLevel = (buildingKey: string, level: number) =>
   getDb()
     .update(stationBuildings)
-    .set({ level })
+    .set({ level, peakLevel: level })
     .where(
       and(eq(stationBuildings.stationId, stationId), eq(stationBuildings.buildingKey, buildingKey))
     );
@@ -439,24 +438,27 @@ test('finishing Parallel Construction starts a waiting upgrade in the new slot',
   assert.equal(lab?.isUpgrading, true);
 });
 
-test('queued research whose laboratory fell is dropped with a refund', async () => {
+test('queued research whose Laboratory lost levels pauses and goes on once it is back', async () => {
   await setLevel('laboratory', 3);
   await startResearch(userId, stationId, 'weapons', undefined, true); // runs
   await startResearch(userId, stationId, 'weapons', undefined, true); // waits
-  const [waiting] = (await getResearchState(userId)).queue;
-  const paid = toResourceMap(waiting!.paidCost);
-  const before = await stock();
   await setLevel('laboratory', 1);
 
-  const dropped = await recheckResearchQueue(userId, new Date(), creditStationResources);
+  assert.deepEqual(await recheckResearchQueue(userId, new Date(), creditStationResources), []);
+  await runWorldTick(new Date(Date.now() + MONTH_MS));
+  const paused = await getResearchState(userId);
+  assert.equal(paused.queue.length, 1);
   assert.deepEqual(
-    dropped.map((event) => [event.type, event.refunded]),
-    [['queue_job_dropped', paid]]
+    paused.pausedJobIds,
+    paused.queue.map((job) => job.id)
   );
-  assert.deepEqual((await getResearchState(userId)).queue, []);
-  const expected: Record<string, number> = { ...before };
-  for (const [key, amount] of Object.entries(paid)) expected[key] = (expected[key] ?? 0) + amount;
-  assert.deepEqual(await stock(), expected);
+
+  // The repair of the Laboratory starts it again.
+  await setLevel('laboratory', 2);
+  await startBuildingUpgrade(stationId, 'laboratory', userId);
+  await runWorldTick(new Date(Date.now() + 2 * MONTH_MS));
+  const resumed = await getResearchState(userId);
+  assert.deepEqual([resumed.queue, resumed.pausedJobIds], [[], []]);
 });
 
 test('a level queued after its slot freed starts when it was queued, not before', async () => {

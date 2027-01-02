@@ -102,6 +102,9 @@ test('a combat entry tells the attacker the integrity only after damage, in coar
     maxIntegrity: 100,
     payback: false,
     stationDestroyed: false,
+    bombTarget: null,
+    levelsLost: {},
+    leftoverDamage: 0,
     targetVisibilityVerified: true as const,
   };
   await recordLogbookEvents([

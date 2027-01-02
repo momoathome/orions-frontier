@@ -71,7 +71,7 @@ function classifyDomainError(error: AppError): BotIntentRejected {
     return new BotIntentRejected('waiting', message, PROTECTED_TARGET_RETRY_MS);
   }
   if (
-    /already underway|already upgrading|already started|already running|no free (build|research) slot|not enough spacecraft|no (miner|spacecraft) is available|spacecraft available|no spacecraft of this type|not enough freighters|assigned by another request/i.test(
+    /grounded|already underway|already upgrading|already started|already running|no free (build|research) slot|not enough spacecraft|no (miner|spacecraft) is available|spacecraft available|no spacecraft of this type|not enough freighters|assigned by another request/i.test(
       message
     )
   ) {

@@ -28,6 +28,7 @@ import {
   getBuilding,
   getSpacecraft,
   requirementBlockers,
+  requireSpacecraft,
   researchModifiers,
   spacecrafts,
 } from '@orions-frontier/game-config';
@@ -277,6 +278,57 @@ function assertCrewRoom(crew: Record<CrewBuilding, CrewPlaces>, ships: readonly 
         ErrorCode.VALIDATION_ERROR,
         `Not enough room in the ${getBuilding(building).name}: ${used}/${capacity} crew places occupied, ${needed} needed`,
         { reason: `${building}_full` }
+      );
+    }
+  }
+}
+
+/**
+ * How many of the ships may leave: the crew away plus the starting crew must fit into their Dock or
+ * Hangar, so ships beyond a damaged building's capacity stay grounded. `away` of them fly already,
+ * for a group that just landed and goes on. Call under the station lock.
+ */
+export async function shipsWithRoomInFlight(
+  tx: Tx,
+  stationId: string,
+  ship: { spacecraftKey: string; amount: number },
+  away = 0
+): Promise<number> {
+  const { crew, crewBuilding } = requireSpacecraft(ship.spacecraftKey);
+  const room =
+    (await crewRoomInFlight(tx, stationId, crewBuilding)) +
+    calculateCrewUsage(crewBuilding, [{ ...ship, amount: away }]);
+  return Math.max(0, Math.min(ship.amount, Math.floor(room / crew)));
+}
+
+async function crewRoomInFlight(tx: Tx, stationId: string, building: CrewBuilding) {
+  const [unlocks, fleet] = await Promise.all([
+    loadUnlockState(tx, stationId),
+    listStationSpacecrafts(tx, stationId),
+  ]);
+  // Every locked ship is away: in flight or stationed at another station.
+  const away = fleet.map((row) => ({ spacecraftKey: row.spacecraftKey, amount: row.lockedAmount }));
+  return (
+    calculateCrewCapacity(building, unlocks.buildings[building] ?? 0, unlocks.modifiers.crew) -
+    calculateCrewUsage(building, away)
+  );
+}
+
+/** Refuses a start the Dock or Hangar has no room for; call it before the ships are reserved. */
+export async function assertRoomInFlight(
+  tx: Tx,
+  stationId: string,
+  ships: readonly { spacecraftKey: string; amount: number }[]
+): Promise<void> {
+  for (const building of ['dock', 'hangar'] as const) {
+    const needed = calculateCrewUsage(building, ships);
+    if (needed === 0) continue;
+    const room = Math.max(0, await crewRoomInFlight(tx, stationId, building));
+    if (needed > room) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        `Ships are grounded: the ${getBuilding(building).name} has room for ${room} more crew in flight, ${needed} needed`,
+        { reason: 'grounded' }
       );
     }
   }

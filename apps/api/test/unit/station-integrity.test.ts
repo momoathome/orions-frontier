@@ -5,26 +5,8 @@ import {
   colonyCargoProblem,
   currentIntegrity,
   defaultColonyCargo,
-  integrityWaveDamage,
   MIN_COLONY_CARGO,
-  researchModifiers,
 } from '@orions-frontier/game-config';
-
-test('wave damage grows with surviving bombers and caps at 35', () => {
-  assert.deepEqual(
-    [0, 1, 4, 10].map((bombers) => integrityWaveDamage(bombers)),
-    [0, 20, 35, 35]
-  );
-});
-
-test('Siege Doctrine raises and Damage Control lowers the wave damage after the cap', () => {
-  const siege = researchModifiers({ siege_doctrine: 5 }).siegeDamage;
-  const control = researchModifiers({ damage_control: 1 }).integrityDamageTaken;
-  assert.equal(integrityWaveDamage(10, siege), 53);
-  assert.equal(integrityWaveDamage(10, control), 21);
-  assert.equal(integrityWaveDamage(10, siege * control), 31);
-  assert.equal(integrityWaveDamage(0, siege), 0);
-});
 
 test('integrity regenerates one point per full hour up to 100', () => {
   const updatedAt = new Date('2030-01-01T00:00:00Z');

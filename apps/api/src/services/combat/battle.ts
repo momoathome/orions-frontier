@@ -27,7 +27,7 @@ export function defensePower(
  * One fight without side effects. Attack power (fleet attack) meets defense power (station defense
  * plus docked ships' defense). The stronger side wins; the loser loses every ship in the fight and
  * the winner loses `(loser ÷ winner)^COMBAT.LOSS_EXPONENT` of each group, rounded down. Station
- * defense is never destroyed, and a ship's defense only counts at home. Returns the losses per
+ * defense takes no harm in the battle itself, and a ship's defense only counts at home. Returns the losses per
  * attacking group key and per defending fleet row id, and what each ship type brought into the fight.
  */
 export function resolveBattle(

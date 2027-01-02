@@ -3,6 +3,7 @@ export { completeDueBuildings, completeDueSpacecraft } from './completion.js';
 export { advanceStationQueue, getBuildSlots, removeQueuedStationJob } from './construction.js';
 export {
   cancelDefenseUpgrade,
+  getStationDefenseDamage,
   getStationDefenseScore,
   getStationDefenseUpgrades,
   startDefenseUpgrade,
@@ -19,11 +20,13 @@ export {
 export {
   addRewardSpacecraft,
   assertKnownSpacecraftKeys,
+  assertRoomInFlight,
   buildSpacecrafts,
   cancelBuildOrder,
   getStationCrew,
   getStationShipyard,
   getStationSpacecrafts,
+  shipsWithRoomInFlight,
 } from './spacecraft.js';
 export {
   cancelResearch,
@@ -37,6 +40,7 @@ export {
 } from './research-queue.js';
 export type { ResearchQueueHooks } from './research-queue.js';
 export { getUserScannerCoverages, listScannerCircles } from './scanner-coverage.js';
+export { damageStationTarget, settleLostLevels } from './siege.js';
 export { createStation, getUserStations, insertSeededStation, ownStation } from './station.js';
 export { getStationVisualProfiles, starterStationVisualProfile } from './visual.js';
 export { payRequestedWarp } from './warp.js';

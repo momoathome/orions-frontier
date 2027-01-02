@@ -1,4 +1,4 @@
-import { CombatReportSchema } from '@orions-frontier/shared';
+import { BombTargetSchema, CombatReportSchema } from '@orions-frontier/shared';
 import { z } from 'zod';
 import { authenticate } from '../../../../middleware/auth.js';
 import { startAttack } from '../../../../services/combat/index.js';
@@ -7,6 +7,9 @@ import { defineRoute, shipAmount, stationParams, errorResponses } from '../../..
 const BodySchema = z.object({
   targetStationId: z.uuid(),
   fleet: z.record(z.string().min(1), shipAmount),
+  bombTarget: BombTargetSchema.optional().describe(
+    'What the bombers aim at, `integrity` if left out. Refused for a fleet without bombers.'
+  ),
   warp: z.boolean().default(false),
 });
 

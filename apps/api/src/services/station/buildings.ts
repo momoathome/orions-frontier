@@ -5,15 +5,19 @@ import {
 } from './repositories/station-buildings.js';
 import {
   calculateBuildingEffect,
+  currentDamage,
   buildings,
   discountedBuildingUpgradeCost,
   getBuilding,
+  levelToughness,
+  repairFactor,
   unlocksByBuildingLevel,
 } from '@orions-frontier/game-config';
 import type { StationBuildingWithDefinition, BuildingKey } from '@orions-frontier/shared';
 import { isOneOf, buildingKeys, required } from '@orions-frontier/shared';
 import { getStationResearchModifiers } from '../research/index.js';
 import { cancelStationUpgrade, plannedLevels, queueStationUpgrade } from './construction.js';
+import { peakLevelOf } from './peak-level.js';
 import { listStationQueue } from './repositories/queued-jobs.js';
 import {
   createRealtimeExecutionContext,
@@ -37,6 +41,7 @@ export const seedStationBuildings = async (
       stationId,
       buildingKey: building.key,
       level,
+      peakLevel: level,
       createdAt: context.now,
       updatedAt: context.now,
     }))
@@ -70,19 +75,26 @@ export const getStationBuildings = async (
       const isUpgrading = upgradeEndsAt !== null && upgradeEndsAt > now;
       const isAtMax = level >= definition.maxLevel;
       const queuedLevel = planned.get(key) ?? level;
+      const peakLevel = peakLevelOf(building);
+      const nextFactor = repairFactor(queuedLevel + 1, peakLevel);
+      const costsOfNext = (factor: number) =>
+        queuedLevel >= definition.maxLevel
+          ? []
+          : discountedBuildingUpgradeCost(key, queuedLevel + 1, modifiers.buildingCost * factor);
 
       return {
         definition,
         level,
+        peakLevel,
+        damage: Math.ceil(currentDamage(building.damage, building.damagedAt, now, level)),
+        toughness: levelToughness(level),
+        repair: nextFactor < 1 ? { fullCosts: costsOfNext(1) } : null,
         upgradeEndsAt: upgradeEndsAt ? upgradeEndsAt.toISOString() : null,
         isUpgrading,
         effects: calculateBuildingEffect(key, level),
         nextLevelEffects: isAtMax ? null : calculateBuildingEffect(key, level + 1),
         queuedLevel,
-        upgradeCosts:
-          queuedLevel >= definition.maxLevel
-            ? []
-            : discountedBuildingUpgradeCost(key, queuedLevel + 1, modifiers.buildingCost),
+        upgradeCosts: costsOfNext(nextFactor),
         unlockMilestones: unlocksByBuildingLevel(key),
       };
     })

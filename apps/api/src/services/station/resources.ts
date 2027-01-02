@@ -151,6 +151,20 @@ export const creditStationResources = async (
   return credited;
 };
 
+/** Removes the stock above the capacity, after the Warehouse lost levels, and returns it. */
+export const takeStorageOverflow = async (tx: Tx, stationId: string): Promise<ResourceMap> => {
+  const warehouseLevel = await findBuildingLevel(tx, stationId, 'warehouse');
+  const { storage } = await getStationResearchModifiers(tx, stationId);
+  const capacity = calculateStorageCapacity(warehouseLevel ?? 0, storage);
+  const overflow: ResourceMap = {};
+  for (const row of await listStationResourcesInKeyOrderForUpdate(tx, stationId)) {
+    if (row.amount <= capacity || !isOneOf(resourceKeys, row.resourceKey)) continue;
+    overflow[row.resourceKey] = row.amount - capacity;
+    await setStationResourceAmount(tx, stationId, row.resourceKey, capacity);
+  }
+  return overflow;
+};
+
 /** Resources the station still has warehouse room for; Smart Miners skip the rest. */
 export const resourcesWithRoom = async (
   tx: Tx,

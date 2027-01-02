@@ -149,6 +149,7 @@ function events(): PlaytestCompletionEvent[] {
       eventId: 'defense',
       defenseKey: 'shield_array',
       newLevel: 2,
+      repaired: false,
       allDefensesMaxed: false,
     },
     {
@@ -183,6 +184,9 @@ function events(): PlaytestCompletionEvent[] {
       integrityDamage: 0,
       defenderIntegrity: null,
       stationDestroyed: false,
+      bombTarget: null,
+      levelsLost: {},
+      leftoverDamage: 0,
       targetVisibilityVerified: true,
     },
     {

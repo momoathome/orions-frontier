@@ -102,12 +102,21 @@ export const asteroidAssignments = pgTable(
     recallRequestedAt: timestamp('recall_requested_at'),
     /** Number of ships that stop at the station after the current round trip. */
     recallRequestedAmount: integer('recall_requested_amount').notNull().default(0),
+    /** Of `assignedAmount`: docked and unlocked until the Dock has room for them in flight again. */
+    waitingAmount: integer('waiting_amount').notNull().default(0),
     /** The player chose warp: every cycle warps while Hydrogenium lasts. */
     warp: boolean('warp').notNull().default(false),
   },
   (table) => [
     index('asteroid_assignments_asteroid_id_idx').on(table.asteroidId),
     index('asteroid_assignments_station_id_idx').on(table.stationId),
+    index('asteroid_assignments_waiting_idx')
+      .on(table.stationId)
+      .where(sql`${table.waitingAmount} > 0`),
+    check(
+      'asteroid_assignments_waiting_amount_valid',
+      sql`${table.waitingAmount} >= 0 AND ${table.waitingAmount} <= ${table.assignedAmount}`
+    ),
     check(
       'asteroid_assignments_recall_requested_amount_valid',
       sql`${table.recallRequestedAmount} >= 0 AND ${table.recallRequestedAmount} <= ${table.assignedAmount}`

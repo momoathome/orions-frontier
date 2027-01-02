@@ -1,7 +1,18 @@
 import { AppError, ErrorCode } from '@orions-frontier/shared';
 import { getSpacecraft } from '@orions-frontier/game-config';
 import type { Tx } from '../../lib/db/index.js';
-import { listStationSpacecraftIdsByKeys, reserveSpacecraft } from '../station/index.js';
+import {
+  assertRoomInFlight,
+  listStationSpacecraftIdsByKeys,
+  reserveSpacecraft,
+} from '../station/index.js';
+
+/** Bombers in a fleet given per spacecraft key. */
+export const countBombers = (fleet: Record<string, number>): number =>
+  Object.entries(fleet).reduce(
+    (sum, [key, amount]) => (getSpacecraft(key)?.role === 'bomber' ? sum + amount : sum),
+    0
+  );
 
 /** Validates the requested ships: groups in key order, the slowest key and the total amount. */
 export function parseAttackFleet(fleet: Record<string, number>) {
@@ -39,6 +50,11 @@ export async function reserveFleet(
   stationId: string,
   groups: [string, number][]
 ): Promise<Map<string, string>> {
+  await assertRoomInFlight(
+    tx,
+    stationId,
+    groups.map(([spacecraftKey, amount]) => ({ spacecraftKey, amount }))
+  );
   const rows = await listStationSpacecraftIdsByKeys(
     tx,
     stationId,

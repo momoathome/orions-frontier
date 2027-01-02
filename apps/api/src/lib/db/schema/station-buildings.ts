@@ -8,6 +8,7 @@ import {
   timestamp,
   index,
   check,
+  doublePrecision,
   unique,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -22,6 +23,11 @@ export const stationBuildings = pgTable(
       .references(() => stations.id),
     buildingKey: varchar('building_key', { length: 64 }).notNull(),
     level: integer('level').notNull().default(1),
+    /** The highest level ever; levels up to it cost half. */
+    peakLevel: integer('peak_level').notNull().default(0),
+    /** Leftover of bomber hits at `damagedAt`; healing since then is computed on read. */
+    damage: doublePrecision('damage').notNull().default(0),
+    damagedAt: timestamp('damaged_at'),
     upgradeEndsAt: timestamp('upgrade_ends_at'),
     /** What the running upgrade cost; a cancel refunds exactly this. */
     upgradePaidCost: jsonb('upgrade_paid_cost').$type<BuildingUpgradeCost[]>(),

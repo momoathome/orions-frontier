@@ -40,4 +40,6 @@ export {
   findTransportRouteForUpdate,
   insertTransportRoute,
   listTransportRoutesByStations,
+  listWaitingTransportRoutes,
+  updateTransportRoute,
 } from './repositories/transport-routes.js';

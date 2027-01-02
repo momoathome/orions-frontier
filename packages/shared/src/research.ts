@@ -151,6 +151,9 @@ export const ResearchStateSchema = z
       .array(z.number())
       .describe('Laboratory level at each active station; together they set research speed.'),
     queue: z.array(QueuedJobSchema).describe('Research waiting for a slot, in order.'),
+    pausedJobIds: z
+      .array(z.string())
+      .describe('Queued jobs that wait until a lost building level is back.'),
     technologies: z.array(ResearchTechnologySchema),
   })
   .meta({ id: 'ResearchState' });

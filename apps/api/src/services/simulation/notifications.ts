@@ -78,6 +78,11 @@ export function notificationsFor(
         ];
       }
       const won = event.winner === 'attacker';
+      const levels = Object.values(event.levelsLost).reduce(
+        (sum, { from, to }) => sum + from - to,
+        0
+      );
+      const lost = levels > 0 ? ` ${levels} ${levels === 1 ? 'level' : 'levels'} lost.` : '';
       const ended = event.stationDestroyed ? ' The station was destroyed.' : '';
       const messages: Notification[] = [
         {
@@ -92,7 +97,7 @@ export function notificationsFor(
           ...battle,
           userId: event.defenderUserId,
           title: won ? `${target} was overrun` : `${target} held`,
-          body: won ? `The attacker won.${ended}` : 'The attack was repelled.',
+          body: won ? `The attacker won.${ended || lost}` : 'The attack was repelled.',
         });
       }
       return messages;

@@ -1,4 +1,10 @@
-import type { CombatReport, CombatScouting, ResourceMap } from '@orions-frontier/shared';
+import type {
+  BombTarget,
+  CombatReport,
+  CombatScouting,
+  LostLevels,
+  ResourceMap,
+} from '@orions-frontier/shared';
 import {
   boolean,
   index,
@@ -48,6 +54,14 @@ export const combatMissions = pgTable(
     /** Defender integrity after this wave; null when no battle took place. */
     defenderIntegrity: integer('defender_integrity'),
     stationDestroyed: boolean('station_destroyed').notNull().default(false),
+    /** What the bombers aim at, chosen at launch. */
+    bombTarget: varchar('bomb_target', { length: 32 })
+      .$type<BombTarget>()
+      .notNull()
+      .default('integrity'),
+    /** Levels the hit took; null without one. Exact levels and leftover are for the defender only. */
+    levelsLost: jsonb('levels_lost').$type<LostLevels>(),
+    leftoverDamage: integer('leftover_damage'),
     /** What the wave met at the target; the attacker only learns it with survivors. */
     scouting: jsonb('scouting').$type<CombatScouting>(),
     status: varchar('status', { length: 16 })

@@ -5,7 +5,10 @@ import {
   discountedBuildingUpgradeCost,
   getBuilding,
   calculateCrewCapacity,
+  applyBuildingCostDiscount,
+  calculateDefenseUpgradeCost,
   calculateCrewUsage,
+  repairFactor,
   requireSpacecraft,
   requirementBlockers,
   researchModifiers,
@@ -15,6 +18,7 @@ import {
   type BuildingKey,
   type BuildingLevels,
   type CrewBuilding,
+  type DefenseUpgradeKey,
   type ResourceKey,
   type ResourceMap,
   type SpacecraftRole,
@@ -317,12 +321,28 @@ export function travelFactor(station: StationSnapshot): number {
 }
 
 export const buildingUpgradeCost = (station: StationSnapshot, buildingKey: BuildingKey) => {
-  const level =
-    station.buildings.find((building) => building.buildingKey === buildingKey)?.level ?? 0;
+  const row = station.buildings.find((building) => building.buildingKey === buildingKey);
+  const level = row?.level ?? 0;
   return discountedBuildingUpgradeCost(
     buildingKey,
     level + 1,
-    stationModifiers(station).buildingCost
+    stationModifiers(station).buildingCost * repairFactor(level + 1, row?.peakLevel ?? 0)
+  );
+};
+
+/** Bombers took levels that the station can have back at half the price. */
+export const isDamaged = (row: { level: number; peakLevel: number }): boolean =>
+  row.level < row.peakLevel;
+
+export const defenseUpgradeCost = (
+  station: StationSnapshot,
+  upgradeKey: DefenseUpgradeKey,
+  targetLevel: number
+) => {
+  const peak = station.defense.find((row) => row.upgradeKey === upgradeKey)?.peakLevel ?? 0;
+  return applyBuildingCostDiscount(
+    calculateDefenseUpgradeCost(upgradeKey, targetLevel),
+    repairFactor(targetLevel, peak)
   );
 };
 

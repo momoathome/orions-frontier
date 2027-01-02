@@ -15,11 +15,14 @@ import {
   listMovingWorldMissionsByStations,
 } from '../missions/index.js';
 import { buildingKeys, defenseUpgradeKeys, isOneOf } from '@orions-frontier/shared';
-import type { ResearchKey, ResearchLevels } from '@orions-frontier/shared';
+import type { CrewBuilding, ResearchKey, ResearchLevels } from '@orions-frontier/shared';
 import {
+  calculateCrewCapacity,
+  calculateCrewUsage,
   calculateStorageCapacity,
   isResearchKey,
   calculateResearchSlots,
+  requireSpacecraft,
   researchModifiers,
 } from '@orions-frontier/game-config';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
@@ -160,6 +163,17 @@ function toStationSnapshot(
   rows: StationRows,
   research: ResearchLevels
 ): StationSnapshot {
+  const roomOf = (building: CrewBuilding) =>
+    calculateCrewCapacity(
+      building,
+      rows.buildings.find((row) => row.buildingKey === building)?.level ?? 0,
+      researchModifiers(research).crew
+    ) -
+    calculateCrewUsage(
+      building,
+      rows.fleets.map((f) => ({ spacecraftKey: f.spacecraftKey, amount: f.lockedAmount }))
+    );
+  const roomInFlight = { dock: roomOf('dock'), hangar: roomOf('hangar') };
   return {
     id: station.id,
     name: station.name,
@@ -180,6 +194,7 @@ function toStationSnapshot(
             {
               buildingKey: building.buildingKey,
               level: building.level,
+              peakLevel: Math.max(building.level, building.peakLevel),
               upgradeEndsAt: building.upgradeEndsAt,
             },
           ]
@@ -187,14 +202,25 @@ function toStationSnapshot(
     ),
     defense: rows.buildings.flatMap((b) =>
       isOneOf(defenseUpgradeKeys, b.buildingKey)
-        ? [{ upgradeKey: b.buildingKey, level: b.level, upgradeEndsAt: b.upgradeEndsAt }]
+        ? [
+            {
+              upgradeKey: b.buildingKey,
+              level: b.level,
+              peakLevel: Math.max(b.level, b.peakLevel),
+              upgradeEndsAt: b.upgradeEndsAt,
+            },
+          ]
         : []
     ),
-    fleets: rows.fleets.map((f) => ({
-      spacecraftKey: f.spacecraftKey,
-      amount: f.amount,
-      lockedAmount: f.lockedAmount,
-    })),
+    fleets: rows.fleets.map(({ spacecraftKey, amount, lockedAmount }) => {
+      const { crew, crewBuilding } = requireSpacecraft(spacecraftKey);
+      const startable = Math.floor(Math.max(0, roomInFlight[crewBuilding]) / crew);
+      return {
+        spacecraftKey,
+        amount,
+        lockedAmount: Math.max(lockedAmount, amount - startable),
+      };
+    }),
     builds: rows.builds.map((o) => ({
       spacecraftKey: o.spacecraftKey,
       amount: o.amount,

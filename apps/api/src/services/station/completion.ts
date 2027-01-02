@@ -66,9 +66,12 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
       if (!completed) continue;
       result.completed += 1;
       // Own transaction after the station's: research locks come before station locks.
-      if (building.buildingKey === 'laboratory') {
+      if (isOneOf(buildingKeys, building.buildingKey)) {
         await startWaitingResearch(building.userId, endsAt).catch((error: unknown) => {
-          logger.error({ userId: building.userId, error }, 'Research start after lab failed');
+          logger.error(
+            { userId: building.userId, error },
+            'Research start after a building failed'
+          );
         });
       }
       result.events.push(...completed.dropped, ...completed.events);
@@ -95,12 +98,19 @@ export async function completeDueBuildings(now: Date): Promise<CompletionPassRes
 
 async function completedEvent(
   tx: Tx,
-  building: { id: string; userId: string; stationId: string; buildingKey: string },
+  building: {
+    id: string;
+    userId: string;
+    stationId: string;
+    buildingKey: string;
+    peakLevel: number;
+  },
   newLevel: number,
   occurredAt: Date
 ): Promise<PlaytestCompletionEvent> {
   const { userId, stationId, buildingKey } = building;
-  const base = { occurredAt, userId, stationId, newLevel };
+  const repaired = newLevel <= building.peakLevel;
+  const base = { occurredAt, userId, stationId, newLevel, repaired };
   if (!isOneOf(defenseUpgradeKeys, buildingKey)) {
     return {
       ...base,

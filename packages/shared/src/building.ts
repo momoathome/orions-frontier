@@ -84,6 +84,8 @@ export const QueuedJobSchema = z
   });
 export type QueuedJob = z.infer<typeof QueuedJobSchema>;
 
+const repair = z.boolean().describe('A level the station had before: half the build time.');
+
 export const BuildSlotsSchema = z
   .object({
     used: z.number(),
@@ -95,11 +97,12 @@ export const BuildSlotsSchema = z
           key: z.string(),
           targetLevel: z.number(),
           endsAt: z.iso.datetime(),
+          repair,
         })
       )
       .describe('Building and defense upgrades in a slot now, soonest first.'),
     queue: z
-      .array(QueuedJobSchema)
+      .array(z.object({ ...QueuedJobSchema.shape, repair }))
       .describe('Building and defense jobs waiting for a slot, in order.'),
   })
   .meta({
@@ -108,10 +111,28 @@ export const BuildSlotsSchema = z
   });
 export type BuildSlots = z.infer<typeof BuildSlotsSchema>;
 
+/** Only for a level the station had before: it costs half the resources and half the time. */
+export const RepairSchema = z
+  .object({
+    fullCosts: z
+      .array(ResourceCostSchema)
+      .describe('What the level costs without the repair discount; `upgradeCosts` has it.'),
+  })
+  .meta({ id: 'Repair' });
+export type Repair = z.infer<typeof RepairSchema>;
+
+const peakLevel = z.number().describe('The highest level it ever had on this station.');
+
 export const StationBuildingWithDefinitionSchema = z
   .object({
     definition: BuildingDefinitionSchema,
     level: z.number(),
+    peakLevel,
+    damage: z
+      .number()
+      .describe('Leftover of bomber hits, rounded up; heals a tenth of `toughness` per hour.'),
+    toughness: z.number().describe('Damage that takes the current level.'),
+    repair: RepairSchema.nullable().describe('Set when the next level to order is a repair.'),
     upgradeEndsAt: z.iso.datetime().nullable(),
     isUpgrading: z.boolean(),
     effects: z.array(BuildingEffectSchema),

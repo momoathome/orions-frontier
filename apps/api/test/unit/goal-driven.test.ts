@@ -287,6 +287,7 @@ import {
   stepSalvage,
 } from '../../src/services/bot/goals/salvage.js';
 import {
+  buildingUpgradeCost,
   prioritizeStationsForStabilization,
   scannerCouldFindCosts,
   selectBestAsteroid,
@@ -309,13 +310,13 @@ const baseStation = (overrides: Partial<StationSnapshot> = {}): StationSnapshot 
   storageCapacity: 1500,
   resources: { carbon: 1000, titanium: 1000, hydrogenium: 1000 },
   buildings: [
-    { buildingKey: 'shipyard', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'warehouse', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'dock', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'hangar', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'laboratory', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'scanner', level: 1, upgradeEndsAt: null },
-    { buildingKey: 'core', level: 1, upgradeEndsAt: null },
+    { buildingKey: 'shipyard', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'warehouse', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'dock', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'hangar', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'laboratory', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'scanner', level: 1, peakLevel: 1, upgradeEndsAt: null },
+    { buildingKey: 'core', level: 1, peakLevel: 1, upgradeEndsAt: null },
   ],
   defense: [],
   fleets: [],
@@ -384,6 +385,23 @@ test('station stabilization uses real assignments and storage headroom', async (
 test('capacity goals exist only for a demonstrated local bottleneck', () => {
   const ordinary = baseStation();
   assert.equal(generateIncreaseCapacityCandidate(baseState(ordinary), ordinary), null);
+});
+
+test('lost levels are repaired first, for half the price', () => {
+  const healthy = baseStation({
+    resources: { carbon: 5_000, titanium: 5_000, hydrogenium: 5_000 },
+  });
+  const station = {
+    ...healthy,
+    buildings: healthy.buildings.map((building) =>
+      building.buildingKey === 'dock' ? { ...building, peakLevel: building.level + 2 } : building
+    ),
+  };
+  const candidate = generateIncreaseCapacityCandidate(baseState(station), station);
+  assert.equal(candidate?.targetRef, `station:${station.id}:dock`);
+  const total = (costs: { amount: number }[]) => costs.reduce((sum, c) => sum + c.amount, 0);
+  const [half, full] = [station, healthy].map((s) => total(buildingUpgradeCost(s, 'dock')));
+  assert.ok(half! <= full! / 2 + 15 && half! >= full! / 2 - 15);
 });
 
 test('storage pressure keeps warehouse expansion urgent at higher levels', () => {
@@ -797,7 +815,7 @@ test('a colony without a miner spends its cargo only on its first Mole', async (
     id: 'station-colony',
     createdAt: new Date(1),
     resources: { carbon: 250, titanium: 300, hydrogenium: 275 },
-    defense: [{ upgradeKey: 'armor_plating', level: 0, upgradeEndsAt: null }],
+    defense: [{ upgradeKey: 'armor_plating', level: 0, peakLevel: 0, upgradeEndsAt: null }],
   });
   const state = baseState(initial, { ownStations: [initial, colony] });
 
@@ -1503,6 +1521,9 @@ const combatReport = (
   integrityDamage: 0,
   defenderIntegrity: null,
   stationDestroyed: false,
+  bombTarget: null,
+  levelsLost: 0,
+  buildingDamage: null,
   returnTripId: null,
   scouting: null,
   status: 'resolved',
@@ -1615,7 +1636,14 @@ test('two rejected raids block both owners', () => {
 test('a waiting goal gives way to another goal only once its commitment has faded', async () => {
   // The only defense upgrades already, so fortify waits and is no longer a candidate.
   const station = baseStation({
-    defense: [{ upgradeKey: 'armor_plating', level: 1, upgradeEndsAt: new Date('2026-01-02') }],
+    defense: [
+      {
+        upgradeKey: 'armor_plating',
+        level: 1,
+        peakLevel: 1,
+        upgradeEndsAt: new Date('2026-01-02'),
+      },
+    ],
   });
   const state = baseState(station);
   const fortify = {
@@ -1649,8 +1677,13 @@ test('a waiting goal gives way to another goal only once its commitment has fade
 test('fortify waits while any defense upgrade runs', async () => {
   const station = baseStation({
     defense: [
-      { upgradeKey: 'armor_plating', level: 1, upgradeEndsAt: new Date('2026-01-02') },
-      { upgradeKey: 'guardian_cannon', level: 0, upgradeEndsAt: null },
+      {
+        upgradeKey: 'armor_plating',
+        level: 1,
+        peakLevel: 1,
+        upgradeEndsAt: new Date('2026-01-02'),
+      },
+      { upgradeKey: 'guardian_cannon', level: 0, peakLevel: 0, upgradeEndsAt: null },
     ],
   });
   const result = await stepFortifyStation(

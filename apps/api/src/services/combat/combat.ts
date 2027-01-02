@@ -3,8 +3,10 @@ import {
   AppError,
   ErrorCode,
   type AttackForecast,
+  type BombTarget,
   type CombatReport,
   type CombatScouting,
+  type LostLevels,
   type ResourceMap,
 } from '@orions-frontier/shared';
 import {
@@ -14,6 +16,7 @@ import {
   integrityWaveDamage,
   isAttackProtected,
   requireSpacecraft,
+  siegeDamage,
   warpCost,
 } from '@orions-frontier/game-config';
 import { getDb, type QueryDb, type Tx } from '../../lib/db/index.js';
@@ -34,8 +37,8 @@ import { areAllied, getAllianceTags, getSharingScope } from '../alliance/index.j
 import { calcArrivesAt, calcDistance } from '../../lib/travel.js';
 import { lootFromStock, resolveBattle } from './battle.js';
 import { loadGarrisonDefense } from './support.js';
-import { parseAttackFleet, reserveFleet } from './fleet-selection.js';
-import { forecastAttack, forecastFromScouting } from './forecast.js';
+import { countBombers, parseAttackFleet, reserveFleet } from './fleet-selection.js';
+import { forecastAttack, forecastFromScouting, forecastSiege } from './forecast.js';
 import { createDebrisFromLosses } from './debris.js';
 import { destroyStation } from './destruction.js';
 import { turnFleetBack } from './turn-back.js';
@@ -44,15 +47,18 @@ import { isPointVisible } from '../map/index.js';
 import { notify } from '../notifications/index.js';
 import {
   creditStationResources,
+  damageStationTarget,
   getStationDefenseScore,
   findBuildingLevel,
   deductStationResource,
+  listBuildingLevels,
   listStationResourcesInKeyOrderForUpdate,
   listStationSpacecraftIdsByKeys,
   listStationSpacecraftsForUpdate,
   releaseSpacecraft,
   removeLockedSpacecraft,
   removeSpacecraft,
+  settleLostLevels,
   findActiveStation,
   findOwnedStation,
   findOwnedStationForUpdate,
@@ -114,6 +120,8 @@ const toReport = (
   // Only ships that fly home tell the attacker what they met.
   const sawTarget = viewerUserId !== row.userId || row.attackerLosses < row.attackerAmount;
   const survivors = row.attackerSurvivors;
+  // The defender learns the target only from the battle, whatever they see of the fleet before.
+  const targetKnown = viewerUserId === row.userId || row.winner !== null;
   return {
     id: row.id,
     attackerStationId: row.attackerStationId,
@@ -141,6 +149,15 @@ const toReport = (
     integrityDamage: row.integrityDamage,
     defenderIntegrity,
     stationDestroyed: row.stationDestroyed,
+    bombTarget: targetKnown && countBombers(row.attackerFleet) > 0 ? row.bombTarget : null,
+    levelsLost: Object.values(row.levelsLost ?? {}).reduce(
+      (sum, { from, to }) => sum + from - to,
+      0
+    ),
+    buildingDamage:
+      row.levelsLost && viewerUserId === defenderUserId
+        ? { levels: row.levelsLost, leftover: row.leftoverDamage ?? 0 }
+        : null,
     returnTripId: row.returnTripId,
     scouting: sawTarget ? row.scouting : null,
     status: row.status,
@@ -182,12 +199,22 @@ async function lockUsersAndCheckProtection(
 const defenderAudience = async (defenderUserId: string) =>
   new Set([defenderUserId, ...((await getSharingScope(getDb(), defenderUserId))?.memberIds ?? [])]);
 
+/** Only bombers choose a target; naming one without them is refused. */
+function checkBombTarget(fleet: Record<string, number>, bombTarget?: BombTarget): BombTarget {
+  if (bombTarget !== undefined && countBombers(fleet) === 0) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, 'Only bombers can aim at a target');
+  }
+  return bombTarget ?? 'integrity';
+}
+
 export async function startAttack(params: {
   userId: string;
   stationId: string;
   targetStationId: string;
   /** Ships per spacecraft key; fighters and bombers travel together. */
   fleet: Record<string, number>;
+  /** What the bombers aim at; the integrity if left out. */
+  bombTarget?: BombTarget;
   /** Paid both ways at departure; the survivors fly home at warp too. */
   warp?: boolean;
   now?: Date;
@@ -195,6 +222,7 @@ export async function startAttack(params: {
 }): Promise<CombatReport> {
   const warp = params.warp ?? false;
   const { groups, slowestKey, totalAmount, crew } = parseAttackFleet(params.fleet);
+  const bombTarget = checkBombTarget(params.fleet, params.bombTarget);
   const context = resolveGameExecutionContext(params.context ?? params.now);
   const db = getDb();
   const mission = await db.transaction(async (tx) => {
@@ -240,6 +268,7 @@ export async function startAttack(params: {
       outboundTripId: tripId,
       attackerFleet: Object.fromEntries(groups),
       attackerAmount: totalAmount,
+      bombTarget,
       createdAt: context.now,
     });
     return { mission: created, defender, arrivesAt };
@@ -324,8 +353,10 @@ export async function getAttackForecast(params: {
   stationId: string;
   targetStationId: string;
   fleet: Record<string, number>;
+  bombTarget?: BombTarget;
 }): Promise<AttackForecast> {
   const { groups } = parseAttackFleet(params.fleet);
+  const bombTarget = checkBombTarget(params.fleet, params.bombTarget);
   const db = getDb();
   const attacker = await findOwnedStation(db, params.stationId, params.userId);
   if (!attacker) throw new AppError(ErrorCode.NOT_FOUND, 'Station not found');
@@ -357,15 +388,24 @@ export async function getAttackForecast(params: {
     findBuildingLevel(db, defender.id, 'warehouse'),
     listStationResources(db, defender.id),
   ]);
-  return forecastAttack(
+  const profile = required(profiles.get(defender.id), 'target profile');
+  const { survivingBombers, ...forecast } = forecastAttack(
     groups.map(([key, amount]) => ({ key, amount, spacecraft: requireSpacecraft(key) })),
-    required(profiles.get(defender.id), 'target profile'),
+    profile,
     research,
     {
       resources,
       protectedAmount: calculateProtectedStorage(warehouseLevel ?? 0, defenderResearch.storage),
     }
   );
+  const bombers = { min: survivingBombers, max: countBombers(params.fleet) };
+  return {
+    ...forecast,
+    siege:
+      survivingBombers > 0
+        ? forecastSiege(bombers, bombTarget, profile, research.siegeDamage)
+        : null,
+  };
 }
 
 /**
@@ -456,6 +496,8 @@ interface CombatOutcome {
   integrityDamage: number;
   defenderIntegrity: number | null;
   stationDestroyed: boolean;
+  levelsLost: LostLevels | null;
+  leftoverDamage: number | null;
   scouting: CombatScouting | null;
   attackerShipAttack: Record<string, number> | null;
   defenderShipLosses: Record<string, number> | null;
@@ -481,35 +523,60 @@ async function plunderStation(
   return loot;
 }
 
-/** Surviving bombers of a won wave lower the integrity; at 0 the station is destroyed. */
+/**
+ * Surviving bombers of a won wave take levels off the building or the defense they aimed at, and
+ * lower the integrity by the hull as it was before; at 0 the station is destroyed.
+ */
 async function damageStation(
   tx: Tx,
-  defenderStation: { id: string; userId: string; integrity: number; integrityUpdatedAt: Date },
-  survivingBombers: number,
-  damageFactor: number,
+  defenderStation: NonNullable<Awaited<ReturnType<typeof findStationForUpdate>>>,
+  wave: { survivingBombers: number; damageFactor: number; target: BombTarget },
   maxIntegrity: number,
-  winner: 'attacker' | 'defender',
   at: Date,
   context: GameExecutionContext
 ) {
+  const { survivingBombers, damageFactor, target } = wave;
   const integrityBefore = currentIntegrity(
     defenderStation.integrity,
     defenderStation.integrityUpdatedAt,
     at,
     maxIntegrity
   );
-  const integrityDamage =
-    winner === 'attacker' ? integrityWaveDamage(survivingBombers, damageFactor) : 0;
-  const defenderIntegrity = Math.max(0, integrityBefore - integrityDamage);
-  if (integrityDamage > 0) {
-    await updateStation(tx, defenderStation.id, {
-      integrity: defenderIntegrity,
-      integrityUpdatedAt: at,
-    });
+  const none = { overflow: {}, dropped: [] };
+  if (survivingBombers === 0) {
+    const defenderIntegrity = integrityBefore;
+    return { integrityDamage: 0, defenderIntegrity, hit: null, remains: null, ...none };
   }
-  const stationDestroyed = defenderIntegrity === 0;
-  const remains = stationDestroyed ? await destroyStation(tx, defenderStation, context) : null;
-  return { integrityDamage, defenderIntegrity, stationDestroyed, remains };
+  const levels = Object.fromEntries(
+    (await listBuildingLevels(tx, defenderStation.id)).map((row) => [row.buildingKey, row.level])
+  );
+  const hit =
+    target === 'integrity'
+      ? null
+      : await damageStationTarget(
+          tx,
+          defenderStation,
+          target,
+          siegeDamage(survivingBombers, damageFactor),
+          at
+        );
+  const integrityDamage = integrityWaveDamage(
+    survivingBombers,
+    levels,
+    damageFactor,
+    target === 'integrity'
+  );
+  const defenderIntegrity = Math.max(0, integrityBefore - integrityDamage);
+  await updateStation(tx, defenderStation.id, {
+    integrity: defenderIntegrity,
+    integrityUpdatedAt: at,
+  });
+  const result = { integrityDamage, defenderIntegrity, hit };
+  if (defenderIntegrity === 0) {
+    return { ...result, remains: await destroyStation(tx, defenderStation, context), ...none };
+  }
+  const settled = hit ? await settleLostLevels(tx, defenderStation, hit.lost, at) : none;
+  return { ...result, remains: null, ...settled };
 }
 
 function combatEvents(
@@ -543,6 +610,9 @@ function combatEvents(
       defenderIntegrity: outcome.defenderIntegrity,
       ...facts,
       stationDestroyed: outcome.stationDestroyed,
+      bombTarget: countBombers(mission.attackerFleet) > 0 ? mission.bombTarget : null,
+      levelsLost: outcome.levelsLost ?? {},
+      leftoverDamage: outcome.leftoverDamage ?? 0,
       targetVisibilityVerified: true,
     },
   ];
@@ -647,11 +717,14 @@ async function resolveOutboundCombat(
     integrityDamage: 0,
     defenderIntegrity: null,
     stationDestroyed: false,
+    levelsLost: null,
+    leftoverDamage: null,
     scouting: null,
     attackerShipAttack: null,
     defenderShipLosses: null,
   };
   let debrisResources: ResourceMap = {};
+  const dropped: PlaytestCompletionEvent[] = [];
   let maxIntegrity = 0;
 
   // A wave that arrives at a destroyed station, or at an ally after a join in flight, turns around.
@@ -724,26 +797,30 @@ async function resolveOutboundCombat(
       );
     }
 
-    const survivingBombers = groups
-      .filter((group) => group.spacecraft.role === 'bomber')
-      .reduce((sum, group) => sum + (survivors.get(group.key) ?? 0), 0);
     const damage = await damageStation(
       tx,
       defenderStation,
-      survivingBombers,
-      attackerResearch.siegeDamage * defenderResearch.integrityDamageTaken,
+      {
+        survivingBombers:
+          outcome.winner === 'attacker' ? countBombers(Object.fromEntries(survivors)) : 0,
+        damageFactor: attackerResearch.siegeDamage * defenderResearch.integrityDamageTaken,
+        target: mission.bombTarget,
+      },
       defenderResearch.maxIntegrity,
-      outcome.winner,
       trip.arrivesAt,
       context
     );
     outcome.integrityDamage = damage.integrityDamage;
     outcome.defenderIntegrity = damage.defenderIntegrity;
-    outcome.stationDestroyed = damage.stationDestroyed;
-    if (damage.remains) {
-      for (const [key, amount] of damage.remains.dockedShips) addDestroyed(key, amount);
-      debrisResources = damage.remains.resources;
+    outcome.stationDestroyed = damage.remains !== null;
+    if (damage.hit) {
+      outcome.levelsLost = damage.hit.lost;
+      outcome.leftoverDamage = Math.ceil(damage.hit.leftover);
     }
+    // Loot and damage first: the debris field also takes what the smaller Warehouse spilled.
+    debrisResources = damage.remains?.resources ?? damage.overflow;
+    for (const [key, amount] of damage.remains?.dockedShips ?? []) addDestroyed(key, amount);
+    dropped.push(...damage.dropped);
   }
 
   const debris = await createDebrisFromLosses(
@@ -773,6 +850,8 @@ async function resolveOutboundCombat(
         )),
     }
   );
+
+  events.push(...dropped);
 
   const slowest = groups.find((group) => (survivors.get(group.key) ?? 0) > 0);
   if (!slowest) {

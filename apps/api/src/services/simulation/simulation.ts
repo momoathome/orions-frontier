@@ -30,13 +30,13 @@ import {
   recheckResearchQueue,
   type ResearchQueueHooks,
 } from '../station/index.js';
-import { settleTripArrival } from '../transport/index.js';
+import { resumeWaitingRoutes, settleTripArrival } from '../transport/index.js';
 import { completeDueWorldMissions, findNextWorldMissionDueAt } from '../missions/index.js';
 import { findNextResearchDueAt } from '../research/index.js';
 import { announceUnlocks, recordProgress } from '../achievements/index.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import { notifyEvents } from './notifications.js';
-import { assignIdleMiners } from '../mining/index.js';
+import { assignIdleMiners, resumeWaitingMiners } from '../mining/index.js';
 import { returnOrphanedGarrisons } from '../combat/index.js';
 
 const logger = rootLogger.child({ name: 'simulation' });
@@ -209,6 +209,9 @@ async function runCompletionPass(
   };
   const transports = await completeDueTransports(context, totals, tickNow);
   await completeDueStationWork(context, totals, tickNow);
+  // After repairs and landings of this step, so grounded ships start again at the time of both.
+  await resumeWaitingRoutes(context);
+  transports.events.push(...(await resumeWaitingMiners(context)));
   return [transports, totals.buildings, totals.spacecraft, totals.research, totals.world_missions];
 }
 

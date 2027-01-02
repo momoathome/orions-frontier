@@ -425,13 +425,13 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'damage_control',
     name: 'Damage Control',
-    description: 'Bombers wear down the integrity of every station less.',
+    description: 'Bombers do less damage to the integrity, buildings and defense of every station.',
     lane: 'military',
     tier: 3,
     kind: 'capability',
     maxLevel: 1,
     requirements: { research: { shields: 2 } },
-    effect: { label: 'Integrity damage taken', perLevel: 40, format: 'percent_less' },
+    effect: { label: 'Bomber damage taken', perLevel: 40, format: 'percent_less' },
   },
   {
     key: 'structural_reinforcement',
@@ -472,13 +472,13 @@ export const researchDefinitions: ResearchDefinition[] = [
   {
     key: 'siege_doctrine',
     name: 'Siege Doctrine',
-    description: 'Surviving bombers wear down station integrity faster.',
+    description: 'Surviving bombers do more damage to integrity, buildings and station defense.',
     lane: 'military',
     tier: 5,
     kind: 'stat',
     maxLevel: 5,
     requirements: { research: { weapons: 4, damage_control: 1 } },
-    effect: { label: 'Bomber integrity damage', perLevel: 10, format: 'percent' },
+    effect: { label: 'Bomber damage', perLevel: 10, format: 'percent' },
   },
 ];
 

@@ -1,7 +1,18 @@
 import { z } from 'zod';
+import { buildingKeys } from './building.js';
 import { FleetSizeClassSchema } from './world.js';
 
 const ShipCountsSchema = z.record(z.string(), z.number());
+
+/** What the bombers of an attack aim at; `station_defense` is all four upgrades together. */
+export const bombTargets = ['integrity', 'station_defense', ...buildingKeys] as const;
+export const BombTargetSchema = z.enum(bombTargets);
+export type BombTarget = z.infer<typeof BombTargetSchema>;
+
+const LevelChangeSchema = z.object({ from: z.number(), to: z.number() });
+/** Levels before and after a hit, per building or defense upgrade that lost any. */
+export const LostLevelsSchema = z.record(z.string(), LevelChangeSchema);
+export type LostLevels = z.infer<typeof LostLevelsSchema>;
 
 export const CombatScoutingSchema = z
   .object({
@@ -66,6 +77,17 @@ export const CombatReportSchema = z
     integrityDamage: z.number().describe('Integrity the wave removed.'),
     defenderIntegrity: z.number().nullable().describe("The defender's integrity afterwards."),
     stationDestroyed: z.boolean(),
+    bombTarget: BombTargetSchema.nullable().describe(
+      'What the bombers aimed at. Null without bombers, and for the defender until the battle.'
+    ),
+    levelsLost: z.number().describe('Levels the target lost, all defense upgrades together.'),
+    buildingDamage: z
+      .object({
+        levels: LostLevelsSchema,
+        leftover: z.number().describe('Damage that stayed on the target right after the hit.'),
+      })
+      .nullable()
+      .describe('For the defender only, after a hit on a building or the station defense.'),
     scouting: CombatScoutingSchema.nullable().describe(
       'Null without a battle; for the attacker also when no ship survived to report back.'
     ),
@@ -80,6 +102,8 @@ export const CombatReportSchema = z
   })
   .meta({ id: 'CombatReport' });
 export type CombatReport = z.infer<typeof CombatReportSchema>;
+
+const RangeSchema = z.object({ min: z.number(), max: z.number() });
 
 const BattleForceSchema = z.object({
   before: FleetSizeClassSchema.nullable().describe('Null: no ship took part.'),
@@ -128,7 +152,7 @@ export const AttackForecastSchema = z
       .enum(['high', 'medium', 'low'])
       .describe("Against the scanner's upper estimate of the target's station defense."),
     loot: z
-      .record(z.string(), z.object({ min: z.number(), max: z.number() }))
+      .record(z.string(), RangeSchema)
       .describe(
         'Expected loot per resource if the attack wins, as a coarse range; empty if it loses.'
       ),
@@ -136,6 +160,18 @@ export const AttackForecastSchema = z
       .enum(['scanner', 'last_report'])
       .describe(
         "`last_report`: outside the scanner, from the user's newest combat report on the target."
+      ),
+    siege: z
+      .object({
+        integrityDamage: RangeSchema,
+        levelsLost: RangeSchema.nullable().describe('Null when the integrity is the target.'),
+        bombersPerLevel: RangeSchema.nullable().describe(
+          'Surviving bombers that take the next level; null when the integrity is the target or it has no level to lose.'
+        ),
+      })
+      .nullable()
+      .describe(
+        'What the bombers would do if the attack wins, over every level the scanned tiers allow, with and without Damage Control. Earlier damage can add a level. Null without bombers, outside the scanner or if the attack loses.'
       ),
   })
   .meta({
