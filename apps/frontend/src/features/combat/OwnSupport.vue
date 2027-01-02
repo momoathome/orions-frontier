@@ -24,6 +24,7 @@ const target = computed(() => {
       ownerType: 'player' as const,
       isOwn: true,
       scanned: true,
+      coreProtected: null,
     }
   );
 });

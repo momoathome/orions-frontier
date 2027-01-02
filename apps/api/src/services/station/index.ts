@@ -39,7 +39,9 @@ export {
   toResourceMap,
 } from './research-queue.js';
 export type { ResearchQueueHooks } from './research-queue.js';
+export { highestDefenseLevel } from './highest-defense.js';
 export { getUserScannerCoverages, listScannerCircles } from './scanner-coverage.js';
+export { getStationIntegrities } from './integrity.js';
 export { damageStationTarget, settleLostLevels } from './siege.js';
 export { createStation, getUserStations, insertSeededStation, ownStation } from './station.js';
 export { getStationVisualProfiles, starterStationVisualProfile } from './visual.js';

@@ -1,4 +1,10 @@
-import { applySiegeDamage, currentDamage } from '@orions-frontier/game-config';
+import {
+  applySiegeDamage,
+  currentDamage,
+  isCoreProtected,
+  peakLevelOf,
+  stationIntegrity,
+} from '@orions-frontier/game-config';
 import {
   entriesOf,
   type BuildingKey,
@@ -10,7 +16,7 @@ import type { Tx } from '../../lib/db/index.js';
 import type { QueueJobDroppedEvent } from '../../lib/completion-events.js';
 import { touchAllianceCoverage } from '../alliance/index.js';
 import { advanceStationQueue } from './construction.js';
-import { highestDefenseLevel, peakLevelOf } from './peak-level.js';
+import { highestDefenseLevel } from './highest-defense.js';
 import { toResourceMap } from './research-queue.js';
 import { creditStationResources, takeStorageOverflow } from './resources.js';
 import {
@@ -29,7 +35,8 @@ interface DamagedStation {
 
 /**
  * Takes the levels one wave shoots off a building or the station defense and keeps the leftover
- * damage. Call under the station lock, then `settleLostLevels` unless the station falls.
+ * damage. The integrity before the hit decides whether the Core can fall. Call under the station
+ * lock, then `settleLostLevels`, or `destroyStation` if the Core fell.
  */
 export async function damageStationTarget(
   tx: Tx,
@@ -37,7 +44,7 @@ export async function damageStationTarget(
   target: BuildingKey | 'station_defense',
   damage: number,
   at: Date
-): Promise<{ lost: LostLevels; leftover: number }> {
+) {
   const rows = new Map((await listStationBuildings(tx, station.id)).map((r) => [r.buildingKey, r]));
   const levels: Partial<Record<BuildingKey | DefenseUpgradeKey, number>> = Object.fromEntries(
     [...rows].map(([key, row]) => [key, row.level])
@@ -52,7 +59,13 @@ export async function damageStationTarget(
           highestDefenseLevel([...rows.values()])
         )
       : currentDamage(hit?.damage ?? 0, hit?.damagedAt ?? null, at, hit?.level ?? 0);
-  const result = applySiegeDamage(target, levels, earlier + damage);
+  const integrityBefore = stationIntegrity([...rows.values()]);
+  const result = applySiegeDamage(
+    target,
+    levels,
+    earlier + damage,
+    isCoreProtected(integrityBefore)
+  );
 
   const lost: LostLevels = {};
   for (const [key, to] of entriesOf(result.levels)) {
@@ -65,14 +78,23 @@ export async function damageStationTarget(
       updatedAt: at,
     });
   }
-  const { leftover } = result;
+  const { leftover, destroyed } = result;
   const damagedAt = leftover > 0 ? at : null;
   if (target === 'station_defense') {
     await updateStation(tx, station.id, { defenseDamage: leftover, defenseDamagedAt: damagedAt });
   } else if (hit) {
     await updateStationBuilding(tx, hit.id, { damage: leftover, damagedAt });
   }
-  return { lost, leftover };
+  const integrityAfter = destroyed
+    ? 0
+    : stationIntegrity(
+        [...rows.values()].map((row) => ({
+          ...row,
+          level: lost[row.buildingKey]?.to ?? row.level,
+          peakLevel: peakLevelOf(row),
+        }))
+      );
+  return { lost, leftover, destroyed, integrityBefore, integrityAfter };
 }
 
 /**

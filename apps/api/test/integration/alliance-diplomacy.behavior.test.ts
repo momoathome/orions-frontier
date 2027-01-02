@@ -105,7 +105,7 @@ test('war starts at once, ends only after 48 hours and scores battles between th
   assert.equal(war!.status, 'active');
   assert.deepEqual(war!.warScore?.ours, {
     shipsDestroyed: 0,
-    integrityDamage: 0,
+    levelsDestroyed: 0,
     stationsDestroyed: 0,
   });
 
@@ -133,7 +133,13 @@ test('war starts at once, ends only after 48 hours and scores battles between th
   assert.ok(score);
   assert.equal(score.theirs.shipsDestroyed, resolved!.defenderLosses);
   assert.equal(score.ours.shipsDestroyed, resolved!.attackerLosses);
-  assert.equal(score.theirs.integrityDamage, resolved!.integrityDamage);
+  assert.equal(score.theirs.levelsDestroyed, 0);
+  await getDb()
+    .update(combatMissions)
+    .set({ levelsLost: { armor_plating: { from: 5, to: 3 }, minefield: { from: 2, to: 1 } } })
+    .where(eq(combatMissions.id, attack.id));
+  const sieged = (await listDiplomacy(b.founderId, b.id))[0]?.warScore;
+  assert.deepEqual([sieged?.theirs.levelsDestroyed, sieged?.ours.levelsDestroyed], [3, 0]);
 
   await rejects(endRelation(b.founderId, b.id, war!.id), /48 hours/);
   await endRelation(b.founderId, b.id, war!.id, new Date(declaredAt.getTime() + 48 * HOUR));

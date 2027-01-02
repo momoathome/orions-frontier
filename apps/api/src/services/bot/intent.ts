@@ -1,4 +1,9 @@
-import type { BuildingKey, DefenseUpgradeKey, ResourceMap } from '@orions-frontier/shared';
+import type {
+  BombTarget,
+  BuildingKey,
+  DefenseUpgradeKey,
+  ResourceMap,
+} from '@orions-frontier/shared';
 import { AppError } from '@orions-frontier/shared';
 import { createAsteroidAssignment, requestAsteroidAssignmentRecall } from '../mining/index.js';
 import {
@@ -41,6 +46,7 @@ export type BotIntent =
       stationId: string;
       targetStationId: string;
       fleet: Record<string, number>;
+      bombTarget?: BombTarget;
     }
   | {
       type: 'start_transport';
@@ -159,6 +165,7 @@ export async function executeBotIntent(
           stationId: intent.stationId,
           targetStationId: intent.targetStationId,
           fleet: intent.fleet,
+          ...(intent.bombTarget ? { bombTarget: intent.bombTarget } : {}),
           context,
         });
         break;

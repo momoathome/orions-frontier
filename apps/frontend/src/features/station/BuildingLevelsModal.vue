@@ -50,9 +50,7 @@ const rows = computed(() => {
       buildTime:
         level > 1
           ? formatBuildTime(
-              calculateBuildingBuildTime(key, level) *
-                repair *
-                stationStore.upgradeTimeFactor(stationId)
+              calculateBuildingBuildTime(key, level) * stationStore.upgradeTimeFactor(stationId)
             )
           : null,
       unlocks: current.unlockMilestones[level] ?? [],

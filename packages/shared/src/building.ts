@@ -84,7 +84,7 @@ export const QueuedJobSchema = z
   });
 export type QueuedJob = z.infer<typeof QueuedJobSchema>;
 
-const repair = z.boolean().describe('A level the station had before: half the build time.');
+const repair = z.boolean().describe('A level the station had before.');
 
 export const BuildSlotsSchema = z
   .object({
@@ -111,7 +111,7 @@ export const BuildSlotsSchema = z
   });
 export type BuildSlots = z.infer<typeof BuildSlotsSchema>;
 
-/** Only for a level the station had before: it costs half the resources and half the time. */
+/** Only for a level the station had before: it costs half the resources and takes the full time. */
 export const RepairSchema = z
   .object({
     fullCosts: z

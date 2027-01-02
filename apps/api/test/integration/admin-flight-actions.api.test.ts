@@ -16,7 +16,6 @@ import { logbookEntries } from '../../src/lib/db/schema/logbook-entries.js';
 import { spacecraftTrips } from '../../src/lib/db/schema/spacecraft-trips.js';
 import { stationResources } from '../../src/lib/db/schema/station-resources.js';
 import { stationSpacecrafts } from '../../src/lib/db/schema/station-spacecrafts.js';
-import { stations } from '../../src/lib/db/schema/stations.js';
 import { transportRoutes } from '../../src/lib/db/schema/transport-routes.js';
 import { worldMissions } from '../../src/lib/db/schema/world-missions.js';
 import { applyFlightAction } from '../../src/services/admin/flight-actions.js';
@@ -255,8 +254,6 @@ test('a stuck attack is called off with its whole fleet, and the target is unhar
   assert.deepEqual(await fleetOf(home.id, 'gladius'), [2, 0]);
   const [after] = await db.select().from(combatMissions).where(eq(combatMissions.id, mission!.id));
   assert.equal(after?.status, 'resolved');
-  const [hit] = await db.select().from(stations).where(eq(stations.id, target.id));
-  assert.equal(hit?.integrity, target.integrity);
   assert.deepEqual(await logOf(home.userId), [['flight_home', 'attack', home.name]]);
 });
 

@@ -277,13 +277,16 @@ export async function sumCombatBetween(
   defenderIds: string[],
   since: Date
 ) {
-  const empty = { attackerLosses: 0, defenderLosses: 0, integrityDamage: 0, stationsDestroyed: 0 };
+  const empty = { attackerLosses: 0, defenderLosses: 0, levelsDestroyed: 0, stationsDestroyed: 0 };
   if (attackerIds.length === 0 || defenderIds.length === 0) return empty;
   const [row] = await db
     .select({
       attackerLosses: sum(combatMissions.attackerLosses).mapWith(Number),
       defenderLosses: sum(combatMissions.defenderLosses).mapWith(Number),
-      integrityDamage: sum(combatMissions.integrityDamage).mapWith(Number),
+      levelsDestroyed: sum(
+        sql`(select sum((lost.value->>'from')::int - (lost.value->>'to')::int)
+          from jsonb_each(${combatMissions.levelsLost}) as lost)`
+      ).mapWith(Number),
       stationsDestroyed:
         sql<number>`count(*) filter (where ${combatMissions.stationDestroyed})`.mapWith(Number),
     })
@@ -300,7 +303,7 @@ export async function sumCombatBetween(
   return {
     attackerLosses: row?.attackerLosses ?? 0,
     defenderLosses: row?.defenderLosses ?? 0,
-    integrityDamage: row?.integrityDamage ?? 0,
+    levelsDestroyed: row?.levelsDestroyed ?? 0,
     stationsDestroyed: row?.stationsDestroyed ?? 0,
   };
 }

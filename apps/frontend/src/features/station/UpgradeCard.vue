@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import {
   calculateBuildingBuildTime,
   calculateDefenseUpgradeBuildTime,
-  repairFactor,
 } from '@orions-frontier/game-config';
 import {
   getCostShortfall,
@@ -49,7 +48,7 @@ function buildSeconds(level: number): number {
     'blockers' in item
       ? calculateDefenseUpgradeBuildTime(item.definition.key, level)
       : calculateBuildingBuildTime(item.definition.key, level);
-  return base * repairFactor(level, item.peakLevel) * stationStore.upgradeTimeFactor(stationId);
+  return base * stationStore.upgradeTimeFactor(stationId);
 }
 
 const damaged = computed(() => item.level < item.peakLevel);
@@ -198,7 +197,7 @@ const cancelUpgrade = () =>
 
     <p v-if="damaged" class="text-[13px] text-ui-red">
       Damaged, was level <span class="ui-num">{{ item.peakLevel }}</span
-      >. Lost levels cost half the resources and time.
+      >. Lost levels cost half the resources and take the full time.
     </p>
     <p v-if="wear" class="text-[13px] text-ui-amber">
       <span class="ui-num">{{ wear.damage }} / {{ wear.toughness }}</span> damage to the next lost

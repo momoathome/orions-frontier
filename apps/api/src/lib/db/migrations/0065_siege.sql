@@ -7,8 +7,11 @@ ALTER TABLE station_buildings
 --> statement-breakpoint
 UPDATE station_buildings SET peak_level = level;
 --> statement-breakpoint
+-- The integrity follows from the building levels and their peaks; earlier damage to it is gone.
 -- The four defense upgrades are one target and share their leftover damage.
 ALTER TABLE stations
+  DROP COLUMN integrity,
+  DROP COLUMN integrity_updated_at,
   ADD COLUMN defense_damage double precision NOT NULL DEFAULT 0,
   ADD COLUMN defense_damaged_at timestamp;
 --> statement-breakpoint
@@ -16,7 +19,15 @@ ALTER TABLE stations
 ALTER TABLE combat_missions
   ADD COLUMN bomb_target varchar(32),
   ADD COLUMN levels_lost jsonb,
-  ADD COLUMN leftover_damage integer;
+  ADD COLUMN leftover_damage integer,
+  ADD COLUMN bombers_shot_down integer NOT NULL DEFAULT 0;
+--> statement-breakpoint
+-- Point Defense takes the place of Structural Reinforcement: done, running and waiting alike.
+UPDATE user_research SET technology_key = 'point_defense'
+WHERE technology_key = 'structural_reinforcement';
+--> statement-breakpoint
+UPDATE queued_jobs SET key = 'point_defense'
+WHERE kind = 'research' AND key = 'structural_reinforcement';
 --> statement-breakpoint
 -- Miners and routes the damaged Dock has no room for wait docked and keep their job.
 ALTER TABLE asteroid_assignments

@@ -1,5 +1,11 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import { getSpacecraft } from '@orions-frontier/game-config';
+import {
+  buildingKeys,
+  DEFAULT_BOMB_TARGET,
+  type BombTarget,
+  type VisibleStation,
+} from '@orions-frontier/shared';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
@@ -425,12 +431,40 @@ export function generateRetaliateCandidates(
   return [...candidates.values()];
 }
 
-/** Execute a raid against a visible target station. */
+/**
+ * Only a warlord strikes back with bombers, and only at a player whose attack started the conflict.
+ * known-limit: the bot remembers the reports of the last 30 days; lift if older feuds matter.
+ */
+function mayBomb(state: GoalBotState, target: VisibleStation, profile: BotProfile): boolean {
+  if (profile !== 'warlord' || target.ownerType !== 'player') return false;
+  const parties = [state.userId, target.ownerId];
+  const [first] = state.combatReports
+    .filter(
+      (report) =>
+        report.winner !== null &&
+        parties.includes(report.attackerUserId) &&
+        parties.includes(report.defenderUserId)
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return first?.attackerUserId === target.ownerId;
+}
+
+/** The defense while the scanner shows any, then the highest building; never the Core. */
+function botBombTarget({ visualProfile }: VisibleStation): BombTarget {
+  if (Object.values(visualProfile.defense).some((tier) => tier > 0)) return DEFAULT_BOMB_TARGET;
+  const { modules } = visualProfile;
+  return buildingKeys
+    .filter((key) => key !== 'core')
+    .reduce((best, key) => (modules[key] > modules[best] ? key : best));
+}
+
+/** Execute a raid against a visible target station; fighters only unless it strikes back. */
 export async function stepRaid(
   _state: GoalBotState,
   station: StationSnapshot,
   targetRef: string,
-  profile: BotProfile
+  profile: BotProfile,
+  strikesBack = false
 ): Promise<GoalResult> {
   const [, targetStationId = ''] = targetRef.split(':');
 
@@ -497,12 +531,13 @@ export async function stepRaid(
     };
   }
 
-  // Docked bombers join the raid; if the fighters win, they hit the default target.
   const fleet: Record<string, number> = { [group.spacecraftKey]: group.amount };
-  for (const row of station.fleets) {
+  let bombTarget: BombTarget | undefined;
+  for (const row of strikesBack && mayBomb(_state, target, profile) ? station.fleets : []) {
     const available = row.amount - row.lockedAmount;
     if (getSpacecraft(row.spacecraftKey)?.role === 'bomber' && available > 0) {
       fleet[row.spacecraftKey] = available;
+      bombTarget = botBombTarget(target);
     }
   }
   const composition = Object.entries(fleet)
@@ -516,6 +551,7 @@ export async function stepRaid(
       stationId: station.id,
       targetStationId,
       fleet,
+      ...(bombTarget ? { bombTarget } : {}),
     },
     reason: `Attacking ${target.name || targetStationId} with ${composition} (${group.totalAttack} attack vs est. ${estimatedDefense} defense)`,
   };
@@ -568,5 +604,5 @@ export async function stepRetaliate(
     };
   }
 
-  return stepRaid(_state, station, `station:${target.id}`, profile);
+  return stepRaid(_state, station, `station:${target.id}`, profile, true);
 }

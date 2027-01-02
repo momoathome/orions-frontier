@@ -137,14 +137,15 @@ export interface CombatResolvedEvent extends CompletionEventBase {
   defenderLosses: number;
   integrityDamage: number;
   defenderIntegrity: number | null;
-  maxIntegrity: number;
   /** The defender had attacked this attacker within the last day. */
   payback: boolean;
   stationDestroyed: boolean;
   /** What the bombers aimed at; null for a fleet without bombers. */
   bombTarget: BombTarget | null;
-  /** Exact levels and the leftover are for the defender only. */
-  levelsLost: LostLevels;
+  /** Null if no bomber came through. Exact levels and the leftover are for the defender only. */
+  levelsLost: LostLevels | null;
+  /** Bombers that Point Defense took after the won battle; part of the attacker's losses. */
+  bombersShotDown: number;
   leftoverDamage: number;
   targetVisibilityVerified: boolean;
 }

@@ -31,9 +31,7 @@ function onTransportSent() {
   void overview.refreshTrips();
   void stationStore.refreshStation(stationId);
 }
-const damaged = computed(
-  () => !!station.value && station.value.integrity < station.value.maxIntegrity
-);
+const damaged = computed(() => !!station.value && station.value.integrity < 100);
 const crews = computed(() => {
   const fleet = stationStore.state.details[stationId]?.fleet;
   return (['dock', 'hangar'] as const).map((key) => {
@@ -59,7 +57,7 @@ const crews = computed(() => {
       <span
         >Integrity
         <span class="ui-num" :class="damaged ? 'text-ui-red' : 'text-ui-green'">{{
-          station ? `${station.integrity}/${station.maxIntegrity}` : '—'
+          station ? `${station.integrity}%` : '—'
         }}</span></span
       >
       <span v-for="crew in crews" :key="crew.key" title="Crew slots used by ships"

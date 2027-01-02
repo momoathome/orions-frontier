@@ -47,6 +47,12 @@ export const VisibleStationSchema = z
       .describe(
         'Exact for own stations, rounded up to a quarter when scanned, null outside coverage.'
       ),
+    coreProtected: z
+      .boolean()
+      .nullable()
+      .describe(
+        'True from 50 % integrity on: no hit on the Core can destroy the station. Null outside coverage.'
+      ),
   })
   .meta({ id: 'VisibleStation' });
 export type VisibleStation = z.infer<typeof VisibleStationSchema>;

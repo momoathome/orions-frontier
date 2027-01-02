@@ -51,7 +51,6 @@ test('a battle tells both sides, a fleet that turned back only its owner', () =>
     ...base,
     type: 'combat_resolved',
     attackerAmount: 5,
-    maxIntegrity: 1_000,
     payback: false,
     missionId: 'm',
     defenderStationId: 'target',
@@ -63,7 +62,8 @@ test('a battle tells both sides, a fleet that turned back only its owner', () =>
     defenderIntegrity: null,
     stationDestroyed: false,
     bombTarget: null,
-    levelsLost: {},
+    levelsLost: null,
+    bombersShotDown: 0,
     leftoverDamage: 0,
     targetVisibilityVerified: true,
   });

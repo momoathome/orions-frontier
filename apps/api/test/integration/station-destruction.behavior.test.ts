@@ -25,9 +25,9 @@ import {
   createTestStation,
   createTestUser,
   deleteTestData,
-  grantResearch,
   setTestResources,
   setTestBuildingLevel,
+  weakenTestStation,
 } from '../helpers/fixtures.js';
 
 let attackerUserId = '';
@@ -72,7 +72,7 @@ afterEach(async () => {
 
 after(closeDb);
 
-test('a mixed fleet travels at bomber speed, hides its composition and damages integrity', async () => {
+test('a mixed fleet travels at bomber speed, hides its composition and leaves the integrity alone', async () => {
   const started = await startAttack({
     userId: attackerUserId,
     stationId: attackerStationId,
@@ -101,51 +101,10 @@ test('a mixed fleet travels at bomber speed, hides its composition and damages i
   assert.equal((await settleTripArrival(outbound)).settled, true);
   const report = (await getUserCombatReports(attackerUserId)).find((r) => r.id === started.id);
   assert.equal(report?.winner, 'attacker');
-  // 10 damage against the hull of seven level 1 buildings: 10 of 140.
-  assert.equal(report.integrityDamage, 7);
-  // The attacker sees the coarse tier, the defender the exact value.
+  // The defense was hit: that never changes the integrity.
   assert.equal(report.defenderIntegrity, 100);
+  assert.equal(report.coreProtected, true);
   assert.equal(report.stationDestroyed, false);
-  const defenderView = (await getUserCombatReports(defenderUserId)).find(
-    (r) => r.id === started.id
-  );
-  assert.equal(defenderView?.defenderIntegrity, 93);
-});
-
-test("the attacker's Siege Doctrine and the defender's Damage Control scale the damage", async () => {
-  await grantResearch(attackerUserId, { siege_doctrine: 5 });
-  await grantResearch(defenderUserId, { damage_control: 1 });
-  const started = await startAttack({
-    userId: attackerUserId,
-    stationId: attackerStationId,
-    targetStationId: defenderStationId,
-    fleet: { merlin: 3, hammer: 1 },
-  });
-  await settleTripArrival(await outboundTrip(started.id));
-  const report = (await getUserCombatReports(defenderUserId)).find((r) => r.id === started.id);
-  // 7.14 × 1.5 × 0.6
-  assert.equal(report?.integrityDamage, 6);
-  assert.equal(report.defenderIntegrity, 94);
-});
-
-test('Structural Reinforcement regenerates to 125 and a wave hits from there', async () => {
-  await grantResearch(defenderUserId, { structural_reinforcement: 1 });
-  await getDb()
-    .update(stations)
-    .set({ integrity: 100, integrityUpdatedAt: new Date(Date.now() - 30 * 3_600_000) })
-    .where(eq(stations.id, defenderStationId));
-  const [own] = await getUserStations(defenderUserId);
-  assert.equal(own?.integrity, 125);
-  assert.equal(own.maxIntegrity, 125);
-  const started = await startAttack({
-    userId: attackerUserId,
-    stationId: attackerStationId,
-    targetStationId: defenderStationId,
-    fleet: { merlin: 3, hammer: 1 },
-  });
-  await settleTripArrival(await outboundTrip(started.id));
-  const report = (await getUserCombatReports(defenderUserId)).find((r) => r.id === started.id);
-  assert.equal(report?.defenderIntegrity, 118);
 });
 
 test('a losing probe learns nothing about the integrity', async () => {
@@ -180,10 +139,7 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
     name: 'Refuge',
     x: 500,
   });
-  await db
-    .update(stations)
-    .set({ integrity: 5, integrityUpdatedAt: new Date() })
-    .where(eq(stations.id, defenderStationId));
+  await weakenTestStation(defenderStationId);
   // One defender mole is away on a trip when the station falls.
   const [mole] = await db
     .update(stationSpacecrafts)
@@ -219,6 +175,7 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
         stationId: attackerStationId,
         targetStationId: defenderStationId,
         fleet: { merlin: 3, hammer: 1 },
+        bombTarget: 'core',
       })
     )
   );
@@ -272,10 +229,7 @@ test('two concurrent waves destroy a weak station exactly once and relocate its 
 
 test('a moving world mission keeps flying when its origin is destroyed', async () => {
   const db = getDb();
-  await db
-    .update(stations)
-    .set({ integrity: 5, integrityUpdatedAt: new Date() })
-    .where(eq(stations.id, defenderStationId));
+  await weakenTestStation(defenderStationId);
   const now = new Date();
   const [mission] = await db
     .insert(worldMissions)
@@ -296,6 +250,7 @@ test('a moving world mission keeps flying when its origin is destroyed', async (
     stationId: attackerStationId,
     targetStationId: defenderStationId,
     fleet: { merlin: 3, hammer: 1 },
+    bombTarget: 'core',
   });
   await settleTripArrival(await outboundTrip(wave.id));
 
@@ -306,10 +261,7 @@ test('a moving world mission keeps flying when its origin is destroyed', async (
 
 test('a colony due before the attack that destroys the last station is founded in one tick', async () => {
   const db = getDb();
-  await db
-    .update(stations)
-    .set({ integrity: 5, integrityUpdatedAt: new Date() })
-    .where(eq(stations.id, defenderStationId));
+  await weakenTestStation(defenderStationId);
   const [sector] = await db.select().from(sectors).where(eq(sectors.id, sectorId));
   const [slot] = await db
     .insert(spawnSlots)
@@ -320,6 +272,7 @@ test('a colony due before the attack that destroys the last station is founded i
     stationId: attackerStationId,
     targetStationId: defenderStationId,
     fleet: { merlin: 3, hammer: 1 },
+    bombTarget: 'core',
   });
   const outbound = await outboundTrip(wave.id);
   const [colonization] = await db
@@ -391,7 +344,7 @@ test('a player who lost every station restarts with fresh attack protection', as
   const db = getDb();
   await db
     .update(stations)
-    .set({ destroyedAt: new Date(), integrity: 0 })
+    .set({ destroyedAt: new Date() })
     .where(eq(stations.id, defenderStationId));
   await db.insert(spawnSlots).values({ sectorId, slotIndex: 1, x: 2_000, y: 0 });
 
@@ -425,10 +378,7 @@ test('a returning mixed fleet relocates per ship type and delivers its loot once
     name: 'Refuge',
     x: 500,
   });
-  await db
-    .update(stations)
-    .set({ integrity: 5, integrityUpdatedAt: new Date() })
-    .where(eq(stations.id, attackerStationId));
+  await weakenTestStation(attackerStationId);
   await db
     .update(stationSpacecrafts)
     .set({ amount: stationSpacecrafts.lockedAmount })
@@ -442,6 +392,7 @@ test('a returning mixed fleet relocates per ship type and delivers its loot once
     stationId: defenderStationId,
     targetStationId: attackerStationId,
     fleet: { merlin: 3, hammer: 1 },
+    bombTarget: 'core',
   });
   await settleTripArrival(await outboundTrip(counter.id));
 

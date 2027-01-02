@@ -14,7 +14,7 @@ import { useAuthStore } from '../auth/index.js';
 import CostList from '../../shared/ui/CostList.vue';
 import CombatSide from './CombatSide.vue';
 import { useStationStore } from '../station/index.js';
-import { bombTargetName } from './bomb-target.js';
+import { bombTargetName, coreProtectionText } from './bomb-target.js';
 import { useCombatStore } from './store.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
@@ -183,9 +183,7 @@ const integrity = computed(() => Math.max(0, Math.min(100, report.value?.defende
 /** What the bombers hit, next to the integrity; exact levels only in the defender's own report. */
 const hit = computed(() => {
   const current = report.value;
-  if (!current?.bombTarget || current.integrityDamage === 0) {
-    return null;
-  }
+  if (!current?.bombTarget || !current.targetHit) return null;
   const { bombTarget, levelsLost, buildingDamage } = current;
   return {
     name: bombTargetName(bombTarget),
@@ -266,33 +264,49 @@ const time = computed(() =>
           >
             Station destroyed
           </p>
-          <div v-else-if="report.integrityDamage > 0" class="flex w-full flex-col gap-1.5">
+          <div v-else-if="report.targetHit" class="flex w-full flex-col gap-1.5">
             <h4 class="text-xs text-ui-muted">Station integrity</h4>
             <p class="ui-num">
               <span class="text-ui-bright"
                 >{{ isAttack ? '≤ ' : '' }}{{ report.defenderIntegrity }}%</span
               >
-              <span class="ml-2 text-ui-red">−{{ report.integrityDamage }}</span>
+              <span v-if="report.integrityDamage" class="ml-2 text-ui-red"
+                >−{{ report.integrityDamage }}</span
+              >
             </p>
             <div class="h-1.5 overflow-hidden rounded-full bg-ui-line" aria-hidden="true">
               <div class="h-full rounded-full bg-ui-amber" :style="{ width: `${integrity}%` }" />
             </div>
-          </div>
-          <div v-if="hit" class="flex w-full flex-col gap-1.5">
-            <h4 class="text-xs text-ui-muted">{{ hit.name }} hit</h4>
-            <p class="ui-num text-ui-red">{{ hit.lost }}</p>
-            <ul v-if="hit.levels.length > 0" class="text-[13px] text-ui-soft">
-              <li v-for="level in hit.levels" :key="level.key">
-                {{ level.name }}
-                <span class="ui-num text-ui-bright">{{ level.from }} → {{ level.to }}</span>
-              </li>
-            </ul>
-            <p v-if="hit.leftover > 0" class="text-xs text-ui-muted">
-              <span class="ui-num">{{ hit.leftover }}</span> damage left, it heals by itself
+            <p
+              v-if="report.coreProtected !== null"
+              class="text-xs"
+              :class="report.coreProtected ? 'text-ui-muted' : 'text-ui-red'"
+            >
+              {{ coreProtectionText(report.coreProtected) }}
             </p>
-            <button v-if="repairable" type="button" class="ui-btn ui-btn-primary" @click="repair">
-              Repair
-            </button>
+          </div>
+          <div v-if="hit || report.bombersShotDown > 0" class="flex w-full flex-col gap-1.5">
+            <p v-if="report.bombersShotDown > 0" class="text-xs text-ui-soft">
+              Point Defense shot down
+              <span class="ui-num text-ui-bright">{{ report.bombersShotDown }}</span>
+              {{ report.bombersShotDown === 1 ? 'bomber' : 'bombers' }}
+            </p>
+            <template v-if="hit">
+              <h4 class="text-xs text-ui-muted">{{ hit.name }} hit</h4>
+              <p class="ui-num text-ui-red">{{ hit.lost }}</p>
+              <ul v-if="hit.levels.length > 0" class="text-[13px] text-ui-soft">
+                <li v-for="level in hit.levels" :key="level.key">
+                  {{ level.name }}
+                  <span class="ui-num text-ui-bright">{{ level.from }} → {{ level.to }}</span>
+                </li>
+              </ul>
+              <p v-if="hit.leftover > 0" class="text-xs text-ui-muted">
+                <span class="ui-num">{{ hit.leftover }}</span> damage left, it heals by itself
+              </p>
+              <button v-if="repairable" type="button" class="ui-btn ui-btn-primary" @click="repair">
+                Repair
+              </button>
+            </template>
           </div>
           <button type="button" class="ui-btn watch h-9 px-3" @click="combatStore.watch(report)">
             Watch battle

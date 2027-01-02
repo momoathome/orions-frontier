@@ -81,7 +81,7 @@ test('a completed upgrade is logged once and only for its owner', async () => {
   assert.equal(unauthenticated.statusCode, 401);
 });
 
-test('a combat entry tells the attacker the integrity only after damage, in coarse steps', async () => {
+test('a combat entry tells the attacker the integrity only after a hit, in coarse steps', async () => {
   const [defender = '', attacker = ''] = userIds;
   const [missionId, repelledId] = [crypto.randomUUID(), crypto.randomUUID()];
   const event = {
@@ -99,11 +99,11 @@ test('a combat entry tells the attacker the integrity only after damage, in coar
     defenderLosses: 3,
     integrityDamage: 17,
     defenderIntegrity: 83,
-    maxIntegrity: 100,
     payback: false,
     stationDestroyed: false,
-    bombTarget: null,
-    levelsLost: {},
+    bombTarget: 'dock' as const,
+    levelsLost: { dock: { from: 8, to: 5 } },
+    bombersShotDown: 2,
     leftoverDamage: 0,
     targetVisibilityVerified: true as const,
   };
@@ -115,6 +115,8 @@ test('a combat entry tells the attacker the integrity only after damage, in coar
       missionId: repelledId,
       winner: 'defender',
       integrityDamage: 0,
+      levelsLost: null,
+      bombersShotDown: 0,
     },
   ]);
   const latest = async (userId: string, combatId = missionId) => {
@@ -130,12 +132,16 @@ test('a combat entry tells the attacker the integrity only after damage, in coar
   const seen = await latest(attacker);
   assert.equal(seen.data?.winner, 'attacker');
   assert.equal(seen.data.defenderIntegrity, coarseIntegrity(83));
-  assert.match(seen.summary, /Integrity -17 to 100\./);
-  assert.equal((await latest(defender)).data?.defenderIntegrity, 83);
+  assert.equal(seen.data.integrityDamage, null);
+  assert.match(seen.summary, /Point Defense shot down 2 bombers\. Dock lost 3 levels\./);
+  assert.match(seen.summary, /Integrity at most 100%\./);
+  const own = await latest(defender);
+  assert.equal(own.data?.defenderIntegrity, 83);
+  assert.match(own.summary, /shot down 2 bombers\..*Integrity -17 to 83%\./);
 
   const repelled = (await latest(attacker, repelledId)).data;
   assert.ok(repelled);
-  assert.equal(repelled.defenderIntegrity, null, 'without damage the attacker learns nothing');
+  assert.equal(repelled.defenderIntegrity, null, 'without a hit the attacker learns nothing');
   assert.equal((await latest(defender, repelledId)).data?.defenderIntegrity, 83);
 });
 

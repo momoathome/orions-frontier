@@ -10,7 +10,7 @@ import type { CombatResolvedEvent, PlaytestCompletionEvent } from '../../lib/com
 import type { CounterChange } from './repositories/user-achievements.js';
 
 const WIPEOUT_MIN_SHIPS = 5;
-const NARROW_ESCAPE_BELOW = 0.1;
+const NARROW_ESCAPE_BELOW = 10;
 
 const total = (map: ResourceMap) => entriesOf(map).reduce((sum, [, amount]) => sum + amount, 0);
 
@@ -67,7 +67,7 @@ function battleProgress(event: CombatResolvedEvent): CounterChange[] {
     else if (
       event.integrityDamage > 0 &&
       defenderIntegrity !== null &&
-      defenderIntegrity < event.maxIntegrity * NARROW_ESCAPE_BELOW
+      defenderIntegrity < NARROW_ESCAPE_BELOW
     ) {
       changes.push(defended('narrow_escapes'));
     }

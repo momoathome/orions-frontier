@@ -78,7 +78,7 @@ describe('station queue times', () => {
     expect(times.get('j1')?.endsAt).toBeCloseTo(5 * MIN + seconds * speed(core) * 1_000);
   });
 
-  test('a repair takes half the time and waits for no requirement', () => {
+  test('a repair takes the full time and waits for no requirement', () => {
     const times = estimateStationQueueTimes(
       {
         slots: 2,
@@ -93,7 +93,7 @@ describe('station queue times', () => {
       },
       0
     );
-    expect(times.get('j1')?.endsAt).toBeCloseTo(building('warehouse', 3, 1) / 2);
+    expect(times.get('j1')?.endsAt).toBeCloseTo(building('warehouse', 3, 1));
     expect(times.has('j2')).toBe(true);
   });
 });

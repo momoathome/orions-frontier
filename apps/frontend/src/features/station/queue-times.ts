@@ -4,7 +4,6 @@ import {
   calculateDefenseUpgradeBuildTime,
   durationFactor,
   getDefenseUpgrade,
-  SIEGE,
   requirementBlockers,
 } from '@orions-frontier/game-config';
 import {
@@ -59,7 +58,7 @@ export function estimateStationQueueTimes(
       const factor = durationFactor(
         calculateConstructionSpeedBonus(buildings.core ?? 1) + input.constructionBonus
       );
-      const durationSeconds = seconds * factor * (job.repair ? SIEGE.REPAIR_FACTOR : 1);
+      const durationSeconds = seconds * factor;
       const endsAt = at + durationSeconds * 1_000;
       times.set(job.id, { durationSeconds, endsAt });
       running.push({ key: job.key, endsAt });

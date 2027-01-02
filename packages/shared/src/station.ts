@@ -23,9 +23,8 @@ export const StationSchema = z
     integrity: z
       .number()
       .describe(
-        'Regenerates +1 per full hour up to maxIntegrity, computed on read. 0 destroys it.'
+        'Percent of the building levels above 1 that still stand, out of those at their peak; below 50 a strong enough hit on the Core destroys the station.'
       ),
-    maxIntegrity: z.number().describe('100, or 125 with Structural Reinforcement.'),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: 'Station', description: 'One of the player’s own stations.' });

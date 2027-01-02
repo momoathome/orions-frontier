@@ -8,7 +8,7 @@ const BodySchema = z.object({
   targetStationId: z.uuid(),
   fleet: z.record(z.string().min(1), shipAmount),
   bombTarget: BombTargetSchema.optional().describe(
-    'What the bombers aim at, `integrity` if left out. Refused for a fleet without bombers.'
+    'What the bombers aim at, `station_defense` if left out. Refused for a fleet without bombers.'
   ),
   warp: z.boolean().default(false),
 });

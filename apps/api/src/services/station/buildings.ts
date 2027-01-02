@@ -10,6 +10,7 @@ import {
   discountedBuildingUpgradeCost,
   getBuilding,
   levelToughness,
+  peakLevelOf,
   repairFactor,
   unlocksByBuildingLevel,
 } from '@orions-frontier/game-config';
@@ -17,7 +18,6 @@ import type { StationBuildingWithDefinition, BuildingKey } from '@orions-frontie
 import { isOneOf, buildingKeys, required } from '@orions-frontier/shared';
 import { getStationResearchModifiers } from '../research/index.js';
 import { cancelStationUpgrade, plannedLevels, queueStationUpgrade } from './construction.js';
-import { peakLevelOf } from './peak-level.js';
 import { listStationQueue } from './repositories/queued-jobs.js';
 import {
   createRealtimeExecutionContext,

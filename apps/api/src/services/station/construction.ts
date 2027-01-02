@@ -20,6 +20,7 @@ import {
   getBuilding,
   applyBuildingCostDiscount,
   getDefenseUpgrade,
+  peakLevelOf,
   repairFactor,
   requirementBlockers,
   type ResearchModifiers,
@@ -59,7 +60,6 @@ import {
 } from './research-queue.js';
 import { recordLogbookEvents } from '../logbook/index.js';
 import { creditStationResources } from './resources.js';
-import { peakLevelOf } from './peak-level.js';
 
 export type StationJobKind = 'building' | 'defense';
 
@@ -67,9 +67,9 @@ interface UpgradeRules {
   label: string;
   startingLevel: number;
   maxLevel: number;
-  /** Costs, time and requirements of a level up to `peak`, the highest ever, are a repair's. */
+  /** Costs and requirements of a level up to `peak`, the highest ever, are a repair's. */
   cost: (level: number, modifiers: ResearchModifiers, peak: number) => BuildingUpgradeCost[];
-  buildSeconds: (level: number, peak: number) => number;
+  buildSeconds: (level: number) => number;
   blockers: (
     level: number,
     research: ResearchLevels,
@@ -91,8 +91,7 @@ function upgradeRules(kind: string, key: string): UpgradeRules | null {
           level,
           modifiers.buildingCost * repairFactor(level, peak)
         ),
-      buildSeconds: (level, peak) =>
-        calculateBuildingBuildTime(key, level) * repairFactor(level, peak),
+      buildSeconds: (level) => calculateBuildingBuildTime(key, level),
       blockers: () => [],
     };
   }
@@ -107,8 +106,7 @@ function upgradeRules(kind: string, key: string): UpgradeRules | null {
           calculateDefenseUpgradeCost(key, level),
           repairFactor(level, peak)
         ),
-      buildSeconds: (level, peak) =>
-        calculateDefenseUpgradeBuildTime(key, level) * repairFactor(level, peak),
+      buildSeconds: (level) => calculateDefenseUpgradeBuildTime(key, level),
       // Requirements unlock the first level only, and never block a repair.
       blockers: (level, research, built, peak) =>
         level === def.startingLevel + 1 && level > peak
@@ -290,9 +288,7 @@ async function startWaitingStationJobs(
 
     // Never before it was paid: a level queued after the slot freed starts when it was queued.
     const startAt = new Date(Math.max(at.getTime(), job.createdAt.getTime()));
-    const baseEndsAt = new Date(
-      startAt.getTime() + rules.buildSeconds(job.targetLevel, peak) * 1000
-    );
+    const baseEndsAt = new Date(startAt.getTime() + rules.buildSeconds(job.targetLevel) * 1000);
     const upgradeEndsAt = applyConstructionSpeed(
       modifiers.constructionBonus,
       built.core ?? 1,

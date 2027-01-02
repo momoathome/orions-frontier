@@ -32,6 +32,10 @@ test('a pilot opens the attack modal from a foreign station and launches', async
               ${Math.floor(x / CHUNK_SIZE)}, ${Math.floor(station.y / CHUNK_SIZE)})
       returning id`;
     if (!target) throw new Error('The target was not created');
+    // Bombers took most of its levels, so the Core is no longer protected.
+    await sql`
+      insert into station_buildings (station_id, building_key, level, peak_level)
+      values (${target.id}, 'core', 2, 2), (${target.id}, 'dock', 1, 9)`;
     await sql`
       insert into station_spacecrafts (station_id, spacecraft_key, amount)
       values (${station.id}, 'merlin', 1), (${station.id}, 'hammer', 1)`;
@@ -71,7 +75,11 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     await expect(bombTarget).toHaveCount(0);
     await modal.getByRole('button', { name: 'Max Hammer' }).click();
     await expect(bombTarget).toHaveValue('station_defense');
+    await bombTarget.selectOption({ label: 'Core' });
+    await expect(modal).toContainText('Core unprotected');
+    await expect(modal).toContainText(/Destroys the station\s*(No|Possible|Yes)/);
     await bombTarget.selectOption({ label: 'Hangar' });
+    await expect(modal).not.toContainText('Core unprotected');
     // However the bomber leaves, no request names a target; the choice returns with the bomber.
     const hammer = modal.getByRole('spinbutton', { name: 'Hammer to send' });
     for (const removeBomber of [

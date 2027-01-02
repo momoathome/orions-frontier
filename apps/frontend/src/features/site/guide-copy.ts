@@ -98,9 +98,9 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Battles follow fixed rules without luck. The attack of the fleet meets the defense of the station and its docked ships, and the stronger side wins. The bigger your advantage, the fewer ships you lose. The winner takes up to 30% of every resource the warehouse does not protect.',
-          'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it. The higher the buildings, the less each bomber does and the less a single wave can take: a young station falls after three strong waves, one with level 20 buildings after five. Siege Doctrine research helps the attacker, Damage Control the defender. One point grows back every hour, and the owner can see every wave coming.',
-          'Bombers also aim at one building or at the station defense, and shoot levels off it. Every lost building level makes the station easier to bring down. A smaller Dock or Hangar grounds the ships that no longer fit, a smaller Warehouse spills its stock into the debris. Lost levels come back for half the resources and half the time, and grounded miners go back to work by themselves.',
-          'At zero the station breaks apart into a debris field. If it was your last one, you start again with a new station and keep your research.',
+          'Stations are never captured, but bombers can take them apart. Bombers that survive a won battle shoot levels off one building or off the station defense, whichever they aim at. The integrity shows how many of the building levels still stand. Siege Doctrine research helps the attacker. Damage Control and Point Defense help the defender, who can also see every wave coming.',
+          'A smaller Dock or Hangar grounds the ships that no longer fit, a smaller Warehouse spills its stock into the debris. Repairs cost half the resources but take the full build time, and grounded miners go back to work by themselves.',
+          'From 50% integrity on, the Core is protected and stops at level 1 like every other building. Below that, a strong enough hit on the Core breaks the station apart into a debris field. If it was your last one, you start again with a new station and keep your research.',
         ],
       },
       {
@@ -224,9 +224,9 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Kämpfe laufen nach festen Regeln, ohne Glück. Der Angriff der Flotte trifft auf die Verteidigung der Station und ihrer angedockten Schiffe, die stärkere Seite gewinnt. Je größer deine Übermacht, desto weniger Schiffe verlierst du. Der Sieger nimmt bis zu 30 % von allem mit, was das Lager nicht schützt.',
-          'Stationen werden nie erobert. Sie haben 100 Integrität, und nur Bomber, die einen gewonnenen Kampf überleben, senken sie. Je höher die Gebäude, desto weniger richtet jeder Bomber an und desto weniger schafft eine einzelne Welle: Eine junge Station fällt nach drei starken Wellen, eine mit Gebäuden auf Stufe 20 nach fünf. Die Forschung Siege Doctrine hilft dem Angreifer, Damage Control dem Verteidiger. Pro Stunde wächst ein Punkt nach, und der Besitzer sieht jede Welle kommen.',
-          'Bomber zielen außerdem auf ein Gebäude oder auf die Verteidigung und schießen dort Stufen ab. Jede verlorene Gebäudestufe macht die Station leichter zerstörbar. Ein kleineres Dock oder ein kleinerer Hangar hält Schiffe am Boden, die nicht mehr hineinpassen. Aus einem kleineren Warehouse fällt der Überschuss ins Trümmerfeld. Verlorene Stufen kosten beim Wiederaufbau nur die Hälfte an Ressourcen und Zeit, und Miner ohne Platz fliegen danach von selbst weiter.',
-          'Bei null zerbricht die Station zu einem Trümmerfeld. War es deine letzte, fängst du mit einer neuen Station an und behältst deine Forschung.',
+          'Stationen werden nie erobert, aber Bomber können sie zerlegen. Bomber, die einen gewonnenen Kampf überleben, schießen Stufen von einem Gebäude oder von der Verteidigung ab, je nachdem, worauf sie zielen. Die Integrität zeigt, wie viele der Gebäudestufen noch stehen. Die Forschung Siege Doctrine hilft dem Angreifer. Damage Control und Point Defense helfen dem Verteidiger, der außerdem jede Welle kommen sieht.',
+          'Ein kleineres Dock oder ein kleinerer Hangar hält Schiffe am Boden, die nicht mehr hineinpassen. Aus einem kleineren Warehouse fällt der Überschuss ins Trümmerfeld. Reparaturen kosten die Hälfte der Ressourcen, dauern aber so lange wie der erste Ausbau. Miner ohne Platz fliegen danach von selbst weiter.',
+          'Ab 50 % Integrität ist der Core geschützt und bleibt wie jedes andere Gebäude auf Stufe 1 stehen. Darunter zerbricht die Station zu einem Trümmerfeld, wenn ein Treffer auf den Core stark genug ist. War es deine letzte, fängst du mit einer neuen Station an und behältst deine Forschung.',
         ],
       },
       {

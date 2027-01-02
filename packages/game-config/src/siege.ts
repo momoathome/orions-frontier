@@ -1,5 +1,4 @@
 import {
-  buildingKeys,
   defenseUpgradeKeys,
   isOneOf,
   type BuildingKey,
@@ -12,16 +11,14 @@ export const SIEGE = {
   /** Damage of one surviving bomber, before research. */
   BOMBER_DAMAGE: 10,
   /** A level withstands BASE × GROWTH^(level − 1). */
-  TOUGHNESS_BASE: 20,
-  TOUGHNESS_GROWTH: 1.12,
+  TOUGHNESS_BASE: 12,
+  TOUGHNESS_GROWTH: 1.2,
   /** Share of the current level's toughness that leftover damage heals per hour. */
   HEAL_SHARE_PER_HOUR: 0.1,
-  /** The most one wave takes off the integrity is BRACE_BASE − average level, within the limits. */
-  BRACE_BASE: 40,
-  BRACE_MIN: 20,
-  BRACE_MAX: 35,
-  /** Cost and time of a level the station had before. */
+  /** Cost of a level the station had before; it takes the full time. */
   REPAIR_FACTOR: 0.5,
+  /** Share of the surviving bombers Point Defense shoots down before they hit, rounded up. */
+  POINT_DEFENSE_SHARE: 0.25,
 } as const;
 
 const HOUR_MS = 3_600_000;
@@ -38,27 +35,6 @@ export const levelToughness = (level: number): number =>
 /** `factor` is the attacker's Siege Doctrine times the defender's Damage Control. */
 export const siegeDamage = (survivingBombers: number, factor = 1): number =>
   Math.round(survivingBombers * SIEGE.BOMBER_DAMAGE * factor * 100) / 100;
-
-const buildingLevels = (levels: Levels) =>
-  buildingKeys.map((key) => Math.max(BUILDING_FLOOR, levels[key] ?? 0));
-
-/** Toughness of all buildings together; leftover damage does not count. */
-export const stationHull = (levels: Levels): number =>
-  buildingLevels(levels).reduce((sum, level) => sum + levelToughness(level), 0);
-
-/** The most integrity one wave can take, before research. */
-export function stationBrace(levels: Levels): number {
-  const all = buildingLevels(levels);
-  const average = all.reduce((sum, level) => sum + level, 0) / all.length;
-  return Math.min(SIEGE.BRACE_MAX, Math.max(SIEGE.BRACE_MIN, SIEGE.BRACE_BASE - average));
-}
-
-/** Integrity a won wave costs by the building levels before the hit, whatever its target is. */
-export function integrityWaveDamage(survivingBombers: number, levels: Levels, factor = 1): number {
-  if (survivingBombers <= 0) return 0;
-  const share = ((survivingBombers * SIEGE.BOMBER_DAMAGE) / stationHull(levels)) * 100;
-  return Math.max(1, Math.round(Math.min(stationBrace(levels), share) * factor));
-}
 
 /** Leftover damage after healing; `level` is the building's, or the highest defense upgrade's. */
 export function currentDamage(
@@ -79,30 +55,42 @@ const floorOf = (key: SiegeKey) =>
 const highestOf = (keys: readonly SiegeKey[], levels: Levels) =>
   keys.reduce((best, key) => ((levels[key] ?? 0) > (levels[best] ?? 0) ? key : best));
 
+/** Bombers that Point Defense shoots down; it needs a defense upgrade above 0 to fire. */
+export const pointDefenseKills = (
+  survivingBombers: number,
+  share: number,
+  highestDefenseLevel: number
+): number => (highestDefenseLevel > 0 ? Math.ceil(survivingBombers * share) : 0);
+
 /**
  * Damage takes levels off the top until it is used up or every level is gone. One building, or the
- * four defense upgrades as one target that share the leftover.
+ * four defense upgrades as one target that share the leftover. Only the Core of a station that was
+ * unprotected before the hit can lose its first level too: that destroys the station.
  */
 export function applySiegeDamage(
   target: BuildingKey | 'station_defense',
   levels: Levels,
   /** What is left of earlier hits plus this one. */
-  damage: number
-): { levels: Levels; leftover: number } {
+  damage: number,
+  coreProtected = true
+): { levels: Levels; leftover: number; destroyed: boolean } {
+  const canDestroy = target === 'core' && !coreProtected;
   const keys: readonly SiegeKey[] = target === 'station_defense' ? defenseUpgradeKeys : [target];
   const after: Levels = Object.fromEntries(keys.map((key) => [key, levels[key] ?? floorOf(key)]));
   let left = damage;
   for (;;) {
     const key = highestOf(keys, after);
     const level = after[key] ?? 0;
-    if (level <= floorOf(key)) return { levels: after, leftover: 0 };
+    const atFloor = level <= floorOf(key);
+    if (atFloor && !canDestroy) return { levels: after, leftover: 0, destroyed: false };
     const toughness = levelToughness(level);
-    if (left < toughness) return { levels: after, leftover: left };
+    if (left < toughness) return { levels: after, leftover: left, destroyed: false };
+    if (atFloor) return { levels: { ...after, [key]: 0 }, leftover: 0, destroyed: true };
     left -= toughness;
     after[key] = level - 1;
   }
 }
 
-/** Cost and time factor of a level: half up to the highest level the station ever had of it. */
+/** Cost factor of a level: half up to the highest level the station ever had of it. */
 export const repairFactor = (targetLevel: number, peakLevel: number): number =>
   targetLevel <= peakLevel ? SIEGE.REPAIR_FACTOR : 1;

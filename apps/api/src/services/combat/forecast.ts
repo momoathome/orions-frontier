@@ -1,4 +1,4 @@
-import { buildingKeys, defenseUpgradeKeys, entriesOf } from '@orions-frontier/shared';
+import { defenseUpgradeKeys, entriesOf } from '@orions-frontier/shared';
 import type {
   AttackForecast,
   BombTarget,
@@ -13,8 +13,8 @@ import {
   calculateDefenseUpgradeEffect,
   getBuilding,
   getDefenseUpgrade,
-  integrityWaveDamage,
   levelToughness,
+  pointDefenseKills,
   researchModifiers,
   siegeDamage,
   type ResearchModifiers,
@@ -81,28 +81,27 @@ const combinations = (ranges: LevelRanges): Levels[] =>
 const levelSum = (levels: Levels) =>
   Object.values(levels).reduce((sum: number, level) => sum + level, 0);
 
-/** The defender's Damage Control is unseen, so the low end expects it and the high end does not. */
-const DAMAGE_CONTROL = researchModifiers({ damage_control: 1 }).integrityDamageTaken;
+/**
+ * The defender's Damage Control and Point Defense are unseen, so the low end expects both and the
+ * high end neither.
+ */
+const UNSEEN_SIEGE = researchModifiers({ damage_control: 1, point_defense: 1 });
 
 /**
- * What the bombers do if the attack wins, over every level the scanned tiers allow. Nothing here
- * depends on the real levels, so the answer never reveals more than the map shows.
+ * What the bombers do if the attack wins, over every level the scanned tiers allow. Apart from the
+ * Core protection the map shows anyway, nothing here depends on the real levels.
  */
 export function forecastSiege(
   bombers: Range,
   target: BombTarget,
   profile: StationVisualProfile,
-  siegeResearch: number
+  siegeResearch: number,
+  coreProtected: boolean
 ): NonNullable<AttackForecast['siege']> {
-  const levelsOf = (key: BuildingKey) =>
-    tierLevels(profile.modules[key], getBuilding(key).maxLevel);
-  const hullAt = (end: keyof Range): Levels =>
-    Object.fromEntries(buildingKeys.map((key) => [key, levelsOf(key)[end]]));
-  const low = siegeResearch * DAMAGE_CONTROL;
-  const integrityDamage = {
-    min: integrityWaveDamage(bombers.min, hullAt('max'), low),
-    max: integrityWaveDamage(bombers.max, hullAt('min'), siegeResearch),
-  };
+  const low = siegeResearch * UNSEEN_SIEGE.siegeDamageTaken;
+  const highestTier = Math.max(...Object.values(profile.defense));
+  const fewest =
+    bombers.min - pointDefenseKills(bombers.min, UNSEEN_SIEGE.pointDefense, highestTier);
   const ranges: LevelRanges =
     target === 'station_defense'
       ? Object.fromEntries(
@@ -111,30 +110,37 @@ export function forecastSiege(
             tierLevels(profile.defense[key], getDefenseUpgrade(key).maxLevel),
           ])
         )
-      : { [target]: levelsOf(target) };
+      : { [target]: tierLevels(profile.modules[target], getBuilding(target).maxLevel) };
   const possible = combinations(ranges);
-  const lostTo = (count: number, factor: number) =>
-    possible.map(
-      (levels) =>
-        levelSum(levels) -
-        levelSum(applySiegeDamage(target, levels, siegeDamage(count, factor)).levels)
-    );
+  const hits = (count: number, factor: number) =>
+    possible.map((levels) => {
+      const hit = applySiegeDamage(target, levels, siegeDamage(count, factor), coreProtected);
+      return { lost: levelSum(levels) - levelSum(hit.levels), destroyed: hit.destroyed };
+    });
+  const weakest = hits(fewest, low);
+  const strongest = hits(bombers.max, siegeResearch);
   const levelsLost = {
-    min: Math.min(...lostTo(bombers.min, low)),
-    max: Math.max(...lostTo(bombers.max, siegeResearch)),
+    min: Math.min(...weakest.map(({ lost }) => lost)),
+    max: Math.max(...strongest.map(({ lost }) => lost)),
   };
-  // The highest level falls first; a building never falls below its first.
+  const destroysStation = weakest.every(({ destroyed }) => destroyed)
+    ? 'certain'
+    : strongest.some(({ destroyed }) => destroyed)
+      ? 'possible'
+      : 'no';
+  // The highest level falls first; only an unprotected Core falls below its first.
   const all = Object.values(ranges);
   const top = {
     min: Math.max(...all.map((range) => range.min)),
     max: Math.max(...all.map((range) => range.max)),
   };
-  const lowestToLose = target === 'station_defense' ? 1 : 2;
+  const lowestToLose =
+    target === 'station_defense' || (target === 'core' && !coreProtected) ? 1 : 2;
   const needed = (level: number, factor: number) =>
     Math.ceil(levelToughness(level) / siegeDamage(1, factor));
   return {
-    integrityDamage,
     levelsLost,
+    destroysStation,
     bombersPerLevel:
       top.max < lowestToLose
         ? null

@@ -442,7 +442,6 @@ export const AdminStationSchema = z.object({
   x: z.number(),
   y: z.number(),
   integrity: z.number(),
-  maxIntegrity: z.number(),
   /** Per resource. */
   storageCapacity: z.number(),
   resources: z.array(z.object({ key: ResourceKeySchema, amount: z.number() })),

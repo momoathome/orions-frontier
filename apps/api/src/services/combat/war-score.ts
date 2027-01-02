@@ -29,12 +29,12 @@ export async function listDiplomacy(
         warScore: {
           ours: {
             shipsDestroyed: attacked.defenderLosses + defended.attackerLosses,
-            integrityDamage: attacked.integrityDamage,
+            levelsDestroyed: attacked.levelsDestroyed,
             stationsDestroyed: attacked.stationsDestroyed,
           },
           theirs: {
             shipsDestroyed: defended.defenderLosses + attacked.attackerLosses,
-            integrityDamage: defended.integrityDamage,
+            levelsDestroyed: defended.levelsDestroyed,
             stationsDestroyed: defended.stationsDestroyed,
           },
         },

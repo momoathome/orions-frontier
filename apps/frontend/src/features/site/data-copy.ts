@@ -1,7 +1,7 @@
 import {
   ATTACK_PROTECTION_DURATION_MS,
-  BASE_STATION_INTEGRITY,
   COMBAT,
+  CORE_PROTECTION_INTEGRITY,
   durationFactor,
   INFLUENCE_FLEET_SHARE,
   INFLUENCE_RESOURCES_PER_POINT,
@@ -26,6 +26,7 @@ const maxTimeSaving = percent(1 - durationFactor(100));
 const protectionHours = ATTACK_PROTECTION_DURATION_MS / 3_600_000;
 const healing = percent(SIEGE.HEAL_SHARE_PER_HOUR);
 const repair = percent(SIEGE.REPAIR_FACTOR);
+const pointDefense = percent(SIEGE.POINT_DEFENSE_SHARE);
 
 interface DataCopy {
   title: string;
@@ -105,13 +106,20 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrity',
-          `A station has ${BASE_STATION_INTEGRITY} integrity and regains 1 per hour. Its hull is the toughness of all seven buildings together. Every won attack takes surviving bombers × ${SIEGE.BOMBER_DAMAGE} ÷ hull × 100, but at most ${SIEGE.BRACE_BASE} − average building level, kept between ${SIEGE.BRACE_MIN} and ${SIEGE.BRACE_MAX}. Siege Doctrine and Damage Control then change that result, also beyond this limit. It does not matter what the bombers aim at.`,
+          `The share of building levels above 1 that still stand, out of those at the highest level each building ever had. All seven buildings count, the station defense does not. Only lost levels lower it and only repairs bring it back.`,
         ],
         [
           'Bomber damage',
-          `Each surviving bomber deals ${SIEGE.BOMBER_DAMAGE} damage to the building or station defense it aims at. A level withstands ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH}^(level − 1). Damage takes levels off the top, buildings stop at level 1. Of the defense the highest upgrade falls first. What is left over adds to the next hit and heals by ${healing}% of the toughness per hour.`,
+          `Each surviving bomber deals ${SIEGE.BOMBER_DAMAGE} damage to the building or station defense it aims at. A level withstands ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH}^(level − 1). Damage takes levels off the top, buildings stop at level 1. Of the defense the highest upgrade falls first. What is left over adds to the next hit and heals by ${healing}% of the toughness per hour. With Point Defense a station with any defense upgrade first shoots down ${pointDefense}% of the surviving bombers, rounded up.`,
         ],
-        ['Repair', `Levels a station had before cost ${repair}% of the resources and time.`],
+        [
+          'Destroying a station',
+          `Only a hit on the Core does it, and only if the integrity was below ${CORE_PROTECTION_INTEGRITY}% before the hit. Its damage must take every level of the Core, level 1 included.`,
+        ],
+        [
+          'Repair',
+          `Levels a station had before cost ${repair}% of the resources and take the full time.`,
+        ],
         [
           'Protection',
           `New players cannot be attacked for ${protectionHours} hours. Attacking someone yourself ends it early.`,
@@ -201,15 +209,19 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrität',
-          `Eine Station hat ${BASE_STATION_INTEGRITY} Integrität und gewinnt 1 pro Stunde zurück. Ihre Hülle ist die Widerstandskraft aller sieben Gebäude zusammen. Jeder gewonnene Angriff kostet überlebende Bomber × ${SIEGE.BOMBER_DAMAGE} ÷ Hülle × 100, aber höchstens ${SIEGE.BRACE_BASE} − durchschnittliche Gebäudestufe, begrenzt auf ${SIEGE.BRACE_MIN} bis ${SIEGE.BRACE_MAX}. Siege Doctrine und Damage Control verändern erst dieses Ergebnis, auch über die Grenze hinaus. Worauf die Bomber zielen, spielt dafür keine Rolle.`,
+          `Der Anteil der Gebäudestufen über 1, die noch stehen, gemessen an der höchsten Stufe, die jedes Gebäude je hatte. Alle sieben Gebäude zählen, die Verteidigung nicht. Nur verlorene Stufen senken sie, nur Reparaturen heben sie wieder.`,
         ],
         [
           'Bomberschaden',
-          `Jeder überlebende Bomber richtet ${SIEGE.BOMBER_DAMAGE} Schaden an dem Gebäude oder der Verteidigung an, auf die er zielt. Eine Stufe hält ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH.toLocaleString('de-DE')}^(Stufe − 1) aus. Der Schaden nimmt die Stufen von oben weg, Gebäude fallen nie unter Stufe 1. Bei der Verteidigung fällt immer der höchste Ausbau zuerst. Was übrig bleibt, zählt beim nächsten Treffer mit und heilt pro Stunde um ${healing} % der Widerstandskraft.`,
+          `Jeder überlebende Bomber richtet ${SIEGE.BOMBER_DAMAGE} Schaden an dem Gebäude oder der Verteidigung an, auf die er zielt. Eine Stufe hält ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH.toLocaleString('de-DE')}^(Stufe − 1) aus. Der Schaden nimmt die Stufen von oben weg, Gebäude bleiben auf Stufe 1 stehen. Bei der Verteidigung fällt immer der höchste Ausbau zuerst. Was übrig bleibt, zählt beim nächsten Treffer mit und heilt pro Stunde um ${healing} % der Widerstandskraft. Mit Point Defense schießt eine Station mit mindestens einem Verteidigungsausbau vorher ${pointDefense} % der überlebenden Bomber ab, aufgerundet.`,
+        ],
+        [
+          'Eine Station zerstören',
+          `Das schafft nur ein Treffer auf den Core, und nur wenn die Integrität vor dem Treffer unter ${CORE_PROTECTION_INTEGRITY} % lag. Der Schaden muss dafür alle Stufen des Core wegnehmen, auch Stufe 1.`,
         ],
         [
           'Reparatur',
-          `Stufen, die eine Station schon einmal hatte, kosten ${repair} % der Ressourcen und der Zeit.`,
+          `Stufen, die eine Station schon einmal hatte, kosten ${repair} % der Ressourcen und dauern so lange wie beim ersten Mal.`,
         ],
         [
           'Schutz',
@@ -268,7 +280,7 @@ export const germanResearchEffects: Record<string, string> = {
   'Ship defense': 'Verteidigung der Schiffe',
   'Station defense': 'Verteidigung der Station',
   'Bomber damage taken': 'Erlittener Bomberschaden',
-  'Max integrity': 'Maximale Integrität',
+  'Bombers shot down': 'Abgeschossene Bomber',
   'Crew slots': 'Crewplätze',
   'Bomber damage': 'Schaden der Bomber',
 };
@@ -324,10 +336,10 @@ export const germanDataTexts: Record<BuildingKey | DefenseUpgradeKey | ResearchK
   armor: 'Erhöht die Verteidigung aller Schiffe.',
   shields: 'Erhöht die Verteidigung jeder Station.',
   damage_control:
-    'Bomber richten an Integrität, Gebäuden und Verteidigung deiner Stationen weniger Schaden an.',
-  structural_reinforcement: 'Erhöht die maximale Integrität jeder Station.',
+    'Bomber richten an Gebäuden und Verteidigung deiner Stationen weniger Schaden an.',
+  point_defense:
+    'Nach einem verlorenen Kampf schießt eine Station mit mindestens einem Verteidigungsausbau einen Teil der überlebenden Bomber ab, bevor sie treffen.',
   fleet_coordination: 'Bringt in jedem Dock und jedem Hangar mehr Crewplätze.',
   capital_hulls: 'Öffnet die Großkampfschiffe: zuerst Ares und Nova, danach Horus und Reaper.',
-  siege_doctrine:
-    'Überlebende Bomber richten mehr Schaden an Integrität, Gebäuden und Verteidigung an.',
+  siege_doctrine: 'Überlebende Bomber richten mehr Schaden an Gebäuden und Verteidigung an.',
 };

@@ -13,8 +13,8 @@ const { station } = defineProps<{ station: AdminStation }>();
 const emit = defineEmits<{ changed: []; stale: [] }>();
 
 const position = computed(() => {
-  const { x, y, integrity, maxIntegrity } = station;
-  return `At ${Math.round(x)}, ${Math.round(y)} · integrity ${formatCount(integrity)} of ${formatCount(maxIntegrity)}`;
+  const { x, y, integrity } = station;
+  return `At ${Math.round(x)}, ${Math.round(y)} · integrity ${integrity}%`;
 });
 const mapLink = computed(() => ({ path: '/map', query: { x: station.x, y: station.y } }));
 const resources = computed(() =>

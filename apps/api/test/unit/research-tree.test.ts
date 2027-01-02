@@ -298,8 +298,8 @@ test('the effect shown in the tree matches what one level changes', () => {
     weapons: 'attack',
     armor: 'shipDefense',
     shields: 'stationDefense',
-    damage_control: 'integrityDamageTaken',
-    structural_reinforcement: 'maxIntegrity',
+    damage_control: 'siegeDamageTaken',
+    point_defense: 'pointDefense',
     fleet_coordination: 'crew',
     siege_doctrine: 'siegeDamage',
   };

@@ -78,7 +78,7 @@ export function notificationsFor(
         ];
       }
       const won = event.winner === 'attacker';
-      const levels = Object.values(event.levelsLost).reduce(
+      const levels = Object.values(event.levelsLost ?? {}).reduce(
         (sum, { from, to }) => sum + from - to,
         0
       );

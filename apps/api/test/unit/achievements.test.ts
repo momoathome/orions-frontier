@@ -110,12 +110,12 @@ const battle: CombatResolvedEvent = {
   attackerLosses: 2,
   defenderLosses: 4,
   integrityDamage: 0,
-  defenderIntegrity: 1_000,
-  maxIntegrity: 1_000,
+  defenderIntegrity: 100,
   payback: false,
   stationDestroyed: false,
   bombTarget: null,
-  levelsLost: {},
+  levelsLost: null,
+  bombersShotDown: 0,
   leftoverDamage: 0,
   targetVisibilityVerified: true,
 };
@@ -150,9 +150,9 @@ test('battle feats need their exact condition', () => {
     'attacker ships_destroyed 4',
   ]);
   const escaped = (defenderIntegrity: number, stationDestroyed = false) =>
-    counted({ integrityDamage: 200, defenderIntegrity, stationDestroyed });
-  assert.ok(!escaped(100).includes('defender narrow_escapes 1'));
-  assert.ok(escaped(99).includes('defender narrow_escapes 1'));
+    counted({ integrityDamage: 20, defenderIntegrity, stationDestroyed });
+  assert.ok(!escaped(10).includes('defender narrow_escapes 1'));
+  assert.ok(escaped(9).includes('defender narrow_escapes 1'));
   assert.ok(!escaped(0, true).includes('defender narrow_escapes 1'));
   assert.ok(escaped(0, true).includes('attacker stations_destroyed 1'));
   const small = { winner: 'defender', attackerAmount: 4, attackerLosses: 4 };

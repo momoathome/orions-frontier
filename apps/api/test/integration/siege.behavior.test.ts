@@ -6,10 +6,15 @@ import {
   calculateBuildingBuildTime,
   calculateBuildingUpgradeCost,
   calculateStorageCapacity,
-  integrityWaveDamage,
   levelToughness,
 } from '@orions-frontier/game-config';
-import type { BombTarget, BuildingKey, ResourceKey } from '@orions-frontier/shared';
+import {
+  buildingKeys,
+  defenseUpgradeKeys,
+  type BombTarget,
+  type BuildingKey,
+  type ResourceKey,
+} from '@orions-frontier/shared';
 import { closeDb, getDb, initDb } from '../../src/lib/db/index.js';
 import { runMigrations } from '../../src/lib/db/migrate.js';
 import {
@@ -37,15 +42,20 @@ import {
   getBuildSlots,
   getStationBuildings,
   getStationDefenseUpgrades,
+  getUserScannerCoverages,
+  getUserStations,
   startBuildingUpgrade,
 } from '../../src/services/station/index.js';
+import { getVisibleChunkStations } from '../../src/services/world/world.js';
 import { createTransportRoute } from '../../src/services/transport/index.js';
 import { settleTripArrival } from '../../src/services/transport/trip-arrivals.js';
 import {
   createTestSector,
   createTestStation,
   createTestUser,
+  damageTestBuilding,
   deleteTestData,
+  grantResearch,
   setTestBuildingLevel,
   setTestResources,
 } from '../helpers/fixtures.js';
@@ -171,7 +181,7 @@ test('bombers shoot levels off a building; only the defender learns which and wh
   assert.doesNotMatch(JSON.stringify(await entry(attackerId)), /lostLevels|leftoverDamage/);
 });
 
-test('the lost levels come back for half the price and time, above the old peak for the full one', async () => {
+test('the lost levels come back for half the price in the full time, above the old peak for the full price', async () => {
   await setTestBuildingLevel(target, 'dock', 5);
   await setTestBuildingLevel(target, 'warehouse', 5);
   await getDb()
@@ -196,7 +206,7 @@ test('the lost levels come back for half the price and time, above the old peak 
     .where(and(eq(stationBuildings.stationId, target), eq(stationBuildings.buildingKey, 'dock')));
   const seconds = (row!.upgradeEndsAt!.getTime() - started) / 1_000;
   const whole = calculateBuildingBuildTime('dock', 5);
-  assert.ok(seconds <= whole / 2 + 2, `${seconds} of ${whole}`);
+  assert.ok(Math.abs(seconds - whole) <= 2, `${seconds} of ${whole}`);
 
   await cancelBuildingUpgrade(target, 'dock', defenderId);
   for (const { resourceKey } of full) assert.equal(await stockOf(target, resourceKey), 20_000);
@@ -237,20 +247,132 @@ test('two waves at once: every level falls once and the spilled stock lies in th
   assert.equal(stock + looted + inDebris, before, 'nothing vanishes or doubles');
 });
 
-test('a building hit that takes the last integrity destroys the station exactly once', async () => {
-  await setTestBuildingLevel(target, 'warehouse', 5);
-  await getDb()
-    .update(stations)
-    .set({ integrity: 5, integrityUpdatedAt: new Date() })
-    .where(eq(stations.id, target));
-  const waves = [await launch(8, 'warehouse'), await launch(8, 'warehouse')];
+/** Seven buildings at a peak of 11; the Core and the given number of levels above 1 still stand. */
+async function siegeTarget(standing: number, core = 3) {
+  let left = standing - (core - 1);
+  for (const key of buildingKeys) {
+    await setTestBuildingLevel(target, key, 11);
+    if (key === 'core') continue;
+    const above = Math.min(10, left);
+    await damageTestBuilding(target, key, 1 + above);
+    left -= above;
+  }
+  await damageTestBuilding(target, 'core', core);
+  assert.equal(left, 0);
+}
+const isDestroyed = async () => {
+  const [row] = await getDb().select().from(stations).where(eq(stations.id, target));
+  return !!row?.destroyedAt;
+};
+/** What the attacker's map shows of the target. */
+async function seenTarget() {
+  const range = { minChunkX: -1, maxChunkX: 1, minChunkY: -1, maxChunkY: 1 };
+  const coverages = await getUserScannerCoverages(attackerId);
+  const listed = await getVisibleChunkStations(range, attackerId, coverages);
+  return listed.find(({ id }) => id === target);
+}
+
+test('exactly half the levels protect the Core; one less and a strong hit destroys the station', async () => {
+  await siegeTarget(35);
+  const before = await seenTarget();
+  assert.deepEqual([before?.integrity, before?.coreProtected], [50, true]);
+  assert.equal((await forecast('core')).destroysStation, 'no');
+  const first = await launch(20, 'core');
+  await land(first.id);
+  // The hit itself pushes the integrity below 50; the Core still stops at level 1.
+  assert.equal(await isDestroyed(), false);
+  assert.equal((await building(target, 'core')).level, 1);
+  const own = await getUserCombatReport(defenderId, first.id);
+  assert.deepEqual([own.integrityDamage, own.defenderIntegrity, own.coreProtected], [3, 47, false]);
+  const theirs = await getUserCombatReport(attackerId, first.id);
+  assert.deepEqual(
+    [theirs.integrityDamage, theirs.defenderIntegrity, theirs.coreProtected],
+    [null, 50, false]
+  );
+  assert.equal(theirs.buildingDamage, null);
+  const after = await seenTarget();
+  assert.deepEqual([after?.integrity, after?.coreProtected], [50, false]);
+
+  // Time alone changes nothing.
+  await runWorldTick(new Date(Date.now() + 99 * HOUR_MS));
+  assert.equal((await getUserStations(defenderId))[0]?.integrity, 47);
+});
+
+test('below half one hit takes the Core from any level to destruction', async () => {
+  await siegeTarget(34);
+  assert.equal((await seenTarget())?.coreProtected, false);
+  assert.notEqual((await forecast('core')).destroysStation, 'no');
+  // Any other target leaves the station standing.
+  assert.equal((await forecast('dock')).destroysStation, 'no');
+  await land((await launch(8, 'dock')).id);
+  assert.equal(await isDestroyed(), false);
+  const { id } = await launch(12, 'core');
+  await land(id);
+  assert.equal(await isDestroyed(), true);
+  const report = await getUserCombatReport(defenderId, id);
+  assert.deepEqual(report.buildingDamage?.levels, { core: { from: 3, to: 0 } });
+  assert.equal(report.defenderIntegrity, 0);
+});
+
+test('two waves at once destroy a station exactly once', async () => {
+  await siegeTarget(20);
+  const waves = [await launch(8, 'core'), await launch(8, 'core')];
   const trips = await Promise.all(waves.map(({ id }) => outbound(id)));
-  await Promise.all(trips.map((trip) => settleTripArrival(trip)));
+  await Promise.all([...trips, ...trips].map((trip) => settleTripArrival(trip)));
   const reports = await Promise.all(waves.map(({ id }) => getUserCombatReport(attackerId, id)));
   assert.equal(reports.filter((report) => report.stationDestroyed).length, 1);
   assert.equal(reports.filter((report) => report.winner === null).length, 1);
-  const [row] = await getDb().select().from(stations).where(eq(stations.id, target));
-  assert.ok(row?.destroyedAt);
+  assert.equal(await isDestroyed(), true);
+});
+
+test('Point Defense shoots bombers down before they hit, and they count as losses', async () => {
+  await grantResearch(defenderId, { point_defense: 1, damage_control: 1 });
+  await setTestBuildingLevel(target, 'dock', 15);
+  for (const key of defenseUpgradeKeys) await setTestBuildingLevel(target, key, 0);
+  const { id: unarmed } = await launch(5, 'dock');
+  await land(unarmed);
+  assert.equal((await getUserCombatReport(defenderId, unarmed)).bombersShotDown, 0);
+  const first = await building(target, 'dock');
+  assert.equal(first.damage > 0 && first.damage <= 5 * 10 * 0.8, true);
+
+  await setTestBuildingLevel(target, 'armor_plating', 1);
+  await damageTestBuilding(target, 'dock', 15);
+  const { id } = await launch(5, 'dock');
+  const trip = await outbound(id);
+  await runWorldTick(trip.arrivesAt);
+  for (const userId of [attackerId, defenderId]) {
+    const report = await getUserCombatReport(userId, id);
+    assert.equal(report.bombersShotDown, 2);
+    const lost = report.attackerShipLosses ?? {};
+    assert.equal(lost['hammer'], 2);
+    assert.equal(
+      report.attackerLosses,
+      Object.values(lost).reduce((sum, amount) => sum + amount, 0)
+    );
+  }
+  assert.equal(await survivors(id), 3);
+  const report = await getUserCombatReport(defenderId, id);
+  assert.equal(report.buildingDamage?.leftover, 3 * 10 * 0.8);
+  const [row] = await getDb()
+    .select()
+    .from(stationSpacecrafts)
+    .where(
+      and(eq(stationSpacecrafts.stationId, base), eq(stationSpacecrafts.spacecraftKey, 'hammer'))
+    );
+  assert.equal(row?.amount, 18);
+  const titanium = await getDb()
+    .select({ amount: asteroidVeins.remainingAmount })
+    .from(asteroids)
+    .innerJoin(asteroidVeins, eq(asteroidVeins.asteroidId, asteroids.id))
+    .where(
+      and(
+        eq(asteroids.sectorId, sectorId),
+        eq(asteroids.kind, 'debris'),
+        eq(asteroidVeins.resourceKey, 'titanium')
+      )
+    );
+  // 30 % of 900 Titanium for each of the two Hammers.
+  assert.ok(titanium.reduce((sum, { amount }) => sum + amount, 0) >= 540);
 });
 
 test('the station defense loses its highest upgrade first and shares the leftover', async () => {
@@ -262,7 +384,7 @@ test('the station defense loses its highest upgrade first and shares the leftove
   ] as const) {
     await setTestBuildingLevel(target, key, level);
   }
-  const { id } = await launch(4, 'station_defense');
+  const { id } = await launch(2, 'station_defense');
   await land(id);
   const count = await survivors(id);
   assert.ok(count * 10 >= levelToughness(3) && count * 10 < levelToughness(3) + levelToughness(2));
@@ -276,43 +398,44 @@ test('the station defense loses its highest upgrade first and shares the leftove
 });
 
 test('without a target the defense is hit, also by an attack from before targets existed', async () => {
-  // Nothing left to lose: the wave still costs the whole integrity damage.
-  for (const key of ['armor_plating', 'guardian_cannon', 'defense_drones', 'minefield'] as const) {
-    await setTestBuildingLevel(target, key, 0);
-  }
+  // Nothing left to lose: the hit has no effect.
+  for (const key of defenseUpgradeKeys) await setTestBuildingLevel(target, key, 0);
   const { id, bombTarget } = await launch(8);
   assert.equal(bombTarget, 'station_defense');
   await getDb().update(combatMissions).set({ bombTarget: null }).where(eq(combatMissions.id, id));
-  const levels = Object.fromEntries(
-    (await getStationBuildings(target)).map((row) => [row.definition.key, row.level])
-  );
   await land(id);
   const report = await getUserCombatReport(defenderId, id);
   assert.deepEqual([report.bombTarget, report.levelsLost], ['station_defense', 0]);
-  assert.equal(report.integrityDamage, integrityWaveDamage(await survivors(id), levels));
+  assert.deepEqual([report.integrityDamage, report.defenderIntegrity], [0, 100]);
 
-  // A report finished before the release names no target.
+  // A report finished before the release names no target but keeps the integrity it cost.
   await getDb()
     .update(combatMissions)
-    .set({ bombTarget: null, levelsLost: null, leftoverDamage: null })
+    .set({ bombTarget: null, levelsLost: null, leftoverDamage: null, integrityDamage: 30 })
     .where(eq(combatMissions.id, id));
   const old = await getUserCombatReport(defenderId, id);
   assert.deepEqual(
-    [old.bombTarget, old.buildingDamage, old.integrityDamage],
-    [null, null, report.integrityDamage]
+    [old.bombTarget, old.buildingDamage, old.integrityDamage, old.coreProtected],
+    [null, null, 30, null]
   );
 });
 
+const ask = (ships: Record<string, number>, bombTarget?: BombTarget) =>
+  getAttackForecast({
+    userId: attackerId,
+    stationId: base,
+    targetStationId: target,
+    fleet: ships,
+    ...(bombTarget ? { bombTarget } : {}),
+  });
+async function forecast(bombTarget: BombTarget) {
+  const { siege } = await ask({ merlin: 20, hammer: 20 }, bombTarget);
+  assert.ok(siege);
+  return siege;
+}
+
 test('only bombers aim, and the forecast answers in ranges from the scanned tiers', async () => {
   const fleet = { merlin: 20, hammer: 8 };
-  const ask = (ships: Record<string, number>, bombTarget?: BombTarget) =>
-    getAttackForecast({
-      userId: attackerId,
-      stationId: base,
-      targetStationId: target,
-      fleet: ships,
-      ...(bombTarget ? { bombTarget } : {}),
-    });
   await assert.rejects(ask({ merlin: 20 }, 'dock'), /Only bombers/);
   await assert.rejects(
     startAttack({
@@ -331,13 +454,13 @@ test('only bombers aim, and the forecast answers in ranges from the scanned tier
   const five = await ask(fleet, 'dock');
   await setTestBuildingLevel(target, 'dock', 9);
   assert.deepEqual(await ask(fleet, 'dock'), five, 'level 5 and 9 look the same');
+  await grantResearch(defenderId, { damage_control: 1, point_defense: 1 });
+  assert.deepEqual(await ask(fleet, 'dock'), five, 'the research of the defender is unseen');
   const { id } = await launch(8, 'dock');
   await land(id);
   const report = await getUserCombatReport(attackerId, id);
-  const { levelsLost, integrityDamage } = five.siege!;
+  const { levelsLost } = five.siege!;
   assert.ok(levelsLost.min <= report.levelsLost && report.levelsLost <= levelsLost.max);
-  assert.ok(integrityDamage.min <= report.integrityDamage);
-  assert.ok(report.integrityDamage <= integrityDamage.max);
 });
 
 test('a damaged Hangar grounds the ships beyond its crew', async () => {

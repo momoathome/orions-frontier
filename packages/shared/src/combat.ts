@@ -76,8 +76,28 @@ export const CombatReportSchema = z
     ),
     winner: z.enum(['attacker', 'defender']).nullable(),
     loot: z.record(z.string(), z.number()),
-    integrityDamage: z.number().describe('Integrity the wave removed.'),
-    defenderIntegrity: z.number().nullable().describe("The defender's integrity afterwards."),
+    bombersShotDown: z
+      .number()
+      .describe(
+        'Bombers that Point Defense shot down after the won battle, before they hit; part of the losses.'
+      ),
+    targetHit: z.boolean().describe('Bombers survived and came through to the target.'),
+    integrityDamage: z
+      .number()
+      .nullable()
+      .describe('Integrity the lost levels cost; null for the attacker.'),
+    defenderIntegrity: z
+      .number()
+      .nullable()
+      .describe(
+        "The defender's integrity afterwards; the attacker sees it only after a hit, rounded up to a quarter."
+      ),
+    coreProtected: z
+      .boolean()
+      .nullable()
+      .describe(
+        'Whether the integrity still protects the Core after the hit; null without one and for older reports.'
+      ),
     stationDestroyed: z.boolean(),
     bombTarget: BombTargetSchema.nullable().describe(
       'What the bombers aimed at. Null without bombers, for attacks from before targets existed, and for the defender until the battle.'
@@ -165,15 +185,17 @@ export const AttackForecastSchema = z
       ),
     siege: z
       .object({
-        integrityDamage: RangeSchema,
         levelsLost: RangeSchema,
         bombersPerLevel: RangeSchema.nullable().describe(
-          'Surviving bombers that take the next level; null when the integrity is the target or it has no level to lose.'
+          'Bombers that take the next level; null when the target has no level to lose.'
         ),
+        destroysStation: z
+          .enum(['no', 'possible', 'certain'])
+          .describe('Only an unprotected Core as the target can fall with its station.'),
       })
       .nullable()
       .describe(
-        'What the bombers would do if the attack wins, over every level the scanned tiers allow, with and without Damage Control. Earlier damage can add a level. Null without bombers, outside the scanner or if the attack loses.'
+        'What the bombers would do if the attack wins, over every level the scanned tiers allow, with and without Damage Control and Point Defense. Earlier damage can add a level. Null without bombers, outside the scanner or if the attack loses.'
       ),
   })
   .meta({

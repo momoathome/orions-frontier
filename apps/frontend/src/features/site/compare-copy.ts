@@ -45,7 +45,7 @@ export const compareCopy: Record<SiteLang, CompareCopy> = {
         [
           'Losing a base',
           'In Tribal Wars, noblemen lower the loyalty of a village until it changes hands.',
-          'Bombers lower the integrity of a station in much the same way, but at zero it is destroyed. Nobody inherits it, everybody can salvage the debris.',
+          'Bombers shoot levels off the buildings. Once more than half of them are gone, a strong hit on the Core destroys the station. Nobody inherits it, everybody can salvage the debris.',
         ],
         [
           'Expanding',
@@ -107,7 +107,7 @@ export const compareCopy: Record<SiteLang, CompareCopy> = {
         [
           'Verlust einer Basis',
           'Bei Die Stämme senkt das Adelsgeschlecht die Zustimmung, bis das Dorf den Besitzer wechselt.',
-          'Bomber senken ganz ähnlich die Integrität einer Station, aber bei null ist sie zerstört. Niemand übernimmt sie, die Trümmer darf jeder bergen.',
+          'Bomber schießen Stufen von den Gebäuden ab. Ist über die Hälfte weg, zerstört ein starker Treffer auf den Core die Station. Niemand übernimmt sie, die Trümmer darf jeder bergen.',
         ],
         [
           'Ausbreiten',

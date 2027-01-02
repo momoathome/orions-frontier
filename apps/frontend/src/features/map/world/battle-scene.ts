@@ -127,7 +127,7 @@ export function reportBattle(report: CombatReport): Battle | null {
         report.defenderShipLosses ?? (report.winner === 'attacker' ? scouting.dockedShips : {})
       ),
     stationFires: scouting === null || scouting.stationDefense > 0,
-    bombed: report.integrityDamage > 0,
+    bombed: report.targetHit,
     looted: Object.values(report.loot).some((amount) => amount > 0),
     stationDestroyed: report.stationDestroyed,
     bearing: attacker && Math.atan2(attacker.y - defender.y, attacker.x - defender.x),

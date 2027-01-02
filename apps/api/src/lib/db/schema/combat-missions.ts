@@ -50,6 +50,7 @@ export const combatMissions = pgTable(
     defenderShipLosses: jsonb('defender_ship_losses').$type<Record<string, number>>(),
     winner: varchar('winner', { length: 16 }).$type<'attacker' | 'defender'>(),
     loot: jsonb('loot').$type<ResourceMap>(),
+    /** Integrity the lost building levels cost; earlier attacks took it directly. */
     integrityDamage: integer('integrity_damage').notNull().default(0),
     /** Defender integrity after this wave; null when no battle took place. */
     defenderIntegrity: integer('defender_integrity'),
@@ -59,6 +60,8 @@ export const combatMissions = pgTable(
     /** Levels the hit took; null without one. Exact levels and leftover are for the defender only. */
     levelsLost: jsonb('levels_lost').$type<LostLevels>(),
     leftoverDamage: integer('leftover_damage'),
+    /** Surviving bombers Point Defense took before they hit; part of the attacker's losses. */
+    bombersShotDown: integer('bombers_shot_down').notNull().default(0),
     /** What the wave met at the target; the attacker only learns it with survivors. */
     scouting: jsonb('scouting').$type<CombatScouting>(),
     status: varchar('status', { length: 16 })

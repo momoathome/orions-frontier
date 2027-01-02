@@ -113,7 +113,7 @@ async function loadStations(db: QueryDb, stations: Station[], now: Date): Promis
       }))
     ),
   ]);
-  return stations.flatMap(({ id, name, x, y, integrity, maxIntegrity }, index) => {
+  return stations.flatMap(({ id, name, x, y, integrity }, index) => {
     const detail = details[index];
     if (!detail) return [];
     const here = <T extends { stationId: string }>(rows: T[]) =>
@@ -132,7 +132,6 @@ async function loadStations(db: QueryDb, stations: Station[], now: Date): Promis
         x,
         y,
         integrity,
-        maxIntegrity,
         ...detail,
         resources: here(resources).map(({ resourceKey: key, amount }) => ({ key, amount })),
         buildings: levelsOf(buildingKeys),

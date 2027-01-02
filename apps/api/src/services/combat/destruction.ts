@@ -214,7 +214,7 @@ async function relocateTrips(
 }
 
 /**
- * Destroys a station whose integrity reached 0. Must run inside the transaction that holds the
+ * Destroys a station whose Core fell. Must run inside the transaction that holds the
  * station row lock, so it happens exactly once. Ships in flight relocate to the owner's nearest
  * surviving station; without one they are lost. Returns what the debris field receives.
  */
@@ -251,7 +251,7 @@ export async function destroyStation(
   await deleteStationAssignments(tx, station.id);
   await deleteTransportRoutesOfStation(tx, station.id);
   await releaseSpawnSlots(tx, station.id);
-  await updateStation(tx, station.id, { integrity: 0, integrityUpdatedAt: now, destroyedAt: now });
+  await updateStation(tx, station.id, { destroyedAt: now });
 
   return { dockedShips, resources };
 }

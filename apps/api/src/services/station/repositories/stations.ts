@@ -20,7 +20,6 @@ import { sectors } from '../../../lib/db/schema/sectors.js';
 import { stationBuildings } from '../../../lib/db/schema/station-buildings.js';
 import { stationSpacecrafts } from '../../../lib/db/schema/station-spacecrafts.js';
 import { stations } from '../../../lib/db/schema/stations.js';
-import { userResearch } from '../../../lib/db/schema/user-research.js';
 import { users } from '../../../lib/db/schema/users.js';
 
 export type StationRow = typeof stations.$inferSelect;
@@ -166,7 +165,7 @@ export async function insertStation(tx: Tx, values: typeof stations.$inferInsert
   return row;
 }
 
-/** Standing stations in the chunk range with owner protection, bot flag and integrity (and its cap). */
+/** Standing stations in the chunk range with owner protection and bot flag. */
 export function listStationsInChunks(db: QueryDb, bounds: ChunkBounds) {
   return db
     .select({
@@ -180,20 +179,10 @@ export function listStationsInChunks(db: QueryDb, bounds: ChunkBounds) {
       ownerCreatedAt: users.createdAt,
       protectedUntil: users.protectedUntil,
       attackProtectionBrokenAt: users.attackProtectionBrokenAt,
-      integrity: stations.integrity,
-      integrityUpdatedAt: stations.integrityUpdatedAt,
-      structuralReinforcement: userResearch.level,
     })
     .from(stations)
     .innerJoin(users, eq(users.id, stations.userId))
     .leftJoin(botControllers, eq(botControllers.userId, stations.userId))
-    .leftJoin(
-      userResearch,
-      and(
-        eq(userResearch.userId, stations.userId),
-        eq(userResearch.technologyKey, 'structural_reinforcement')
-      )
-    )
     .where(
       and(
         between(stations.chunkX, bounds.minChunkX, bounds.maxChunkX),

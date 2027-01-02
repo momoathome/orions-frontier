@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { calculateBuildingUpgradeCost, integrityWaveDamage } from '@orions-frontier/game-config';
+import { calculateBuildingUpgradeCost, levelToughness } from '@orions-frontier/game-config';
 import {
   buildingKeys,
   defenseUpgradeKeys,
@@ -40,14 +40,12 @@ test('anyone can load the complete game data, also from another domain', async (
   assert.deepEqual(core.levels[0]?.costs, []);
   assert.deepEqual(core.levels[2]?.costs, calculateBuildingUpgradeCost('core', 3));
 
-  // The formula as described: research multiplies after the limit.
   const f = data.formulas.integrity;
-  const levels = Object.fromEntries(buildingKeys.map((key) => [key, 8]));
-  const hull = buildingKeys.length * Math.round(f.toughnessBase * f.toughnessGrowth ** 7);
-  const brace = Math.min(f.braceMax, Math.max(f.braceMin, f.braceBase - 8));
-  for (const bombers of [1, 3, 20]) {
-    const base = Math.min(brace, ((bombers * f.bomberDamage) / hull) * 100);
-    assert.equal(integrityWaveDamage(bombers, levels, 1.5), Math.round(base * 1.5));
+  for (const level of [1, 10, 20]) {
+    assert.equal(
+      levelToughness(level),
+      Math.round(f.toughnessBase * f.toughnessGrowth ** (level - 1))
+    );
   }
 });
 

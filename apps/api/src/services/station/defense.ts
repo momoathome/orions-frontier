@@ -7,6 +7,7 @@ import {
   defenseUpgrades,
   getDefenseUpgrade,
   levelToughness,
+  peakLevelOf,
   repairFactor,
   requirementBlockers,
   researchModifiers,
@@ -32,7 +33,7 @@ import {
   queueStationUpgrade,
 } from './construction.js';
 import { toBuildingLevels } from './research-queue.js';
-import { highestDefenseLevel, peakLevelOf } from './peak-level.js';
+import { highestDefenseLevel } from './highest-defense.js';
 import { findStation } from './repositories/stations.js';
 import { listStationQueue } from './repositories/queued-jobs.js';
 import {

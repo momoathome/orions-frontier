@@ -15,13 +15,12 @@ import {
 } from '@orions-frontier/shared';
 import {
   coarseIntegrity,
-  currentIntegrity,
   fleetFormation,
   fleetSizeClass,
   isAttackProtected,
+  isCoreProtected,
   missionCraft,
   requireSpacecraft,
-  researchModifiers,
 } from '@orions-frontier/game-config';
 import {
   isPointVisible,
@@ -29,6 +28,7 @@ import {
   type VisibilityProjectionStats,
 } from '../map/index.js';
 import {
+  getStationIntegrities,
   getStationVisualProfiles,
   starterStationVisualProfile,
   listStationsInChunks,
@@ -91,7 +91,6 @@ export async function getVisibleChunkStations(
 ): Promise<VisibleStation[]> {
   const db = getDb();
   const rows = await listStationsInChunks(db, range);
-  const now = combatDiagnostics?.now ?? gameNow();
   if (stats) stats.stationCandidates = rows.length;
 
   const visibleRows = rows.flatMap((station) => {
@@ -118,38 +117,32 @@ export async function getVisibleChunkStations(
         ownerName: station.ownerName,
         isOwn,
         scanned,
-        integrity: scanned
-          ? (isOwn ? (value: number) => value : coarseIntegrity)(
-              currentIntegrity(
-                station.integrity,
-                station.integrityUpdatedAt,
-                now,
-                researchModifiers({
-                  structural_reinforcement: station.structuralReinforcement ?? 0,
-                }).maxIntegrity
-              )
-            )
-          : null,
       },
     ];
   });
-  const [visualProfiles, tags] = await Promise.all([
-    getStationVisualProfiles(
-      visibleRows.filter((station) => station.scanned).map((station) => station.id)
-    ),
+  const scannedIds = visibleRows.filter((station) => station.scanned).map(({ id }) => id);
+  const [visualProfiles, integrities, tags] = await Promise.all([
+    getStationVisualProfiles(scannedIds),
+    getStationIntegrities(db, scannedIds),
     getAllianceTags(
       db,
       visibleRows.map((station) => station.ownerId)
     ),
   ]);
 
-  return visibleRows.map((station) => ({
-    ...station,
-    allianceTag: tags.get(station.ownerId) ?? null,
-    visualProfile: station.scanned
-      ? required(visualProfiles.get(station.id), `visual profile ${station.id}`)
-      : starterStationVisualProfile(),
-  }));
+  return visibleRows.map((station) => {
+    // Null outside the scanner.
+    const exact = integrities.get(station.id) ?? null;
+    return {
+      ...station,
+      allianceTag: tags.get(station.ownerId) ?? null,
+      visualProfile: station.scanned
+        ? required(visualProfiles.get(station.id), `visual profile ${station.id}`)
+        : starterStationVisualProfile(),
+      integrity: exact === null || station.isOwn ? exact : coarseIntegrity(exact),
+      coreProtected: exact === null ? null : isCoreProtected(exact),
+    };
+  });
 }
 
 const isInsideWorldBounds = (

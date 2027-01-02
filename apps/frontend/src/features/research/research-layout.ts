@@ -71,7 +71,7 @@ const LANE_ROW: Record<ResearchKey, 0 | 1 | 2 | 3> = {
   armor: 1,
   shields: 1,
   damage_control: 1,
-  structural_reinforcement: 1,
+  point_defense: 1,
   fleet_coordination: 0,
   capital_hulls: 2,
   siege_doctrine: 0,

@@ -103,10 +103,10 @@ const endable = (relation: AllianceRelation) => Date.parse(relation.endableAt) <
           </dd>
         </div>
         <div>
-          <dt>Integrity damage</dt>
+          <dt>Levels destroyed</dt>
           <dd class="ui-num text-ui-text">
-            {{ relation.warScore.ours.integrityDamage }} :
-            {{ relation.warScore.theirs.integrityDamage }}
+            {{ relation.warScore.ours.levelsDestroyed }} :
+            {{ relation.warScore.theirs.levelsDestroyed }}
           </dd>
         </div>
         <div>

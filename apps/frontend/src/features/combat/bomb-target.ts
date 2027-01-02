@@ -37,3 +37,6 @@ export const bombTargetEffect = (target: BombTarget): string => EFFECTS[target];
 /** "3", or "2–4". */
 export const rangeText = ({ min, max }: { min: number; max: number }): string =>
   min === max ? String(min) : `${min}–${max}`;
+
+export const coreProtectionText = (coreProtected: boolean): string =>
+  coreProtected ? 'Core protected' : 'Core unprotected';

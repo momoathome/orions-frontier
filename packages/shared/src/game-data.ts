@@ -96,18 +96,16 @@ export const GameDataSchema = z
           ),
         integrity: z
           .object({
-            base: z.number(),
+            coreProtectedFrom: z.number(),
             bomberDamage: z.number(),
             toughnessBase: z.number(),
             toughnessGrowth: z.number(),
             healSharePerHour: z.number(),
-            braceBase: z.number(),
-            braceMin: z.number(),
-            braceMax: z.number(),
+            pointDefenseShare: z.number(),
             repairFactor: z.number(),
           })
           .describe(
-            'A level withstands toughnessBase × toughnessGrowth^(level − 1), rounded; the hull is that sum over all seven buildings. Every won attack with surviving bombers takes min(brace, surviving bombers × bomberDamage ÷ hull × 100) off the integrity, with brace = braceBase − average building level between braceMin and braceMax; Siege Doctrine and Damage Control multiply that result, rounded, at least 1. The same wave takes levels off the top of the building or station defense it aims at, bomberDamage per surviving bomber. Leftover damage heals healSharePerHour of the level per hour. Levels a station had before cost repairFactor of the resources and time. A station regains 1 integrity per hour.'
+            'The integrity is the share of building levels above 1 that still stand, out of those at the highest level each building ever had, in percent and rounded down; the defense does not count. Bombers that survive a won attack take levels off the top of the building or station defense they aim at, bomberDamage each, times Siege Doctrine and Damage Control; Point Defense first shoots down pointDefenseShare of them, rounded up. A level withstands toughnessBase × toughnessGrowth^(level − 1), rounded. Leftover damage heals healSharePerHour of the level per hour. Levels a station had before cost repairFactor of the resources and take the full time. Buildings stop at level 1, except a Core whose station was below coreProtectedFrom before the hit: damage that also beats its level 1 destroys the station.'
           ),
         protection: z
           .object({ hours: z.number() })

@@ -95,7 +95,7 @@ export type AllianceRelationKind = z.infer<typeof AllianceRelationKindSchema>;
 
 const WarSideSchema = z.object({
   shipsDestroyed: z.number().int(),
-  integrityDamage: z.number().int(),
+  levelsDestroyed: z.number().int().describe('Building and defense levels the bombers took.'),
   stationsDestroyed: z.number().int(),
 });
 

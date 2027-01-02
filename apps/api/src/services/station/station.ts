@@ -24,25 +24,21 @@ import {
   assignSpawnSlot,
   findFreeSpawnSlotForUpdate,
 } from '../map/index.js';
+import { getStationIntegrities } from './integrity.js';
 import { getUserScannerCoverages } from './scanner-coverage.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
-import {
-  ATTACK_PROTECTION_DURATION_MS,
-  calculateScannerRange,
-  currentIntegrity,
-} from '@orions-frontier/game-config';
+import { ATTACK_PROTECTION_DURATION_MS, calculateScannerRange } from '@orions-frontier/game-config';
 import { getResearchModifiers } from '../research/index.js';
 import { getStationVisualProfiles, starterStationVisualProfile } from './visual.js';
 import {
   createRealtimeExecutionContext,
-  gameNow,
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
 
 const toStation = (
   row: StationRow,
   scannerRange: number,
-  maxIntegrity: number,
+  integrity = 100,
   visualProfile = starterStationVisualProfile()
 ): Station => ({
   id: row.id,
@@ -53,8 +49,7 @@ const toStation = (
   y: row.y,
   scannerRange,
   visualProfile,
-  integrity: currentIntegrity(row.integrity, row.integrityUpdatedAt, gameNow(), maxIntegrity),
-  maxIntegrity,
+  integrity,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -67,15 +62,18 @@ export const ownStation = async (userId: string, stationId: string): Promise<str
 
 export const getUserStations = async (userId: string): Promise<Station[]> => {
   const db = getDb();
-  const [rows, coverages, { maxIntegrity }] = await Promise.all([
+  const [rows, coverages] = await Promise.all([
     listActiveStationsByUser(db, userId),
     getUserScannerCoverages(userId),
-    getResearchModifiers(userId, db),
   ]);
   const ranges = new Map(coverages.map((coverage) => [coverage.stationId, coverage.range]));
-  const visualProfiles = await getStationVisualProfiles(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const [visualProfiles, integrities] = await Promise.all([
+    getStationVisualProfiles(ids),
+    getStationIntegrities(db, ids),
+  ]);
   return rows.map((row) =>
-    toStation(row, ranges.get(row.id) ?? 0, maxIntegrity, visualProfiles.get(row.id))
+    toStation(row, ranges.get(row.id) ?? 0, integrities.get(row.id), visualProfiles.get(row.id))
   );
 };
 
@@ -118,11 +116,7 @@ export const createStation = async (
     // A new station starts with a level 1 scanner; Sensor Arrays is account-wide.
     const created = async (row: StationRow) => {
       const modifiers = await getResearchModifiers(userId, tx);
-      return toStation(
-        row,
-        calculateScannerRange(1) * modifiers.scannerRange,
-        modifiers.maxIntegrity
-      );
+      return toStation(row, calculateScannerRange(1) * modifiers.scannerRange);
     };
     await lockStationCreation(tx);
     let restart = false;

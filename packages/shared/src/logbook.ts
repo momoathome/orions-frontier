@@ -17,12 +17,19 @@ const combatOutcomeSchema = z.object({
     .describe('Why the fleet turned back, else null.'),
   attackerLosses: z.number().describe('Ships.'),
   defenderLosses: z.number().describe('Ships.'),
-  integrityDamage: z.number(),
+  integrityDamage: z
+    .number()
+    .nullable()
+    .describe('Defender only; null for the attacker, except in older entries.'),
+  bombersShotDown: z
+    .number()
+    .optional()
+    .describe('Bombers that Point Defense took; missing in older entries.'),
   defenderIntegrity: z
     .number()
     .nullable()
     .describe(
-      'Station integrity after the combat; the attacker sees it only after damage, in coarse steps.'
+      'Station integrity after the combat; the attacker sees it only after a hit, in coarse steps.'
     ),
   stationDestroyed: z.boolean(),
   bombTarget: BombTargetSchema.nullable()

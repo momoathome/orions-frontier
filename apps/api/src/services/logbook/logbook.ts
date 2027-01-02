@@ -55,16 +55,15 @@ type BuiltLevel = Pick<BuildingCompletedEvent, 'repaired' | 'newLevel'>;
 
 /** "Dock lost 2 levels"; both sides learn how many, only the defender which and what is left. */
 function hitText(event: CombatResolvedEvent): string {
-  // Without damage to the integrity no bomber came through, so nothing was hit.
-  if (event.bombTarget === null || event.integrityDamage === 0) return '';
+  if (event.bombTarget === null || event.levelsLost === null) return '';
   const name =
     event.bombTarget === 'station_defense' ? 'Station defense' : getBuilding(event.bombTarget).name;
   const lost = levelCount(event.levelsLost);
   if (lost === 0) return ` ${name} hit, no level lost.`;
   return ` ${name} lost ${lost} ${lost === 1 ? 'level' : 'levels'}.`;
 }
-const levelCount = (lost: LostLevels) =>
-  Object.values(lost).reduce((sum, { from, to }) => sum + from - to, 0);
+const levelCount = (lost: LostLevels | null) =>
+  Object.values(lost ?? {}).reduce((sum, { from, to }) => sum + from - to, 0);
 
 /** `data` keeps its documented fields only, so a whole event can be passed. */
 function entry<T extends LogbookEntryType>(
@@ -187,7 +186,10 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
         ),
       ];
     case 'combat_resolved': {
-      const data = (defenderIntegrity: number | null): LogbookData['combat_resolved'] => ({
+      const data = (
+        integrityDamage: number | null,
+        defenderIntegrity: number | null
+      ): LogbookData['combat_resolved'] => ({
         winner: event.winner === 'attacker' || event.winner === 'defender' ? event.winner : null,
         turnedBack:
           event.winner === 'allied'
@@ -197,15 +199,17 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
               : null,
         attackerLosses: event.attackerLosses,
         defenderLosses: event.defenderLosses,
-        integrityDamage: event.integrityDamage,
+        integrityDamage,
         defenderIntegrity,
         stationDestroyed: event.stationDestroyed,
         bombTarget: event.bombTarget,
+        bombersShotDown: event.bombersShotDown,
         levelsLost: levelCount(event.levelsLost),
       });
-      // Like the combat report: the attacker learns the integrity only after damage, in coarse tiers.
+      // Like the combat report: the attacker learns the integrity only after a hit, in coarse tiers.
       const attackerData = data(
-        event.integrityDamage > 0 && event.defenderIntegrity !== null
+        null,
+        event.levelsLost !== null && event.defenderIntegrity !== null
           ? coarseIntegrity(event.defenderIntegrity)
           : null
       );
@@ -219,17 +223,25 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
       }
       const won = event.winner === 'attacker';
       const losses = `losses: ${event.attackerLosses} attacker, ${event.defenderLosses} defender`;
-      const integrity = (shown: (value: number) => number) =>
-        event.stationDestroyed
-          ? ' Station destroyed.'
-          : event.integrityDamage > 0 && event.defenderIntegrity !== null
-            ? ` Integrity -${event.integrityDamage} to ${shown(event.defenderIntegrity)}.`
-            : '';
+      const shot = event.bombersShotDown;
+      const pointDefense =
+        shot > 0 ? ` Point Defense shot down ${shot} ${shot === 1 ? 'bomber' : 'bombers'}.` : '';
+      const destroyed = event.stationDestroyed ? ' Station destroyed.' : '';
+      const coarse =
+        destroyed ||
+        (attackerData.defenderIntegrity === null
+          ? ''
+          : ` Integrity at most ${attackerData.defenderIntegrity}%.`);
+      const exact =
+        destroyed ||
+        (event.integrityDamage > 0 && event.defenderIntegrity !== null
+          ? ` Integrity -${event.integrityDamage} to ${event.defenderIntegrity}%.`
+          : '');
       const entries = [
         entry(
           event,
           event.type,
-          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${hitText(event)}${integrity(coarseIntegrity)}`,
+          `Attack ${won ? 'succeeded' : 'repelled'} (${losses}).${pointDefense}${hitText(event)}${coarse}`,
           attackerData
         ),
       ];
@@ -238,10 +250,10 @@ function entriesFor(event: PlaytestCompletionEvent, defenderUserId?: string): Ne
           entry(
             event,
             'combat_defended',
-            `Station attacked, ${won ? 'defense broken' : 'attack repelled'} (${losses}).${hitText(event)}${integrity((value) => value)}`,
+            `Station attacked, ${won ? 'defense broken' : 'attack repelled'} (${losses}).${pointDefense}${hitText(event)}${exact}`,
             {
-              ...data(event.defenderIntegrity),
-              lostLevels: event.levelsLost,
+              ...data(event.integrityDamage, event.defenderIntegrity),
+              lostLevels: event.levelsLost ?? {},
               leftoverDamage: event.leftoverDamage,
             },
             defenderUserId,

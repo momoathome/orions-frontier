@@ -158,8 +158,11 @@ test('every main window fits on desktops, laptops and tablets', async ({ page })
       defenderShipLosses: { ...losses, merlin: 1200 },
       winner: 'attacker',
       loot: { carbon: 12500, titanium: 9800, hydrogenium: 7400, kyber_crystal: 900, astatine: 120 },
+      bombersShotDown: 1200,
+      targetHit: true,
       integrityDamage: 35,
       defenderIntegrity: 40,
+      coreProtected: false,
       stationDestroyed: false,
       bombTarget: 'dock',
       levelsLost: 2,
@@ -222,7 +225,7 @@ test('every main window fits on desktops, laptops and tablets', async ({ page })
       await checkWindow(page, name.toLowerCase());
     }
     await bar(/^Research/).click();
-    await modal.getByRole('button', { name: /^Structural Reinforcement/ }).click();
+    await modal.getByRole('button', { name: /^Point Defense/ }).click();
     await checkWindow(page, 'research-detail');
 
     // A long talk with the foe, and enough other commanders to fill the list.

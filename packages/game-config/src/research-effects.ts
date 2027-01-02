@@ -1,5 +1,5 @@
 import type { ResearchLevels, ResourceKey } from '@orions-frontier/shared';
-import { BASE_STATION_INTEGRITY } from './integrity.js';
+import { SIEGE } from './siege.js';
 
 /** Everything research changes, derived from the account's research levels. */
 export interface ResearchModifiers {
@@ -25,12 +25,12 @@ export interface ResearchModifiers {
   shipSlots: number;
   /** Factor on warehouse capacity and protected stock (Hardened Storage). */
   storage: number;
-  /** Factor on the integrity damage the own stations take (Damage Control). */
-  integrityDamageTaken: number;
-  /** Factor on the integrity damage the own surviving bombers deal (Siege Doctrine). */
+  /** Factor on the damage bombers do to the own stations (Damage Control). */
+  siegeDamageTaken: number;
+  /** Factor on the damage the own surviving bombers deal (Siege Doctrine). */
   siegeDamage: number;
-  /** Integrity the own stations regenerate up to (Structural Reinforcement). */
-  maxIntegrity: number;
+  /** Share of the surviving bombers the station defense shoots down before they hit (Point Defense). */
+  pointDefense: number;
   /** Level every building of a newly founded colony starts at (Prefab Colonies). */
   colonyBuildingLevel: number;
   stationLimit: number;
@@ -71,10 +71,9 @@ export function researchModifiers(research: ResearchLevels): ResearchModifiers {
     buildSlots: 1 + level('parallel_construction'),
     shipSlots: 1 + level('parallel_shipyards'),
     storage: percent('hardened_storage', 20),
-    integrityDamageTaken: 1 - level('damage_control') * 0.4,
+    siegeDamageTaken: 1 - level('damage_control') * 0.2,
     siegeDamage: percent('siege_doctrine'),
-    // +25 keeps the coarse quarters outsiders see and adds a wave against Siege 1 and Siege 5 + DC.
-    maxIntegrity: BASE_STATION_INTEGRITY + level('structural_reinforcement') * 25,
+    pointDefense: level('point_defense') * SIEGE.POINT_DEFENSE_SHARE,
     colonyBuildingLevel: level('prefab_colonies') > 0 ? 5 : 1,
     // Home station plus 2 colonies, every Frontier Charter level adds one up to 10.
     stationLimit: 1 + level('colony_logistics') * 2 + level('frontier_charter'),

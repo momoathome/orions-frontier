@@ -89,7 +89,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       raid: {
         title: 'Raid',
         alt: 'A Javelin assault fighter',
-        text: "Send fighters and bombers at a neighbor's station. Bombers that survive a won battle wear its integrity down until it falls.",
+        text: "Send fighters and bombers at a neighbor's station. Bombers that survive a won battle shoot levels off its buildings until the Core falls.",
         fact: 'New players start with 24 h of protection',
       },
       salvage: {
@@ -122,7 +122,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       research: {
         title: 'Research',
         alt: 'A research laboratory',
-        text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Structural Reinforcement holds the line.',
+        text: 'Four branches, five tiers. Warp Drive halves flight times, Siege Doctrine hits harder, Point Defense holds the line.',
         fact: 'Counts for every station you own',
       },
       map: {
@@ -276,7 +276,7 @@ export const landingCopy: Record<SiteLang, LandingCopy> = {
       raid: {
         title: 'Angreifen',
         alt: 'Ein Angriffsjäger vom Typ Javelin',
-        text: 'Schick Jäger und Bomber zur Station eines Nachbarn. Bomber senken ihre Integrität mit jedem Sieg, bis sie fällt.',
+        text: 'Schick Jäger und Bomber zur Station eines Nachbarn. Bomber schießen mit jedem Sieg Stufen von ihren Gebäuden ab, bis der Core fällt.',
         fact: '24 h Schutz für neue Spieler',
       },
       salvage: {

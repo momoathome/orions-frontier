@@ -22,7 +22,13 @@ import {
 } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
-import { bombTargetEffect, bombTargetName, rangeText, useBombTarget } from './bomb-target.js';
+import {
+  bombTargetEffect,
+  bombTargetName,
+  coreProtectionText,
+  rangeText,
+  useBombTarget,
+} from './bomb-target.js';
 import { useCombatStore } from './store.js';
 import ScoutedShips from './ScoutedShips.vue';
 
@@ -30,7 +36,15 @@ import ScoutedShips from './ScoutedShips.vue';
 const { station, origin, distance, fighters, allied, lastScouting, pact } = defineProps<{
   station: Pick<
     VisibleStation,
-    'id' | 'name' | 'allianceTag' | 'ownerName' | 'ownerType' | 'isOwn' | 'scanned' | 'integrity'
+    | 'id'
+    | 'name'
+    | 'allianceTag'
+    | 'ownerName'
+    | 'ownerType'
+    | 'isOwn'
+    | 'scanned'
+    | 'integrity'
+    | 'coreProtected'
   >;
   origin: { id: string };
   distance: number;
@@ -209,11 +223,13 @@ const expectedLoot = computed(() => {
   return forecast.value ? 'None' : '—';
 });
 
+const DESTROYS = { no: 'No', possible: 'Possible', certain: 'Yes' } as const;
+
 /** What the surviving bombers do; only the scanner sees the tiers this is estimated from. */
 const siegeLines = computed(() => {
   const siege = forecast.value?.siege;
   if (!siege) return [];
-  const { integrityDamage, levelsLost, bombersPerLevel } = siege;
+  const { levelsLost, bombersPerLevel, destroysStation } = siege;
   return [
     {
       label: 'Levels lost',
@@ -222,7 +238,9 @@ const siegeLines = computed(() => {
     ...(bombersPerLevel
       ? [{ label: 'Bombers for the first level', value: rangeText(bombersPerLevel) }]
       : []),
-    { label: 'Integrity', value: `−${rangeText(integrityDamage).replace('–', ' to −')}` },
+    ...(bombTarget.value === 'core' && station.coreProtected === false
+      ? [{ label: 'Destroys the station', value: DESTROYS[destroysStation] }]
+      : []),
   ];
 });
 const siegeNote = computed(() => {
@@ -327,7 +345,7 @@ async function send() {
               </template>
               <template v-if="station.integrity !== null">
                 · Integrity
-                <span class="ui-num">{{ station.isOwn ? '' : '≤ ' }}{{ station.integrity }}</span>
+                <span class="ui-num">{{ station.isOwn ? '' : '≤ ' }}{{ station.integrity }}%</span>
               </template>
             </span>
           </div>
@@ -402,7 +420,20 @@ async function send() {
               </select>
             </label>
             <p class="text-[13px] text-ui-soft">
-              {{ bombTargetEffect(bombTarget) }} Every hit also costs the station integrity.
+              {{ bombTargetEffect(bombTarget) }}
+            </p>
+            <p
+              v-if="bombTarget === 'core' && station.coreProtected !== null"
+              class="text-[13px]"
+              :class="station.coreProtected ? 'text-ui-soft' : 'text-ui-amber'"
+              data-core-protection
+            >
+              <span class="font-semibold">{{ coreProtectionText(station.coreProtected) }}:</span>
+              {{
+                station.coreProtected
+                  ? 'the integrity is 50% or more, so it stops at level 1.'
+                  : 'the integrity is below 50%, so a strong enough hit destroys the station.'
+              }}
             </p>
             <div
               class="flex flex-col gap-1 transition-opacity"

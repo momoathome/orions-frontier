@@ -540,6 +540,7 @@ test('warlords without foreign contact prioritize scanner reach', () => {
             isOwn: false,
             scanned: true,
             integrity: null,
+            coreProtected: null,
             visualProfile: {
               scaleTier: 1,
               modules: {
@@ -1178,7 +1179,7 @@ test('a research bill larger than the storage upgrades the warehouse first', asy
   );
 });
 
-test('raid sends the smallest sufficient fighter group with every docked bomber', async () => {
+test('raid sends the smallest sufficient fighter group and no bomber', async () => {
   const station = baseStation({
     fleets: [
       { spacecraftKey: 'merlin', amount: 10, lockedAmount: 0 },
@@ -1202,6 +1203,7 @@ test('raid sends the smallest sufficient fighter group with every docked bomber'
         isOwn: false,
         scanned: true,
         integrity: null,
+        coreProtected: null,
         visualProfile: {
           scaleTier: 1,
           modules: {
@@ -1230,7 +1232,6 @@ test('raid sends the smallest sufficient fighter group with every docked bomber'
   // Armor Plating tier 1 counts as 37 defense: the lone Javelin no longer suffices, 4 Merlins do.
   assert.deepEqual(result.intent.type === 'start_attack' ? result.intent.fleet : null, {
     merlin: 4,
-    hammer: 2,
   });
 });
 
@@ -1252,6 +1253,7 @@ test('conflict opportunities record the authoritative exclusion stage', () => {
     isOwn: false,
     scanned: true,
     integrity: null,
+    coreProtected: null,
     visualProfile: {
       scaleTier: 1 as const,
       modules: {
@@ -1475,6 +1477,7 @@ const foreignStation = (id: string, ownerId: string) => ({
   isOwn: false,
   scanned: true,
   integrity: null,
+  coreProtected: null,
   visualProfile: {
     scaleTier: 1 as const,
     modules: {
@@ -1518,8 +1521,11 @@ const combatReport = (
   defenderShipLosses: null,
   winner: 'attacker',
   loot: {},
+  bombersShotDown: 0,
+  targetHit: false,
   integrityDamage: 0,
   defenderIntegrity: null,
+  coreProtected: null,
   stationDestroyed: false,
   bombTarget: null,
   levelsLost: 0,
@@ -1847,6 +1853,63 @@ test('retaliation waits for its launched attack and skips a protected attacker',
     (await stepRetaliate(dockedState, docked, 'user:opponent-1', 'warlord')).type,
     'success'
   );
+});
+
+test('only a warlord a player attacked first strikes back with bombers', async () => {
+  const now = new Date('2026-01-01T00:00:00.000Z');
+  const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+  const station = baseStation({
+    fleets: [
+      { spacecraftKey: 'merlin', amount: 40, lockedAmount: 0 },
+      { spacecraftKey: 'hammer', amount: 3, lockedAmount: 1 },
+    ],
+  });
+  const attacked = combatReport('opponent-1', 'bot-1', ago(8));
+  const target = foreignStation('target-1', 'opponent-1');
+  const strike = async (
+    profile: Parameters<typeof stepRetaliate>[3],
+    overrides: Partial<GoalBotState> = {},
+    step = stepRetaliate,
+    targetRef = 'user:opponent-1'
+  ) => {
+    const state = baseState(station, {
+      visibleStations: [target],
+      combatReports: [attacked],
+      ...overrides,
+    });
+    const result = await step(state, station, targetRef, profile);
+    assert.ok(result.type === 'success' && result.intent.type === 'start_attack', result.type);
+    return [result.intent.fleet['hammer'] ?? 0, result.intent.bombTarget];
+  };
+  const { visualProfile } = target;
+  const unarmed = {
+    ...target,
+    visualProfile: {
+      ...visualProfile,
+      modules: { ...visualProfile.modules, core: 3 as const, warehouse: 2 as const },
+      defense: { armor_plating: 0, guardian_cannon: 0, defense_drones: 0, minefield: 0 } as const,
+    },
+  };
+  const defended = {
+    ...unarmed,
+    visualProfile: {
+      ...unarmed.visualProfile,
+      defense: { ...unarmed.visualProfile.defense, armor_plating: 1 as const },
+    },
+  };
+  assert.deepEqual(await strike('warlord', { visibleStations: [defended] }), [
+    2,
+    'station_defense',
+  ]);
+  assert.deepEqual(await strike('warlord', { visibleStations: [unarmed] }), [2, 'warehouse']);
+
+  const none = [0, undefined];
+  assert.deepEqual(await strike('industrialist'), none);
+  assert.deepEqual(await strike('warlord', {}, stepRaid, 'station:target-1'), none, 'a raid');
+  const began = combatReport('bot-1', 'opponent-1', ago(30));
+  assert.deepEqual(await strike('warlord', { combatReports: [attacked, began] }), none);
+  const bot = { ...target, ownerType: 'bot' as const };
+  assert.deepEqual(await strike('warlord', { visibleStations: [bot] }), none);
 });
 
 test('a raid completes only after the bot attacked, not after being attacked', async () => {

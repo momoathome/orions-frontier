@@ -36,8 +36,11 @@ const report = (changes: Partial<CombatReport> = {}): CombatReport => ({
   defenderShipLosses: { comet: 20, reaper: 1, mole: 9 },
   winner: 'attacker',
   loot: { carbon: 500 },
+  bombersShotDown: 0,
+  targetHit: true,
   integrityDamage: 20,
   defenderIntegrity: 80,
+  coreProtected: true,
   stationDestroyed: false,
   bombTarget: null,
   levelsLost: 0,
@@ -80,7 +83,7 @@ describe('battle scene', () => {
       attackerShipLosses: { merlin: 40, hammer: 4 },
       defenderShipLosses: { comet: 1 },
       loot: {},
-      integrityDamage: 0,
+      targetHit: false,
     });
     expect(survivors(scene, 'attacker')).toBe(0);
     // One of 20 Comets is lost: one wreck shows, not a rounded-away zero.

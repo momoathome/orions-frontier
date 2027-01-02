@@ -104,6 +104,28 @@ export async function setTestBuildingLevel(
     );
 }
 
+/** As after hits: the building falls to `level` and keeps its peak and the leftover damage. */
+export async function damageTestBuilding(
+  stationId: string,
+  buildingKey: string,
+  level: number,
+  damage = 0
+): Promise<void> {
+  await getDb()
+    .update(stationBuildings)
+    .set({ level, damage, damagedAt: damage > 0 ? new Date() : null })
+    .where(
+      and(eq(stationBuildings.stationId, stationId), eq(stationBuildings.buildingKey, buildingKey))
+    );
+}
+
+/** Integrity far below 50 and a Core at level 1 that the next single Hammer destroys. */
+export async function weakenTestStation(stationId: string): Promise<void> {
+  await setTestBuildingLevel(stationId, 'dock', 20);
+  await damageTestBuilding(stationId, 'dock', 1);
+  await damageTestBuilding(stationId, 'core', 1, 11);
+}
+
 /** Sets the given resources, or every resource of the station when `amounts` is a number. */
 export async function setTestResources(
   stationId: string,
