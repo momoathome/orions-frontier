@@ -11,7 +11,8 @@ Stations can be destroyed. This makes PvP the core, and a second station becomes
 The player flow:
 
 1. An attacker beats the defense with fighters and gets bombers through.
-2. Surviving bombers lower the integrity of the station. One wave is never enough.
+2. Surviving bombers lower the integrity of the station, or shoot levels off the building or the station
+   defense they aim at. One wave is never enough to destroy.
 3. The defender sees the attack coming and can react: build a fleet, upgrade defenses, empty the
    storage or strike back.
 4. At integrity 0 the station is destroyed. A debris field remains.
@@ -21,7 +22,7 @@ The player flow:
 
 - taking over stations (remains ruled out);
 - alliances, joint attacks by several players, support fleets at allies;
-- repair for resources, shields or other new defense systems;
+- repair of integrity for resources, shields or other new defense systems;
 - logistics between own stations.
 
 ## 1. Bombers
@@ -41,7 +42,7 @@ New ship role `bomber`. One ship to start with:
 | Cost       | 800 Carbon, 900 Titanium, 500 Hydrogenium, 150 Kyber |
 | Unlock     | Shipyard 7, Weapons 2, Armor 3                       |
 
-- Bombers hardly fight. They only act on integrity.
+- Bombers hardly fight. They only act on the target chosen at the launch.
 - Their speed determines the arrival time of a mixed fleet. For the defender this is a readable
   signal.
 - Bombers may not fly to asteroids and do not salvage.
@@ -66,8 +67,8 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
   docked ships × defense, each with research. The defense of a ship counts only at home.
 - The stronger side wins, the defender on a tie. The loser loses all ships involved (for the defender
   the docked ones). The winner loses the share `(loser power / winner power)^1.5` of each group,
-  rounded down: about 35% at double superiority, about 12% at fourfold. The station defense is never
-  destroyed.
+  rounded down: about 35% at double superiority, about 12% at fourfold. The station defense
+  takes no harm in the battle itself; only bombers aimed at it lower it (section 3).
 - Loot: 30% of each unprotected resource. If the cargo hold of the survivors is too small, it is
   split in proportion to those amounts. Debris stays as before.
 - Bots use the same route and the same service.
@@ -83,12 +84,37 @@ POST attack  { stationId, targetStationId, fleet: { merlin: 40, hammer: 4 } }
 - **Damage** occurs only if the attacker wins the combat and at least one bomber survives:
 
   ```text
-  wave damage = min(35, 15 + 5 × surviving bombers)
+  hull        = Σ toughness(level) of all seven buildings      toughness(level) = 20 × 1.12^(level − 1)
+  brace       = 40 − average building level, kept between 20 and 35
+  wave damage = min(brace, 100 × surviving bombers × 10 ÷ hull)
   ```
 
-  One bomber deals 20 damage; from four bombers the wave is capped at 35. A destruction therefore
-  needs at least three successful waves in short succession. Siege Doctrine raises the damage by 10%
-  per level, also above the cap: at level 5 it is up to 53, then two waves are enough.
+  | All buildings at | Hull  | Brace | Hammers for a full wave | Full waves to 0 |
+  | ---------------- | ----- | ----- | ----------------------- | --------------- |
+  | 1                | 140   | 35    | 5                       | 3               |
+  | 5                | 217   | 35    | 8                       | 3               |
+  | 10               | 385   | 30    | 12                      | 4               |
+  | 15               | 686   | 25    | 17                      | 4               |
+  | 20               | 1,204 | 20    | 24                      | 5               |
+
+  Siege Doctrine raises the result by 10% per level, also above the brace; Damage Control lowers it by
+  40%. Two full waves are enough only against a young station with Siege Doctrine 5.
+
+- **Target:** an attack with bombers names one target, integrity by default, the station defense or one
+  of the seven buildings. Every other target costs the station half of the wave damage in integrity.
+  The chosen target gets `surviving bombers × 10` damage, changed by the same two technologies:
+  - Each level withstands its toughness. Damage takes levels off the top, a building stops at level 1.
+    Of the station defense the highest upgrade falls first, down to 0.
+  - Leftover damage stays on the target and heals by 10% of the toughness per hour, on read.
+  - Everything that depends on the level follows in the same transaction: a running upgrade of the hit
+    row and its waiting levels stop with a refund, Warehouse stock above the new capacity goes into
+    the debris field of the battle, research that lost its Laboratory level pauses. What a smaller
+    Dock or Hangar means for its ships is in [station capacities](./station-capacities.md).
+- **Repair:** `peak_level` keeps the highest level ever. Levels up to it cost half the resources and
+  time and need no requirements. Cancelling refunds what was paid.
+- **Who sees what:** the defender learns the target on impact and gets the exact levels and the leftover
+  damage. The attacker learns only how many levels fell. The forecast shows ranges and only inside the
+  scanner coverage.
 
 - The compass suggested a random value of 20–35. This spec takes a fixed formula because rules must be
   deterministic and explainable (AGENTS.md). Whoever gets more bombers through deals more damage.
@@ -188,7 +214,9 @@ One focused test each:
 
 - Mixed fleet: proportional losses, the slowest speed determines the arrival, atomic locks.
 - Bombers without a victory or without survivors deal no damage.
-- Wave damage follows the formula (1, 4 and 10 bombers).
+- Wave damage follows the formula (stations at level 1 to 20; 4, 10 and 20 bombers).
+- A hit on a building: levels, leftover, stopped upgrade with refund, overflow in exactly one debris field,
+  two waves at once, destruction through a building hit.
 - Regeneration: +1 per full hour, never above 100, without a tick.
 - Two simultaneous waves on a station with integrity 30: exactly one destruction, exactly one debris
   field.
@@ -208,4 +236,5 @@ One focused test each:
 
 ## Open after the first cut
 
-- Bots do not build bombers yet; they only take existing bombers along in raids.
+- Bots do not build bombers yet; they only take existing bombers along in raids, always
+  against integrity.

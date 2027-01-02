@@ -7,7 +7,8 @@ mining, salvage and raids store at most the space that is still free. Excess car
 not count towards the displayed delivery rate.
 
 A running Warehouse upgrade raises the capacity only when it completes. Existing stock above the limit
-is kept but receives nothing more until spending makes room again.
+is kept but receives nothing more until spending makes room again. The exception are bombers: when they
+lower the Warehouse, the excess falls into the debris field of the battle.
 
 The capacity grows exponentially like the upgrade costs: `5000 × 1.45^(level − 1)`, rounded to 100
 (level 1: 5,000, level 5: 22,100, level 10: 141,700, level 20: 5,820,500). Two rules follow from this:
@@ -40,6 +41,18 @@ ships of both needs room in both, otherwise nothing is built. Gifts and mission 
 same rule. Every ship takes the number of crew given in its definition. All existing ships count,
 including traveling and locked ones, and so do all ships in the build queue. Production slots and the
 build queue stay shared.
+
+### Grounded ships
+
+Bombers can lower the Dock or the Hangar below what the station owns. No ship is lost. A ship then only
+starts if its crew together with the crews already in flight fits into the building:
+`crew in flight + crew of the start ≤ capacity`. One check covers mining, transport, Settler, attack and
+support. Ships in flight always come home, and docked ships keep defending.
+
+- Mining groups send the part that fits; the rest waits at the Dock and goes back to work by itself after
+  the repair (`asteroid_assignments.waiting_amount`).
+- A repeating transport route waits as a whole.
+- New ships need free places as always, so nothing is built until the building is repaired.
 
 Building reserves the needed capacity atomically when the order is placed. Its completion only moves
 the already reserved places from the queue to the fleet. Destroyed ships free their crew places

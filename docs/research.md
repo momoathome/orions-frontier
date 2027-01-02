@@ -77,8 +77,8 @@ Value lines have 5 levels. The exact requirements and maximum levels are in `res
 | Armor                    | +10% defense of own ships                                                                   |
 | Shields                  | +20% defense of the station                                                                 |
 | Fleet Coordination       | +5% crew slots                                                                              |
-| Damage Control           | −40% integrity damage to own stations                                                       |
-| Siege Doctrine           | +10% integrity damage of surviving bombers                                                  |
+| Damage Control           | −40% bomber damage to own stations                                                          |
+| Siege Doctrine           | +10% damage of surviving bombers                                                            |
 | Structural Reinforcement | Maximum integrity 125 instead of 100                                                        |
 | Prefab Colonies          | New colonies start with all buildings at level 5                                            |
 | Hardened Storage         | +20% storage capacity and protected stock                                                   |

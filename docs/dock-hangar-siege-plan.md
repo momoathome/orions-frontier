@@ -1,6 +1,7 @@
 # Concept: Dock, Hangar and bombers against buildings
 
-Status: slice 1 is built (Dock, Hangar, cargo, changeover, bots), slices 2 and 3 are not. Direction decided on 2027-01-02. All numbers are starting values, calculated from
+Status: slice 1 (Dock, Hangar, cargo, changeover, bots) and slice 2 (bombers against buildings, station defense, integrity by
+buildings, repair) are built, slice 3 is not. Direction decided on 2027-01-02. All numbers are starting values, calculated from
 `packages/game-config` and not yet checked by a playtest.
 
 All stations in the examples are invented. The **example station** has a Hangar 10 today with 360 crew places of miners
@@ -195,8 +196,8 @@ Structural Reinforcement) with +1 per hour, but the damage follows from the buil
 | 1                | 140   | 35    | 5                       | 3           | 4                   | 3         | 3         |
 | 5                | 217   | 35    | 8                       | 3           | 6                   | 3         | 3         |
 | 10               | 385   | 30    | 12                      | 4           | 10                  | 4         | 4         |
-| 15               | 686   | 25    | 18                      | 4           | 17                  | 7         | 4         |
-| 20               | 1,204 | 20    | 25                      | 5           | 34                  | 13        | 6         |
+| 15               | 686   | 25    | 17                      | 4           | 17                  | 7         | 4         |
+| 20               | 1,204 | 20    | 24                      | 5           | 34                  | 13        | 6         |
 
 - **Full waves times Hammers:** level 5 needs 24 Hammers that get through, level 20 needs 125. Today it is 12 for both.
 - With Siege Doctrine 5 the full waves drop to 2 (up to level 5), 3 (level 10 and 15) and 4 (level 20). Damage Control
@@ -382,3 +383,22 @@ Each slice ends with `npm run verify`.
 1. **Protection against series at night:** none in this concept, only Damage Control, healing and cheaper repair.
    Recommended: decide after the playtest, with the card on night protection.
 2. **Station picture:** does the Dock get its own module on the map? Recommended: yes, in slice 1.
+
+Decided while building slice 2, each the smallest choice that fits; change them if the playtest says so:
+
+3. **What the attacker learns:** the exact integrity damage of a wave, as before, and the total of levels lost, never
+   which ones, nor leftover damage or levels before and after. The integrity damage hints at the average building level.
+4. **Forecast:** only inside the scanner coverage and only as a range. Its low end assumes that the defender has Damage
+   Control. Leftover damage from earlier hits is not included.
+5. **A target without bombers** in the fleet is refused.
+6. **Waiting miners** stand in the Dock: they are not locked, defend the station and are the first a recall takes. What
+   flies again later can become an assignment of its own. A transport route waits as a whole.
+7. **Refund of a stopped upgrade** comes first, the Warehouse overflow after it, so the refund never vanishes silently.
+8. **Repairs need no requirements** and do not count for achievements. Lost levels leave no debris.
+9. **Half-price levels** cannot be farmed: influence and destruction debris count the current level at the full price, and
+   bombers are needed to lose a level at all.
+10. **Research also pauses after a station fell**, if a job then lacks its building level. Jobs that the fallen station
+    had paid for end with it.
+11. **Healing** of leftover damage uses the toughness of the current level. Damage left at the floor is dropped.
+12. **Bots** repair first: the Dock before Hangar and Warehouse, damaged defenses before new ones. They keep integrity as
+    their target until slice 3.
