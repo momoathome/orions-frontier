@@ -88,7 +88,6 @@ export async function runPlaytest(
   let playerIndex = 0;
   let ticks = 0;
   let snapshots = 0;
-  let maximumControlledPopulation = 0;
   let faultInjected = false;
 
   const registerMembers = (members: PlaytestPopulationMember[]) => {
@@ -98,7 +97,7 @@ export async function runPlaytest(
     }
   };
 
-  // The only writer of playerIndex, nextJoinAt and maximumControlledPopulation.
+  // The only writer of playerIndex and nextJoinAt.
   const joinDuePlayers = async (now: Date): Promise<void> => {
     while (playerIndex < config.populationLimit && nextJoinAt.getTime() <= now.getTime()) {
       const joined = await joinSyntheticPlayer(
@@ -114,10 +113,6 @@ export async function runPlaytest(
       registerMembers(joined.registeredResidents);
       playerIndex += 1;
       nextJoinAt = new Date(config.virtualStart.getTime() + playerIndex * config.joinIntervalMs);
-      maximumControlledPopulation = Math.max(
-        maximumControlledPopulation,
-        population.snapshot().length
-      );
     }
   };
 
@@ -144,7 +139,8 @@ export async function runPlaytest(
       virtualStart: new Date(config.virtualStart),
       virtualEnd: new Date(completedAt),
       realDurationMs: performance.now() - realStartedAt,
-      maximumControlledPopulation,
+      // The registry never forgets a member, so its size is the maximum.
+      maximumControlledPopulation: population.snapshot().length,
       metrics,
       warnings,
     };

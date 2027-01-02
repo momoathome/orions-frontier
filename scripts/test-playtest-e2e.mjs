@@ -93,9 +93,16 @@ assert.equal(smoke.virtualEnd, '2030-01-03T00:00:00.000Z');
 assert.equal(smoke.operations.ticks, 48 * 60 + 1);
 assert.equal(smoke.operations.snapshots, 97);
 // Two players, each bringing 1–2 bots from its user id. The ids count every inserted row, so world
-// generation shifts the split; the rule, not one split, is checked.
+// generation shifts the split; the rule, not one split, is checked. After them one bot arrives
+// every 12 hours.
 const residents = smoke.population.filter((member) => member.populationKind === 'resident_bot');
-assert.ok(residents.length >= 2 && residents.length <= 4, `${residents.length} resident bots`);
+const arrivals = residents
+  .map((member) => (Date.parse(member.joinedAt) - Date.parse(smoke.virtualStart)) / 3_600_000)
+  .filter((hours) => hours > 1)
+  .sort((a, b) => a - b);
+assert.deepEqual(arrivals, [12, 24, 36, 48]);
+const brought = residents.length - arrivals.length;
+assert.ok(brought >= 2 && brought <= 4, `${brought} bots came with the players`);
 assert.equal(smoke.operations.maximumControlledPopulation, 2 + residents.length);
 assert.ok(smoke.collector.botDecisions > 2);
 assert.equal(
