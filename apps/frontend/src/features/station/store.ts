@@ -49,6 +49,8 @@ interface StationState {
   salvageInRange: boolean;
   /** The building the Buildings tab scrolls to and marks next; the tab clears it. */
   focusBuilding: BuildingKey | null;
+  /** A station section to open from a place without its own way there; the map clears it. */
+  openRequest: { stationId: string; section: StationSection } | null;
   /** The ship whose card the Fleet tab opens next; the tab clears it. */
   focusShip: string | null;
 }
@@ -58,6 +60,7 @@ const state = reactive<StationState>({
   details: {},
   salvageInRange: false,
   focusBuilding: null,
+  openRequest: null,
   focusShip: null,
 });
 const research = useResearchStore();

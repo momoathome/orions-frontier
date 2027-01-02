@@ -5,10 +5,10 @@ import {
   durationFactor,
   INFLUENCE_FLEET_SHARE,
   INFLUENCE_RESOURCES_PER_POINT,
-  integrityWaveDamage,
   LAB_SLOT_LEVEL,
   LAB_SPEED_CAP,
   LAB_SPEED_PER_LEVEL,
+  SIEGE,
   TRAVEL_SPEED_FACTOR,
   WARP,
 } from '@orions-frontier/game-config';
@@ -24,9 +24,9 @@ import type { SiteLang } from '../../shared/lib/site-pages.js';
 const percent = (share: number) => Math.round(share * 100);
 const maxTimeSaving = percent(1 - durationFactor(100));
 const protectionHours = ATTACK_PROTECTION_DURATION_MS / 3_600_000;
-const firstBomber = integrityWaveDamage(1);
-const nextBomber = integrityWaveDamage(2) - firstBomber;
-const maxWave = integrityWaveDamage(1_000);
+const sideHit = percent(SIEGE.SIDE_HIT_SHARE);
+const healing = percent(SIEGE.HEAL_SHARE_PER_HOUR);
+const repair = percent(SIEGE.REPAIR_FACTOR);
 
 interface DataCopy {
   title: string;
@@ -65,7 +65,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
     },
     defense: {
       title: 'Station defense',
-      text: 'Defense power is the total at that level, without Shield Technology. A fight never destroys it.',
+      text: 'Defense power is the total at that level, without Shield Technology. Only bombers aimed at it take levels off.',
     },
     research: {
       title: 'Research',
@@ -106,8 +106,13 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrity',
-          `A station has ${BASE_STATION_INTEGRITY} integrity and regains 1 per hour. A won attack with one surviving bomber takes ${firstBomber}, each further bomber ${nextBomber} more, up to ${maxWave}. Siege Doctrine and Damage Control then change that result, also beyond this limit.`,
+          `A station has ${BASE_STATION_INTEGRITY} integrity and regains 1 per hour. Its hull is the toughness of all seven buildings together. A won attack on the integrity takes surviving bombers × ${SIEGE.BOMBER_DAMAGE} ÷ hull × 100, but at most ${SIEGE.BRACE_BASE} − average building level, kept between ${SIEGE.BRACE_MIN} and ${SIEGE.BRACE_MAX}. Siege Doctrine and Damage Control then change that result, also beyond this limit. A hit on a building or the defense costs ${sideHit}% of it.`,
         ],
+        [
+          'Bomber damage',
+          `Each surviving bomber deals ${SIEGE.BOMBER_DAMAGE} damage to the building or station defense it aims at. A level withstands ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH}^(level − 1). Damage takes levels off the top, buildings stop at level 1. Of the defense the highest upgrade falls first. What is left over adds to the next hit and heals by ${healing}% of the toughness per hour.`,
+        ],
+        ['Repair', `Levels a station had before cost ${repair}% of the resources and time.`],
         [
           'Protection',
           `New players cannot be attacked for ${protectionHours} hours. Attacking someone yourself ends it early.`,
@@ -156,7 +161,7 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
     },
     defense: {
       title: 'Verteidigung der Station',
-      text: 'Die Verteidigungskraft ist der Gesamtwert auf dieser Stufe, ohne Shield Technology. Ein Kampf zerstört sie nie.',
+      text: 'Die Verteidigungskraft ist der Gesamtwert auf dieser Stufe, ohne Shield Technology. Nur Bomber, die auf sie zielen, schießen Stufen ab.',
     },
     research: {
       title: 'Forschung',
@@ -197,7 +202,15 @@ export const dataCopy: Record<SiteLang, DataCopy> = {
         ],
         [
           'Integrität',
-          `Eine Station hat ${BASE_STATION_INTEGRITY} Integrität und gewinnt 1 pro Stunde zurück. Ein gewonnener Angriff mit einem überlebenden Bomber kostet ${firstBomber}, jeder weitere Bomber ${nextBomber} mehr, bis ${maxWave}. Siege Doctrine und Damage Control verändern erst dieses Ergebnis, auch über die Grenze hinaus.`,
+          `Eine Station hat ${BASE_STATION_INTEGRITY} Integrität und gewinnt 1 pro Stunde zurück. Ihre Hülle ist die Widerstandskraft aller sieben Gebäude zusammen. Ein gewonnener Angriff auf die Integrität kostet überlebende Bomber × ${SIEGE.BOMBER_DAMAGE} ÷ Hülle × 100, aber höchstens ${SIEGE.BRACE_BASE} − durchschnittliche Gebäudestufe, begrenzt auf ${SIEGE.BRACE_MIN} bis ${SIEGE.BRACE_MAX}. Siege Doctrine und Damage Control verändern erst dieses Ergebnis, auch über die Grenze hinaus. Ein Treffer auf ein Gebäude oder die Verteidigung kostet davon ${sideHit} %.`,
+        ],
+        [
+          'Bomberschaden',
+          `Jeder überlebende Bomber richtet ${SIEGE.BOMBER_DAMAGE} Schaden an dem Gebäude oder der Verteidigung an, auf die er zielt. Eine Stufe hält ${SIEGE.TOUGHNESS_BASE} × ${SIEGE.TOUGHNESS_GROWTH.toLocaleString('de-DE')}^(Stufe − 1) aus. Der Schaden nimmt die Stufen von oben weg, Gebäude fallen nie unter Stufe 1. Bei der Verteidigung fällt immer der höchste Ausbau zuerst. Was übrig bleibt, zählt beim nächsten Treffer mit und heilt pro Stunde um ${healing} % der Widerstandskraft.`,
+        ],
+        [
+          'Reparatur',
+          `Stufen, die eine Station schon einmal hatte, kosten ${repair} % der Ressourcen und der Zeit.`,
         ],
         [
           'Schutz',
@@ -255,10 +268,10 @@ export const germanResearchEffects: Record<string, string> = {
   'Ship attack': 'Angriff der Schiffe',
   'Ship defense': 'Verteidigung der Schiffe',
   'Station defense': 'Verteidigung der Station',
-  'Integrity damage taken': 'Erlittener Integritätsschaden',
+  'Bomber damage taken': 'Erlittener Bomberschaden',
   'Max integrity': 'Maximale Integrität',
   'Crew slots': 'Crewplätze',
-  'Bomber integrity damage': 'Integritätsschaden der Bomber',
+  'Bomber damage': 'Schaden der Bomber',
 };
 
 /** English descriptions come from the game; these say the same in German, without numbers. */
@@ -311,9 +324,11 @@ export const germanDataTexts: Record<BuildingKey | DefenseUpgradeKey | ResearchK
   weapons: 'Erhöht den Angriff aller Schiffe.',
   armor: 'Erhöht die Verteidigung aller Schiffe.',
   shields: 'Erhöht die Verteidigung jeder Station.',
-  damage_control: 'Bomber beschädigen die Integrität deiner Stationen weniger.',
+  damage_control:
+    'Bomber richten an Integrität, Gebäuden und Verteidigung deiner Stationen weniger Schaden an.',
   structural_reinforcement: 'Erhöht die maximale Integrität jeder Station.',
   fleet_coordination: 'Bringt in jedem Dock und jedem Hangar mehr Crewplätze.',
   capital_hulls: 'Öffnet die Großkampfschiffe: zuerst Ares und Nova, danach Horus und Reaper.',
-  siege_doctrine: 'Überlebende Bomber richten mehr Integritätsschaden an.',
+  siege_doctrine:
+    'Überlebende Bomber richten mehr Schaden an Integrität, Gebäuden und Verteidigung an.',
 };

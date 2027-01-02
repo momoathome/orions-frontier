@@ -4,6 +4,7 @@ import {
   calculateDefenseUpgradeBuildTime,
   durationFactor,
   getDefenseUpgrade,
+  SIEGE,
   requirementBlockers,
 } from '@orions-frontier/game-config';
 import {
@@ -11,7 +12,7 @@ import {
   defenseUpgradeKeys,
   isOneOf,
   type BuildingLevels,
-  type QueuedJob,
+  type BuildSlots,
   type ResearchLevels,
 } from '@orions-frontier/shared';
 
@@ -25,7 +26,7 @@ interface StationQueueInput {
   slots: number;
   /** Upgrades in a slot now. */
   running: { key: string; endsAt: number }[];
-  queue: QueuedJob[];
+  queue: BuildSlots['queue'];
   /** Current building levels; a running upgrade has not raised them yet. */
   buildings: BuildingLevels;
   research: ResearchLevels;
@@ -58,7 +59,7 @@ export function estimateStationQueueTimes(
       const factor = durationFactor(
         calculateConstructionSpeedBonus(buildings.core ?? 1) + input.constructionBonus
       );
-      const durationSeconds = seconds * factor;
+      const durationSeconds = seconds * factor * (job.repair ? SIEGE.REPAIR_FACTOR : 1);
       const endsAt = at + durationSeconds * 1_000;
       times.set(job.id, { durationSeconds, endsAt });
       running.push({ key: job.key, endsAt });
@@ -75,7 +76,7 @@ export function estimateStationQueueTimes(
 
 /** Base build time of the job, or null while it cannot start. */
 function buildSeconds(
-  job: QueuedJob,
+  job: BuildSlots['queue'][number],
   research: ResearchLevels,
   buildings: BuildingLevels
 ): number | null {
@@ -83,6 +84,7 @@ function buildSeconds(
   if (!isOneOf(defenseUpgradeKeys, job.key)) return null;
   const definition = getDefenseUpgrade(job.key);
   if (
+    !job.repair &&
     job.targetLevel === definition.startingLevel + 1 &&
     requirementBlockers(definition.requirements, research, buildings).length > 0
   ) {

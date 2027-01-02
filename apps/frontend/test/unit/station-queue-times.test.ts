@@ -10,7 +10,8 @@ import type { QueuedJob } from '@orions-frontier/shared';
 import { estimateStationQueueTimes } from '../../src/features/station/queue-times';
 
 const MIN = 60_000;
-const job = (id: string, kind: QueuedJob['kind'], key: string, targetLevel: number): QueuedJob => ({
+const job = (id: string, kind: QueuedJob['kind'], key: string, targetLevel: number) => ({
+  repair: false,
   id,
   kind,
   key,
@@ -75,5 +76,24 @@ describe('station queue times', () => {
     // The finished requirement may be the Core itself, which speeds the defense up.
     const core = key === 'core' ? level : 1;
     expect(times.get('j1')?.endsAt).toBeCloseTo(5 * MIN + seconds * speed(core) * 1_000);
+  });
+
+  test('a repair takes half the time and waits for no requirement', () => {
+    const times = estimateStationQueueTimes(
+      {
+        slots: 2,
+        running: [],
+        queue: [
+          { ...job('j1', 'building', 'warehouse', 3), repair: true },
+          { ...job('j2', 'defense', 'defense_drones', 1), repair: true },
+        ],
+        buildings: { core: 1, warehouse: 2 },
+        research: {},
+        constructionBonus: 0,
+      },
+      0
+    );
+    expect(times.get('j1')?.endsAt).toBeCloseTo(building('warehouse', 3, 1) / 2);
+    expect(times.has('j2')).toBe(true);
   });
 });

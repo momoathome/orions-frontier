@@ -1,17 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { getSpacecraft } from '@orions-frontier/game-config';
-import type { CombatParty, CombatReport } from '@orions-frontier/shared';
+import {
+  buildingKeys,
+  entriesOf,
+  isOneOf,
+  type CombatParty,
+  type CombatReport,
+} from '@orions-frontier/shared';
 import { apiClient, apiErrorMessage } from '../../shared/api/api-client';
+import { queuedJobName } from '../../shared/lib/queue';
 import { useAuthStore } from '../auth/index.js';
 import CostList from '../../shared/ui/CostList.vue';
 import CombatSide from './CombatSide.vue';
+import { useStationStore } from '../station/index.js';
+import { bombTargetName } from './bomb-target.js';
 import { useCombatStore } from './store.js';
 
 const { combatId } = defineProps<{ combatId: string }>();
 const report = ref<CombatReport | null>(null);
 const auth = useAuthStore();
 const combatStore = useCombatStore();
+const stationStore = useStationStore();
 const error = ref<string | null>(null);
 const loading = ref(false);
 
@@ -170,6 +180,46 @@ const loot = computed(() =>
     .map(([resourceKey, amount]) => ({ resourceKey, amount }))
 );
 const integrity = computed(() => Math.max(0, Math.min(100, report.value?.defenderIntegrity ?? 0)));
+/** What the bombers hit besides the integrity; exact levels only in the defender's own report. */
+const hit = computed(() => {
+  const current = report.value;
+  if (!current?.bombTarget || current.bombTarget === 'integrity' || current.integrityDamage === 0) {
+    return null;
+  }
+  const { bombTarget, levelsLost, buildingDamage } = current;
+  return {
+    name: bombTargetName(bombTarget),
+    lost:
+      levelsLost === 0
+        ? 'No level lost'
+        : `−${levelsLost} ${levelsLost === 1 ? 'level' : 'levels'}`,
+    levels: entriesOf(buildingDamage?.levels ?? {}).map(([key, { from, to }]) => ({
+      key,
+      name: queuedJobName({ kind: 'building', key }),
+      from,
+      to,
+    })),
+    leftover: buildingDamage?.leftover ?? 0,
+  };
+});
+const repairable = computed(
+  () =>
+    !!hit.value &&
+    hit.value.levels.length > 0 &&
+    !report.value?.stationDestroyed &&
+    stationStore.state.stations.some((station) => station.id === report.value?.defenderStationId)
+);
+function repair() {
+  const current = report.value;
+  if (!current?.bombTarget) return;
+  const building = isOneOf(buildingKeys, current.bombTarget) ? current.bombTarget : null;
+  stationStore.state.focusBuilding = building;
+  stationStore.state.openRequest = {
+    stationId: current.defenderStationId,
+    section: building ? 'buildings' : 'defense',
+  };
+}
+
 const time = computed(() =>
   report.value
     ? new Date(report.value.arrivesAt).toLocaleString(undefined, {
@@ -227,6 +277,22 @@ const time = computed(() =>
             <div class="h-1.5 overflow-hidden rounded-full bg-ui-line" aria-hidden="true">
               <div class="h-full rounded-full bg-ui-amber" :style="{ width: `${integrity}%` }" />
             </div>
+          </div>
+          <div v-if="hit" class="flex w-full flex-col gap-1.5">
+            <h4 class="text-xs text-ui-muted">{{ hit.name }} hit</h4>
+            <p class="ui-num text-ui-red">{{ hit.lost }}</p>
+            <ul v-if="hit.levels.length > 0" class="text-[13px] text-ui-soft">
+              <li v-for="level in hit.levels" :key="level.key">
+                {{ level.name }}
+                <span class="ui-num text-ui-bright">{{ level.from }} → {{ level.to }}</span>
+              </li>
+            </ul>
+            <p v-if="hit.leftover > 0" class="text-xs text-ui-muted">
+              <span class="ui-num">{{ hit.leftover }}</span> damage left, it heals by itself
+            </p>
+            <button v-if="repairable" type="button" class="ui-btn ui-btn-primary" @click="repair">
+              Repair
+            </button>
           </div>
           <button type="button" class="ui-btn watch h-9 px-3" @click="combatStore.watch(report)">
             Watch battle

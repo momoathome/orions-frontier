@@ -33,7 +33,7 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     if (!target) throw new Error('The target was not created');
     await sql`
       insert into station_spacecrafts (station_id, spacecraft_key, amount)
-      values (${station.id}, 'merlin', 1)`;
+      values (${station.id}, 'merlin', 1), (${station.id}, 'hammer', 1)`;
 
     await page.reload();
     const canvas = page.locator('canvas');
@@ -60,18 +60,25 @@ test('a pilot opens the attack modal from a foreign station and launches', async
     // One Merlin without research: the fleet total equals the ship's own values. Defense does not
     // count in an attack.
     const total = modal.getByRole('group', { name: 'Fleet total' });
-    await expect(total).toContainText(/Attack\s*15\s*Speed\s*120\s*Cargo\s*50/);
+    await expect(total).toContainText(/Attack\s*15\s*Speed\s*120\s*Cargo\s*100/);
     const arrival = modal.locator('dl > div').filter({ hasText: 'Arrival' });
     await expect(arrival).toContainText(/\d{2}:\d{2}/);
     // Without Warp Drive there is no warp choice.
     await expect(modal.getByRole('checkbox')).toHaveCount(0);
-    await modal.getByRole('button', { name: 'Attack with 1 ship' }).click();
+    // Only a fleet with a bomber has a target to choose.
+    const bombTarget = modal.getByRole('combobox', { name: 'Bomber target' });
+    await expect(bombTarget).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Max Hammer' }).click();
+    await expect(bombTarget).toHaveValue('integrity');
+    await bombTarget.selectOption({ label: 'Hangar' });
+    await expect(modal).toContainText('Levels lost');
+    await modal.getByRole('button', { name: 'Attack with 2 ships' }).click();
     await expect(modal).toBeHidden();
     await expect(panel).toContainText('Attack launched.');
 
     const missions = await sql`
-      select 1 from combat_missions where defender_station_id = ${target.id}`;
-    expect(missions).toHaveLength(1);
+      select bomb_target from combat_missions where defender_station_id = ${target.id}`;
+    expect(missions).toEqual([{ bomb_target: 'hangar' }]);
   } finally {
     await sql.end();
   }

@@ -51,6 +51,8 @@ function incomingComposition(report: CombatReport): string {
 const scoreHelpOpen = ref(false);
 // What an attack would meet now, computed on the server exactly as in a battle.
 const power = ref<DefensePower | null>(null);
+/** Leftover of bomber hits that the four upgrades share. */
+const wear = ref<{ damage: number; toughness: number } | null>(null);
 
 // Fleets this station sent to other stations, and fleets from elsewhere defending it.
 const garrisons = ref<Garrison[]>([]);
@@ -93,6 +95,7 @@ async function load(): Promise<void> {
     ]);
     upgrades.value = response.upgrades;
     power.value = response.power;
+    wear.value = response.damage > 0 ? response : null;
     garrisons.value = garrisonList;
     error.value = null;
   } catch (cause) {
@@ -111,7 +114,9 @@ const unsubscribe = [
   // known-limit: miners leaving or returning and allies' fleets arriving do not refresh the total;
   // add events for them if players rely on the live number.
   wsClient.on('transport_tick_completed', () => {
-    if (garrisons.value.some((g) => g.status !== 'stationed')) void load();
+    // Bombers of an attack that just landed may have taken levels.
+    if (garrisons.value.some((g) => g.status !== 'stationed') || incomingAttacks.value.length > 0)
+      void load();
   }),
   wsClient.on('spacecraft_build_completed', () => void load()),
   wsClient.on('incoming_attack', () => void load()),
@@ -166,10 +171,10 @@ onUnmounted(() => {
       >
         <p>
           What an attack would meet right now. <strong>Station</strong> is the upgrades below times
-          Shield Technology; it is never destroyed. <strong>Docked ships</strong> is the defense of
-          every ship at home, times Armor Technology; miners and fleets out flying do not count.
-          <strong>Support</strong> is every fleet stationed here from your other stations or allies,
-          with its owner's research.
+          Shield Technology; only bombers aimed at it take levels off.
+          <strong>Docked ships</strong> is the defense of every ship at home, times Armor
+          Technology; miners and fleets out flying do not count. <strong>Support</strong> is every
+          fleet stationed here from your other stations or allies, with its owner's research.
         </p>
         <p>
           If the attackers' total attack is higher, they win: your docked ships are lost and they
@@ -247,6 +252,10 @@ onUnmounted(() => {
 
       <h3 class="ui-label mt-2">Upgrades</h3>
       <p v-if="loading" class="animate-pulse text-ui-muted">Loading defense…</p>
+      <p v-if="wear" class="text-[13px] text-ui-amber">
+        <span class="ui-num">{{ wear.damage }} / {{ wear.toughness }}</span> damage until the
+        highest upgrade loses a level, heals by itself
+      </p>
       <UpgradeCard
         v-for="upgrade in upgrades"
         :key="upgrade.definition.key"

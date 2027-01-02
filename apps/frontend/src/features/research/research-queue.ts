@@ -27,7 +27,9 @@ export function useResearchQueue() {
       id: job.id,
       name: queuedJobName(job),
       tag: `Lv. ${job.targetLevel}`,
-      ...times.get(job.id),
+      ...(state.pausedJobIds.includes(job.id)
+        ? { note: 'paused, needs its Laboratory level back' }
+        : times.get(job.id)),
     }));
   });
   return { running, queue };

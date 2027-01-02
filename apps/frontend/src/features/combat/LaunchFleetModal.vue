@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { TRAVEL_SPEED_FACTOR, WARP, warpCost } from '@orions-frontier/game-config';
+import { bombTargets, type BombTarget } from '@orions-frontier/shared';
 import type {
   AttackForecast,
   CombatScouting,
@@ -21,6 +22,7 @@ import {
 } from '../fleet/index.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
+import { bombTargetEffect, bombTargetName, rangeText } from './bomb-target.js';
 import { useCombatStore } from './store.js';
 import ScoutedShips from './ScoutedShips.vue';
 
@@ -75,6 +77,16 @@ const shipCount = computed(() =>
   Object.values(fleet.value).reduce((sum, amount) => sum + amount, 0)
 );
 const hasShips = computed(() => shipCount.value > 0);
+/** Only bombers that come through a won battle hit the target. */
+const hasBombers = computed(
+  () =>
+    !allied &&
+    fighters.some(
+      (entry) => entry.definition.role === 'bomber' && fleet.value[entry.definition.key]
+    )
+);
+const bombTarget = ref<BombTarget>('integrity');
+const aim = computed(() => (hasBombers.value ? { bombTarget: bombTarget.value } : {}));
 const warp = ref(false);
 const selected = computed(() => fighters.filter((entry) => fleet.value[entry.definition.key]));
 // The fleet flies at its slowest ship; an attack prepays the way home, support stays open-ended.
@@ -159,8 +171,8 @@ let forecastRequest = 0;
 // The server predicts from what the scanner sees, outside it from the last combat report; typing
 // in the amounts waits for a short pause.
 watch(
-  () => [origin.id, station.id, fleet.value, lastScouting] as const,
-  ([originId, targetId, selected, scouting]) => {
+  () => [origin.id, station.id, fleet.value, lastScouting, aim.value] as const,
+  ([originId, targetId, selected, scouting, aimed]) => {
     clearTimeout(forecastTimer);
     const request = ++forecastRequest;
     if (allied || (!station.scanned && !scouting) || Object.keys(selected).length === 0) {
@@ -174,7 +186,7 @@ watch(
       try {
         const result = await apiClient.post<AttackForecast>(
           `/stations/${originId}/attacks/forecast`,
-          { targetStationId: targetId, fleet: selected }
+          { targetStationId: targetId, fleet: selected, ...aimed }
         );
         if (request === forecastRequest) forecast.value = result;
       } catch {
@@ -206,6 +218,32 @@ const expectedLoot = computed(() => {
   return forecast.value ? 'None' : '—';
 });
 
+/** What the surviving bombers do; only the scanner sees the tiers this is estimated from. */
+const siegeLines = computed(() => {
+  const siege = forecast.value?.siege;
+  if (!siege) return [];
+  const { integrityDamage, levelsLost, bombersPerLevel } = siege;
+  return [
+    ...(levelsLost
+      ? [
+          {
+            label: 'Levels lost',
+            value: bombersPerLevel ? rangeText(levelsLost) : 'None left to lose',
+          },
+        ]
+      : []),
+    ...(bombersPerLevel
+      ? [{ label: 'Bombers for the first level', value: rangeText(bombersPerLevel) }]
+      : []),
+    { label: 'Integrity', value: `−${rangeText(integrityDamage).replace('–', ' to −')}` },
+  ];
+});
+const siegeNote = computed(() => {
+  if (!station.scanned) return 'The station is outside your scanner, so the result is unknown.';
+  if (forecast.value && !forecast.value.siege) return 'Only bombers that survive a won battle hit.';
+  return 'If the attack wins. Earlier damage and a stronger defense than scanned are not included.';
+});
+
 const title = computed(() => {
   if (!allied) return `Attack ${station.name}`;
   return station.isOwn ? `Call ships to ${station.name}` : `Support ${station.name}`;
@@ -229,6 +267,7 @@ async function send() {
     await apiClient.post(`/stations/${origin.id}/${allied ? 'support' : 'attacks'}`, {
       targetStationId: station.id,
       fleet: fleet.value,
+      ...aim.value,
       warp: warp.value,
     });
     emit('launched');
@@ -364,6 +403,35 @@ async function send() {
             </div>
             <p class="text-[13px] text-ui-muted">{{ chanceBasis }}</p>
             <ScoutedShips v-if="lastScouting" :scouting="lastScouting" />
+          </section>
+
+          <section v-if="hasBombers" class="flex flex-col gap-1.5" data-bomb-target>
+            <label class="flex items-center justify-between gap-3">
+              <span class="font-semibold text-ui-soft">Bomber target</span>
+              <select v-model="bombTarget" class="ui-input w-44">
+                <option v-for="target in bombTargets" :key="target" :value="target">
+                  {{ bombTargetName(target) }}
+                </option>
+              </select>
+            </label>
+            <p class="text-[13px] text-ui-soft">{{ bombTargetEffect(bombTarget) }}</p>
+            <div
+              class="flex flex-col gap-1 transition-opacity"
+              :class="{ 'opacity-60': forecastLoading }"
+              aria-live="polite"
+            >
+              <dl v-if="siegeLines.length > 0" class="flex flex-col gap-1">
+                <div
+                  v-for="line in siegeLines"
+                  :key="line.label"
+                  class="flex justify-between gap-3"
+                >
+                  <dt class="text-ui-soft">{{ line.label }}</dt>
+                  <dd class="ui-num text-ui-bright">{{ line.value }}</dd>
+                </div>
+              </dl>
+              <p class="text-[13px] text-ui-muted">{{ siegeNote }}</p>
+            </div>
           </section>
 
           <section

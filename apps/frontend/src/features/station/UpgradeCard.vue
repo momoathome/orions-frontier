@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import {
   calculateBuildingBuildTime,
   calculateDefenseUpgradeBuildTime,
+  repairFactor,
 } from '@orions-frontier/game-config';
 import {
   getCostShortfall,
@@ -48,8 +49,20 @@ function buildSeconds(level: number): number {
     'blockers' in item
       ? calculateDefenseUpgradeBuildTime(item.definition.key, level)
       : calculateBuildingBuildTime(item.definition.key, level);
-  return base * stationStore.upgradeTimeFactor(stationId);
+  return base * repairFactor(level, item.peakLevel) * stationStore.upgradeTimeFactor(stationId);
 }
+
+const damaged = computed(() => item.level < item.peakLevel);
+/** Damage below a whole level; the defense upgrades share theirs, so their tab shows it. */
+const wear = computed(() =>
+  'damage' in item && item.damage > 0 ? { damage: item.damage, toughness: item.toughness } : null
+);
+const actionLabel = computed(() => {
+  if (!item.repair) return card.value.action;
+  return stationStore.startsNow(stationId, item)
+    ? `Repair to level ${item.queuedLevel + 1}`
+    : 'Queue repair';
+});
 
 const card = computed(() => {
   const shortfall = getCostShortfall(
@@ -149,8 +162,15 @@ const cancelUpgrade = () =>
           >→ {{ item.queuedLevel }}</span
         >
       </div>
-      <span v-if="card.upgradingNow" class="rounded bg-[#2a200b] px-2 py-0.5 text-xs text-ui-amber"
-        >Upgrading</span
+      <span
+        v-if="card.upgradingNow"
+        class="rounded bg-[#2a200b] px-2 py-0.5 text-xs text-ui-amber"
+        >{{ damaged ? 'Repairing' : 'Upgrading' }}</span
+      >
+      <span
+        v-else-if="damaged"
+        class="rounded border border-ui-red/40 bg-ui-red/10 px-2 py-0.5 text-xs text-ui-red"
+        >Damaged</span
       >
       <span v-else-if="card.maxed" class="rounded bg-ui-line px-2 py-0.5 text-xs text-ui-muted"
         >Max level</span
@@ -176,6 +196,15 @@ const cancelUpgrade = () =>
       {{ item.definition.description }}
     </p>
 
+    <p v-if="damaged" class="text-[13px] text-ui-red">
+      Damaged, was level <span class="ui-num">{{ item.peakLevel }}</span
+      >. Lost levels cost half the resources and time.
+    </p>
+    <p v-if="wear" class="text-[13px] text-ui-amber">
+      <span class="ui-num">{{ wear.damage }} / {{ wear.toughness }}</span> damage to the next lost
+      level, heals by itself
+    </p>
+
     <slot :maxed="card.maxed" />
 
     <div v-if="card.upgradingNow && card.endsAt" class="flex flex-col gap-1.5">
@@ -198,7 +227,19 @@ const cancelUpgrade = () =>
 
     <template v-else-if="card.canQueue">
       <div class="flex items-center justify-between gap-3">
-        <CostList :costs="item.upgradeCosts" :stock="stock?.resources" :duration="card.buildTime" />
+        <div class="flex flex-col gap-1">
+          <CostList
+            v-if="item.repair"
+            class="line-through opacity-60"
+            :costs="item.repair.fullCosts"
+            aria-label="Cost without the repair discount"
+          />
+          <CostList
+            :costs="item.upgradeCosts"
+            :stock="stock?.resources"
+            :duration="card.buildTime"
+          />
+        </div>
         <button
           type="button"
           class="ui-btn"
@@ -211,7 +252,7 @@ const cancelUpgrade = () =>
           :disabled="!card.queueable || starting"
           @click.stop="startUpgrade"
         >
-          {{ starting ? 'Starting…' : card.action }}
+          {{ starting ? 'Starting…' : actionLabel }}
         </button>
       </div>
       <span v-if="card.missing" class="text-xs text-ui-amber">{{ card.missing }}</span>

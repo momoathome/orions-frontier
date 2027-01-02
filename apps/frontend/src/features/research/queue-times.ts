@@ -16,7 +16,7 @@ export interface JobTime {
 /**
  * When each waiting research ends if nothing changes, by the server's rules: in queue order, as
  * slots free up, one level per technology at a time, and only once its prerequisites are done.
- * A job that cannot be placed has no entry.
+ * A job that cannot be placed has no entry, and neither has a paused one or what waits for it.
  */
 export function estimateQueueTimes(state: ResearchState, now: number): Map<string, JobTime> {
   const levels: ResearchLevels = {};
@@ -31,7 +31,7 @@ export function estimateQueueTimes(state: ResearchState, now: number): Map<strin
     }
   }
   const times = new Map<string, JobTime>();
-  let waiting = [...state.queue];
+  let waiting = state.queue.filter((job) => !state.pausedJobIds.includes(job.id));
   let at = now;
   while (waiting.length > 0) {
     for (const job of waiting) {

@@ -403,6 +403,17 @@ function openBuildingFromResearch(key: BuildingKey) {
   openFromResearch('buildings');
 }
 
+// The repair button of a combat report, whatever window shows it.
+watch(
+  () => stationStore.state.openRequest,
+  (request) => {
+    if (!request) return;
+    stationStore.state.openRequest = null;
+    accountModal.value = null;
+    openStation(request.stationId, request.section);
+  }
+);
+
 function openShipFromResearch(key: string) {
   stationStore.state.focusShip = key;
   openFromResearch('fleet');

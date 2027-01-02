@@ -1,5 +1,5 @@
 import {
-  activeMiners,
+  recallableMiners,
   estimateAssignmentCycle,
   getMiningTripPhase,
   getMiningTripPhaseEndsAt,
@@ -17,7 +17,9 @@ export interface OperationGroup {
   spacecraftName: string;
   assignments: Assignment[];
   totalAmount: number;
+  /** Ships not recalled, including those waiting at a damaged Dock. */
   activeAmount: number;
+  waitingAmount: number;
   recallRequestedAmount: number;
   isOwn: boolean;
 }
@@ -36,12 +38,14 @@ export function groupAssignments(
       assignments: [],
       totalAmount: 0,
       activeAmount: 0,
+      waitingAmount: 0,
       recallRequestedAmount: 0,
       isOwn: assignment.stationId === ownStationId,
     };
     group.assignments.push(assignment);
     group.totalAmount += assignment.assignedAmount;
-    group.activeAmount += activeMiners(assignment);
+    group.activeAmount += recallableMiners(assignment);
+    group.waitingAmount += assignment.waitingAmount;
     group.recallRequestedAmount += assignment.recallRequestedAmount;
     groups.set(key, group);
   }
@@ -141,11 +145,11 @@ export function planRecall(
   return group.assignments
     .map((assignment) => ({
       assignment,
-      home: homeWith(assignment, Math.min(amount, activeMiners(assignment))),
+      home: homeWith(assignment, Math.min(amount, recallableMiners(assignment))),
     }))
     .sort((a, b) => (a.home?.arrivesAt ?? Infinity) - (b.home?.arrivesAt ?? Infinity))
     .flatMap(({ assignment }) => {
-      const taken = Math.min(left, activeMiners(assignment));
+      const taken = Math.min(left, recallableMiners(assignment));
       left -= taken;
       return taken > 0 ? [{ assignment, amount: taken, home: homeWith(assignment, taken) }] : [];
     });

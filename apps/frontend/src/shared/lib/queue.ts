@@ -20,6 +20,8 @@ export interface QueueItem {
   id: string;
   name: string;
   tag: string;
+  /** Why it cannot run now. */
+  note?: string;
   durationSeconds?: number;
   endsAt?: number;
 }

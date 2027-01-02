@@ -9,6 +9,15 @@ const { fleet } = defineProps<{ fleet: StationSpacecraftsResponse }>();
 const bars = computed(() =>
   (['dock', 'hangar'] as const).map((key) => {
     const { used, capacity } = fleet[key];
+    // What the damaged building no longer carries in flight stays docked.
+    const crewOf = (pick: 'amount' | 'lockedAmount') =>
+      fleet.spacecrafts.reduce(
+        (sum, ship) =>
+          ship.definition.crewBuilding === key ? sum + ship[pick] * ship.definition.crew : sum,
+        0
+      );
+    const away = crewOf('lockedAmount');
+    const grounded = Math.max(0, crewOf('amount') - Math.max(away, capacity));
     const percent = capacity > 0 ? Math.min(100, (used / capacity) * 100) : 0;
     return {
       key,
@@ -18,6 +27,8 @@ const bars = computed(() =>
       percent,
       free: Math.max(0, capacity - used),
       tight: percent >= 90,
+      grounded,
+      canFly: Math.max(0, capacity - away),
     };
   })
 );
@@ -43,6 +54,11 @@ const bars = computed(() =>
           :style="{ width: `${bar.percent}%` }"
         />
       </div>
+      <p v-if="bar.grounded > 0" class="text-ui-amber" role="status">
+        <span class="ui-num">{{ bar.grounded }}</span> crew grounded: ships with up to
+        <span class="ui-num">{{ bar.canFly }}</span> crew can start. Repair the {{ bar.name }} to
+        fly with all.
+      </p>
     </div>
   </div>
 </template>

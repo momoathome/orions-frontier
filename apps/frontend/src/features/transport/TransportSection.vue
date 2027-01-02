@@ -117,6 +117,9 @@ const inFlight = computed(() =>
             {{ route.amount }}× {{ shipName(route.spacecraftKey) }} · keeps
             {{ formatAmount(route.keepAmount) }} here
           </span>
+          <span v-if="route.waiting" class="text-xs text-ui-amber">
+            Grounded until the Dock has room for these freighters
+          </span>
         </div>
         <button
           type="button"

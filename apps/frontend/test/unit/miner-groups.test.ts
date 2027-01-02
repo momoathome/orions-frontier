@@ -19,6 +19,7 @@ const assignment = (overrides: Partial<Assignment>): Assignment => ({
   spacecraftMiningRate: 1,
   spacecraftCargo: 10,
   assignedAmount: 4,
+  waitingAmount: 0,
   assignedAt: '2026-01-01T00:00:00Z',
   recallRequestedAt: null,
   recallRequestedAmount: 0,

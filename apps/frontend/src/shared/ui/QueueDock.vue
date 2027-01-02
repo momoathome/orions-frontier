@@ -130,7 +130,8 @@ const allDoneAt = computed(() => {
               >{{ item.name }}
               <span class="ui-num whitespace-nowrap text-ui-muted">{{ item.tag }}</span></span
             >
-            <span v-if="item.durationSeconds !== undefined" class="text-xs text-ui-muted"
+            <span v-if="item.note" class="text-xs text-ui-amber">{{ item.note }}</span>
+            <span v-else-if="item.durationSeconds !== undefined" class="text-xs text-ui-muted"
               >takes <span class="ui-num">{{ formatBuildTime(item.durationSeconds) }}</span></span
             >
           </span>

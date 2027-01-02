@@ -4,6 +4,7 @@ import {
   calculateBuildingBuildTime,
   calculateBuildingEffect,
   discountedBuildingUpgradeCost,
+  repairFactor,
 } from '@orions-frontier/game-config';
 import type { BuildingKey } from '@orions-frontier/shared';
 import { formatBuildingEffect, formatBuildTime } from '../../shared/lib/format';
@@ -33,6 +34,8 @@ const rows = computed(() => {
   const { key, maxLevel } = current.definition;
   return Array.from({ length: maxLevel }, (_, index) => {
     const level = index + 1;
+    // A level bombers took costs half, like on the building card.
+    const repair = level > current.level ? repairFactor(level, current.peakLevel) : 1;
     return {
       level,
       effects: calculateBuildingEffect(key, level).map((effect) =>
@@ -40,12 +43,16 @@ const rows = computed(() => {
       ),
       // Nanite Assembly discounts every level, like the building card.
       costs:
-        level > 1 ? discountedBuildingUpgradeCost(key, level, research.modifiers.buildingCost) : [],
+        level > 1
+          ? discountedBuildingUpgradeCost(key, level, research.modifiers.buildingCost * repair)
+          : [],
       // Today's Core and Construction Robotics, like the building card.
       buildTime:
         level > 1
           ? formatBuildTime(
-              calculateBuildingBuildTime(key, level) * stationStore.upgradeTimeFactor(stationId)
+              calculateBuildingBuildTime(key, level) *
+                repair *
+                stationStore.upgradeTimeFactor(stationId)
             )
           : null,
       unlocks: current.unlockMilestones[level] ?? [],

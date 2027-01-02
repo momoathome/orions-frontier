@@ -518,6 +518,9 @@ const PHASES = [
                 {{ group.activeAmount || group.totalAmount }}× {{ group.spacecraftName }}
               </span>
               <span v-if="!group.isOwn" class="text-xs text-ui-dim">other station</span>
+              <span v-else-if="group.waitingAmount > 0" class="text-xs text-ui-amber">
+                {{ group.waitingAmount }} wait for room in the Dock
+              </span>
               <span v-else-if="group.recallRequestedAmount" class="text-xs text-ui-amber">
                 {{
                   group.activeAmount === 0 ? 'Recalled' : `${group.recallRequestedAmount} recalled`

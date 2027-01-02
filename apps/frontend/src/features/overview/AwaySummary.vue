@@ -27,6 +27,14 @@ const stationStore = useStationStore();
 const report = ref<AwayReport | null>(null);
 const combatId = ref<string | null>(null);
 
+// The repair button of a report opens the station, which this window would cover.
+watch(
+  () => stationStore.state.openRequest,
+  (request) => {
+    if (request) report.value = null;
+  }
+);
+
 // Once per absence and account in this browser; the server keeps the absence until the next one.
 const seenKey = () => `away_report_seen:${auth.user?.id ?? ''}`;
 const load = () =>

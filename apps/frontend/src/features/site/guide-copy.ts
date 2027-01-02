@@ -98,7 +98,8 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Battles follow fixed rules without luck. The attack of the fleet meets the defense of the station and its docked ships, and the stronger side wins. The bigger your advantage, the fewer ships you lose. The winner takes up to 30% of every resource the warehouse does not protect.',
-          'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it: 20 for one bomber, at most 35 per wave. Siege Doctrine research raises both. One point grows back every hour. So a station takes at least three won waves to fall, or two with that research at its highest level, and its owner can see them coming.',
+          'Stations are never captured. They have 100 integrity, and only bombers that survive a won battle take some of it. The higher the buildings, the less each bomber does and the less a single wave can take: a young station falls after three strong waves, one with level 20 buildings after five. Siege Doctrine research helps the attacker, Damage Control the defender. One point grows back every hour, and the owner can see every wave coming.',
+          'Bombers can also aim at one building or at the station defense. Each hit then shoots levels off, and the station loses half the integrity. A smaller Dock or Hangar grounds the ships that no longer fit, a smaller Warehouse spills its stock into the debris. Lost levels come back for half the resources and half the time, and grounded miners go back to work by themselves.',
           'At zero the station breaks apart into a debris field. If it was your last one, you start again with a new station and keep your research.',
         ],
       },
@@ -223,7 +224,8 @@ export const guideCopy: Record<SiteLang, GuideCopy> = {
         },
         text: [
           'Kämpfe laufen nach festen Regeln, ohne Glück. Der Angriff der Flotte trifft auf die Verteidigung der Station und ihrer angedockten Schiffe, die stärkere Seite gewinnt. Je größer deine Übermacht, desto weniger Schiffe verlierst du. Der Sieger nimmt bis zu 30 % von allem mit, was das Lager nicht schützt.',
-          'Stationen werden nie erobert. Sie haben 100 Integrität, und nur Bomber, die einen gewonnenen Kampf überleben, senken sie: ein Bomber um 20, eine Welle höchstens um 35. Die Forschung Siege Doctrine erhöht beides. Pro Stunde wächst ein Punkt nach. Eine Station fällt also frühestens nach drei gewonnenen Wellen, mit voll erforschter Siege Doctrine nach zwei, und ihr Besitzer sieht sie kommen.',
+          'Stationen werden nie erobert. Sie haben 100 Integrität, und nur Bomber, die einen gewonnenen Kampf überleben, senken sie. Je höher die Gebäude, desto weniger richtet jeder Bomber an und desto weniger schafft eine einzelne Welle: Eine junge Station fällt nach drei starken Wellen, eine mit Gebäuden auf Stufe 20 nach fünf. Die Forschung Siege Doctrine hilft dem Angreifer, Damage Control dem Verteidiger. Pro Stunde wächst ein Punkt nach, und der Besitzer sieht jede Welle kommen.',
+          'Bomber können auch auf ein Gebäude oder auf die Verteidigung zielen. Dann schießen sie Stufen ab, und die Station verliert nur halb so viel Integrität. Ein kleineres Dock oder ein kleinerer Hangar hält Schiffe am Boden, die nicht mehr hineinpassen. Aus einem kleineren Warehouse fällt der Überschuss ins Trümmerfeld. Verlorene Stufen kosten beim Wiederaufbau nur die Hälfte an Ressourcen und Zeit, und Miner ohne Platz fliegen danach von selbst weiter.',
           'Bei null zerbricht die Station zu einem Trümmerfeld. War es deine letzte, fängst du mit einer neuen Station an und behältst deine Forschung.',
         ],
       },

@@ -2,6 +2,7 @@ import { computed } from 'vue';
 import {
   calculateBuildingBuildTime,
   calculateDefenseUpgradeBuildTime,
+  SIEGE,
 } from '@orions-frontier/game-config';
 import { buildingKeys, defenseUpgradeKeys, isOneOf } from '@orions-frontier/shared';
 import { live } from '../../shared/lib/live.js';
@@ -26,11 +27,13 @@ export function useBuildQueue(station: () => string) {
           ? calculateBuildingBuildTime(entry.key, entry.targetLevel)
           : isOneOf(defenseUpgradeKeys, entry.key)
             ? calculateDefenseUpgradeBuildTime(entry.key, entry.targetLevel)
-            : 0) * stationStore.upgradeTimeFactor(station());
+            : 0) *
+        (entry.repair ? SIEGE.REPAIR_FACTOR : 1) *
+        stationStore.upgradeTimeFactor(station());
       return {
         id: `${entry.kind}:${entry.key}`,
         name: queuedJobName(entry),
-        tag: `Lv. ${entry.targetLevel}`,
+        tag: `Lv. ${entry.targetLevel}${entry.repair ? ' repair' : ''}`,
         startedAt: endsAt - seconds * 1_000,
         endsAt,
       };
@@ -63,7 +66,7 @@ export function useBuildQueue(station: () => string) {
     return value.queue.map((job) => ({
       id: job.id,
       name: queuedJobName(job),
-      tag: `Lv. ${job.targetLevel}`,
+      tag: `Lv. ${job.targetLevel}${job.repair ? ' repair' : ''}`,
       ...times.get(job.id),
     }));
   });

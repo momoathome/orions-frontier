@@ -39,6 +39,11 @@ const arrivals = computed(() =>
 const sources = computed(() => sortSources(income.value?.sources ?? [], sourcePrefs.order));
 const workingMiners = computed(() => sources.value.reduce((sum, source) => sum + source.miners, 0));
 
+/** Miners a damaged Dock grounded; they start again by themselves. */
+const waitingMiners = computed(() =>
+  (detail.value?.assignments ?? []).reduce((sum, { waitingAmount }) => sum + waitingAmount, 0)
+);
+
 const SORT_LABELS = { depletion: 'Depleted first', rate: 'Highest rate' } as const;
 function toggleSort() {
   sourcePrefs.order = sourcePrefs.order === 'depletion' ? 'rate' : 'depletion';
@@ -158,6 +163,10 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
             {{ SORT_LABELS[sourcePrefs.order] }}
           </button>
         </div>
+        <p v-if="waitingMiners > 0" class="text-[13px] text-ui-amber">
+          {{ waitingMiners }} {{ waitingMiners === 1 ? 'miner waits' : 'miners wait' }} for room in
+          the Dock. They go back to work by themselves once it is repaired.
+        </p>
         <button
           v-for="source in sources"
           :key="source.asteroidId"

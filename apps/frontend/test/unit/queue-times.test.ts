@@ -23,6 +23,7 @@ function state(
       stationId: 's1',
       paidCost: [],
     })),
+    pausedJobIds: [],
     technologies: researchDefinitions.map((definition) => {
       const endsAt = running[definition.key];
       return {
@@ -94,5 +95,10 @@ describe('research queue times', () => {
   test('a job whose prerequisite never arrives has no time', () => {
     const times = estimateQueueTimes(state({}, [['weapons', 3]]), 0);
     expect(times.size).toBe(0);
+  });
+
+  test('a paused job has no estimate', () => {
+    const paused = { ...state({}, [['weapons', 1]]), pausedJobIds: ['job1'] };
+    expect(estimateQueueTimes(paused, 0).has('job1')).toBe(false);
   });
 });
