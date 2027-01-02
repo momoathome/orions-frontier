@@ -79,7 +79,7 @@ times and rates come from the same model as the simulation.
 
 This gives every ship value a meaning: the mining rate shortens the working phase, speed pays off on
 long distances, cargo space spreads the travel time over more cargo, and a stronger miner brings more
-performance per hangar place.
+performance per Dock place.
 
 ## Baseline
 

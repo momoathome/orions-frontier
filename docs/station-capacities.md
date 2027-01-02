@@ -14,19 +14,32 @@ The capacity grows exponentially like the upgrade costs: `5000 × 1.45^(level �
 
 - The next upgrade of every building at the same level always fits into storage. Core level 20 needs
   1,680,550 Carbon, the Warehouse at level 19 holds 4,014,200. A unit test guards this.
-- A station whose Warehouse keeps up with Core and Hangar can be left alone overnight. With three
+- A station whose Warehouse keeps up with Core and Dock can be left alone overnight. With three
   Moles (the state after mission 4) on two resources (about 570/h each), level 1 lasts just under 9
   hours. Players who let the Warehouse fall behind the fleet have to look in more often.
 
 `protected_storage` is `level × 300` and small on purpose: a full storage is a worthwhile raid target,
 and one wave takes 30% of the unprotected rest.
 
-## Hangar and crew
+## Dock, Hangar and crew
 
-`hangar_capacity` means crew places:
-`⌊(10 + 10 × level + (level − 1)²) × 1.25 × (1 + 0.1 × (level − 1))⌋` (level 1: 25, level 5: 133,
-level 10: 453, level 20: 2069). Every ship takes the number of crew given in its definition. All
-existing ships count, including traveling and locked ones, and so do all ships in the build queue.
+Two buildings house crews, each with its own places:
+
+| Building | Effect            | Houses                                  | Level 1 | Level 5 | Level 10 | Level 20 |
+| -------- | ----------------- | --------------------------------------- | ------: | ------: | -------: | -------: |
+| Dock     | `dock_capacity`   | miners, salvagers, freighters, Settlers |      22 |     117 |      399 |    1,821 |
+| Hangar   | `hangar_capacity` | fighters and bombers                    |      20 |     106 |      362 |    1,655 |
+
+The places are `⌊(10 + 10 × level + (level − 1)²) × factor × (1 + 0.1 × (level − 1))⌋` with factor 1.1
+for the Dock and 1.0 for the Hangar (`calculateCrewCapacity`). Costs and build times are the same.
+Fleet Coordination raises both.
+
+The role of a ship decides its building; `crewBuilding` in its definition says which. The two are
+checked apart: a full Dock never blocks a Merlin, a full Hangar never blocks a Mole. An order with
+ships of both needs room in both, otherwise nothing is built. Gifts and mission rewards follow the
+same rule. Every ship takes the number of crew given in its definition. All existing ships count,
+including traveling and locked ones, and so do all ships in the build queue. Production slots and the
+build queue stay shared.
 
 Building reserves the needed capacity atomically when the order is placed. Its completion only moves
 the already reserved places from the queue to the fleet. Destroyed ships free their crew places

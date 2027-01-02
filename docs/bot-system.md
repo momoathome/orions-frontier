@@ -59,7 +59,7 @@ profile losing its play style.
 | --------------------- | --------- | -------------------------------------------------------- |
 | `stabilize_station`   | economy   | Assign an available miner, otherwise build Mole, storage |
 | `increase_income`     | economy   | Build up three Moles and one Titan                       |
-| `increase_capacity`   | economy   | Upgrade Warehouse/Hangar at a bottleneck                 |
+| `increase_capacity`   | economy   | Upgrade Warehouse, Dock or Hangar at a bottleneck        |
 | `research_technology` | research  | Research, preferring unlocks and expansion               |
 | `explore_sector`      | expansion | Discover a Frontier sector by expedition                 |
 | `establish_colony`    | expansion | Found a colony in a discovered sector                    |
@@ -78,6 +78,12 @@ goal is scored so high that it beats every other; its reward finances the next s
 mission that cannot be collected yet (for example with full storage) creates no goal. Research
 missions first start the missing prerequisite research; “distribute miners” recalls one miner when
 all of them are on one resource, and free miners prefer a resource that is not being mined yet.
+
+### Dock and Hangar
+
+Bots count crew like players, per building: miners, freighters and Collectors need places in the
+Dock, warships in the Hangar. A ship that finds no place leads to an upgrade of its own building; a
+full Dock never holds back the strike force and a full Hangar never the miners.
 
 ### Goal commitment
 

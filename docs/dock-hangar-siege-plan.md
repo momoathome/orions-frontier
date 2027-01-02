@@ -1,6 +1,6 @@
 # Concept: Dock, Hangar and bombers against buildings
 
-Status: concept, nothing built. Direction decided on 2027-01-02. All numbers are starting values, calculated from
+Status: slice 1 is built (Dock, Hangar, cargo, changeover, bots), slices 2 and 3 are not. Direction decided on 2027-01-02. All numbers are starting values, calculated from
 `packages/game-config` and not yet checked by a playtest.
 
 All stations in the examples are invented. The **example station** has a Hangar 10 today with 360 crew places of miners
@@ -79,7 +79,7 @@ the build queue.
 | Station         | Today     | Dock                  | New Hangar          |
 | --------------- | --------- | --------------------- | ------------------- |
 | Example station | Hangar 10 | 10: 360 of 399 places | 5: 80 of 106 places |
-| Smaller example | Hangar 7  | 7: 180 of 204 places  | 3: 30 of 52 places  |
+| Smaller example | Hangar 7  | 7: 180 of 204 places  | 2: 30 of 34 places  |
 | New station     | Hangar 1  | 1: all ships fit      | 1: 0 of 20          |
 
 - **No station starts over its limit.** Without the first rule it could: whoever fills today's 453 places with miners
