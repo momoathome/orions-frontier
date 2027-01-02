@@ -28,6 +28,8 @@ import { hasActiveMining, stationModifiers } from './shared.js';
 const COOLDOWN_WIN_MS = 6 * 3_600_000;
 const COOLDOWN_LOSS_MS = 24 * 3_600_000;
 const COOLDOWN_RETRY_RETALIATION_MS = 1 * 3_600_000;
+/** How long a bot answers an attack, with or without bombers. */
+const RETALIATION_WINDOW_MS = 48 * 3_600_000;
 
 /** Find the smallest fighter group that can exceed required attack power. */
 function smallestSufficientGroup(
@@ -363,7 +365,7 @@ export function generateRetaliateCandidates(
 ): GoalCandidate[] {
   const candidates = new Map<string, GoalCandidate>();
   const now = state.now;
-  const recentCutoff = now.getTime() - 24 * 3_600_000;
+  const recentCutoff = now.getTime() - RETALIATION_WINDOW_MS;
 
   const attackerIds = new Set<string>();
   for (const report of state.combatReports) {
@@ -432,16 +434,18 @@ export function generateRetaliateCandidates(
 }
 
 /**
- * Only a warlord strikes back with bombers, and only at a player whose attack started the conflict.
- * known-limit: the bot remembers the reports of the last 30 days; lift if older feuds matter.
+ * Only a warlord strikes back with bombers, and only at a player whose attack came first within the
+ * retaliation window; older battles are forgotten.
  */
 function mayBomb(state: GoalBotState, target: VisibleStation, profile: BotProfile): boolean {
   if (profile !== 'warlord' || target.ownerType !== 'player') return false;
   const parties = [state.userId, target.ownerId];
+  const cutoff = state.now.getTime() - RETALIATION_WINDOW_MS;
   const [first] = state.combatReports
     .filter(
       (report) =>
         report.winner !== null &&
+        new Date(report.createdAt).getTime() >= cutoff &&
         parties.includes(report.attackerUserId) &&
         parties.includes(report.defenderUserId)
     )

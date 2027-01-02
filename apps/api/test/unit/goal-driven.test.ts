@@ -1908,6 +1908,16 @@ test('only a warlord a player attacked first strikes back with bombers', async (
   assert.deepEqual(await strike('warlord', {}, stepRaid, 'station:target-1'), none, 'a raid');
   const began = combatReport('bot-1', 'opponent-1', ago(30));
   assert.deepEqual(await strike('warlord', { combatReports: [attacked, began] }), none);
+  // An attack counts for 48 hours, for the bombers and for striking back at all.
+  for (const [hours, hammers, goals] of [
+    [48, 2, 1],
+    [48.01, 0, 0],
+  ] as const) {
+    const combatReports = [combatReport('opponent-1', 'bot-1', ago(hours))];
+    assert.equal((await strike('warlord', { combatReports }))[0], hammers, `${hours} h`);
+    const state = baseState(station, { visibleStations: [target], combatReports });
+    assert.equal(generateRetaliateCandidates(state, 'warlord').length, goals, `${hours} h`);
+  }
   const bot = { ...target, ownerType: 'bot' as const };
   assert.deepEqual(await strike('warlord', { visibleStations: [bot] }), none);
 });

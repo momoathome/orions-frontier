@@ -88,9 +88,10 @@ full Dock never holds back the strike force and a full Hangar never the miners.
 ### Bombers
 
 Bots raid with fighters only. A `warlord` takes its docked bombers along when it retaliates against a player
-whose attack started the conflict, as far as the reports of the last 30 days show. It aims at the station
-defense while the scanner shows any, then at the highest building, never at the Core. Bots repair lost levels
-like players: half the resources, the full time. Bots do not build bombers yet.
+whose attack was the first between the two in the last 48 hours. Bots retaliate at all only within these 48
+hours. It aims at the station defense while the scanner shows any, then at the highest building, never at
+the Core. Bots repair lost levels like players: half the resources, the full time. Bots do not build bombers
+yet.
 
 ### Goal commitment
 
