@@ -7,6 +7,7 @@ import { live } from '../../shared/lib/live.js';
 import { useResearchStore } from '../research/index.js';
 import { useStationStore } from '../station/index.js';
 import AsteroidPanel from './AsteroidPanel.vue';
+import { groupAssignments, nextHomecoming, phaseSummary } from './miner-groups';
 import { sortSources, sourcePrefs } from './source-sort';
 import { forecastStorage } from './storage-forecast';
 import CostList from '../../shared/ui/CostList.vue';
@@ -15,7 +16,12 @@ const { stationId } = defineProps<{ stationId: string }>();
 defineSlots<{ default?(): unknown }>();
 const stationStore = useStationStore();
 const research = useResearchStore();
-const selectedAsteroidId = ref<string | null>(null);
+/** The asteroid shown over the tab, with the window its button asked for. */
+const selected = ref<{ id: string; startWith: 'assign' | 'recall' | null } | null>(null);
+const SHOWN_SOURCES = 5;
+const allArrivals = ref(false);
+const allSources = ref(false);
+const openSourceId = ref<string | null>(null);
 
 const now = computed(() => live.now);
 const detail = computed(() => stationStore.state.details[stationId] ?? null);
@@ -34,22 +40,61 @@ const rows = computed(() => {
 });
 
 const arrivals = computed(() =>
-  (income.value?.arrivals ?? []).filter((arrival) => arrival.arrivesAt > now.value).slice(0, 5)
+  (income.value?.arrivals ?? []).filter((arrival) => arrival.arrivesAt > now.value)
 );
-const sources = computed(() => sortSources(income.value?.sources ?? [], sourcePrefs.order));
-const workingMiners = computed(() => sources.value.reduce((sum, source) => sum + source.miners, 0));
+const sources = computed(() =>
+  sortSources(income.value?.sources ?? [], sourcePrefs.order).map((source) => {
+    const next = nextHomecoming(source.assignments, now.value);
+    return {
+      ...source,
+      ships: groupAssignments(source.assignments, stationId)
+        .filter((group) => group.activeAmount > 0)
+        .sort(
+          (a, b) =>
+            b.activeAmount - a.activeAmount || a.spacecraftName.localeCompare(b.spacecraftName)
+        )
+        .map((group) => `${group.activeAmount}× ${group.spacecraftName}`)
+        .join(', '),
+      phases: phaseSummary(source.assignments, now.value, source.salvage),
+      next: next
+        ? `${next.estimated ? '~' : ''}${formatCountdown(next.arrivesAt, now.value)}`
+        : '—',
+    };
+  })
+);
+/** "120 miners, 3 salvagers": the ships at work. */
+const workingShips = computed(() => {
+  const count = (salvage: boolean) =>
+    sources.value.reduce((sum, s) => sum + (s.salvage === salvage ? s.miners : 0), 0);
+  const miners = count(false);
+  const salvagers = count(true);
+  return [
+    ...(miners > 0 || salvagers === 0 ? [`${miners} ${miners === 1 ? 'miner' : 'miners'}`] : []),
+    ...(salvagers > 0 ? [`${salvagers} ${salvagers === 1 ? 'salvager' : 'salvagers'}`] : []),
+  ].join(', ');
+});
+
+/** "+120/h"; warp can also burn more than the miners bring. */
+function rateLabel(rate: number): { text: string; style: string } {
+  if (rate === 0) return { text: '—', style: 'text-ui-dim' };
+  return rate > 0
+    ? { text: `+${formatRate(rate)}/h`, style: 'text-ui-cyan' }
+    : { text: `−${formatRate(-rate)}/h`, style: 'text-ui-red' };
+}
 
 const SORT_LABELS = { depletion: 'Depleted first', rate: 'Highest rate' } as const;
 function toggleSort() {
   sourcePrefs.order = sourcePrefs.order === 'depletion' ? 'rate' : 'depletion';
 }
-
-const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown composition');
 </script>
 
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden text-sm">
-    <div v-if="income" class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
+    <div
+      v-if="income"
+      class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4"
+      :inert="selected !== null"
+    >
       <!-- What the station earns, and how long its storage keeps up. -->
       <section class="flex flex-col gap-2" aria-label="Income">
         <h3 class="ui-label">Expected income</h3>
@@ -58,12 +103,9 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
             <div class="flex items-center gap-2">
               <img :src="row.image" alt="" class="h-5 w-5 shrink-0 object-contain" />
               <span class="flex-1 text-ui-text">{{ row.name }}</span>
-              <span
-                class="ui-num font-semibold"
-                :class="row.rate > 0 ? 'text-ui-cyan' : 'text-ui-dim'"
-              >
-                {{ row.rate > 0 ? `+${formatRate(row.rate)}/h` : '—' }}
-              </span>
+              <span class="ui-num font-semibold" :class="rateLabel(row.rate).style">{{
+                rateLabel(row.rate).text
+              }}</span>
             </div>
             <div class="ui-bar">
               <div
@@ -90,6 +132,18 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
                 Full in {{ formatWait(row.hoursToFull) }}
               </span>
             </div>
+            <div
+              v-if="row.warpFuel > 0"
+              class="flex items-baseline justify-between gap-2 text-xs text-ui-muted"
+            >
+              <span
+                >Mined <span class="ui-num text-ui-text">+{{ formatRate(row.mined) }}/h</span></span
+              >
+              <span title="While there is enough Hydrogenium; without it ships fly at normal speed"
+                >Warp fuel
+                <span class="ui-num text-ui-orange">−{{ formatRate(row.warpFuel) }}/h</span></span
+              >
+            </div>
           </li>
         </ul>
         <p v-if="income.unknownPerHour > 0" class="text-xs text-ui-muted">
@@ -99,10 +153,21 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
 
       <!-- The live part: cargo on its way home. -->
       <section class="flex flex-col gap-2" aria-label="Arriving cargo">
-        <h3 class="ui-label">Arriving</h3>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="ui-label">Arriving</h3>
+          <button
+            v-if="arrivals.length > 1"
+            type="button"
+            class="text-xs text-ui-cyan hover:text-ui-bright"
+            :aria-expanded="allArrivals"
+            @click="allArrivals = !allArrivals"
+          >
+            {{ allArrivals ? 'Show less' : `+${arrivals.length - 1} more` }}
+          </button>
+        </div>
         <ol v-if="arrivals.length > 0" class="flex flex-col gap-2">
           <li
-            v-for="arrival in arrivals"
+            v-for="arrival in allArrivals ? arrivals : arrivals.slice(0, 1)"
             :key="arrival.tripId"
             class="grid grid-cols-[4.5rem_1fr] items-center gap-3 rounded-md border border-ui-line bg-ui-card px-3 py-2"
           >
@@ -122,19 +187,13 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
         </p>
       </section>
 
+      <!-- Freighters between own stations, given by the panel once researched. -->
+      <slot />
+
       <!-- Where it comes from, and what runs out. -->
       <section class="flex flex-col gap-2" aria-label="Sources">
         <div class="flex items-center gap-2">
-          <h3 class="ui-label">
-            Sources ({{ workingMiners }} {{ workingMiners === 1 ? 'miner' : 'miners' }})
-          </h3>
-          <span
-            v-for="{ count, name } in idleShips"
-            :key="name"
-            class="rounded bg-[#2a200b] px-2 py-0.5 text-xs text-ui-amber"
-          >
-            {{ count }} {{ count === 1 ? name : `${name}s` }} idle
-          </span>
+          <h3 class="ui-label">Sources ({{ workingShips }})</h3>
           <button
             v-if="sources.length > 1"
             type="button"
@@ -158,71 +217,141 @@ const sourceName = (key: string | null) => (key ? resourceName(key) : 'Unknown c
             {{ SORT_LABELS[sourcePrefs.order] }}
           </button>
         </div>
-        <button
-          v-for="source in sources"
-          :key="source.asteroidId"
-          type="button"
-          class="ui-card text-left transition hover:border-ui-cyan/40"
-          @click="selectedAsteroidId = source.asteroidId"
-        >
-          <div class="flex items-center gap-2">
-            <span
-              class="h-2.5 w-2.5 shrink-0 rounded-full"
-              :style="{ background: resourceColor(source.primaryResourceKey) }"
-            />
-            <span class="font-semibold text-ui-bright">{{ source.asteroidName }}</span>
-            <span class="flex-1 text-xs text-ui-dim">{{
-              sourceName(source.primaryResourceKey)
-            }}</span>
-            <span class="ui-num font-semibold text-ui-cyan"
-              >~{{ formatRate(source.perHour) }}/h</span
-            >
-          </div>
-          <ul
-            v-if="source.byResource.length > 0"
-            class="ui-num flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-soft"
-            aria-label="Yield per resource"
+        <div v-if="idleShips.length > 0" class="flex flex-wrap gap-2">
+          <span
+            v-for="{ count, name } in idleShips"
+            :key="name"
+            class="rounded bg-[#2a200b] px-2 py-0.5 text-xs text-ui-amber"
           >
-            <li
-              v-for="entry in source.byResource"
-              :key="entry.resourceKey"
-              class="flex items-center gap-1"
-              :title="resourceName(entry.resourceKey)"
-            >
-              <img
-                :src="resources[entry.resourceKey].image"
-                :alt="resourceName(entry.resourceKey)"
-                class="h-4 w-4 object-contain"
-              />{{ formatRate(entry.perHour) }}/h
-            </li>
-          </ul>
-          <span class="text-xs text-ui-muted">
-            {{ source.miners }} {{ source.miners === 1 ? 'miner' : 'miners' }}, ~{{
-              formatRate(source.miners > 0 ? source.perHour / source.miners : 0)
-            }}/h each<template v-if="source.depletionHours !== null"
-              >,
-              <span :class="source.depletionHours < 24 ? 'text-ui-amber' : ''"
-                >depleted in {{ formatWait(source.depletionHours) }}</span
-              >
-            </template>
+            {{ count }} {{ count === 1 ? name : `${name}s` }} idle
           </span>
+        </div>
+        <ul v-if="sources.length > 0" class="flex flex-col gap-2">
+          <li
+            v-for="source in allSources ? sources : sources.slice(0, SHOWN_SOURCES)"
+            :key="source.asteroidId"
+            class="rounded-lg border border-ui-line bg-ui-card transition hover:border-ui-cyan/40"
+          >
+            <button
+              type="button"
+              class="flex w-full flex-col gap-1 px-3 py-2 text-left"
+              :aria-expanded="openSourceId === source.asteroidId"
+              @click="openSourceId = openSourceId === source.asteroidId ? null : source.asteroidId"
+            >
+              <span class="flex w-full items-center gap-2">
+                <span
+                  class="h-2.5 w-2.5 shrink-0 rounded-full"
+                  :style="{ background: resourceColor(source.primaryResourceKey) }"
+                />
+                <span class="min-w-0 flex-1 truncate font-semibold text-ui-bright">{{
+                  source.asteroidName
+                }}</span>
+                <span
+                  v-if="source.depletionHours !== null"
+                  class="shrink-0 text-xs"
+                  :class="source.depletionHours < 24 ? 'text-ui-amber' : 'text-ui-muted'"
+                  >depleted in {{ formatWait(source.depletionHours) }}</span
+                >
+                <span class="ui-num min-w-16 shrink-0 text-right font-semibold text-ui-cyan"
+                  >~{{ formatRate(source.perHour) }}/h</span
+                >
+              </span>
+              <span
+                class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
+              >
+                <span class="text-ui-text">{{ source.ships }}</span>
+                <span v-if="source.byResource.length === 0" class="text-ui-dim"
+                  >Unknown composition</span
+                >
+                <span v-else class="ui-num flex flex-wrap gap-x-3 gap-y-1 text-ui-soft">
+                  <span
+                    v-for="entry in source.byResource"
+                    :key="entry.resourceKey"
+                    class="flex items-center gap-1"
+                    :title="resourceName(entry.resourceKey)"
+                  >
+                    <img
+                      :src="resources[entry.resourceKey].image"
+                      :alt="resourceName(entry.resourceKey)"
+                      class="h-4 w-4 object-contain"
+                    />{{ formatRate(entry.perHour) }}/h
+                  </span>
+                </span>
+              </span>
+            </button>
+            <div
+              v-if="openSourceId === source.asteroidId"
+              class="flex flex-col gap-2.5 border-t border-ui-line px-3 pt-2.5 pb-3"
+            >
+              <dl class="flex flex-col gap-1.5 text-xs text-ui-muted">
+                <div class="flex justify-between gap-2">
+                  <dt>Ships now</dt>
+                  <dd class="text-ui-text">{{ source.phases }}</dd>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <dt>Next delivery</dt>
+                  <dd class="ui-num text-ui-bright">{{ source.next }}</dd>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <dt>Warp fuel</dt>
+                  <dd v-if="source.warpFuelPerHour > 0" class="ui-num text-ui-orange">
+                    −{{ formatRate(source.warpFuelPerHour) }} Hydrogenium/h
+                  </dd>
+                  <dd v-else class="text-ui-text">No warp</dd>
+                </div>
+              </dl>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="ui-btn ui-btn-primary h-9 flex-1 text-xs"
+                  @click="selected = { id: source.asteroidId, startWith: 'assign' }"
+                >
+                  Assign more
+                </button>
+                <button
+                  type="button"
+                  class="ui-btn ui-btn-danger h-9 text-xs"
+                  @click="selected = { id: source.asteroidId, startWith: 'recall' }"
+                >
+                  Recall
+                </button>
+                <button
+                  type="button"
+                  class="ui-btn h-9 text-xs"
+                  @click="selected = { id: source.asteroidId, startWith: null }"
+                >
+                  Details
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <button
+          v-if="sources.length > SHOWN_SOURCES"
+          type="button"
+          class="self-start text-xs text-ui-cyan hover:text-ui-bright"
+          :aria-expanded="allSources"
+          @click="allSources = !allSources"
+        >
+          {{ allSources ? 'Show less' : `+${sources.length - SHOWN_SOURCES} more` }}
         </button>
         <p v-if="sources.length === 0" class="text-[13px] text-ui-soft">
           No miners assigned. Select an asteroid on the map to start mining.
         </p>
       </section>
-
-      <!-- Freighters between own stations, given by the panel once researched. -->
-      <slot />
     </div>
     <p v-else class="animate-pulse px-[18px] py-4 text-ui-muted">Loading income…</p>
 
-    <AsteroidPanel
-      v-if="selectedAsteroidId"
-      :asteroid-id="selectedAsteroidId"
-      :station-id="stationId"
-      @close="selectedAsteroidId = null"
-      @refresh="stationStore.refreshStation(stationId)"
-    />
+    <!-- Lies over the tab, so its buttons stay at the bottom and the list keeps its place. -->
+    <div v-if="selected" class="absolute inset-0 *:w-full">
+      <AsteroidPanel
+        :key="selected.id"
+        :asteroid-id="selected.id"
+        :station-id="stationId"
+        :start-with="selected.startWith"
+        @close="selected = null"
+        @refresh="stationStore.refreshStation(stationId)"
+      />
+    </div>
   </div>
 </template>

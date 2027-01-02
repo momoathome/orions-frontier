@@ -8,10 +8,17 @@ export interface IncomeSource {
   asteroidId: string;
   asteroidName: string;
   primaryResourceKey: ResourceKey | null;
+  /** Worked by salvagers (debris, wrecks) instead of miners. */
+  salvage: boolean;
+  /** Ships that keep working here; recalled ones are not counted. */
   miners: number;
+  /** This station's groups here, recalled ones included. */
+  assignments: AsteroidDetailAssignment[];
   perHour: number;
   /** Empty while the composition is unknown. */
   byResource: { resourceKey: ResourceKey; perHour: number }[];
+  /** Hydrogenium for warp as long as the stock lasts; 0 without warp. */
+  warpFuelPerHour: number;
   /** At the yield of every station mining here; null without active miners. */
   depletionHours: number | null;
 }
@@ -26,7 +33,10 @@ export interface IncomeArrival {
 }
 
 export interface StationIncome {
+  /** What the ships deliver, before warp fuel. */
   perHour: ResourceMap;
+  /** Hydrogenium all sources together burn for warp. */
+  warpFuelPerHour: number;
   /** Yield from asteroids whose composition is unknown. */
   unknownPerHour: number;
   inTransit: ResourceMap;
@@ -81,6 +91,7 @@ export function summarizeStationIncome(
 ): StationIncome {
   const income: StationIncome = {
     perHour: {},
+    warpFuelPerHour: 0,
     unknownPerHour: 0,
     inTransit: {},
     arrivals: [],
@@ -106,6 +117,12 @@ export function summarizeStationIncome(
     for (const entry of byResource) add(income.perHour, entry.resourceKey, entry.perHour);
     if (byResource.length === 0) income.unknownPerHour += perHour;
 
+    const warpFuelPerHour = own.reduce((sum, assignment) => {
+      const cycle = estimateAssignmentCycle(assignment, remaining);
+      return sum + (cycle ? (assignment.warpFuelPerTrip ?? 0) / cycle.roundTripHours : 0);
+    }, 0);
+    income.warpFuelPerHour += warpFuelPerHour;
+
     const miners = own.reduce((sum, assignment) => sum + activeMiners(assignment), 0);
     // Fully recalled groups still bring their last cargo home but are no longer a source.
     if (miners > 0)
@@ -114,9 +131,12 @@ export function summarizeStationIncome(
         asteroidName: asteroidName(asteroid),
         primaryResourceKey:
           asteroid.veins.find((vein) => vein.veinType === 'primary')?.resourceKey ?? null,
+        salvage: asteroid.kind !== 'asteroid',
         miners,
+        assignments: own,
         perHour,
         byResource,
+        warpFuelPerHour,
         depletionHours: allPerHour > 0 && remaining > 0 ? remaining / allPerHour : null,
       });
 

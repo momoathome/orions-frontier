@@ -1,6 +1,6 @@
 import { getDb } from '../../lib/db/index.js';
 import { listTravelingTripsByAsteroid } from '../fleet/index.js';
-import { requireSpacecraft, type ResearchModifiers } from '@orions-frontier/game-config';
+import { requireSpacecraft, warpCost, type ResearchModifiers } from '@orions-frontier/game-config';
 import {
   isOneOf,
   resourceKeys as allResourceKeys,
@@ -9,6 +9,7 @@ import {
   type ResourceSearchResponse,
   type ResourceSearchSort,
 } from '@orions-frontier/shared';
+import { calcDistance, type Coordinate } from '../../lib/travel.js';
 import { WORLD_CONFIG } from '../../lib/world-config.js';
 import type {
   AsteroidDetail,
@@ -184,6 +185,7 @@ export const getAsteroidById = async (
       initialAmount: v.initialAmount,
     })),
     ...describeOperations(
+      row,
       assignmentRows,
       travelingTrips,
       userId,
@@ -204,6 +206,7 @@ type TravelingTrip = Awaited<ReturnType<typeof listTravelingTripsByAsteroid>>[nu
  * only the viewer's own assignments and cargo show.
  */
 function describeOperations(
+  asteroid: Coordinate,
   assignmentRows: AssignmentRow[],
   travelingTrips: TravelingTrip[],
   userId: string,
@@ -263,6 +266,14 @@ function describeOperations(
         assignedAt: assignment.assignedAt.toISOString(),
         recallRequestedAt: assignment.recallRequestedAt?.toISOString() ?? null,
         recallRequestedAmount: assignment.recallRequestedAmount,
+        warpFuelPerTrip:
+          isOwnAssignment && assignment.warp
+            ? warpCost(
+                calcDistance({ x: assignment.stationX, y: assignment.stationY }, asteroid),
+                spacecraft.crew * (assignment.assignedAmount - assignment.recallRequestedAmount),
+                2
+              )
+            : null,
         activeTrip: activeTrip
           ? {
               id: activeTrip.id,
