@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   required,
   entriesOf,
@@ -30,6 +30,13 @@ import { users } from '../../lib/db/schema/users.js';
 import { worldMissions } from '../../lib/db/schema/world-missions.js';
 import type { PlaytestAliasRegistry } from './aliases.js';
 import type { CollectorSnapshot } from './collector.js';
+import {
+  fleetLossValue,
+  resourceValue,
+  stationQuality,
+  type PlaytestBattle,
+  type StationQuality,
+} from './decision-quality.js';
 import type { PopulationKind } from './population.js';
 import { progressFingerprint } from './progress-fingerprint.js';
 
@@ -53,6 +60,7 @@ interface StationAccumulator {
 export interface PlaytestStationSnapshot extends StationAccumulator {
   stationAlias: string;
   ownerAlias: string;
+  quality: StationQuality;
   progressFingerprint: string;
 }
 
@@ -75,6 +83,7 @@ export interface PlaytestBotSnapshot {
 export interface PlaytestStateSnapshot extends CollectorSnapshot {
   bots: PlaytestBotSnapshot[];
   stations: PlaytestStationSnapshot[];
+  battles: PlaytestBattle[];
   world: PlaytestWorldSnapshot;
 }
 
@@ -137,6 +146,8 @@ function loadStationRows(db: QueryDb, controlledUserIds: string[]) {
       id: stations.id,
       userId: stations.userId,
       createdAt: stations.createdAt,
+      x: stations.x,
+      y: stations.y,
       profile: botControllers.profile,
       activeGoal: botControllers.activeGoalType,
       lastAction: botControllers.lastAction,
@@ -201,7 +212,11 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
       .from(userResearch)
       .where(inArray(userResearch.userId, userIds)),
     db
-      .select({ stationId: spacecraftBuildOrders.stationId })
+      .select({
+        stationId: spacecraftBuildOrders.stationId,
+        spacecraftKey: spacecraftBuildOrders.spacecraftKey,
+        amount: spacecraftBuildOrders.amount,
+      })
       .from(spacecraftBuildOrders)
       .where(inArray(spacecraftBuildOrders.stationId, stationIds)),
     db
@@ -233,6 +248,8 @@ async function loadSnapshotRows(db: QueryDb, stationIds: string[], userIds: stri
       .select({
         asteroidId: asteroids.id,
         kind: asteroids.kind,
+        x: asteroids.x,
+        y: asteroids.y,
         resourceKey: asteroidVeins.resourceKey,
         remainingAmount: asteroidVeins.remainingAmount,
       })
@@ -369,9 +386,76 @@ function accumulateStations(
   return { byStation, influenceInputs, researchByUser };
 }
 
+/** Decision quality per station; not part of the fingerprint, which tracks the bot's own progress. */
+function stationQualities(
+  orderedStations: StationRow[],
+  rows: SnapshotRows,
+  byStation: Map<string, StationAccumulator>,
+  researchByUser: Map<string, ResearchSummary>
+): Map<string, StationQuality> {
+  const deposits = rows.asteroidRows
+    .filter((row) => row.kind === 'asteroid' && (row.remainingAmount ?? 0) > 0)
+    .map((row) => ({ x: row.x, y: row.y, amount: row.remainingAmount ?? 0 }));
+  return new Map(
+    orderedStations.map((station) => {
+      const values = required(byStation.get(station.id), 'byStation.get(station.id)');
+      const own = (row: { stationId: string }) => row.stationId === station.id;
+      return [
+        station.id,
+        stationQuality({
+          x: station.x,
+          y: station.y,
+          resources: values.resources,
+          storageCapacity: values.storageCapacityPerResource,
+          buildings: rows.buildingRows.filter(own),
+          fleets: rows.spacecraftRows.filter(own),
+          builds: rows.buildOrderRows.filter(own),
+          research: researchByUser.get(station.userId)?.levels ?? {},
+          deposits,
+        }),
+      ];
+    })
+  );
+}
+
+/** Every resolved attack between controlled bots so far, oldest first. */
+async function loadBattles(
+  db: QueryDb,
+  userIds: string[],
+  aliases: PlaytestAliasRegistry
+): Promise<PlaytestBattle[]> {
+  const rows = await db
+    .select({
+      attackerId: combatMissions.userId,
+      defenderId: stations.userId,
+      resolvedAt: combatMissions.resolvedAt,
+      fleet: combatMissions.attackerFleet,
+      survivors: combatMissions.attackerSurvivors,
+      loot: combatMissions.loot,
+    })
+    .from(combatMissions)
+    .innerJoin(stations, eq(stations.id, combatMissions.defenderStationId))
+    .where(and(inArray(combatMissions.userId, userIds), isNotNull(combatMissions.resolvedAt)))
+    .orderBy(asc(combatMissions.resolvedAt), asc(combatMissions.id));
+  return rows.flatMap((row) =>
+    row.resolvedAt && row.survivors
+      ? [
+          {
+            attackerAlias: aliases.user(row.attackerId),
+            defenderAlias: aliases.user(row.defenderId),
+            resolvedAt: row.resolvedAt.toISOString(),
+            lootValue: resourceValue(row.loot ?? {}),
+            lossValue: fleetLossValue(row.fleet, row.survivors),
+          },
+        ]
+      : []
+  );
+}
+
 function toStationSnapshots(
   orderedStations: StationRow[],
   byStation: Map<string, StationAccumulator>,
+  qualities: Map<string, StationQuality>,
   aliases: PlaytestAliasRegistry
 ): PlaytestStationSnapshot[] {
   return orderedStations.map((station): PlaytestStationSnapshot => {
@@ -393,6 +477,7 @@ function toStationSnapshots(
       stationAlias: aliases.station(station.id),
       ownerAlias: aliases.user(station.userId),
       ...reportValues,
+      quality: required(qualities.get(station.id), 'qualities.get(station.id)'),
       progressFingerprint: progressFingerprint(reportValues),
     };
   });
@@ -506,13 +591,25 @@ export async function loadPlaytestSnapshot(
   const db = getDb();
   const controlledUserIds = aliases.userIds();
   if (controlledUserIds.length === 0) {
-    return { capturedAt: now.toISOString(), bots: [], stations: [], world: emptyWorld() };
+    return {
+      capturedAt: now.toISOString(),
+      bots: [],
+      stations: [],
+      battles: [],
+      world: emptyWorld(),
+    };
   }
   const stationRows = await loadStationRows(db, controlledUserIds);
   const userIds = [...new Set(stationRows.map((station) => station.userId))];
   const stationIds = stationRows.map((station) => station.id);
   if (stationIds.length === 0) {
-    return { capturedAt: now.toISOString(), bots: [], stations: [], world: emptyWorld() };
+    return {
+      capturedAt: now.toISOString(),
+      bots: [],
+      stations: [],
+      battles: [],
+      world: emptyWorld(),
+    };
   }
 
   const orderedStations = [...stationRows].sort(
@@ -525,7 +622,12 @@ export async function loadPlaytestSnapshot(
 
   const rows = await loadSnapshotRows(db, stationIds, userIds);
   const { byStation, influenceInputs, researchByUser } = accumulateStations(rows, stationIds);
-  const stationSnapshots = toStationSnapshots(orderedStations, byStation, aliases);
+  const stationSnapshots = toStationSnapshots(
+    orderedStations,
+    byStation,
+    stationQualities(orderedStations, rows, byStation, researchByUser),
+    aliases
+  );
   const bots = toBotSnapshots(
     stationRows,
     stationSnapshots,
@@ -537,6 +639,7 @@ export async function loadPlaytestSnapshot(
     capturedAt: now.toISOString(),
     bots,
     stations: stationSnapshots,
+    battles: await loadBattles(db, controlledUserIds, aliases),
     world: summarizeWorld(rows, bots, stationRows.length),
   };
 }

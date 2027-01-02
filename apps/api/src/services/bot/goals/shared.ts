@@ -12,6 +12,7 @@ import {
 } from '@orions-frontier/game-config';
 import {
   entriesOf,
+  resourceKeys,
   type BuildingKey,
   type BuildingLevels,
   type ResourceKey,
@@ -20,14 +21,23 @@ import {
 } from '@orions-frontier/shared';
 import { calculateMiningCycle } from '../../../lib/mining-cycle.js';
 import { calcDistance } from '../../../lib/travel.js';
-import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
+import type { GoalBotState, StationSnapshot, GoalResult, ResourceCost } from '../goal-state.js';
+import { STRENGTH_PARAMS } from '../profiles.js';
+
+export type { ResourceCost } from '../goal-state.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-const MINER_COST = getSpacecraft('mole')?.costs ?? [];
-const TITAN_COST = getSpacecraft('titan')?.costs ?? [];
+/** What a unit of each resource is worth to a bot, for comparing costs, yields, loot and losses. */
+export const BOT_RESOURCE_PREFERENCE_WEIGHTS: Record<ResourceKey, number> = {
+  carbon: 1.0,
+  titanium: 1.2,
+  hydrogenium: 1.5,
+  kyber_crystal: 2.0,
+  astatine: 3.0,
+};
 
 export const hasInBuild = (station: StationSnapshot, key: string): boolean =>
   station.builds.some((b) => b.spacecraftKey === key);
@@ -87,21 +97,30 @@ export const hasActiveMining = (station: StationSnapshot): boolean =>
 export const hasVisibleAsteroids = (_state: GoalBotState): boolean =>
   _state.visibleAsteroids.some((a) => a.remainingAmount > 0);
 
-interface ResourceCost {
-  resourceKey: ResourceKey;
-  amount: number;
-}
+export const costValue = (costs: readonly ResourceCost[]): number =>
+  costs.reduce(
+    (sum, cost) => sum + cost.amount * BOT_RESOURCE_PREFERENCE_WEIGHTS[cost.resourceKey],
+    0
+  );
 
-const BASE_RESOURCES: readonly ResourceKey[] = ['carbon', 'titanium', 'hydrogenium'];
+export const BASE_RESOURCES: readonly ResourceKey[] = ['carbon', 'titanium', 'hydrogenium'];
+const BASE_STARVED_SHARE = 0.25;
+/** Kyber and Astatine are needed in small amounts, so a smaller stock is enough. */
+const RARE_STARVED_SHARE = 0.1;
+/** With fewer miners a rare resource would cost too much of the base income. */
+const MINERS_FOR_RARE = 4;
 
-/** A base resource below a quarter of storage is worth moving a busy miner onto. */
-export const isStarved = (station: StationSnapshot, resourceKey: ResourceKey): boolean =>
-  BASE_RESOURCES.includes(resourceKey) &&
-  (station.resources[resourceKey] ?? 0) < station.storageCapacity * 0.25;
+/** A resource this low is worth moving a busy miner onto. */
+export const isStarved = (station: StationSnapshot, resourceKey: ResourceKey): boolean => {
+  const base = BASE_RESOURCES.includes(resourceKey);
+  if (!base && minerCount(station) < MINERS_FOR_RARE) return false;
+  const share = base ? BASE_STARVED_SHARE : RARE_STARVED_SHARE;
+  return (station.resources[resourceKey] ?? 0) < station.storageCapacity * share;
+};
 
 /**
- * The scarcest starved base resource that a visible asteroid holds and no unrecalled miner
- * supplies; free miners go there first and a busy one is recalled for it.
+ * The scarcest starved resource that a visible asteroid holds and no unrecalled miner supplies,
+ * base resources first; free miners go there first and a busy one is recalled for it.
  */
 export function starvedResource(state: GoalBotState, station: StationSnapshot): ResourceKey | null {
   const supplied = new Set(
@@ -117,18 +136,21 @@ export function starvedResource(state: GoalBotState, station: StationSnapshot): 
       )
   );
   return (
-    BASE_RESOURCES.filter(
-      (resourceKey) =>
-        isStarved(station, resourceKey) &&
-        !supplied.has(resourceKey) &&
-        state.visibleAsteroids.some(
-          (asteroid) => (asteroid.remainingByResource[resourceKey] ?? 0) > 0
-        )
-    ).sort(
-      (left, right) =>
-        (station.resources[left] ?? 0) - (station.resources[right] ?? 0) ||
-        left.localeCompare(right)
-    )[0] ?? null
+    resourceKeys
+      .filter(
+        (resourceKey) =>
+          isStarved(station, resourceKey) &&
+          !supplied.has(resourceKey) &&
+          state.visibleAsteroids.some(
+            (asteroid) => (asteroid.remainingByResource[resourceKey] ?? 0) > 0
+          )
+      )
+      .sort(
+        (left, right) =>
+          Number(BASE_RESOURCES.includes(right)) - Number(BASE_RESOURCES.includes(left)) ||
+          (station.resources[left] ?? 0) - (station.resources[right] ?? 0) ||
+          left.localeCompare(right)
+      )[0] ?? null
   );
 }
 
@@ -188,11 +210,66 @@ export function waitForCosts(
   savingReason: string,
   blockedReason: string
 ): GoalResult {
-  const reachable = canAcquireCosts(state, station, costs);
-  return {
-    type: reachable ? 'saving' : 'blocked',
-    reason: reachable ? savingReason : blockedReason,
-  };
+  return canAcquireCosts(state, station, costs)
+    ? { type: 'saving', reason: savingReason, costs }
+    : { type: 'blocked', reason: blockedReason };
+}
+
+/** Resources per hour the running mining assignments bring home; what the storage refuses counts 0. */
+export function incomePerHour(
+  state: GoalBotState,
+  station: StationSnapshot,
+  modifiers = stationModifiers(station)
+): ResourceMap {
+  const income: ResourceMap = {};
+  for (const assignment of station.miningAssignments) {
+    const asteroid = state.visibleAsteroids.find((a) => a.id === assignment.asteroidId);
+    const ship = getSpacecraft(assignment.spacecraftKey);
+    if (!asteroid || !ship || asteroid.remainingAmount <= 0) continue;
+    const delivery =
+      calculateMiningCycle({
+        distance: calcDistance(station, asteroid),
+        speed: ship.speed * modifiers.speed,
+        miningRate: ship.miningRate * modifiers.miningRate,
+        cargoCapacity: ship.cargo * modifiers.cargo,
+        minerCount: 1,
+        remainingAmount: asteroid.remainingAmount,
+      }).deliveryPerHourPerMiner *
+      assignment.assignedAmount *
+      modifiers.yield;
+    for (const [key, amount] of entriesOf(asteroid.remainingByResource)) {
+      if ((station.resources[key] ?? 0) >= station.storageCapacity) continue;
+      income[key] = (income[key] ?? 0) + delivery * (amount / asteroid.remainingAmount);
+    }
+  }
+  return income;
+}
+
+export const asCosts = (map: ResourceMap): ResourceCost[] =>
+  entriesOf(map).map(([resourceKey, amount]) => ({ resourceKey, amount }));
+
+/** Weighted value of an hour of mining. */
+export const incomeValue = (
+  state: GoalBotState,
+  station: StationSnapshot,
+  modifiers = stationModifiers(station)
+): number => costValue(asCosts(incomePerHour(state, station, modifiers)));
+
+/** Hours until the running income covers the costs; Infinity if it never does. */
+export function hoursUntilAffordable(
+  state: GoalBotState,
+  station: StationSnapshot,
+  costs: readonly ResourceCost[]
+): number {
+  const income = incomePerHour(state, station);
+  return Math.max(
+    0,
+    ...costs.map(({ resourceKey, amount }) => {
+      const missing = amount - (station.resources[resourceKey] ?? 0);
+      if (missing <= 0) return 0;
+      return amount > station.storageCapacity ? Infinity : missing / (income[resourceKey] ?? 0);
+    })
+  );
 }
 
 export function assignMinerTowardCosts(
@@ -218,23 +295,12 @@ export function assignMinerTowardCosts(
     )
   );
   if (usefulAsteroids.length === 0) return null;
-  const asteroid = selectBestAsteroid(
+  return sendMiners(
     { ...state, visibleAsteroids: usefulAsteroids },
     station,
-    minerKey
+    minerKey,
+    `resource supply for ${purpose}`
   );
-  if (!asteroid) return null;
-  return {
-    type: 'success',
-    intent: {
-      type: 'assign_miner',
-      stationId: station.id,
-      asteroidId: asteroid.id,
-      spacecraftKey: minerKey,
-      amount: 1,
-    },
-    reason: `Assigning ${minerKey} at ${station.name} to resource supply for ${purpose}`,
-  };
 }
 
 export function storageFillRatio(station: StationSnapshot): number {
@@ -250,29 +316,6 @@ export function buildingCanUpgrade(station: StationSnapshot, key: BuildingKey): 
   return level < getBuilding(key).maxLevel;
 }
 
-export function nextIncomeCosts(station: StationSnapshot): readonly ResourceCost[] {
-  const moleAmount = station.fleets.find((fleet) => fleet.spacecraftKey === 'mole')?.amount ?? 0;
-  const moleInBuild = Number(hasInBuild(station, 'mole'));
-  if (moleAmount + moleInBuild < 3) {
-    if (freeCrewCapacity(station) < (getSpacecraft('mole')?.crew ?? 0)) {
-      return buildingUpgradeCost(station, 'hangar');
-    }
-    return moleCost();
-  }
-
-  const hasTitan =
-    (station.fleets.find((fleet) => fleet.spacecraftKey === 'titan')?.amount ?? 0) > 0 ||
-    hasInBuild(station, 'titan');
-  if (hasTitan) return [];
-  if ((stationBuildingLevels(station).shipyard ?? 0) < 5) {
-    return buildingUpgradeCost(station, 'shipyard');
-  }
-  if (freeCrewCapacity(station) < (getSpacecraft('titan')?.crew ?? 0)) {
-    return buildingUpgradeCost(station, 'hangar');
-  }
-  return TITAN_COST;
-}
-
 export function initialStationId(state: GoalBotState): string | null {
   return (
     [...state.ownStations].sort(
@@ -282,10 +325,18 @@ export function initialStationId(state: GoalBotState): string | null {
   );
 }
 
+/** Stations the strength of the bot allows at its age; the research limit applies as well. */
+export function stationPace(state: GoalBotState): number {
+  const { hoursPerColony } = STRENGTH_PARAMS[state.strength];
+  if (hoursPerColony === 0) return Infinity;
+  const founded = Math.min(...state.ownStations.map((station) => station.createdAt.getTime()));
+  return 1 + Math.floor((state.now.getTime() - founded) / (hoursPerColony * 3_600_000));
+}
+
 export function seeksMoreForeignContact(state: GoalBotState, profile: BotProfile): boolean {
   return (
     profile === 'warlord' &&
-    !state.visibleStations.some((visible) => !visible.isOwn) &&
+    !state.visibleStations.some((visible) => !visible.isOwn && visible.ownerType === 'bot') &&
     state.completedExpeditions < state.ownStations.length * 2
   );
 }
@@ -303,11 +354,14 @@ export function prioritizeStationsForStabilization(state: GoalBotState): Station
   });
 }
 
+/** Buildings and defense upgrades share the station's construction slots. */
+export const hasFreeBuildSlot = (station: StationSnapshot): boolean =>
+  [...station.buildings, ...station.defense].filter((row) => row.upgradeEndsAt).length <
+  stationModifiers(station).buildSlots;
+
 /** Check if a station can afford a set of costs given its current resources. */
 export const canAfford = (station: StationSnapshot, costs: readonly ResourceCost[]): boolean =>
   costs.every((c) => (station.resources[c.resourceKey] ?? 0) >= c.amount);
-
-export const moleCost = () => MINER_COST;
 
 /** The same research multipliers the services apply to the owner's stations. */
 export const stationModifiers = (station: StationSnapshot) => researchModifiers(station.research);
@@ -360,36 +414,63 @@ export function discardedYieldShare(
   return total > 0 ? full / total : 0;
 }
 
-function asteroidStorageFit(
-  station: StationSnapshot,
-  asteroid: GoalBotState['visibleAsteroids'][number]
-) {
-  const resources = entriesOf(asteroid.remainingByResource).filter(([, amount]) => amount > 0);
-  if (resources.length === 0 || station.storageCapacity <= 0) return 0;
-  const total = resources.reduce((sum, [, amount]) => sum + amount, 0);
-  const storable = resources.reduce((sum, [resourceKey, amount]) => {
-    const room = Math.max(0, station.storageCapacity - (station.resources[resourceKey] ?? 0));
-    return sum + Math.min(amount, room);
-  }, 0);
-  return total > 0 ? storable / total : 0;
-}
-
 // ---------------------------------------------------------------------------
 // Asteroid selection
 // ---------------------------------------------------------------------------
 
+/** 0.25 for a yield the station has plenty of, up to 2 for one it is starved of. */
+function scarcity(
+  station: StationSnapshot,
+  asteroid: GoalBotState['visibleAsteroids'][number]
+): number {
+  return entriesOf(asteroid.remainingByResource).reduce((sum, [key, amount]) => {
+    const fill = Math.min(1, (station.resources[key] ?? 0) / station.storageCapacity);
+    const need = isStarved(station, key) ? 2 : 0.25 + 0.75 * (1 - fill);
+    return sum + (amount / asteroid.remainingAmount) * need;
+  }, 0);
+}
+
+/** A group is no larger than what its deposit feeds for this long. */
+const GROUP_DEPOSIT_HOURS = 6;
+/** An overcrowded deposit still counts a little, for when nothing else is in sight. */
+const MIN_DEPOSIT_ROOM = 0.1;
+
+/** How many more ships of this type a deposit feeds for a while, next to the owner's other miners. */
+function depositRoom(
+  state: GoalBotState,
+  asteroid: GoalBotState['visibleAsteroids'][number],
+  spacecraftKey: string,
+  deliveryPerShip: number
+): number {
+  const cargo = requireSpacecraft(spacecraftKey).cargo;
+  const working = state.ownStations
+    .flatMap((own) => own.miningAssignments)
+    .filter((assignment) => assignment.asteroidId === asteroid.id)
+    .reduce(
+      (sum, { assignedAmount, spacecraftKey: key }) =>
+        sum + (assignedAmount * (getSpacecraft(key)?.cargo ?? 0)) / cargo,
+      0
+    );
+  return asteroid.remainingAmount / (deliveryPerShip * GROUP_DEPOSIT_HOURS) - working;
+}
+
+/**
+ * The deposit that brings a group of `wanted` ships the most. One that feeds only a few of them
+ * counts for those few, so a large fleet is not scattered ship by ship over small rocks.
+ */
 export function selectBestAsteroid(
   state: GoalBotState,
   station: StationSnapshot,
-  spacecraftKey: string
-): { id: string; x: number; y: number } | null {
+  spacecraftKey: string,
+  wanted = 1
+): GoalBotState['visibleAsteroids'][number] | null {
   const spacecraft = getSpacecraft(spacecraftKey);
   if (!spacecraft) return null;
 
   const candidates = state.visibleAsteroids
     .filter((a) => a.remainingAmount > 0 && canMineAsteroid(spacecraftKey, a.size, a.kind))
     .map((a) => {
-      const storageFit = asteroidStorageFit(station, a);
+      const storageFit = 1 - discardedYieldShare(station, a);
       const distance = calcDistance(station, a);
       const miningRate = spacecraft.miningRate * stationModifiers(station).miningRate;
       const cargoCapacity = effectiveCargo(station, spacecraft.cargo);
@@ -401,7 +482,13 @@ export function selectBestAsteroid(
         minerCount: 1,
         remainingAmount: a.remainingAmount,
       }).totalDeliveryPerHour;
-      return { asteroid: a, score: delivery * storageFit, storageFit };
+      const room = depositRoom(state, a, spacecraftKey, delivery);
+      const ships = Math.min(wanted, Math.max(MIN_DEPOSIT_ROOM, room));
+      return {
+        asteroid: a,
+        score: delivery * ships * storageFit * scarcity(station, a),
+        storageFit,
+      };
     })
     .filter((candidate) => candidate.storageFit > 0)
     .sort((a, b) => b.score - a.score || a.asteroid.id.localeCompare(b.asteroid.id));
@@ -421,6 +508,62 @@ export function selectBestAsteroid(
     return primary !== null && BASE_RESOURCES.includes(primary) && !mined.has(primary);
   });
   return (supplying ?? spreading ?? candidates[0])?.asteroid ?? null;
+}
+
+/** Finished miners wait for the rest of their order until this share of the fleet is ready. */
+const MIN_GROUP_SHARE = 0.1;
+
+/** More miners stand idle than a fresh order explains: the deposits in reach are taken. */
+export const hasIdleMiners = (station: StationSnapshot): boolean => {
+  const miners = station.fleets.filter(
+    (fleet) => getSpacecraft(fleet.spacecraftKey)?.role === 'miner'
+  );
+  const total = miners.reduce((sum, fleet) => sum + fleet.amount, 0);
+  const free = miners.reduce((sum, fleet) => sum + fleet.amount - fleet.lockedAmount, 0);
+  return free > Math.max(1, total * MIN_GROUP_SHARE);
+};
+
+/**
+ * Sends the free miners of one type to the best deposit: no more than it feeds for a while, and
+ * at most a third of all miners at once, so that the three base resources are covered.
+ */
+export function sendMiners(
+  state: GoalBotState,
+  station: StationSnapshot,
+  spacecraftKey: string,
+  purpose: string
+): Extract<GoalResult, { type: 'success' }> | null {
+  const fleet = station.fleets.find((entry) => entry.spacecraftKey === spacecraftKey);
+  const total = fleet?.amount ?? 0;
+  const free = total - (fleet?.lockedAmount ?? 0);
+  if (free <= 0) return null;
+  const moreComing = station.builds.some((build) => build.spacecraftKey === spacecraftKey);
+  if (moreComing && free < Math.floor(total * MIN_GROUP_SHARE)) return null;
+  const wanted = Math.min(free, Math.ceil(total / 3));
+  const asteroid = selectBestAsteroid(state, station, spacecraftKey, wanted);
+  if (!asteroid) return null;
+  const ship = requireSpacecraft(spacecraftKey);
+  const perShip = calculateMiningCycle({
+    distance: calcDistance(station, asteroid),
+    speed: ship.speed / travelFactor(station),
+    miningRate: ship.miningRate * stationModifiers(station).miningRate,
+    cargoCapacity: effectiveCargo(station, ship.cargo),
+    minerCount: 1,
+    remainingAmount: asteroid.remainingAmount,
+  }).deliveryPerHourPerMiner;
+  const room = Math.floor(depositRoom(state, asteroid, spacecraftKey, perShip));
+  const amount = Math.max(1, Math.min(wanted, room));
+  return {
+    type: 'success',
+    intent: {
+      type: 'assign_miner',
+      stationId: station.id,
+      asteroidId: asteroid.id,
+      spacecraftKey,
+      amount,
+    },
+    reason: `Sending ${amount}x ${spacecraftKey} from ${station.name} to asteroid ${asteroid.id}: ${purpose}`,
+  };
 }
 
 /** The resource an asteroid holds most of, as the beginner missions count it. */
@@ -463,6 +606,14 @@ export function stepTowardBuildingLevel(
     };
   }
   const costs = buildingUpgradeCost(station, key);
+  // A bill larger than the storage needs a bigger Warehouse first; saving alone never gets there.
+  if (
+    key !== 'warehouse' &&
+    costs.some((cost) => cost.amount > station.storageCapacity) &&
+    buildingCanUpgrade(station, 'warehouse')
+  ) {
+    return stepTowardBuildingLevel(state, station, 'warehouse', `the ${name} bill`);
+  }
   if (canAfford(station, costs)) {
     return {
       type: 'success',
@@ -482,12 +633,28 @@ export function stepTowardBuildingLevel(
   );
 }
 
+/** As many of `wanted` ships as resources and crew allow. */
+export function affordableAmount(
+  station: StationSnapshot,
+  ship: { crew: number; costs: readonly ResourceCost[] },
+  wanted: number
+): number {
+  return Math.min(
+    wanted,
+    Math.floor(freeCrewCapacity(station) / ship.crew),
+    ...ship.costs.map((cost) =>
+      Math.floor((station.resources[cost.resourceKey] ?? 0) / cost.amount)
+    )
+  );
+}
+
 /** Next step toward one more spacecraft: wait, raise a required building or the Hangar, build. */
 export function stepTowardSpacecraft(
   state: GoalBotState,
   station: StationSnapshot,
   key: string,
-  purpose: string
+  purpose: string,
+  wanted = 1
 ): GoalResult {
   const definition = requireSpacecraft(key);
   if (hasInBuild(station, key)) {
@@ -523,10 +690,11 @@ export function stepTowardSpacecraft(
     );
   }
   if (canAfford(station, definition.costs)) {
+    const amount = affordableAmount(station, definition, wanted);
     return {
       type: 'success',
-      intent: { type: 'build_spacecraft', stationId: station.id, spacecraftKey: key, amount: 1 },
-      reason: `Building ${definition.name} for ${purpose} at ${station.name}`,
+      intent: { type: 'build_spacecraft', stationId: station.id, spacecraftKey: key, amount },
+      reason: `Building ${amount}x ${definition.name} for ${purpose} at ${station.name}`,
     };
   }
   return (

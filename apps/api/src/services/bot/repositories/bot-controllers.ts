@@ -32,11 +32,19 @@ export async function updateBotController(
   await db.update(botControllers).set(values).where(eq(botControllers.userId, userId));
 }
 
-/** Due bots, longest-waiting first; without a limit, all of them. */
-export function listDueBotControllerUserIds(db: QueryDb, now: Date, limit?: number) {
+/**
+ * Due bots, longest-waiting first; without a limit, all of them. `lastDecisionAt` is when each
+ * looked last.
+ */
+export function listDueBots(db: QueryDb, now: Date, limit?: number) {
   const query = db
-    .select({ userId: botControllers.userId })
+    .select({
+      userId: botControllers.userId,
+      lastDecisionAt: botControllers.updatedAt,
+      joinedAt: users.createdAt,
+    })
     .from(botControllers)
+    .innerJoin(users, eq(users.id, botControllers.userId))
     .where(lte(botControllers.nextDecisionAt, now))
     .orderBy(asc(botControllers.nextDecisionAt), asc(botControllers.userId));
   return limit === undefined ? query : query.limit(limit);

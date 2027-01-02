@@ -60,7 +60,7 @@ async function loadPlayers(now: Date, userId?: string): Promise<PlayerEntry[]> {
   const [users, claims, influences, attacked] = await Promise.all([
     listPlayersWithActivity(db, since, userId),
     listClaimedMissionsPerPlayer(db, userId),
-    listInfluence(db, userId),
+    listInfluence(db, userId ? [userId] : undefined),
     listPlayersAttackedAroundLastVisit(db, ATTACKED_WITHIN_DAYS),
   ]);
   const memberships = await getAllianceMemberships(

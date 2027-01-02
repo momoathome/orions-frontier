@@ -2,15 +2,20 @@ import { getDb } from '../../lib/db/index.js';
 import {
   claimBotDecision,
   goalTypes,
-  listDueBotControllerUserIds,
+  listDueBots,
   updateBotController,
   type BotControllerRow,
   type BotControllerUpdate,
 } from './repositories/bot-controllers.js';
 import { logger as rootLogger } from '../../lib/logger.js';
 import { loadGoalBotState } from './goal-loader.js';
-import { checkUrgentMaintenance, determineNextStep, selectGoalForState } from './goal-lifecycle.js';
-import type { GoalBotState, GoalResult } from './goal-state.js';
+import {
+  checkUrgentMaintenance,
+  determineNextStep,
+  findSideStep,
+  selectGoalForState,
+} from './goal-lifecycle.js';
+import type { GoalBotState, GoalResult, ResourceCost } from './goal-state.js';
 import { BotIntentRejected, executeBotIntent } from './intent.js';
 import {
   resolveGameExecutionContext,
@@ -18,6 +23,10 @@ import {
 } from '../../lib/game-execution-context.js';
 import type { BotProfile, GoalType, StoredGoalSlot } from '../../lib/db/schema/bot-controllers.js';
 import { initialStationId } from './goals/shared.js';
+import { loadRaidPlans } from './goals/raid-plan.js';
+import { queueAhead } from './queue-ahead.js';
+import { nextDecisionAt } from './visits.js';
+import { listQueueOfUser } from '../station/index.js';
 import { AppError, ErrorCode, isOneOf, required } from '@orions-frontier/shared';
 import { claimOnboardingMission, getOnboarding } from '../onboarding/index.js';
 import {
@@ -33,8 +42,6 @@ import {
 } from './goal-driven-v1.js';
 
 const logger = rootLogger.child({ name: 'bots' });
-const DECISION_INTERVAL_MS = 60_000;
-const DECISION_OFFSET_MAX_MS = 15_000;
 const MAX_BLOCKED_INTERVALS = 5;
 
 export type BotDecisionResultKind =
@@ -104,16 +111,6 @@ function weightSignals(
   return signals;
 }
 
-/** Stable bot-dependent offset in [0, 15000) ms based on userId hash. */
-function botOffsetMs(userId: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < userId.length; i++) {
-    hash ^= userId.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash % DECISION_OFFSET_MAX_MS;
-}
-
 const CLEARED_GOAL = {
   activeGoalType: null,
   activeGoalTarget: null,
@@ -133,11 +130,12 @@ export interface StepRun {
 async function runStep(
   userId: string,
   step: GoalResult,
-  context: GameExecutionContext
+  context: GameExecutionContext,
+  queue = false
 ): Promise<StepRun> {
   if (step.type !== 'success') return { type: step.type, action: step.type, reason: step.reason };
   try {
-    await executeBotIntent(userId, step.intent, context);
+    await executeBotIntent(userId, step.intent, context, queue);
     return { type: 'success', action: step.intent.type, reason: step.reason };
   } catch (error) {
     if (error instanceof BotIntentRejected) {
@@ -366,23 +364,26 @@ const applySlotUpdate = (slot: GoalSlot, update: BotControllerUpdate): GoalSlot 
 });
 
 /**
- * One decision interval: urgent maintenance, or one step for every station toward a goal of its
+ * One decision interval: urgent maintenance and, unless that takes the interval, one step for every station toward a goal of its
  * own, the home station first. A station's success reloads the state for the next one.
  */
 async function handleGoalV1(
   userId: string,
   controller: BotControllerRow,
   context: GameExecutionContext,
-  onboarding: GoalBotState['onboarding'],
+  known: Pick<GoalBotState, 'onboarding' | 'lastLookAt'>,
   observeConflictOpportunity?: (snapshot: ConflictOpportunitySnapshot) => void
 ): Promise<{ decisions: SlotDecision[]; update: BotControllerUpdate }> {
   const { now } = context;
   let raidBlockedOwners = controller.raidBlockedOwners;
-  const load = async () => {
-    const loaded = await loadGoalBotState(userId, now);
+  // An attack sends ships away and starts a cooldown; any other order leaves the raid plans and
+  // the surroundings as they were.
+  const load = async (earlier?: GoalBotState) => {
+    const loaded = await loadGoalBotState(userId, now, earlier);
     if (loaded) {
-      loaded.onboarding = onboarding;
+      Object.assign(loaded, known);
       loaded.blockedRaidOwners = new Set(Object.keys(activeRaidBlocks(raidBlockedOwners, now)));
+      loaded.raidPlans = earlier?.raidPlans ?? (await loadRaidPlans(loaded, controller.profile));
     }
     return loaded;
   };
@@ -412,24 +413,24 @@ async function handleGoalV1(
   }
   const homeId = initialStationId(state);
 
-  // Urgent maintenance uses the regular dispatcher and consumes this interval's action.
+  // Urgent maintenance uses the regular dispatcher and consumes this interval's action. Miner
+  // flights do not: with a large fleet they come up all the time, and the goal would never move.
+  const upkeep: SlotDecision[] = [];
   const maintenance = await checkUrgentMaintenance(state);
   if (maintenance?.type === 'success') {
     const run = await runStep(userId, maintenance, context);
-    return {
-      decisions: [
-        {
-          action: run.action,
-          reason: run.reason,
-          hasProgress: run.type === 'success',
-          completedGoalType: null,
-          stationId: homeId,
-          before: home,
-          after: home,
-        },
-      ],
-      update: {},
-    };
+    upkeep.push({
+      action: run.action,
+      reason: run.reason,
+      hasProgress: run.type === 'success',
+      completedGoalType: null,
+      stationId: homeId,
+      before: home,
+      after: home,
+    });
+    const { type } = maintenance.intent;
+    if (type !== 'assign_miner' && type !== 'recall_miner')
+      return { decisions: upkeep, update: {} };
   }
 
   // With one station every goal is its own, as before stations had goal slots.
@@ -439,13 +440,15 @@ async function handleGoalV1(
     ...state.ownStations.filter((station) => station.id !== homeId),
   ].map((station) => station.id);
   const decisions: SlotDecision[] = [];
-  let stale = false;
+  let stale = upkeep.length > 0;
+  let attacked = false;
   for (const stationId of stationIds) {
     if (stale) {
-      const reloaded = await load();
+      const reloaded = await load(attacked ? undefined : state);
       if (!reloaded) break;
       state = reloaded;
       stale = false;
+      attacked = false;
     }
     const slot = stationId === homeId ? home : fromStoredSlot(controller.stationGoals[stationId]);
     const choice = await chooseGoalStep(
@@ -458,11 +461,20 @@ async function handleGoalV1(
     );
     const { completedGoalType } = choice;
     const current = completedGoalType ? applySlotUpdate(slot, CLEARED_GOAL) : slot;
+    // With nothing left to do now, the bot fills the queues for the time it is away.
+    const runAhead = async (reserved: readonly ResourceCost[]) => {
+      if (!state) return null;
+      const jobs = await listQueueOfUser(getDb(), userId);
+      const step = await queueAhead(state, stationId, profile, jobs, reserved, weights);
+      return step && runStep(userId, step, context, true);
+    };
     if (!choice.goal) {
+      const ahead = await runAhead([]);
+      stale = ahead?.type === 'success';
       decisions.push({
-        action: 'wait',
-        reason: choice.reason,
-        hasProgress: false,
+        ...(ahead?.type === 'success'
+          ? { action: ahead.action, reason: ahead.reason, hasProgress: true }
+          : { action: 'wait', reason: choice.reason, hasProgress: false }),
         completedGoalType,
         stationId,
         before: slot,
@@ -472,6 +484,21 @@ async function handleGoalV1(
     }
     const run = await runStep(userId, choice.step, context);
     stale = run.type === 'success';
+    // While the goal saves, waits or is blocked, the interval goes to something else useful. It is no
+    // progress of the goal, so the goal's commitment keeps fading.
+    const side = await findSideStep(
+      state,
+      profile,
+      choice.goal,
+      // A rejected step, such as one without a free construction slot, waits as well.
+      run.type === 'waiting' ? { type: 'waiting', reason: run.reason } : choice.step,
+      weights,
+      perStation ? stationId : undefined
+    );
+    let sideRun = side && (await runStep(userId, side, context));
+    if (run.type !== 'success' && sideRun?.type !== 'success') {
+      sideRun = await runAhead(choice.step.type === 'saving' ? choice.step.costs : []);
+    }
     const { update, result } = goalOutcome(
       { ...current, raidBlockedOwners },
       { ...choice.goal, ownerId: targetOwnerId(state, choice.goal.targetRef) },
@@ -479,8 +506,15 @@ async function handleGoalV1(
       now
     );
     if (update.raidBlockedOwners) raidBlockedOwners = update.raidBlockedOwners;
+    if (sideRun?.type === 'success') stale = true;
+    attacked =
+      (run.type === 'success' && run.action === 'start_attack') ||
+      (sideRun?.type === 'success' && sideRun.action === 'start_attack');
     decisions.push({
       ...result,
+      ...(sideRun?.type === 'success'
+        ? { action: sideRun.action, reason: sideRun.reason, hasProgress: true }
+        : {}),
       completedGoalType: result.completedGoalType ?? completedGoalType,
       stationId,
       before: slot,
@@ -490,7 +524,7 @@ async function handleGoalV1(
 
   const homeAfter = decisions.find((decision) => decision.stationId === homeId)?.after ?? home;
   return {
-    decisions,
+    decisions: [...decisions, ...upkeep],
     update: {
       ...homeAfter,
       stationGoals: Object.fromEntries(
@@ -542,12 +576,11 @@ export async function runBotDecisionTick(
   const { now } = context;
   const db = getDb();
   const outcomes: BotDecisionOutcome[] = [];
-  const due = await listDueBotControllerUserIds(db, now, limit);
+  const due = await listDueBots(db, now, limit);
 
   for (const bot of due) {
-    const offsetMs = botOffsetMs(bot.userId);
-    const nextDecisionAt = new Date(now.getTime() + DECISION_INTERVAL_MS + offsetMs);
-    const claimed = await claimBotDecision(db, bot.userId, now, nextDecisionAt);
+    const next = nextDecisionAt(bot.userId, bot.joinedAt, now);
+    const claimed = await claimBotDecision(db, bot.userId, now, next);
     if (!claimed) continue;
 
     const home = homeSlot(claimed);
@@ -578,9 +611,15 @@ export async function runBotDecisionTick(
     }
     try {
       if (claimed.strategy === 'goal_v1') {
-        run = await handleGoalV1(bot.userId, claimed, context, onboarding, (snapshot) => {
-          conflictOpportunity = snapshot;
-        });
+        run = await handleGoalV1(
+          bot.userId,
+          claimed,
+          context,
+          { onboarding, lastLookAt: bot.lastDecisionAt },
+          (snapshot) => {
+            conflictOpportunity = snapshot;
+          }
+        );
       }
     } catch (error) {
       logger.warn({ botUserId: bot.userId, error }, 'Bot action failed');

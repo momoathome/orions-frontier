@@ -17,7 +17,8 @@ Bot -> Decision ---------+
 - It shortens no travel, build, research or mining time.
 - Ownership, visibility, unlocks, costs and capacities are checked by the same domain service as for
   a player action.
-- Each due decision triggers at most one successful action.
+- Each due decision triggers at most one successful action per own station; one miner flight may come
+  on top of it.
 - Without a valid action the bot waits, with no compensation.
 - An atomic claim on `nextDecisionAt` prevents duplicate decisions.
 
@@ -41,6 +42,16 @@ and steps per goal family live in `apps/api/src/services/bot/goals/` (`economy`,
 | Technocrat    |          1.5 |        1.0 |                 0.9 |               0.8 |
 | Warlord       |          0.9 |        0.7 |                 0.8 |               1.5 |
 
+| Profile       | Payback horizon | Miner share of crew | Defense target | Raid pays for its fleet within | Warships, share of wealth | Retaliation may cost |
+| ------------- | --------------: | ------------------: | -------------: | -----------------------------: | ------------------------: | -------------------: |
+| Industrialist |            36 h |                80 % |             80 |                      6 flights |                      0.25 |                  2 h |
+| Pioneer       |            24 h |                70 % |             50 |                      6 flights |                      0.25 |                  3 h |
+| Technocrat    |            24 h |                70 % |             50 |                      6 flights |                      0.25 |                  3 h |
+| Warlord       |            12 h |                55 % |             50 |                     20 flights |                         1 |                  8 h |
+
+Horizon, miner share and raid profit vary by up to ±15 % per bot, fixed by the hash of its user id, so
+that two bots of one profile are no twins.
+
 Every profile can choose goals of all categories. The category weights of the profile are only
 starting weights; each bot learns its own weights (`bot_controllers.category_weights`, `null` =
 starting weights):
@@ -58,7 +69,7 @@ profile losing its play style.
 | Goal type             | Category  | Description                                              |
 | --------------------- | --------- | -------------------------------------------------------- |
 | `stabilize_station`   | economy   | Assign an available miner, otherwise build Mole, storage |
-| `increase_income`     | economy   | Build up three Moles and one Titan                       |
+| `increase_income`     | economy   | Build the miners that pay for themselves soonest         |
 | `increase_capacity`   | economy   | Upgrade Warehouse/Hangar at a bottleneck                 |
 | `research_technology` | research  | Research, preferring unlocks and expansion               |
 | `explore_sector`      | expansion | Discover a Frontier sector by expedition                 |
@@ -68,14 +79,17 @@ profile losing its play style.
 | `raid`                | conflict  | Fly an opportunistic attack on a visible station         |
 | `retaliate`           | conflict  | Retaliate against a known attacker                       |
 | `salvage`             | economy   | Send a Collector to visible debris by mining assignment  |
-| `onboarding_mission`  | economy   | Fulfil the current beginner mission, before all others   |
+| `onboarding_mission`  | economy   | Fulfil the current beginner mission                      |
 
-Maintenance runs before the goal step without a goal type of its own: assign free miners and, with
-several stations, balance stocks by Courier (`goals/logistics.ts`).
+Maintenance runs before the goal step without a goal type of its own: prepare for an incoming attack,
+assign free miners, move miners to a scarce resource and, with several stations, balance stocks by
+Courier (`goals/logistics.ts`). Sending or recalling miners leaves the interval to the goal; every
+other maintenance action takes it.
 
-The decision tick provides the beginner mission after completed missions have been collected. Its
-goal is scored so high that it beats every other; its reward finances the next step. A completed
-mission that cannot be collected yet (for example with full storage) creates no goal. Research
+The decision tick provides the beginner mission after completed missions have been collected. As
+long as its next step is at hand or at most an hour of saving away, it beats every other goal; its
+reward finances the next step. A longer wait competes normally, so the economy can grow first. A
+completed mission that cannot be collected yet (for example with full storage) creates no goal. Research
 missions first start the missing prerequisite research; “distribute miners” recalls one miner when
 all of them are on one resource, and free miners prefer a resource that is not being mined yet.
 
@@ -85,6 +99,88 @@ An active goal stays committed until another goal scores at least 25% higher, th
 or five consecutive decision intervals were `blocked`. `saving` and `waiting` keep the goal and count
 neither as progress nor as a block. The active goal gets a commitment bonus of 25 points, which
 fades to 0 within 30 minutes without progress; progress of an earlier goal does not count.
+
+### Investments
+
+`goals/investment.ts` decides whether one more miner is worth it: weighted, storable yield per hour
+on the best visible deposit against the price of the ship and its share of the next Hangar level. A
+deposit that would be empty within a day counts less. The bot buys the option with the shortest
+payback in batches of up to ten, raises the Hangar once the crew is used up and stops when nothing
+pays off within the horizon of its profile and strength. Research that raises the income is rated by the same
+payback. Every `reason` names the calculated hours. While more than a tenth of the miners stand idle,
+no new one is bought.
+
+With a free building slot and idle stock the cheapest building grows as well, even without a
+bottleneck. It costs at most a quarter of the stock and never goes ahead of a Hangar or Shipyard the
+income is waiting for.
+
+Research is rated by its share of the stock, so that a rich station still reaches the late tiers. If
+the next Warehouse or Hangar needs a resource the station cannot see yet, the research that reveals it
+comes first; a full Warehouse that cannot grow for that reason no longer holds the goal.
+
+Miners fly in groups: a deposit is rated by what it brings the whole group and takes no more ships
+than it feeds for six hours. Freshly built miners wait for the rest of their order until a tenth of
+the fleet is ready.
+
+### Strength
+
+Every bot has one of three strengths, fixed by its user id and independent of its profile. Players need
+neighbors they can raid and neighbors they have to fear. The quality of the decisions is the same for
+all; only the growth differs (`STRENGTH_PARAMS` in `profiles.ts`):
+
+| Strength | Share | Looks in every | A miner must pay for itself within | One more station per |
+| -------- | ----- | -------------- | ---------------------------------- | -------------------- |
+| Weak     | 40 %  | 4 h            | 5 h                                | 7 days of age        |
+| Even     | 40 %  | 2 h            | 12 h                               | 60 h of age          |
+| Strong   | 20 %  | 30 min         | the horizon of the profile         | research limit only  |
+
+Fewer visits and fewer miners mean less income, and that slows buildings, research and fleet as well.
+An even bot is meant to keep up with an active player; no playtest has confirmed these values yet. The playtest report names the strength of every bot and
+`scripts/compare-playtests.mjs` compares them.
+
+### Visits
+
+A bot is not online all day. It looks in, decides about once a minute for 15 minutes and leaves until
+its next visit (`visits.ts`). The first visit starts when it joins; later ones start up to a quarter of
+their interval late, fixed per bot and visit. The schedule needs no stored state. While the bot is
+away its ships and queues work on, its stock grows and it answers no attack.
+
+When neither the goal nor a side step finds anything to start, the bot fills its queues for that time
+(`queue-ahead.ts`): up to three ship orders, research jobs and building or defense jobs each. They go
+through the queues players use, are paid at once and leave alone what the goal has saved.
+
+### Side steps
+
+While the active goal only saves, waits or is blocked, the bot uses the decision for the next best other goal.
+The side step never touches what the goal has already saved; the only exception are miners that pay
+for themselves before the goal becomes affordable. It counts as no progress, so the commitment of
+the stalled goal keeps fading.
+
+### Combat
+
+- Before goals are scored the bot loads the **attack forecast** for at most three targets
+  (`goals/raid-plan.ts`), the same one a player sees. It raids only if the lower end of the loot,
+  losses deducted, pays for the ships it sends within the number of flights its profile accepts, and
+  never with fewer than three ships.
+- The fleet grows with the wealth of the station (an hour of income and a fifth of the stock), up to
+  the crew its miners leave free.
+- An attacker reckons with more than the forecast shows: the fighters it estimates from the visible
+  traffic and, at the top traffic tier, from the visible Hangar, a target with the same defense
+  research as its own, and one quick order of ten Merlins. Battle reports of the last 72 h only raise
+  that estimate, because targets rearm after a battle: a higher station defense, the fleet that beat
+  the last wave, and a fifth more than a wave that was lost.
+- A raid that is expected to cost more than half of the ships sent is not flown; retaliation may.
+- It sends every fighter above its reserve (15 % for a Warlord, 40–50 % for the others), and none while
+  an attack on that station is on its way.
+- A bot answers an incoming attack once, when it first sees it: at most ten warships or a defense level
+  that stand in time. If it is away, that is at its next visit, or never if the attack lands before. The attacker stays unknown until the battle, as for a player.
+- For a day after an attack the defense target follows the strength of that attacker.
+- **Players are not raided:** bots start fights only with other bots, which the map marks as such. They
+  strike back at a player who attacked them within the last day. In a playtest the synthetic players
+  are run by bots as well and count as bots here.
+- **Fairness:** an owner who was raided successfully is left alone for 24 h, and an owner
+  with less than half of the bot's Influence is not raided at all. The bot reads the same totals as
+  the public ranking. Retaliation is exempt from the Influence rule.
 
 ### Several stations
 
@@ -108,16 +204,16 @@ Warehouse upgrade gets a high goal priority regardless of level. After a capacit
 specific bottleneck is evaluated again; if it is resolved, or another reachable bottleneck takes
 precedence, the previous capacity goal is completed.
 
-### Mobile reserve and expansion
+### Expansion
 
-A productive station with at least three miners always keeps one free mobile miner back. During an
-active expedition or colonization goal, the last free miner is not assigned to mining automatically
-either. The goal prepares its requirements through the normal player actions: an expedition only
+An expedition needs a purpose: no known free slot for the next colony, a missing deposit or a search
+for contacts. Only a Pioneer explores out of curiosity, and only at the base price. The drone may
+cost at most four hours of income or a fifth of the stock. The goal prepares its requirements through the normal player actions: an expedition only
 saves up the cost of the drone, a colony needs a Settler (upgrading buildings if necessary and
 building it) and the minimum cargo. If Long-Range Survey is missing or the station limit is reached,
 no expansion goal is created; the research goal then prioritizes exactly this research. Locked ships
 (Titan, fighters) likewise lead to research instead of a build order. `increase_income` upgrades the
-Shipyard for the Titan itself and steps back only when nothing but research is missing. For this, the
+Shipyard for the Titan itself when that pays off. For this, the
 station choice may pick an own station without a currently free ship as long as this preparation path
 is reachable.
 

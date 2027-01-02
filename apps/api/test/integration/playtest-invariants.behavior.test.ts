@@ -258,10 +258,10 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
     activeGoalTargetAfter: null,
     conflictOpportunity: null,
     completedGoalType: null,
-    action: 'assign_miner',
+    action: 'build_spacecraft',
     resultKind: 'success' as const,
-    reason: 'Assigned miner',
-    normalizedReason: 'Assigned miner',
+    reason: 'Built a ship',
+    normalizedReason: 'Built a ship',
     hasProgress: true,
   };
   const audited = auditor.auditTick(
@@ -281,6 +281,8 @@ test('auditor rejects duplicate completions, repeated successful actions and mis
       botDecisions: [
         { ...decision, goalStationId: stationId },
         { ...decision, goalStationId: randomUUID() },
+        // A miner flight does not take the interval.
+        { ...decision, goalStationId: stationId, action: 'assign_miner' },
       ],
     })
   );

@@ -6,7 +6,6 @@ import {
   researchModifiers,
   SETTLER_KEY,
 } from '@orions-frontier/game-config';
-import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
 import { getDb } from '../../../lib/db/index.js';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
@@ -15,12 +14,17 @@ import { listFreeSpawnSlots } from '../../map/index.js';
 import { getFrontierTargets, getKnownSectors } from '../../missions/index.js';
 import { PROFILE_PARAMS } from '../profiles.js';
 import { stepStabilizeStation } from './economy.js';
+import { nextIncomeCosts } from './investment.js';
 import {
+  asCosts,
+  BASE_RESOURCES,
   canAcquireCosts,
   canAfford,
+  costValue,
   hasInBuild,
-  nextIncomeCosts,
+  incomeValue,
   seeksMoreForeignContact,
+  stationPace,
   stepTowardSpacecraft,
   waitForCosts,
 } from './shared.js';
@@ -29,10 +33,7 @@ import {
 // Exploration & Colonization
 // ---------------------------------------------------------------------------
 
-const asCosts = (map: ResourceMap) =>
-  entriesOf(map).map(([resourceKey, amount]) => ({ resourceKey, amount }));
-
-const droneCost = (state: GoalBotState) =>
+export const droneCost = (state: GoalBotState) =>
   asCosts(dronePrice(state.dronePriceBaseAt, state.now).costs);
 
 const hasDockedSettler = (station: StationSnapshot) =>
@@ -96,10 +97,37 @@ export function expansionOrigin(
   })[0];
 }
 
+type KnownSector = Awaited<ReturnType<typeof getKnownSectors>>[number];
+const freeSectorCache = new WeakMap<StationSnapshot, Promise<KnownSector | null>>();
+
+/** Nearest known sector with a free slot and no own station, looked up once per snapshot. */
+function nearestFreeSector(
+  state: GoalBotState,
+  station: StationSnapshot
+): Promise<KnownSector | null> {
+  const cached = freeSectorCache.get(station);
+  if (cached) return cached;
+  const lookup = (async () => {
+    for (const sector of await getKnownSectors(state.userId, station.id)) {
+      if (!sector.hasOwnStation && (await freeSlotIn(sector.id))) return sector;
+    }
+    return null;
+  })();
+  freeSectorCache.set(station, lookup);
+  return lookup;
+}
+
+/** A drone may cost this many hours of income; its price doubles with every launch. */
+const MAX_DRONE_INCOME_HOURS = 4;
+/** Or this share of the stock, for a station that has plenty but mines little. */
+const MAX_DRONE_STOCK_SHARE = 0.2;
+
+/** `forMission` skips the check for a purpose: the beginner mission is one. */
 export async function generateExploreSectorCandidate(
   state: GoalBotState,
   station: StationSnapshot,
-  profile: BotProfile = 'industrialist'
+  profile: BotProfile = 'industrialist',
+  forMission = false
 ): Promise<GoalCandidate | null> {
   // Check if station already has an active expedition
   const hasActiveExpedition = station.missions.some(
@@ -115,17 +143,38 @@ export async function generateExploreSectorCandidate(
   const raised = dronePrice(state.dronePriceBaseAt, state.now).step > 0;
   if (!affordable && (raised || !canAcquireCosts(state, station, droneCost(state)))) return null;
 
+  const contactSearch = seeksMoreForeignContact(state, profile);
+  const developmentCosts = nextIncomeCosts(state, station, profile);
+  const resourceSearch =
+    developmentCosts.length > 0 &&
+    !canAfford(station, developmentCosts) &&
+    !canAcquireCosts(state, station, developmentCosts);
+  if (!forMission) {
+    const price = costValue(droneCost(state));
+    const stock = costValue(asCosts(station.resources));
+    if (
+      price > incomeValue(state, station) * MAX_DRONE_INCOME_HOURS &&
+      price > stock * MAX_DRONE_STOCK_SHARE
+    ) {
+      return null;
+    }
+    const lacksDeposit = BASE_RESOURCES.some(
+      (key) => !state.visibleAsteroids.some((a) => (a.remainingByResource[key] ?? 0) > 0)
+    );
+    const seeksSlot =
+      state.ownStations.length < researchModifiers(state.research.levels).stationLimit &&
+      state.ownStations.length < stationPace(state) &&
+      !(await nearestFreeSector(state, station));
+    // A pioneer looks around for its own sake, but only at the base price.
+    const curious = profile === 'pioneer' && !raised;
+    if (!contactSearch && !resourceSearch && !lacksDeposit && !seeksSlot && !curious) return null;
+  }
+
   const nearest = (await getFrontierTargets(state.userId, station.id)).targets[0];
   if (!nearest) return null;
 
   // Base need depends on distance — closer is better
   const maxDist = 100_000;
-  const contactSearch = seeksMoreForeignContact(state, profile);
-  const developmentCosts = nextIncomeCosts(station);
-  const resourceSearch =
-    developmentCosts.length > 0 &&
-    !canAfford(station, developmentCosts) &&
-    !canAcquireCosts(state, station, developmentCosts);
   const baseNeed = Math.min(
     100,
     Math.round(50 * Math.max(0.1, 1 - nearest.distance / maxDist)) +
@@ -162,7 +211,7 @@ export async function generateEstablishColonyCandidate(
     .filter((m) => m.missionType === 'colonization' && m.status === 'traveling').length;
   if (
     state.ownStations.length + colonizations >=
-    researchModifiers(state.research.levels).stationLimit
+    Math.min(researchModifiers(state.research.levels).stationLimit, stationPace(state))
   ) {
     return null;
   }
@@ -173,14 +222,7 @@ export async function generateEstablishColonyCandidate(
   const hasSettler = hasDockedSettler(station);
 
   // Snapshot checks first: the sector lookup costs database round trips per station.
-  let nearest = null;
-  for (const sector of await getKnownSectors(state.userId, station.id)) {
-    if (sector.hasOwnStation) continue;
-    if (await freeSlotIn(sector.id)) {
-      nearest = sector;
-      break;
-    }
-  }
+  const nearest = await nearestFreeSector(state, station);
   if (!nearest) return null;
 
   const maxDist = 100_000;

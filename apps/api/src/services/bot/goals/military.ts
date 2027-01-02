@@ -1,7 +1,10 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import {
   getSpacecraft,
+  calculateCrewCapacity,
   calculateDefenseUpgradeCost,
+  calculateShipyardBuildBonus,
+  durationFactor,
   calculateDefenseUpgradeEffect,
   getDefenseUpgrade,
   requireSpacecraft,
@@ -12,14 +15,21 @@ import { type DefenseUpgradeKey } from '@orions-frontier/shared';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
-import { estimateDefenseScore, raidStrikeAttack } from '../conflict-intel.js';
+import { EMERGENCY_BATCH, expectedDefense, raidStrikeAttack } from '../conflict-intel.js';
+import { PROFILE_PARAMS } from '../profiles.js';
 import {
+  affordableAmount,
+  asCosts,
   assignMinerTowardCosts,
   buildingCanUpgrade,
   canAcquireCosts,
   canAfford,
+  costValue,
   freeCrewCapacity,
+  getHangarLevel,
   hasActiveMining,
+  hasFreeBuildSlot,
+  incomeValue,
   stationBuildingLevels,
   stationModifiers,
   stepTowardBuildingLevel,
@@ -30,8 +40,9 @@ import {
 // Defense & Strike Force
 // ---------------------------------------------------------------------------
 
-const TARGET_DEFENSE_SCORE = 50;
 const TARGET_STRIKE_ATTACK = 80;
+/** Part of the stock that counts as wealth; the rest is planned for buildings and research. */
+const WEALTH_STOCK_SHARE = 0.2;
 
 /** Defense score as combat counts it: defense upgrades times Shield Technology. */
 function defenseScore(station: StationSnapshot): number {
@@ -106,6 +117,121 @@ export function wasRecentlyAttacked(
       report.defenderStationId === station.id &&
       new Date(report.createdAt).getTime() >= cutoff
   );
+}
+
+/** When the next attack on the station arrives; null if none is on its way. */
+export function incomingAttackAt(state: GoalBotState, station: StationSnapshot): Date | null {
+  const arrivals = state.combatReports
+    .filter(
+      (report) =>
+        report.side === 'defender' &&
+        report.winner === null &&
+        report.defenderStationId === station.id &&
+        new Date(report.arrivesAt) > state.now
+    )
+    .map((report) => new Date(report.arrivesAt).getTime());
+  return arrivals.length > 0 ? new Date(Math.min(...arrivals)) : null;
+}
+
+/** Launched since the bot last looked. */
+const isAttackNews = (state: GoalBotState, station: StationSnapshot): boolean =>
+  state.combatReports.some(
+    (report) =>
+      report.side === 'defender' &&
+      report.winner === null &&
+      report.defenderStationId === station.id &&
+      new Date(report.createdAt) >= (state.lastLookAt ?? new Date(0))
+  );
+
+/** Station defense to reach: the profile's own, or enough for the last attacker to fail again. */
+function defenseTarget(state: GoalBotState, station: StationSnapshot, profile: BotProfile): number {
+  const cutoff = state.now.getTime() - 24 * 3_600_000;
+  const attacks = state.combatReports
+    .filter(
+      (report) =>
+        report.side === 'defender' &&
+        report.defenderStationId === station.id &&
+        new Date(report.arrivesAt).getTime() >= cutoff
+    )
+    .map((report) =>
+      Object.values(report.attackerShipAttack ?? {}).reduce((sum, attack) => sum + attack, 0)
+    );
+  return Math.max(
+    PROFILE_PARAMS[profile].defenseTarget,
+    Math.round(Math.max(0, ...attacks) * ATTACKER_MARGIN)
+  );
+}
+
+/** An attacker may return a little stronger. */
+const ATTACKER_MARGIN = 1.2;
+/** Warships per order when a fleet is built up or replaced. */
+const MAX_FIGHTER_BATCH = 10;
+/** On top of the safety margin; the larger the wave, the fewer ships it loses for the loot. */
+const PROFITABLE_SUPERIORITY = 2.5;
+
+/**
+ * Best use of the stock while an attack is on its way: warships or defense that stand before it
+ * arrives, else a later defense level. What is spent can no longer be plundered. Only the first
+ * look at the attack answers it, or a bot could pour its whole income into every defense.
+ */
+export function stepDefendStation(
+  state: GoalBotState,
+  station: StationSnapshot
+): Extract<GoalResult, { type: 'success' }> | null {
+  const arrivesAt = incomingAttackAt(state, station);
+  if (!arrivesAt || !isAttackNews(state, station)) return null;
+  const seconds = (arrivesAt.getTime() - state.now.getTime()) / 1000;
+
+  const crew = freeCrewCapacity(station);
+  const shipyard = stationBuildingLevels(station).shipyard ?? 0;
+  const buildFactor = durationFactor(
+    calculateShipyardBuildBonus(shipyard) + stationModifiers(station).shipBuildBonus
+  );
+  // A running order would finish first, so ships behind it may come too late.
+  const fighter =
+    station.builds.length === 0
+      ? unlockedFighters(station)
+          .map(({ key }) => requireSpacecraft(key))
+          .map((ship) => ({
+            ship,
+            amount: Math.min(
+              affordableAmount(station, ship, EMERGENCY_BATCH),
+              Math.floor(seconds / Math.ceil(ship.buildTime * buildFactor))
+            ),
+          }))
+          .filter(({ ship, amount }) => amount > 0 && ship.crew <= crew)
+          .sort(
+            (a, b) =>
+              b.ship.defense * b.amount - a.ship.defense * a.amount ||
+              a.ship.key.localeCompare(b.ship.key)
+          )[0]
+      : undefined;
+  if (fighter) {
+    return {
+      type: 'success',
+      intent: {
+        type: 'build_spacecraft',
+        stationId: station.id,
+        spacecraftKey: fighter.ship.key,
+        amount: fighter.amount,
+      },
+      reason: `Attack on ${station.name} incoming: building ${fighter.amount}x ${fighter.ship.key} in time`,
+    };
+  }
+
+  const slotFree = hasFreeBuildSlot(station) && !station.defense.some((row) => row.upgradeEndsAt);
+  const best = slotFree ? bestDefenseUpgrade(station) : null;
+  if (
+    !best ||
+    !canAfford(station, calculateDefenseUpgradeCost(best.upgradeKey, best.targetLevel))
+  ) {
+    return null;
+  }
+  return {
+    type: 'success',
+    intent: { type: 'upgrade_defense', stationId: station.id, upgradeKey: best.upgradeKey },
+    reason: `Attack on ${station.name} incoming: raising ${best.upgradeKey} to ${best.targetLevel}`,
+  };
 }
 
 /** Fighter types the station can build with its buildings and the owner's research. */
@@ -188,10 +314,12 @@ export function bestDefenseUpgrade(
 
 export function generateFortifyCandidate(
   _state: GoalBotState,
-  station: StationSnapshot
+  station: StationSnapshot,
+  profile: BotProfile = 'industrialist'
 ): GoalCandidate | null {
   const current = defenseScore(station);
-  if (current >= TARGET_DEFENSE_SCORE) return null;
+  const target = defenseTarget(_state, station, profile);
+  if (current >= target) return null;
   if (!bestDefenseUpgrade(station, _state)) return null;
 
   // Higher base need for new colonies, recently attacked, or valuable stations
@@ -203,7 +331,7 @@ export function generateFortifyCandidate(
   if (isNewColony) baseNeed += 20;
   if (wasRecentlyAttacked(_state, station, _state.now)) baseNeed += 25;
   if (totalBuildings > 5) baseNeed += 15;
-  baseNeed += Math.round((1 - current / TARGET_DEFENSE_SCORE) * 30);
+  baseNeed += Math.round((1 - current / target) * 30);
 
   return {
     goalType: 'fortify_station',
@@ -223,15 +351,16 @@ export async function stepFortifyStation(
   _state: GoalBotState,
   station: StationSnapshot,
   _targetRef: string,
-  _profile: BotProfile
+  profile: BotProfile
 ): Promise<GoalResult> {
   const current = defenseScore(station);
-  if (current >= TARGET_DEFENSE_SCORE) {
+  const target = defenseTarget(_state, station, profile);
+  if (current >= target) {
     return {
       type: 'complete',
       goalType: 'fortify_station',
       targetRef: `station:${station.id}`,
-      reason: `Station defense ${current} meets target ${TARGET_DEFENSE_SCORE}`,
+      reason: `Station defense ${current} meets target ${target}`,
     };
   }
 
@@ -264,6 +393,7 @@ export async function stepFortifyStation(
     return {
       type: 'saving',
       reason: `Saving resources for ${best.upgradeKey} level ${best.targetLevel} (+${best.gain} defense)`,
+      costs,
     };
   }
 
@@ -282,25 +412,61 @@ export async function stepFortifyStation(
 // Strike Force generators & steps
 // ---------------------------------------------------------------------------
 
+/** An owner with less than this share of the bot's Influence is left alone. */
+const FAIR_INFLUENCE_SHARE = 0.5;
+
 /**
- * Fighter attack the strike force aims for. A warlord sizes it to raid the weakest unprotected
- * visible station; the other profiles keep a fixed force and raid only weaker targets.
+ * Bots never start a fight with a player and do not raid far smaller bots; retaliation is exempt.
+ * The map names the kind of owner and the public ranking their Influence.
  */
+export const isSpared = (
+  state: GoalBotState,
+  target: GoalBotState['visibleStations'][number]
+): boolean =>
+  target.ownerType === 'player' ||
+  (state.influence.get(target.ownerId) ?? 0) <
+    (state.influence.get(state.userId) ?? 0) * FAIR_INFLUENCE_SHARE;
+
+/**
+ * Fighter attack the strike force aims for. A warlord sizes it to raid the weakest visible
+ * station; the other profiles keep a fixed force and raid only weaker targets.
+ */
+/**
+ * Attack that matches the wealth of the station, an hour of its mining and a part of its stock,
+ * held by the crew its miners leave free. Both are what an attacker comes for.
+ */
+function wealthAttack(state: GoalBotState, station: StationSnapshot, profile: BotProfile): number {
+  const fighter = bestFighter(station, Infinity, () => true);
+  if (!fighter) return 0;
+  const { fleetShare, minerCrewShare } = PROFILE_PARAMS[profile];
+  const modifiers = stationModifiers(station);
+  const crew =
+    calculateCrewCapacity(getHangarLevel(station), modifiers.crew) * (1 - minerCrewShare);
+  const wealth =
+    incomeValue(state, station) + costValue(asCosts(station.resources)) * WEALTH_STOCK_SHARE;
+  const ships = Math.min((wealth * fleetShare) / costValue(fighter.costs), crew / fighter.crew);
+  return Math.floor(ships) * Math.floor(fighter.attack * modifiers.attack);
+}
+
 function strikeAttackTarget(
   state: GoalBotState,
   station: StationSnapshot,
   profile: BotProfile
 ): number {
-  if (profile !== 'warlord') return TARGET_STRIKE_ATTACK;
-  const protectedOwnerIds = new Set(state.conflictDiagnostics.protectedOwnerIds);
+  const base = Math.max(TARGET_STRIKE_ATTACK, wealthAttack(state, station, profile));
+  if (profile !== 'warlord') return base;
+  // Like a player, the bot learns of a protected owner only from a rejected attack.
   const defenses = state.visibleStations
-    .filter((target) => !target.isOwn && !protectedOwnerIds.has(target.ownerId))
-    .map((target) => estimateDefenseScore(target.visualProfile));
-  if (defenses.length === 0) return TARGET_STRIKE_ATTACK;
+    .filter(
+      (target) =>
+        !target.isOwn && !state.blockedRaidOwners?.has(target.ownerId) && !isSpared(state, target)
+    )
+    .map((target) => expectedDefense(target, state) * PROFITABLE_SUPERIORITY);
+  if (defenses.length === 0) return base;
   const fighter = bestFighter(station, Infinity, () => true);
   const shipAttack = Math.floor((fighter?.attack ?? 0) * stationModifiers(station).attack);
   return Math.max(
-    TARGET_STRIKE_ATTACK,
+    base,
     raidStrikeAttack(
       Math.min(...defenses),
       profile,
@@ -407,17 +573,24 @@ export async function stepBuildStrikeForce(
     return {
       type: 'saving',
       reason: `Saving for ${reachable.key} at ${station.name}`,
+      costs: reachable.costs,
     };
   }
 
+  const shipAttack = Math.max(1, best.attack * stationModifiers(station).attack);
+  const amount = affordableAmount(
+    station,
+    best,
+    Math.min(MAX_FIGHTER_BATCH, Math.ceil((target - current) / shipAttack))
+  );
   return {
     type: 'success',
     intent: {
       type: 'build_spacecraft',
       stationId: station.id,
       spacecraftKey: best.key,
-      amount: 1,
+      amount,
     },
-    reason: `Building 1 ${best.key} (attack ${best.attack}, crew ${best.crew})`,
+    reason: `Building ${amount} ${best.key} (attack ${best.attack}, crew ${best.crew})`,
   };
 }

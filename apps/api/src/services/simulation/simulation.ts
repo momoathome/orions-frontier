@@ -234,9 +234,10 @@ async function findNextDueAt(after: Date | null, now: Date): Promise<Date | null
 
 /**
  * Steps through due work in time order, so a late tick after downtime plays out like the watched
- * timeline. Each step re-lists everything due by its time: new legs and queue starts due later get
- * their own step, and work an earlier step left behind is retried. A last drain at `now` keeps the
- * rest. A regular tick has no backlog and skips the steps, which cost queries per due time.
+ * timeline. A step takes what falls due within `CATCH_UP_STEP_AFTER_MS`, as a regular tick does, and
+ * re-lists everything due by its time: new legs and queue starts due later get a later step, and
+ * work an earlier step left behind is retried. A last drain at `now` keeps the rest. A regular tick
+ * has no backlog and skips the steps, which cost queries each.
  */
 async function drainDueWork(context: GameExecutionContext): Promise<SimulationDrainResult> {
   const drained: SimulationDrainResult = {
@@ -247,8 +248,9 @@ async function drainDueWork(context: GameExecutionContext): Promise<SimulationDr
   let at = await findNextDueAt(null, context.now);
   if (at && context.now.getTime() - at.getTime() <= CATCH_UP_STEP_AFTER_MS) at = null;
   while (at) {
-    await drainAt(context.at(at), context.now, drained);
-    at = await findNextDueAt(at, context.now);
+    const until = new Date(Math.min(at.getTime() + CATCH_UP_STEP_AFTER_MS, context.now.getTime()));
+    await drainAt(context.at(until), context.now, drained);
+    at = await findNextDueAt(until, context.now);
   }
   await drainAt(context, context.now, drained);
   return drained;

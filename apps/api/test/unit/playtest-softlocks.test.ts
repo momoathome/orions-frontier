@@ -6,6 +6,7 @@ import type {
   PlaytestDiagnostic,
 } from '../../src/tools/playtest/collector.js';
 import type { SoftlockThresholds } from '../../src/tools/playtest/config.js';
+import { emptyDecisionQuality } from '../../src/tools/playtest/decision-quality.js';
 import {
   emptyConflictMetrics,
   emptyDevelopmentMetrics,
@@ -48,6 +49,7 @@ function bot(overrides: Partial<BotMetrics> = {}): BotMetrics {
     expansion: emptyExpansionMetrics(),
     conflict: emptyConflictMetrics(),
     salvage: emptySalvageMetrics(),
+    decisionQuality: emptyDecisionQuality(),
     ...overrides,
   };
 }

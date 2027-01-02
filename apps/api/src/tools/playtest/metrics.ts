@@ -1,3 +1,4 @@
+import type { DecisionQualityMetrics } from './decision-quality.js';
 import { entriesOf, type ResourceMap } from '@orions-frontier/shared';
 import type { Milestones } from './milestones.js';
 import {
@@ -93,6 +94,7 @@ export interface BotMetrics {
   expansion: ExpansionMetrics;
   conflict: ConflictMetrics;
   salvage: SalvageMetrics;
+  decisionQuality: DecisionQualityMetrics;
 }
 
 export interface AggregateMetrics {
@@ -104,6 +106,7 @@ export interface AggregateMetrics {
   expansion: ExpansionMetrics;
   conflict: ConflictMetrics;
   salvage: SalvageMetrics;
+  decisionQuality: DecisionQualityMetrics;
 }
 
 export interface ProfileMetrics extends AggregateMetrics {

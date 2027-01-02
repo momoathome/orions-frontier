@@ -16,6 +16,9 @@ function option(name) {
 }
 
 const config = option('--config') ?? defaults.config;
+// Same seed and config give the same file name, so a label keeps the runs of two versions apart.
+const label = option('--label');
+const directory = label ? `artifacts/playtests/${basename(label)}` : 'artifacts/playtests';
 const seeds = (option('--seeds') ?? defaults.seeds.join(','))
   .split(',')
   .map((seed) => seed.trim())
@@ -25,7 +28,10 @@ if (seeds.length < 1) throw new Error('--seeds requires at least one non-empty s
 async function runSeed(seed) {
   const child = spawn(
     process.execPath,
-    ['scripts/run-playtest.mjs', '--config', config, '--seed', seed],
+    [
+      'scripts/run-playtest.mjs',
+      ...['--config', config, '--seed', seed, '--output-directory', directory],
+    ],
     {
       cwd: process.cwd(),
       env: process.env,
@@ -48,14 +54,14 @@ async function runSeed(seed) {
   const marker = /PLAYTEST_REPORT=(\{[^\n]+\})/.exec(output);
   if (!marker) throw new Error(`Baseline seed ${seed} did not publish a report`);
   // The report is written inside the container; the same file lies in the bind-mounted folder.
-  return join('artifacts/playtests', basename(JSON.parse(marker[1]).reportPath));
+  return join(directory, basename(JSON.parse(marker[1]).reportPath));
 }
 
-const reports = [];
-for (const seed of seeds) {
-  process.stdout.write(`\n=== Baseline seed ${seed} ===\n`);
-  reports.push({ seed, reportPath: await runSeed(seed) });
-}
+// Every seed has its own Compose project, so they can run side by side.
+process.stdout.write(`\n=== Baseline seeds ${seeds.join(', ')} ===\n`);
+const reports = await Promise.all(
+  seeds.map(async (seed) => ({ seed, reportPath: await runSeed(seed) }))
+);
 
 process.stdout.write(
   `PLAYTEST_BASELINE_RESULT=${JSON.stringify({

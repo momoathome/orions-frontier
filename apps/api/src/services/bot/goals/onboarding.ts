@@ -4,10 +4,11 @@ import type { ResearchKey } from '@orions-frontier/shared';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
-import { generateExploreSectorCandidate, stepExploreSector } from './expansion.js';
+import { droneCost, generateExploreSectorCandidate, stepExploreSector } from './expansion.js';
 import { highestBuildingLevels, stepResearchTechnology } from './research.js';
 import {
   hasMinerInBuild,
+  hoursUntilAffordable,
   initialStationId,
   minerCount,
   pickAvailableMinerKey,
@@ -18,21 +19,34 @@ import {
 
 const PURPOSE = 'beginner mission';
 
+/** A mission this close to being paid still goes first; a longer wait competes with the economy. */
+const MISSION_WAIT_HOURS = 1;
+
 /**
- * The current beginner mission, ahead of every other goal: its rewards fund the next step. A done
- * mission waits for its claim at the start of the tick (or a fuller warehouse) and adds no goal.
+ * The current beginner mission. Its rewards fund the next step, so it goes ahead of every other
+ * goal as long as its next step is at hand; while it would only save up, the economy may grow
+ * first. A done mission waits for its claim at the start of the tick and adds no goal.
  */
-export function generateOnboardingCandidate(state: GoalBotState): GoalCandidate | null {
+export async function generateOnboardingCandidate(
+  state: GoalBotState,
+  profile: BotProfile
+): Promise<GoalCandidate | null> {
   const mission = state.onboarding;
-  const home = initialStationId(state);
+  const home = state.ownStations.find((station) => station.id === initialStationId(state));
   // Joining an alliance is optional; the claim skips it.
   if (!mission || mission.done || mission.key === 'join_alliance' || !home) return null;
+  const targetRef = `station:${home.id}:${mission.key}`;
+  const step = await stepOnboardingMission(state, home, targetRef, profile);
+  const atHand =
+    step.type === 'saving'
+      ? hoursUntilAffordable(state, home, step.costs) <= MISSION_WAIT_HOURS
+      : step.type !== 'blocked';
   return {
     goalType: 'onboarding_mission',
     category: GOAL_CATEGORY.onboarding_mission,
-    targetRef: `station:${home}:${mission.key}`,
-    baseNeed: 100,
-    opportunity: 100,
+    targetRef,
+    baseNeed: atHand ? 100 : 40,
+    opportunity: atHand ? 100 : 20,
     longTermValue: 60,
     commitment: 0,
     cost: 0,
@@ -145,10 +159,14 @@ export async function stepOnboardingMission(
     case 'colony_logistics':
       return stepResearch(state, station, mission.key, profile);
     case 'first_expedition': {
-      const explore = await generateExploreSectorCandidate(state, station, profile);
+      const explore = await generateExploreSectorCandidate(state, station, profile, true);
       return explore
         ? stepExploreSector(state, station, explore.targetRef, profile)
-        : { type: 'saving', reason: 'Saving for a Voyager drone for the first expedition' };
+        : {
+            type: 'saving',
+            reason: 'Saving for a Voyager drone for the first expedition',
+            costs: droneCost(state),
+          };
     }
     case 'join_alliance':
       return { type: 'blocked', reason: 'Joining an alliance is optional' };

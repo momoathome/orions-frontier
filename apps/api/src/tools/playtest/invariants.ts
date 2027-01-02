@@ -125,11 +125,14 @@ export class PlaytestInvariantAuditor {
     return findings;
   }
 
-  /** Each station of a bot takes at most one successful action per tick. */
+  /**
+   * Each station of a bot takes at most one successful action per tick; a miner flight may come on
+   * top of it, since sending miners does not take the interval.
+   */
   private botActionFindings(tick: WorldTickResult): PlaytestInvariantFinding[] {
     const successfulActions = new Map<
       string,
-      { userId: string; stationId: string | null; count: number }
+      { userId: string; stationId: string | null; count: number; flights: number }
     >();
     for (const decision of tick.botDecisions) {
       if (decision.resultKind !== 'success') continue;
@@ -138,12 +141,16 @@ export class PlaytestInvariantAuditor {
         userId: decision.botUserId,
         stationId: decision.goalStationId,
         count: 0,
+        flights: 0,
       };
       entry.count += 1;
+      if (decision.action === 'assign_miner' || decision.action === 'recall_miner') {
+        entry.flights += 1;
+      }
       successfulActions.set(key, entry);
     }
     return [...successfulActions.values()]
-      .filter(({ count }) => count > 1)
+      .filter(({ count, flights }) => count - Math.min(1, flights) > 1)
       .map(({ userId, stationId, count }) =>
         stableFinding({
           code: 'multiple_successful_bot_actions',

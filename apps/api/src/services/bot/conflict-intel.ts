@@ -5,8 +5,14 @@
  * No generators, no steps, no database queries — only math on already-loaded data.
  */
 import type { CombatReport, StationVisualProfile } from '@orions-frontier/shared';
+import {
+  calculateHangarCapacity,
+  requireSpacecraft,
+  researchModifiers,
+} from '@orions-frontier/game-config';
 import { estimateDefenseScore } from '../combat/index.js';
 import type { BotProfile } from '../../lib/db/schema/bot-controllers.js';
+import type { GoalBotState } from './goal-state.js';
 import { PROFILE_PARAMS } from './profiles.js';
 
 // ---------------------------------------------------------------------------
@@ -83,22 +89,65 @@ export function calculateHostility(
 // The estimate lives in `combat`, where the attack forecast for players uses it too.
 export { estimateDefenseScore };
 
+/** Warships one order brings while an attack is on its way; attackers reckon with the same. */
+export const EMERGENCY_BATCH = 10;
+
+/** Upper end of the fighters behind each visible military traffic tier; the last one is open. */
+const VISIBLE_FIGHTERS = [0, 4, 14];
+/** Highest Hangar level behind each visible module tier; the last one is open, so a typical one. */
+const HANGAR_LEVELS = [0, 4, 9, 12];
+/** Crew a large fleet takes up; the rest flies miners and freighters. */
+const LARGE_FLEET_CREW_SHARE = 0.25;
+/** How long a battle report says something about a target. */
+const SCOUTING_LIFE_MS = 72 * 3_600_000;
+/** A wave that did not come back met at least this much more than its own attack. */
+const LOST_WAVE_MARGIN = 1.2;
+
+/** Fighters the map lets one expect: the traffic tier, and the Hangar size once that is open. */
+function visibleFighters(profile: StationVisualProfile): number {
+  return (
+    VISIBLE_FIGHTERS[profile.traffic.military] ??
+    Math.round(
+      calculateHangarCapacity(HANGAR_LEVELS[profile.modules.hangar] ?? 0) * LARGE_FLEET_CREW_SHARE
+    )
+  );
+}
+
+const sum = (values: Record<string, number> | null | undefined) =>
+  Object.values(values ?? {}).reduce((total, value) => total + value, 0);
+
 /**
- * Rough loot estimate from a target station's scale tier.
- * Higher-scale stations have more accumulated resources.
+ * What an attack should expect on arrival. What the map shows now sets the floor, with the target's
+ * research taken to match the bot's own. The newest battle report of the last days only raises it:
+ * targets rearm after a battle, so an old report alone promises far too easy a raid. One quick order
+ * of Merlins comes on top. The forecast names only the station defense.
  */
-export function estimateLootValue(profile: StationVisualProfile): number {
-  // Scale tier approximates total building level → economic development
-  switch (profile.scaleTier) {
-    case 0:
-      return 10;
-    case 1:
-      return 40;
-    case 2:
-      return 80;
-    case 3:
-      return 150;
-  }
+export function expectedDefense(
+  target: { id: string; visualProfile: StationVisualProfile },
+  state: Pick<GoalBotState, 'now' | 'combatReports' | 'research'>
+): number {
+  const research = researchModifiers(state.research.levels);
+  const merlin = requireSpacecraft('merlin').defense * research.shipDefense;
+  const report = state.combatReports
+    .filter(
+      (candidate) =>
+        candidate.side === 'attacker' &&
+        candidate.defenderStationId === target.id &&
+        candidate.winner !== null &&
+        state.now.getTime() - new Date(candidate.arrivesAt).getTime() < SCOUTING_LIFE_MS
+    )
+    .sort((a, b) => new Date(b.arrivesAt).getTime() - new Date(a.arrivesAt).getTime())[0];
+  const station = Math.max(
+    estimateDefenseScore(target.visualProfile) * research.stationDefense,
+    report?.scouting?.stationDefense ?? 0
+  );
+  // Ships that won the last battle are still there; beaten ones are gone.
+  const ships = Math.max(
+    visibleFighters(target.visualProfile) * merlin,
+    report?.winner === 'defender' ? sum(report.scouting?.shipDefense) : 0
+  );
+  const lostWave = report?.winner === 'defender' ? sum(report.attackerShipAttack) : 0;
+  return Math.max(station + ships, lostWave * LOST_WAVE_MARGIN) + EMERGENCY_BATCH * merlin;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,14 +155,14 @@ export function estimateLootValue(profile: StationVisualProfile): number {
 // ---------------------------------------------------------------------------
 
 /**
- * Reserve ratios per profile (fraction of own fighter attack kept as reserve).
- * Industrialist 70%, Pioneer 60%, Technocrat 60%, Warlord 37.5%
+ * Fraction of the own fighter attack that stays home during a raid. Small, because a larger wave
+ * loses fewer ships, and nobody launches while an attack is on its way.
  */
 const RESERVE_RATIO: Record<BotProfile, number> = {
-  industrialist: 0.7,
-  pioneer: 0.6,
-  technocrat: 0.6,
-  warlord: 0.375,
+  industrialist: 0.5,
+  pioneer: 0.4,
+  technocrat: 0.4,
+  warlord: 0.15,
 };
 
 /**
@@ -129,7 +178,6 @@ export const SAFETY_MARGIN: Record<BotProfile, number> = {
 
 const RECENT_ATTACK_BONUS = 0.15;
 const UNSTABLE_COLONY_BONUS = 0.1;
-const RESERVE_CAP = 0.9;
 
 /**
  * Calculate the minimum attack power that must be kept at a station as reserve.
@@ -151,7 +199,7 @@ function reserveRatio(
   let ratio = RESERVE_RATIO[profile];
   if (hasRecentAttack) ratio += RECENT_ATTACK_BONUS;
   if (isUnstableColony) ratio += UNSTABLE_COLONY_BONUS;
-  return Math.min(ratio, RESERVE_CAP);
+  return ratio;
 }
 
 // ---------------------------------------------------------------------------
@@ -178,8 +226,10 @@ export function scoreConflictTarget(params: {
   hostilityScore: number;
   profile: BotProfile;
   ownAttackPower: number;
+  /** 0-100, from the attack forecast. */
+  lootValue: number;
 }): ScoredConflictTarget {
-  const { distance, visualProfile, hostilityScore, profile, ownAttackPower } = params;
+  const { distance, visualProfile, hostilityScore, profile, ownAttackPower, lootValue } = params;
 
   const estimatedDefense = estimateDefenseScore(visualProfile);
   const profileParams = PROFILE_PARAMS[profile];
@@ -187,8 +237,6 @@ export function scoreConflictTarget(params: {
   // Hostility-based retaliation value
   const retaliationValue =
     hostilityScore >= HOSTILITY_HOSTILE ? 40 : hostilityScore >= HOSTILITY_RIVAL ? 20 : 0;
-
-  const lootValue = estimateLootValue(visualProfile);
 
   // Distance penalty: closer is better
   const maxDist = 200_000;

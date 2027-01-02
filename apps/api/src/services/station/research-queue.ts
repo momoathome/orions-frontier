@@ -300,7 +300,7 @@ async function startQueuedResearch(tx: Tx, userId: string, at: Date): Promise<st
 
 /**
  * Pays the next level from `stationId` and queues it; it starts right away when a slot is free.
- * Without `queue` (bots, direct starts) it must start now or nothing is paid.
+ * Without `queue` (direct starts) it must start now or nothing is paid.
  */
 export async function startResearch(
   userId: string,

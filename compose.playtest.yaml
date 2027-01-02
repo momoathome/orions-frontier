@@ -1,6 +1,10 @@
 services:
   playtest-postgres:
     image: postgres:17-alpine
+    # The runner shares this network namespace, so its many small queries skip the bridge.
+    hostname: playtest-postgres
+    # A throwaway database in memory: nothing to keep safe on disk.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c jit=off
     environment:
       POSTGRES_USER: playtest_runner
       POSTGRES_PASSWORD: playtest_only
@@ -37,8 +41,7 @@ services:
     depends_on:
       playtest-postgres:
         condition: service_healthy
-    networks:
-      - playtest
+    network_mode: service:playtest-postgres
 
 networks:
   playtest:

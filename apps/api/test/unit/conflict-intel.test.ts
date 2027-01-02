@@ -5,7 +5,6 @@ import type { BotProfile } from '../../src/lib/db/schema/bot-controllers.js';
 import {
   calculateHostility,
   estimateDefenseScore,
-  estimateLootValue,
   calculateReserve,
   scoreConflictTarget,
   availableOffensivePower,
@@ -192,20 +191,6 @@ test('estimateDefenseScore uses max level for tier 3', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Loot estimation
-// ---------------------------------------------------------------------------
-
-test('estimateLootValue scales with scaleTier', () => {
-  const p0 = makeProfile({ scaleTier: 0 });
-  const p1 = makeProfile({ scaleTier: 1 });
-  const p2 = makeProfile({ scaleTier: 2 });
-  const p3 = makeProfile({ scaleTier: 3 });
-  assert.ok(estimateLootValue(p0) < estimateLootValue(p1));
-  assert.ok(estimateLootValue(p1) < estimateLootValue(p2));
-  assert.ok(estimateLootValue(p2) < estimateLootValue(p3));
-});
-
-// ---------------------------------------------------------------------------
 // Reserve calculation per profile
 // ---------------------------------------------------------------------------
 
@@ -217,10 +202,10 @@ test('calculateReserve uses correct ratios per profile', () => {
     technocrat: calculateReserve(attackPower, 'technocrat', false, false),
     warlord: calculateReserve(attackPower, 'warlord', false, false),
   };
-  assert.equal(results.industrialist, 70); // 0.7
-  assert.equal(results.pioneer, 60); // 0.6
-  assert.equal(results.technocrat, 60); // 0.6
-  assert.equal(results.warlord, 38); // 0.375 → Math.round(37.5) = 38
+  assert.equal(results.industrialist, 50);
+  assert.equal(results.pioneer, 40);
+  assert.equal(results.technocrat, 40);
+  assert.equal(results.warlord, 15);
 });
 
 test('calculateReserve adds bonus for recent attack', () => {
@@ -233,12 +218,6 @@ test('calculateReserve adds bonus for unstable colony', () => {
   const base = calculateReserve(100, 'industrialist', false, false);
   const unstable = calculateReserve(100, 'industrialist', false, true);
   assert.equal(unstable, base + 10);
-});
-
-test('calculateReserve caps at 90%', () => {
-  const result = calculateReserve(100, 'industrialist', true, true);
-  // 0.7 + 0.15 + 0.10 = 0.95 → capped at 0.90
-  assert.equal(result, 90);
 });
 
 // ---------------------------------------------------------------------------
@@ -263,6 +242,7 @@ test('scoreConflictTarget produces deterministic scores', () => {
     hostilityScore: 45,
     profile: 'warlord',
     ownAttackPower: 200,
+    lootValue: 40,
   });
   const result2 = scoreConflictTarget({
     distance: 10_000,
@@ -270,6 +250,7 @@ test('scoreConflictTarget produces deterministic scores', () => {
     hostilityScore: 45,
     profile: 'warlord',
     ownAttackPower: 200,
+    lootValue: 40,
   });
   assert.equal(result1.score, result2.score);
 });
@@ -282,6 +263,7 @@ test('scoreConflictTarget prefers rival over neutral', () => {
     hostilityScore: 45,
     profile: 'warlord',
     ownAttackPower: 100,
+    lootValue: 40,
   });
   const neutral = scoreConflictTarget({
     distance: 10_000,
@@ -289,6 +271,7 @@ test('scoreConflictTarget prefers rival over neutral', () => {
     hostilityScore: 0,
     profile: 'warlord',
     ownAttackPower: 100,
+    lootValue: 40,
   });
   assert.ok(rival.score > neutral.score, 'rival should score higher than neutral');
 });

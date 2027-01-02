@@ -32,7 +32,9 @@ import {
 } from '../map/index.js';
 import { getVisibleChunkStations } from '../world/index.js';
 import { getUserCombatReports, listUnresolvedCombatMissionsByUser } from '../combat/index.js';
+import { listInfluence } from '../ranking/index.js';
 import type { GoalBotState, StationSnapshot } from './goal-state.js';
+import { strengthForUser } from './profiles.js';
 
 type Rows<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
 type StationRow = Rows<typeof listActiveStationsWithSectorByUser>[number];
@@ -49,9 +51,14 @@ interface StationRows {
   combatMissions: Rows<typeof listUnresolvedCombatMissionsByUser>;
 }
 
+/**
+ * `known` is the state loaded earlier in the same decision: the bot's own orders since then change
+ * nothing about the deposits, scanned stations and reports around it, only its own stations.
+ */
 export async function loadGoalBotState(
   userId: string,
-  now = gameNow()
+  now = gameNow(),
+  known?: GoalBotState
 ): Promise<GoalBotState | null> {
   const db = getDb();
   const ownStationRows = await listActiveStationsWithSectorByUser(db, userId);
@@ -59,14 +66,24 @@ export async function loadGoalBotState(
 
   const [own, coverages, completedExpeditions, dronePriceBaseAt] = await Promise.all([
     loadOwnStations(db, userId, ownStationRows),
-    getUserScannerCoverages(userId),
-    countArrivedExpeditionsByUser(db, userId),
+    known ? [] : getUserScannerCoverages(userId),
+    known ? known.completedExpeditions : countArrivedExpeditionsByUser(db, userId),
     findDronePriceBaseAt(db, userId),
   ]);
-  const world = await loadVisibleWorld(db, userId, coverages, own.research.levels, now);
+  const world = known
+    ? {
+        visibleAsteroids: known.visibleAsteroids,
+        visibleStations: known.visibleStations,
+        influence: known.influence,
+        visibleDebris: known.visibleDebris,
+        combatReports: known.combatReports,
+        conflictDiagnostics: known.conflictDiagnostics,
+      }
+    : await loadVisibleWorld(db, userId, coverages, own.research.levels, now);
 
   return {
     userId,
+    strength: strengthForUser(userId),
     now,
     completedExpeditions,
     dronePriceBaseAt,
@@ -268,6 +285,9 @@ async function loadVisibleWorld(
 
   // Bots act only on scanned stations; the map projection also lists unscanned ones.
   const visibleStations = viewStations.filter((station) => station.scanned);
+  const influence = visibleStations.some((station) => !station.isOwn)
+    ? await listInfluence(db, [userId, ...visibleStations.map((station) => station.ownerId)])
+    : [];
 
   const visibleAsteroidsMap = new Map<string, GoalBotState['visibleAsteroids'][number]>();
   for (const row of asteroidRows) {
@@ -297,8 +317,15 @@ async function loadVisibleWorld(
   return {
     visibleAsteroids: visible.filter((target) => target.kind === 'asteroid'),
     visibleStations,
+    influence: new Map(influence.map((entry) => [entry.userId, entry.influence.total])),
     visibleDebris,
-    combatReports,
+    // The report always names the attacker's ids; a player reads them only once the attack hit or
+    // Signature Analysis shows the fleet, so the bot does not know them earlier either.
+    combatReports: combatReports.map((report) =>
+      report.side === 'defender' && report.winner === null && report.attacker === null
+        ? { ...report, attackerUserId: '', attackerStationId: '' }
+        : report
+    ),
     conflictDiagnostics: {
       protectedOwnerIds: [...conflictDiagnostics.protectedOwnerIds].sort(),
     },

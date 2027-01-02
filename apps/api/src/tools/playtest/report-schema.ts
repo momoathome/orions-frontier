@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { GOAL_BOT_STRATEGY, GOAL_BOT_STRATEGY_VERSION } from '../../services/bot/index.js';
+import {
+  GOAL_BOT_STRATEGY,
+  GOAL_BOT_STRATEGY_VERSION,
+  strengthForUser,
+} from '../../services/bot/index.js';
 import type { PlaytestConfig } from './config.js';
 import type { PlaytestInvariantFinding } from './invariants.js';
 import type { PlaytestRunResult } from './runner.js';
@@ -87,6 +91,7 @@ export const playtestReportSchema = z
         alias: z.string().min(1),
         populationKind: z.enum(['resident_bot', 'synthetic_player']),
         profile: z.string().min(1),
+        strength: z.enum(['weak', 'even', 'strong']),
         joinedAt: z.string().min(1),
         initialStationAlias: z.string().min(1),
       })
@@ -149,6 +154,7 @@ export interface PlaytestReport {
     alias: string;
     populationKind: 'resident_bot' | 'synthetic_player';
     profile: string;
+    strength: 'weak' | 'even' | 'strong';
     joinedAt: string;
     initialStationAlias: string;
   }[];
@@ -211,6 +217,7 @@ export function createPlaytestReport(params: {
         alias: member.alias,
         populationKind: member.populationKind,
         profile: member.profile,
+        strength: strengthForUser(member.userId),
         joinedAt: member.joinedAt.toISOString(),
         initialStationAlias: result.aliases.station(member.initialStationId),
       }))

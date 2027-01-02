@@ -1,14 +1,10 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
-import {
-  getSpacecraft,
-  requireSpacecraft,
-  requirementBlockers,
-  calculateDefenseUpgradeCost,
-} from '@orions-frontier/game-config';
+import { getSpacecraft, calculateDefenseUpgradeCost } from '@orions-frontier/game-config';
 import { buildingKeys, isOneOf, type BuildingKey } from '@orions-frontier/shared';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
+import { bestMinerInvestment, MAX_MINER_BATCH, nextIncomeCosts } from './investment.js';
 import { bestDefenseUpgrade, unlockedFighters } from './military.js';
 import { generateResearchCandidates } from './research.js';
 import {
@@ -17,9 +13,11 @@ import {
   canAcquireCosts,
   scannerCouldFindCosts,
   canAfford,
+  costValue,
   freeCrewCapacity,
   getHangarLevel,
   hasActiveMining,
+  hasFreeBuildSlot,
   hasInBuild,
   hasMinerInBuild,
   hasMinerSupply,
@@ -28,13 +26,10 @@ import {
   initialStationId,
   isUpgrading,
   minerCount,
-  moleCost,
-  nextIncomeCosts,
   pickAvailableMinerKey,
   prioritizeStationsForStabilization,
   seeksMoreForeignContact,
-  selectBestAsteroid,
-  stationBuildingLevels,
+  sendMiners,
   stepTowardBuildingLevel,
   stepTowardSpacecraft,
   storageFillRatio,
@@ -51,6 +46,17 @@ export function generateStabilizeCandidate(
   // Check completion: has active mining + warehouse not permanently full
   if (hasActiveMining(station) && hasStorageHeadroom(state, station)) {
     // Station is already stabilized
+    return null;
+  }
+
+  // A full storage whose next Warehouse level is out of reach is for the other goals to spend.
+  const warehouse = buildingUpgradeCost(station, 'warehouse');
+  if (
+    !hasStorageHeadroom(state, station) &&
+    !isUpgrading(station, 'warehouse') &&
+    (!buildingCanUpgrade(station, 'warehouse') ||
+      (!canAfford(station, warehouse) && !canAcquireCosts(state, station, warehouse)))
+  ) {
     return null;
   }
 
@@ -79,44 +85,56 @@ export function generateStabilizeCandidate(
 
 export function generateIncreaseIncomeCandidate(
   state: GoalBotState,
-  station: StationSnapshot
+  station: StationSnapshot,
+  profile: BotProfile = 'industrialist'
 ): GoalCandidate | null {
-  const moleCount = station.fleets.find((f) => f.spacecraftKey === 'mole')?.amount ?? 0;
-  const moleInBuild = Number(hasInBuild(station, 'mole'));
-  const totalMoles = moleCount + moleInBuild;
-  const hasTitan =
-    (station.fleets.find((fleet) => fleet.spacecraftKey === 'titan')?.amount ?? 0) > 0 ||
-    hasInBuild(station, 'titan');
-
-  // If both milestones reached, no need for increase_income
-  if (totalMoles >= 3 && hasTitan) return null;
-  // Only the Titan is left and research gates it: the research goal unlocks it first, so the
-  // Shipyard is not upgraded for a Titan whose research is still far away.
-  const titanBlockers = requirementBlockers(
-    requireSpacecraft('titan').requirements,
-    station.research,
-    stationBuildingLevels(station)
-  );
-  if (totalMoles >= 3 && titanBlockers.some((blocker) => blocker.type === 'research')) return null;
-  const nextCosts = nextIncomeCosts(station);
-  if (!canAfford(station, nextCosts) && !canAcquireCosts(state, station, nextCosts)) return null;
-
-  // Calculate progress toward milestones
-  const progress = Math.min(1, (totalMoles / 3) * 0.6 + (hasTitan ? 0.4 : 0));
-  const baseNeed = Math.round(60 * (1 - progress));
+  const investment = bestMinerInvestment(state, station, profile);
+  if (!investment) return null;
+  const affordable = canAfford(station, investment.costs);
+  if (!affordable && !canAcquireCosts(state, station, investment.costs)) return null;
 
   return {
     goalType: 'increase_income',
     category: GOAL_CATEGORY.increase_income,
     targetRef: `station:${station.id}`,
-    baseNeed,
-    opportunity: hasVisibleAsteroids(state) ? 20 : 0,
+    // The sooner it pays for itself, the more urgent: about 75 at one hour, 45 at four, 13 at a day.
+    baseNeed: Math.round(90 / (1 + investment.paybackHours / 4)),
+    opportunity: 20,
     longTermValue: 60,
     commitment: 0,
-    cost: hasTitan ? 10 : canAfford(station, moleCost()) ? 20 : 40,
+    cost: affordable ? 20 : 40,
     risk: 10,
     blockers: 0,
   };
+}
+
+/** An upgrade that takes no more than this share of each stock is paid from what lies idle. */
+const SURPLUS_SHARE = 0.25;
+const SURPLUS_NEED = 15;
+
+/**
+ * With plenty in stock and a free construction slot, the cheapest building grows even without a
+ * bottleneck: it speeds up construction, research or ships, or shows more. Lowest in need, and
+ * never in the way of a Hangar or Shipyard the income waits for.
+ */
+function surplusUpgrade(
+  state: GoalBotState,
+  station: StationSnapshot,
+  profile: BotProfile
+): { key: BuildingKey; need: number } | undefined {
+  if (!hasFreeBuildSlot(station)) return undefined;
+  const investment = bestMinerInvestment(state, station, profile);
+  if (investment && investment.next !== 'ships') return undefined;
+  const cheapest = buildingKeys
+    .filter((key) => buildingCanUpgrade(station, key) && !isUpgrading(station, key))
+    .map((key) => ({ key, costs: buildingUpgradeCost(station, key) }))
+    .filter(({ costs }) =>
+      costs.every(
+        ({ resourceKey, amount }) => amount <= (station.resources[resourceKey] ?? 0) * SURPLUS_SHARE
+      )
+    )
+    .sort((a, b) => costValue(a.costs) - costValue(b.costs) || a.key.localeCompare(b.key))[0];
+  return cheapest && { key: cheapest.key, need: SURPLUS_NEED };
 }
 
 export function generateIncreaseCapacityCandidate(
@@ -144,7 +162,7 @@ export function generateIncreaseCapacityCandidate(
   }
 
   const contactSearch = seeksMoreForeignContact(state, profile);
-  const nextDevelopmentCosts = nextIncomeCosts(station);
+  const nextDevelopmentCosts = nextIncomeCosts(state, station, profile);
   const hasUnreachableCapacityCost = candidates.some((candidate) => {
     const costs = buildingUpgradeCost(station, candidate.key);
     return (
@@ -194,8 +212,6 @@ export function generateIncreaseCapacityCandidate(
     });
   }
 
-  if (candidates.length === 0) return null;
-
   const actionable = candidates.filter(
     (candidate) =>
       !isUpgrading(station, candidate.key) &&
@@ -203,7 +219,9 @@ export function generateIncreaseCapacityCandidate(
         canAcquireCosts(state, station, buildingUpgradeCost(station, candidate.key)))
   );
   // Pick the highest-need reachable bottleneck.
-  const best = actionable.sort((a, b) => b.need - a.need || a.key.localeCompare(b.key))[0];
+  const best =
+    actionable.sort((a, b) => b.need - a.need || a.key.localeCompare(b.key))[0] ??
+    surplusUpgrade(state, station, profile);
   if (!best) return null;
 
   return {
@@ -233,7 +251,7 @@ export function generateEconomicCandidates(
     const s = generateStabilizeCandidate(state, station);
     if (s) candidates.push(s);
 
-    const inc = generateIncreaseIncomeCandidate(state, station);
+    const inc = generateIncreaseIncomeCandidate(state, station, profile);
     if (inc) candidates.push(inc);
     if (!hasMinerSupply(station)) continue;
 
@@ -272,19 +290,10 @@ export async function stepStabilizeStation(
 
   const availableMinerKey = pickAvailableMinerKey(station);
   if (availableMinerKey) {
-    const asteroid = selectBestAsteroid(state, station, availableMinerKey);
-    if (!asteroid) return stepTowardBuildingLevel(state, station, 'scanner', 'a mineable asteroid');
-    return {
-      type: 'success',
-      intent: {
-        type: 'assign_miner',
-        stationId: station.id,
-        asteroidId: asteroid.id,
-        spacecraftKey: availableMinerKey,
-        amount: 1,
-      },
-      reason: `Assigning free ${availableMinerKey} miner at ${station.name} to asteroid ${asteroid.id}`,
-    };
+    return (
+      sendMiners(state, station, availableMinerKey, 'a stable income') ??
+      stepTowardBuildingLevel(state, station, 'scanner', 'a mineable asteroid')
+    );
   }
 
   if (minerCount(station) === 0) {
@@ -306,28 +315,34 @@ export async function stepStabilizeStation(
   return { type: 'blocked', reason: `Cannot stabilize ${station.name}` };
 }
 
-/** Execute the next step for increase_income: three Moles, then a Titan. */
+/** Execute the next step for increase_income: the miners that pay for themselves soonest. */
 export async function stepIncreaseIncome(
   state: GoalBotState,
   station: StationSnapshot,
-  _profile: BotProfile
+  profile: BotProfile
 ): Promise<GoalResult> {
-  const moles =
-    (station.fleets.find((fleet) => fleet.spacecraftKey === 'mole')?.amount ?? 0) +
-    Number(hasInBuild(station, 'mole'));
-  if (moles < 3) return stepTowardSpacecraft(state, station, 'mole', `income (${moles + 1}/3)`);
-
-  const hasTitan =
-    (station.fleets.find((fleet) => fleet.spacecraftKey === 'titan')?.amount ?? 0) > 0 ||
-    hasInBuild(station, 'titan');
-  if (!hasTitan) return stepTowardSpacecraft(state, station, 'titan', 'income');
-
-  return {
-    type: 'complete',
-    goalType: 'increase_income',
-    targetRef: `station:${station.id}`,
-    reason: `Income milestones reached at ${station.name}`,
-  };
+  const investment = bestMinerInvestment(state, station, profile);
+  if (!investment) {
+    return {
+      type: 'complete',
+      goalType: 'increase_income',
+      targetRef: `station:${station.id}`,
+      reason: `No further miner pays for itself in time at ${station.name}`,
+    };
+  }
+  const { spacecraftKey, amount, next } = investment;
+  const purpose = `income, paid back in ${investment.paybackHours.toFixed(1)} h`;
+  if (next !== 'ships') return stepTowardBuildingLevel(state, station, next, purpose);
+  // The last crew is filling up: the Hangar can already grow while the Shipyard works.
+  if (
+    hasInBuild(station, spacecraftKey) &&
+    amount < MAX_MINER_BATCH &&
+    canAfford(station, buildingUpgradeCost(station, 'hangar'))
+  ) {
+    const hangar = stepTowardBuildingLevel(state, station, 'hangar', purpose);
+    if (hangar.type === 'success') return hangar;
+  }
+  return stepTowardSpacecraft(state, station, spacecraftKey, purpose, amount);
 }
 
 /**

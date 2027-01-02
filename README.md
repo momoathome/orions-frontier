@@ -284,6 +284,15 @@ after the 24-hour protection:
 npm run playtest:baseline
 ```
 
+The seeds run side by side. To judge a change, run the baseline before and after it with a label,
+which names the folder below `artifacts/playtests/`, and compare the reports:
+
+```bash
+npm run playtest:baseline -- --label before
+npm run playtest:baseline -- --label after
+node scripts/compare-playtests.mjs before=a.json,b.json,c.json after=d.json,e.json,f.json
+```
+
 ### Time-lapse to watch
 
 ```bash
@@ -292,7 +301,8 @@ npm run time-lapse
 
 Starts a separate, disposable world next to the dev stack, with game time running 60 times faster:
 72 game hours take 72 minutes. The map is at `http://localhost:5174/map` (`ADMIN_EMAIL` /
-`ADMIN_PASSWORD` from `.env`). Bots play through the same services, one of 12 synthetic players
+`ADMIN_PASSWORD` from `.env`; without a `.env`, as in a fresh worktree, `tester@dev.test` /
+`dev-tester-password`). Bots play through the same services, one of 12 synthetic players
 joins every 6 game hours, and the world grows by new sectors. The dev user is protected from attacks
 for one year of game time as long as they do not attack anyone. `Ctrl+C` deletes the world;
 `TIME_LAPSE_SCALE=120 npm run time-lapse` changes the speed.

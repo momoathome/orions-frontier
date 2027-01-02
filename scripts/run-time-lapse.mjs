@@ -1,8 +1,20 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 // A throwaway world beside the dev stack: its own project, database volume and ports.
 const scale = process.env.TIME_LAPSE_SCALE ?? '60';
+// A fresh worktree has no .env; the world is thrown away, so it gets the documented test login.
+const login = existsSync('.env')
+  ? 'ADMIN_EMAIL / ADMIN_PASSWORD from .env'
+  : 'tester@dev.test / dev-tester-password';
 const env = {
+  ...(existsSync('.env')
+    ? {}
+    : {
+        POSTGRES_PASSWORD: 'time_lapse_only',
+        ADMIN_EMAIL: 'tester@dev.test',
+        ADMIN_PASSWORD: 'dev-tester-password',
+      }),
   ...process.env,
   TIME_LAPSE_SCALE: scale,
   TIME_LAPSE_STARTED_AT: String(Date.now()),
@@ -21,7 +33,7 @@ const composeArgs = [
 ];
 
 console.log(
-  `Time-lapse ${scale}x: open http://localhost:5174/map with ADMIN_EMAIL / ADMIN_PASSWORD from .env. ` +
+  `Time-lapse ${scale}x: open http://localhost:5174/map with ${login}. ` +
     `72 game hours take ${Math.round((72 * 60) / Number(scale))} minutes. Ctrl+C deletes the world.`
 );
 

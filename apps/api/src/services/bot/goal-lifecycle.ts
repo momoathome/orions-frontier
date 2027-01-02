@@ -1,7 +1,14 @@
+import {
+  calculateDefenseUpgradeCost,
+  calculateResearchCost,
+  isResearchKey,
+  requireSpacecraft,
+} from '@orions-frontier/game-config';
 import { entriesOf, isOneOf } from '@orions-frontier/shared';
 import type { BotProfile } from '../../lib/db/schema/bot-controllers.js';
-import type { GoalBotState, GoalResult, StationSnapshot } from './goal-state.js';
-import { selectGoal } from './goal-driven-v1.js';
+import type { GoalBotState, GoalResult, ResourceCost, StationSnapshot } from './goal-state.js';
+import type { BotIntent } from './intent.js';
+import { scoreCandidate, selectGoal } from './goal-driven-v1.js';
 import type { CategoryWeights, GoalCandidate } from './goal-driven-v1.js';
 import { goalTypes } from './repositories/bot-controllers.js';
 import {
@@ -19,6 +26,7 @@ import {
   stepIncreaseCapacity,
 } from './goals/economy.js';
 import {
+  droneCost,
   generateExploreSectorCandidate,
   generateEstablishColonyCandidate,
   stepExploreSector,
@@ -30,17 +38,25 @@ import {
   generateBuildStrikeForceCandidate,
   stepFortifyStation,
   stepBuildStrikeForce,
+  stepDefendStation,
 } from './goals/military.js';
 import { stepResearchTechnology } from './goals/research.js';
 import { generateSalvageCandidates, stepSalvage, salvageSource } from './goals/salvage.js';
 import { generateOnboardingCandidate, stepOnboardingMission } from './goals/onboarding.js';
+import { bestMinerInvestment } from './goals/investment.js';
 import {
+  asCosts,
+  buildingUpgradeCost,
   discardedYieldShare,
+  hasFreeBuildSlot,
   hasMinerSupply,
+  hoursUntilAffordable,
   isStarved,
   prioritizeStationsForStabilization,
   pickAvailableMinerKey,
+  minerCount,
   selectBestAsteroid,
+  sendMiners,
   starvedResource,
 } from './goals/shared.js';
 import { balanceStations } from './goals/logistics.js';
@@ -51,30 +67,24 @@ import { balanceStations } from './goals/logistics.js';
 
 /** Above this share of discarded yield a busy miner is moved to an asteroid with room. */
 const MISPLACED_MINER_SHARE = 0.5;
+/** Share of a station's miners that moves to a starved resource at once. */
+const STARVED_MINER_SHARE = 0.2;
 
 /**
- * Check for urgent maintenance: reassign an idle miner to a visible asteroid.
+ * Check for urgent maintenance: prepare for an incoming attack, or reassign an idle miner to a visible asteroid.
  * This is performed before the goal step and does not replace the active goal.
  */
 export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalResult | null> {
+  for (const station of state.ownStations) {
+    const defense = stepDefendStation(state, station);
+    if (defense) return defense;
+  }
   for (const station of prioritizeStationsForStabilization(state)) {
     const minerKey = pickAvailableMinerKey(station);
     if (!minerKey) continue;
 
-    const asteroid = selectBestAsteroid(state, station, minerKey);
-    if (!asteroid) continue;
-
-    return {
-      type: 'success',
-      intent: {
-        type: 'assign_miner',
-        stationId: station.id,
-        asteroidId: asteroid.id,
-        spacecraftKey: minerKey,
-        amount: 1,
-      },
-      reason: `Urgent: assigning free ${minerKey} miner at ${station.name} to asteroid ${asteroid.id}`,
-    };
+    const assignment = sendMiners(state, station, minerKey, 'no miner stays idle');
+    if (assignment) return assignment;
   }
   // A miner stuck on the wrong resource is recalled; once docked the pass above reassigns it.
   for (const station of prioritizeStationsForStabilization(state)) {
@@ -89,20 +99,19 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
     // A miner already bringing home another starved resource stays, or one Mole ping-pongs.
     const suppliesStarved = (assignment: StationSnapshot['miningAssignments'][number]) =>
       starved !== null &&
-      (target(assignment)?.remainingByResource[starved] ?? 0) > 0 &&
       !entriesOf(
         state.visibleAsteroids.find((a) => a.id === assignment.asteroidId)?.remainingByResource ??
           {}
-      ).some(([resourceKey, amount]) => amount > 0 && isStarved(station, resourceKey));
+      ).some(([resourceKey, amount]) => amount > 0 && isStarved(station, resourceKey)) &&
+      (target(assignment)?.remainingByResource[starved] ?? 0) > 0;
     // Most of what it brings home would be discarded while another asteroid has room.
     const misplaced = (assignment: StationSnapshot['miningAssignments'][number]) => {
       const current = state.visibleAsteroids.find((a) => a.id === assignment.asteroidId);
+      if (!current || discardedYieldShare(station, current) <= MISPLACED_MINER_SHARE) return false;
       const next = target(assignment);
       return (
-        current !== undefined &&
         next !== undefined &&
         next.id !== current.id &&
-        discardedYieldShare(station, current) > MISPLACED_MINER_SHARE &&
         discardedYieldShare(station, next) <= MISPLACED_MINER_SHARE
       );
     };
@@ -111,6 +120,14 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
       .sort((left, right) => left.id.localeCompare(right.id))
       .find((candidate) => suppliesStarved(candidate) || misplaced(candidate));
     if (!assignment) continue;
+    const forStarved = suppliesStarved(assignment);
+    // A share of the miners moves to the scarce resource; a group that fills a full storage moves whole.
+    const amount = forStarved
+      ? Math.min(
+          assignment.assignedAmount,
+          Math.max(1, Math.round(minerCount(station) * STARVED_MINER_SHARE))
+        )
+      : assignment.assignedAmount;
     return {
       type: 'success',
       intent: {
@@ -118,10 +135,11 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
         stationId: station.id,
         assignmentId: assignment.id,
         asteroidId: assignment.asteroidId,
+        amount,
       },
-      reason: suppliesStarved(assignment)
-        ? `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`
-        : `Urgent: recalling a ${assignment.spacecraftKey} at ${station.name} from resources the storage cannot take`,
+      reason: forStarved
+        ? `Urgent: recalling ${amount}x ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`
+        : `Urgent: recalling ${amount}x ${assignment.spacecraftKey} at ${station.name} from resources the storage cannot take`,
     };
   }
   return balanceStations(state);
@@ -178,7 +196,7 @@ export async function generateGoalCandidates(
       return {
         explore,
         colony,
-        fortify: generateFortifyCandidate(state, station),
+        fortify: generateFortifyCandidate(state, station, usedProfile),
         strike: generateBuildStrikeForceCandidate(state, station, usedProfile),
       };
     })
@@ -200,7 +218,7 @@ export async function generateGoalCandidates(
   const salvageCandidates = generateSalvageCandidates(state, usedProfile);
   economic.push(...salvageCandidates);
 
-  const onboarding = generateOnboardingCandidate(state);
+  const onboarding = await generateOnboardingCandidate(state, usedProfile);
   if (onboarding) economic.push(onboarding);
 
   return [...economic, ...expansion, ...conflict];
@@ -254,8 +272,125 @@ export async function determineNextStep(
 // Goal selection wrapper
 // ---------------------------------------------------------------------------
 
+/** A side step looks at this many of the next best goals. */
+const MAX_SIDE_GOALS = 6;
+
+/** What an intent takes from its station's stock. */
+export function intentCosts(state: GoalBotState, intent: BotIntent): readonly ResourceCost[] {
+  const station = state.ownStations.find((own) => own.id === intent.stationId);
+  if (!station) return [];
+  switch (intent.type) {
+    case 'build_spacecraft':
+      return requireSpacecraft(intent.spacecraftKey).costs.map((cost) => ({
+        ...cost,
+        amount: cost.amount * intent.amount,
+      }));
+    case 'upgrade_building':
+      return buildingUpgradeCost(station, intent.buildingKey);
+    case 'upgrade_defense':
+      return calculateDefenseUpgradeCost(
+        intent.upgradeKey,
+        (station.defense.find((d) => d.upgradeKey === intent.upgradeKey)?.level ?? 0) + 1
+      );
+    case 'start_research':
+      return isResearchKey(intent.technologyKey)
+        ? calculateResearchCost(
+            intent.technologyKey,
+            (state.research.levels[intent.technologyKey] ?? 0) + 1
+          )
+        : [];
+    case 'start_expedition':
+      return droneCost(state);
+    case 'start_colonization':
+    case 'start_transport':
+      return asCosts(intent.cargo);
+    default:
+      return [];
+  }
+}
+
+/** Whether the station can pay `spent` without touching what it has saved up of `reserved`. */
+export function leavesSavings(
+  station: StationSnapshot,
+  spent: readonly ResourceCost[],
+  reserved: readonly ResourceCost[]
+): boolean {
+  return spent.every(({ resourceKey, amount }) => {
+    const saved = reserved.find((cost) => cost.resourceKey === resourceKey)?.amount ?? 0;
+    return saved === 0 || (station.resources[resourceKey] ?? 0) - amount >= saved;
+  });
+}
+
+/**
+ * Something useful to do while the active goal saves, waits or is blocked: the next step of another goal
+ * that leaves the savings alone, or miners that have paid for themselves before the goal is
+ * affordable. The active goal stays.
+ */
+export async function findSideStep(
+  state: GoalBotState,
+  profile: BotProfile,
+  goal: { goalType: string; targetRef: string },
+  step: GoalResult,
+  weights?: CategoryWeights,
+  stationId?: string
+): Promise<Extract<GoalResult, { type: 'success' }> | null> {
+  if (step.type === 'success' || step.type === 'complete') return null;
+  const station = findStationForGoal(state, goal.targetRef, goal.goalType, profile);
+  const reserved = step.type === 'saving' ? step.costs : [];
+  const others = (await stationCandidates(state, profile, stationId))
+    .filter(
+      (candidate) => candidate.goalType !== goal.goalType || candidate.targetRef !== goal.targetRef
+    )
+    .map((candidate) => scoreCandidate(candidate, profile, weights))
+    .filter((candidate) => candidate.score > 0)
+    .sort((a, b) => b.score - a.score || a.targetRef.localeCompare(b.targetRef))
+    .slice(0, MAX_SIDE_GOALS);
+  for (const other of others) {
+    const side = await determineNextStep(state, profile, other.goalType, other.targetRef);
+    if (side.type !== 'success') continue;
+    const builder = state.ownStations.find((own) => own.id === side.intent.stationId);
+    const needsSlot =
+      side.intent.type === 'upgrade_building' || side.intent.type === 'upgrade_defense';
+    if (needsSlot && builder && !hasFreeBuildSlot(builder)) continue;
+    const local = station?.id === side.intent.stationId ? station : undefined;
+    const paysBackInTime =
+      local !== undefined &&
+      side.intent.type === 'build_spacecraft' &&
+      other.goalType === 'increase_income' &&
+      (bestMinerInvestment(state, local, profile)?.paybackHours ?? Infinity) <
+        hoursUntilAffordable(state, local, reserved);
+    const touchesSavings =
+      local !== undefined && !leavesSavings(local, intentCosts(state, side.intent), reserved);
+    if (paysBackInTime || !touchesSavings) {
+      return { ...side, reason: `${side.reason} (meanwhile: ${step.reason})` };
+    }
+  }
+  return null;
+}
+
 /** Candidates of one loaded state, generated once and shared by every station's selection. */
 const stationCandidateCache = new WeakMap<GoalBotState, Promise<GoalCandidate[]>>();
+
+/** Fresh copies of the candidates; with `stationId`, only of goals that station acts from. */
+async function stationCandidates(
+  state: GoalBotState,
+  profile: BotProfile,
+  stationId?: string
+): Promise<GoalCandidate[]> {
+  let generated = stationCandidateCache.get(state);
+  if (!generated) {
+    generated = generateGoalCandidates(state, profile);
+    stationCandidateCache.set(state, generated);
+  }
+  return (await generated)
+    .filter(
+      (candidate) =>
+        stationId === undefined ||
+        findStationForGoal(state, candidate.targetRef, candidate.goalType, profile)?.id ===
+          stationId
+    )
+    .map((candidate) => ({ ...candidate }));
+}
 
 /**
  * Selects a goal; with `stationId`, only among goals that station acts from, so each station of a
@@ -273,22 +408,7 @@ export async function selectGoalForState(
   reason: string;
   activeCandidateFound: boolean;
 }> {
-  let generated =
-    stationId === undefined
-      ? generateGoalCandidates(state, profile)
-      : stationCandidateCache.get(state);
-  if (!generated) {
-    generated = generateGoalCandidates(state, profile);
-    stationCandidateCache.set(state, generated);
-  }
-  const candidates = (await generated)
-    .filter(
-      (candidate) =>
-        stationId === undefined ||
-        findStationForGoal(state, candidate.targetRef, candidate.goalType, profile)?.id ===
-          stationId
-    )
-    .map((candidate) => ({ ...candidate }));
+  const candidates = await stationCandidates(state, profile, stationId);
   const typedActive =
     activeGoal && isOneOf(goalTypes, activeGoal.goalType)
       ? { goalType: activeGoal.goalType, targetRef: activeGoal.targetRef }

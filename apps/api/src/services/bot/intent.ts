@@ -23,7 +23,14 @@ export type BotIntent =
       spacecraftKey: string;
       amount: number;
     }
-  | { type: 'recall_miner'; stationId: string; assignmentId: string; asteroidId: string }
+  | {
+      type: 'recall_miner';
+      stationId: string;
+      assignmentId: string;
+      asteroidId: string;
+      /** Ships to recall; one by default. */
+      amount?: number;
+    }
   | { type: 'build_spacecraft'; stationId: string; spacecraftKey: string; amount: number }
   | { type: 'upgrade_building'; stationId: string; buildingKey: BuildingKey }
   | { type: 'start_research'; stationId: string; technologyKey: string }
@@ -83,11 +90,15 @@ function classifyDomainError(error: AppError): BotIntentRejected {
   return new BotIntentRejected('blocked', message);
 }
 
-/** Execute one bot action through the same authoritative domain service used by player routes. */
+/**
+ * Execute one bot action through the same authoritative domain service used by player routes.
+ * With `queue` an upgrade or research may wait for a free slot, as when a player queues it.
+ */
 export async function executeBotIntent(
   userId: string,
   intent: BotIntent,
-  contextOrNow: GameExecutionContext | Date
+  contextOrNow: GameExecutionContext | Date,
+  queue = false
 ): Promise<void> {
   const context = resolveGameExecutionContext(contextOrNow);
   try {
@@ -107,7 +118,12 @@ export async function executeBotIntent(
         break;
       case 'recall_miner': {
         const recalled = await requestAsteroidAssignmentRecall(
-          { userId, assignmentId: intent.assignmentId, asteroidId: intent.asteroidId },
+          {
+            userId,
+            assignmentId: intent.assignmentId,
+            asteroidId: intent.asteroidId,
+            amount: intent.amount,
+          },
           context
         );
         if (!recalled) throw new BotIntentRejected('waiting', 'Miner recall is already underway');
@@ -122,10 +138,10 @@ export async function executeBotIntent(
         );
         break;
       case 'upgrade_building':
-        await startBuildingUpgrade(intent.stationId, intent.buildingKey, userId, context);
+        await startBuildingUpgrade(intent.stationId, intent.buildingKey, userId, context, queue);
         break;
       case 'start_research':
-        await startResearch(userId, intent.stationId, intent.technologyKey, context);
+        await startResearch(userId, intent.stationId, intent.technologyKey, context, queue);
         break;
       case 'start_expedition':
         await startExpedition(
@@ -151,7 +167,7 @@ export async function executeBotIntent(
         );
         break;
       case 'upgrade_defense':
-        await startDefenseUpgrade(intent.stationId, intent.upgradeKey, userId, context);
+        await startDefenseUpgrade(intent.stationId, intent.upgradeKey, userId, context, queue);
         break;
       case 'start_attack':
         await startAttack({

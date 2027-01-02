@@ -6,11 +6,18 @@ import type {
   OnboardingMissionKey,
   ResearchKey,
   ResearchLevels,
+  ResourceKey,
   ResourceMap,
   VisibleStation,
 } from '@orions-frontier/shared';
-import type { CombatReport } from '@orions-frontier/shared';
+import type { AttackForecast, CombatReport } from '@orions-frontier/shared';
 import type { BotIntent } from './intent.js';
+import type { BotStrength } from './profiles.js';
+
+export interface ResourceCost {
+  resourceKey: ResourceKey;
+  amount: number;
+}
 
 /** Per-station snapshot for the goal-driven bot strategy. */
 export interface StationSnapshot {
@@ -62,9 +69,24 @@ export interface StationSnapshot {
   }[];
 }
 
+/** One attack the bot could launch now, with the forecast a player would see for it. */
+export interface RaidPlan {
+  sourceId: string;
+  fleet: Record<string, number>;
+  attack: number;
+  winChance: AttackForecast['winChance'];
+  /** Weighted lower end of the loot forecast, less what the expected losses cannot carry. */
+  lootValue: number;
+  /** Weighted cost of the ships that fly. */
+  fleetValue: number;
+  /** Weighted cost of the ships the win is expected to take. */
+  lossValue: number;
+}
+
 /** Account-wide snapshot built from publicly visible data only. */
 export interface GoalBotState {
   userId: string;
+  strength: BotStrength;
   now: Date;
   completedExpeditions: number;
   /** When the drone price is back at its base; null if it is. */
@@ -81,6 +103,10 @@ export interface GoalBotState {
     remainingAmount: number;
   }[];
   visibleStations: VisibleStation[];
+  /** Influence of the bot and the owners of the visible stations, as the public ranking shows it. */
+  influence: ReadonlyMap<string, number>;
+  /** The bot's previous decision, maybe hours ago; what happened since is news to it. */
+  lastLookAt?: Date;
   visibleDebris: {
     id: string;
     x: number;
@@ -90,6 +116,8 @@ export interface GoalBotState {
   combatReports: CombatReport[];
   /** Owners the bot learned are protected; raid and retaliation skip them for a while. */
   blockedRaidOwners?: ReadonlySet<string>;
+  /** Forecast attacks by target station, loaded before the goals are scored. */
+  raidPlans?: ReadonlyMap<string, RaidPlan>;
   /** The current beginner mission, set by the tick after its claim; bots work toward it first. */
   onboarding?: { key: OnboardingMissionKey; done: boolean } | null;
   /** Authoritative diagnostic inputs which never participate in candidate selection. */
@@ -100,5 +128,7 @@ export interface GoalBotState {
 
 export type GoalResult =
   | { type: 'success'; intent: BotIntent; reason: string }
-  | { type: 'waiting' | 'saving' | 'blocked'; reason: string }
+  | { type: 'waiting' | 'blocked'; reason: string }
+  /** `costs` is what the goal saves for; a side step leaves it untouched. */
+  | { type: 'saving'; reason: string; costs: readonly ResourceCost[] }
   | { type: 'complete'; goalType: string; targetRef: string; reason: string };

@@ -24,6 +24,15 @@ export function listResearchQueue(db: QueryDb, userId: string) {
     .orderBy(asc(queuedJobs.seq));
 }
 
+/** Every waiting job of one account, in queue order. */
+export function listQueueOfUser(db: QueryDb, userId: string) {
+  return db
+    .select()
+    .from(queuedJobs)
+    .where(eq(queuedJobs.userId, userId))
+    .orderBy(asc(queuedJobs.seq));
+}
+
 export async function insertQueuedJob(tx: Tx, values: typeof queuedJobs.$inferInsert) {
   await tx.insert(queuedJobs).values(values);
 }

@@ -1,71 +1,86 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import { getSpacecraft } from '@orions-frontier/game-config';
-import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
+import type { GoalBotState, RaidPlan, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
 import {
   calculateHostility,
   calculateReserve,
-  estimateDefenseScore,
+  expectedDefense,
   availableOffensivePower,
   SAFETY_MARGIN,
   scoreConflictTarget,
 } from '../conflict-intel.js';
-import { availableFighterAttack, wasRecentlyAttacked } from './military.js';
-import { hasActiveMining, stationModifiers } from './shared.js';
+import { botTrait, PROFILE_PARAMS } from '../profiles.js';
+import {
+  availableFighterAttack,
+  incomingAttackAt,
+  isSpared,
+  wasRecentlyAttacked,
+} from './military.js';
+import { hasActiveMining, incomeValue, stationModifiers } from './shared.js';
 
 // ---------------------------------------------------------------------------
 // Raid & Retaliate
 // ---------------------------------------------------------------------------
 
 /** Cooldown durations in ms. */
-const COOLDOWN_WIN_MS = 6 * 3_600_000;
+const COOLDOWN_WIN_MS = 24 * 3_600_000;
 const COOLDOWN_LOSS_MS = 24 * 3_600_000;
 const COOLDOWN_RETRY_RETALIATION_MS = 1 * 3_600_000;
 
-/** Find the smallest fighter group that can exceed required attack power. */
-function smallestSufficientGroup(
+/** Fighter attack a station can send without touching its reserve. */
+function offensivePower(
+  state: GoalBotState,
   station: StationSnapshot,
-  requiredAttack: number
-): { spacecraftKey: string; amount: number; totalAttack: number } | null {
-  const groups = station.fleets
-    .filter((f) => {
-      const sc = getSpacecraft(f.spacecraftKey);
-      return sc?.role === 'fighter' && f.amount - f.lockedAmount > 0;
-    })
-    .map((f) => ({
-      spacecraftKey: f.spacecraftKey,
-      available: f.amount - f.lockedAmount,
-      attackPerShip: Math.floor(
-        (getSpacecraft(f.spacecraftKey)?.attack ?? 0) * stationModifiers(station).attack
+  profile: BotProfile
+): number {
+  const attack = availableFighterAttack(station);
+  return availableOffensivePower(
+    attack,
+    calculateReserve(
+      attack,
+      profile,
+      wasRecentlyAttacked(state, station, state.now),
+      !hasActiveMining(station)
+    )
+  );
+}
+
+/**
+ * Every docked fighter above the reserve: a larger wave loses fewer ships against the same
+ * defense and carries more home. Docked bombers join; they add integrity damage if it wins.
+ */
+export function raidFleet(
+  state: GoalBotState,
+  station: StationSnapshot,
+  profile: BotProfile
+): { fleet: Record<string, number>; attack: number } {
+  let left = offensivePower(state, station, profile);
+  let attack = 0;
+  const fleet: Record<string, number> = {};
+  const docked = station.fleets
+    .map((row) => ({
+      key: row.spacecraftKey,
+      available: row.amount - row.lockedAmount,
+      role: getSpacecraft(row.spacecraftKey)?.role,
+      shipAttack: Math.floor(
+        (getSpacecraft(row.spacecraftKey)?.attack ?? 0) * stationModifiers(station).attack
       ),
     }))
-    .filter((f) => f.attackPerShip > 0)
-    .map((fighter) => {
-      const amount = Math.ceil(requiredAttack / fighter.attackPerShip);
-      return {
-        spacecraftKey: fighter.spacecraftKey,
-        amount,
-        available: fighter.available,
-        totalAttack: amount * fighter.attackPerShip,
-      };
-    })
-    .filter((group) => group.amount <= group.available)
-    .sort(
-      (left, right) =>
-        left.amount - right.amount ||
-        left.totalAttack - right.totalAttack ||
-        left.spacecraftKey.localeCompare(right.spacecraftKey)
-    );
-
-  const group = groups[0];
-  return group
-    ? {
-        spacecraftKey: group.spacecraftKey,
-        amount: group.amount,
-        totalAttack: group.totalAttack,
-      }
-    : null;
+    .filter((row) => row.available > 0 && row.shipAttack > 0)
+    .sort((a, b) => b.shipAttack - a.shipAttack || a.key.localeCompare(b.key));
+  for (const row of docked.filter(({ role }) => role === 'fighter')) {
+    const amount = Math.min(row.available, Math.floor(left / row.shipAttack));
+    if (amount <= 0) continue;
+    fleet[row.key] = amount;
+    left -= amount * row.shipAttack;
+    attack += amount * row.shipAttack;
+  }
+  if (attack > 0) {
+    for (const row of docked) if (row.role === 'bomber') fleet[row.key] = row.available;
+  }
+  return { fleet, attack };
 }
 
 export function isEligibleAttackSource(
@@ -75,21 +90,59 @@ export function isEligibleAttackSource(
   profile: BotProfile
 ): boolean {
   const target = state.visibleStations.find((candidate) => candidate.id === targetStationId);
-  if (!target) return false;
-  const availableAttack = availableFighterAttack(station);
-  const reserve = calculateReserve(
-    availableAttack,
-    profile,
-    wasRecentlyAttacked(state, station, state.now),
-    !hasActiveMining(station)
-  );
+  // With an attack on its way the warships stay home.
+  if (!target || incomingAttackAt(state, station)) return false;
   const requiredAttack = Math.max(
     1,
-    Math.round(estimateDefenseScore(target.visualProfile) * SAFETY_MARGIN[profile])
+    Math.round(expectedDefense(target, state) * SAFETY_MARGIN[profile])
   );
-  const group = smallestSufficientGroup(station, requiredAttack);
-  return group !== null && group.totalAttack <= availableOffensivePower(availableAttack, reserve);
+  return raidFleet(state, station, profile).attack >= requiredAttack;
 }
+
+const MIN_INCOME_VALUE = 100;
+
+/** Weighted value of an hour of mining at the source; a stalled station counts a small one. */
+const sourceIncome = (state: GoalBotState, sourceId: string): number => {
+  const source = state.ownStations.find((station) => station.id === sourceId);
+  return Math.max(MIN_INCOME_VALUE, source ? incomeValue(state, source) : 0);
+};
+
+/** A single fighter on a raid only raises the alarm. */
+const MIN_RAID_SHIPS = 3;
+
+/** Whether the loot is worth the flight and the ships it is expected to cost. */
+export function isRaidWorthwhile(
+  state: GoalBotState,
+  plan: RaidPlan,
+  profile: BotProfile
+): boolean {
+  const ships = Object.values(plan.fleet).reduce((sum, amount) => sum + amount, 0);
+  if (ships < MIN_RAID_SHIPS) return false;
+  const profit = plan.lootValue - plan.lossValue;
+  const wanted =
+    (plan.fleetValue / PROFILE_PARAMS[profile].raidPaybackFlights) *
+    botTrait(state.userId, 'raidProfit');
+  if (plan.winChance === 'high') return profit >= wanted;
+  // Only a warlord gambles, and only for a clear gain.
+  return (
+    plan.winChance === 'medium' &&
+    profile === 'warlord' &&
+    profit >= Math.max(wanted, plan.lossValue)
+  );
+}
+
+/** A retaliation need not pay, but it must be safe and not ruin the bot. */
+const isRetaliationBearable = (state: GoalBotState, plan: RaidPlan, profile: BotProfile) =>
+  plan.winChance === 'high' &&
+  plan.lossValue - plan.lootValue <=
+    sourceIncome(state, plan.sourceId) * PROFILE_PARAMS[profile].retaliationLossHours;
+
+/** Profit on a 0-100 scale: 100 once a single raid pays for a third of the ships it sends. */
+const lootScore = (plan: RaidPlan): number =>
+  Math.min(
+    100,
+    Math.round((300 * Math.max(0, plan.lootValue - plan.lossValue)) / Math.max(1, plan.fleetValue))
+  );
 
 /** Own station with an unresolved attack on one of the given stations, and that attack. */
 function activeAttack(state: GoalBotState, targetStationIds: readonly string[]) {
@@ -158,7 +211,7 @@ export function retaliationSource(
  * Check if this station has attacked the given owner recently (cooldown). `ownAttack` tells
  * whether the newest report is the bot's own attack.
  */
-function hasCooldown(
+export function hasCooldown(
   state: GoalBotState,
   ownerId: string,
   now: Date
@@ -210,43 +263,20 @@ function hasCooldown(
   return { onCooldown: false };
 }
 
-/** Generate raid candidates for visible foreign stations. */
-export function generateRaidCandidates(state: GoalBotState, _profile: BotProfile): GoalCandidate[] {
-  const candidates = new Map<string, GoalCandidate>();
-  const now = state.now;
-
-  for (const station of state.ownStations) {
-    const availableAttack = availableFighterAttack(station);
-    const reserve = calculateReserve(
-      availableAttack,
-      _profile,
-      wasRecentlyAttacked(state, station, now),
-      !hasActiveMining(station)
-    );
-    const offensive = availableOffensivePower(availableAttack, reserve);
-    if (offensive <= 0) continue;
-
-    for (const target of state.visibleStations) {
-      if (target.isOwn) continue;
-      if (state.blockedRaidOwners?.has(target.ownerId)) continue;
-      if (!isEligibleAttackSource(state, station, target.id, _profile)) continue;
-
-      const cooldown = hasCooldown(state, target.ownerId, now);
-      if (cooldown.onCooldown) continue;
-
-      const dist = Math.hypot(target.x - station.x, target.y - station.y);
-      const hostility = calculateHostility(state.userId, state.combatReports, now, target.ownerId);
-      const scored = scoreConflictTarget({
-        distance: dist,
-        visualProfile: target.visualProfile,
-        hostilityScore: hostility,
-        profile: _profile,
-        ownAttackPower: offensive,
-      });
-      if (scored.score <= 0) continue;
-
-      const candidate: GoalCandidate = {
-        goalType: 'raid',
+/** Generate raid candidates from the forecast attacks that pay. */
+export function generateRaidCandidates(state: GoalBotState, profile: BotProfile): GoalCandidate[] {
+  return [...(state.raidPlans ?? [])].flatMap(([targetId, plan]) => {
+    const target = state.visibleStations.find((station) => station.id === targetId);
+    const source = state.ownStations.find((station) => station.id === plan.sourceId);
+    if (!target || !source) return [];
+    if (state.blockedRaidOwners?.has(target.ownerId)) return [];
+    if (hasCooldown(state, target.ownerId, state.now).onCooldown) return [];
+    if (isSpared(state, target) || !isRaidWorthwhile(state, plan, profile)) return [];
+    const scored = scorePlan(state, source, target, plan, profile);
+    if (scored.score <= 0) return [];
+    return [
+      {
+        goalType: 'raid' as const,
         category: GOAL_CATEGORY.raid,
         targetRef: `station:${target.id}`,
         baseNeed: Math.min(scored.score, 100),
@@ -254,22 +284,33 @@ export function generateRaidCandidates(state: GoalBotState, _profile: BotProfile
         longTermValue: Math.round(scored.breakdown.retaliationValue / 2),
         commitment: 0,
         cost: Math.round(scored.breakdown.defensePenalty / 2),
-        risk: Math.round(scored.breakdown.defensePenalty),
+        risk: scored.breakdown.defensePenalty,
         blockers: 0,
-      };
-      const existing = candidates.get(candidate.targetRef);
-      if (
-        !existing ||
-        candidate.baseNeed + candidate.opportunity - candidate.risk >
-          existing.baseNeed + existing.opportunity - existing.risk
-      ) {
-        candidates.set(candidate.targetRef, candidate);
-      }
-    }
-  }
-
-  return [...candidates.values()];
+      },
+    ];
+  });
 }
+
+const scorePlan = (
+  state: GoalBotState,
+  source: StationSnapshot,
+  target: GoalBotState['visibleStations'][number],
+  plan: RaidPlan,
+  profile: BotProfile
+) =>
+  scoreConflictTarget({
+    distance: Math.hypot(target.x - source.x, target.y - source.y),
+    visualProfile: target.visualProfile,
+    hostilityScore: calculateHostility(
+      state.userId,
+      state.combatReports,
+      state.now,
+      target.ownerId
+    ),
+    profile,
+    ownAttackPower: plan.attack,
+    lootValue: lootScore(plan),
+  });
 
 export type ConflictOpportunityStage =
   | 'no_visible_target'
@@ -350,78 +391,53 @@ export function analyzeConflictOpportunities(
   };
 }
 
-/** Generate retaliation candidates from combat reports. */
+/** Owners whose attack hit one of the bot's stations within a day. */
+export function attackersToRetaliate(state: GoalBotState): ReadonlySet<string> {
+  const cutoff = state.now.getTime() - 24 * 3_600_000;
+  return new Set(
+    state.combatReports
+      .filter(
+        (report) =>
+          report.defenderUserId === state.userId &&
+          report.winner !== null &&
+          new Date(report.createdAt).getTime() >= cutoff
+      )
+      .map((report) => report.attackerUserId)
+  );
+}
+
+/** Generate retaliation candidates from combat reports and the forecasts against the attackers. */
 export function generateRetaliateCandidates(
   state: GoalBotState,
-  _profile: BotProfile
+  profile: BotProfile
 ): GoalCandidate[] {
+  const attackers = attackersToRetaliate(state);
   const candidates = new Map<string, GoalCandidate>();
-  const now = state.now;
-  const recentCutoff = now.getTime() - 24 * 3_600_000;
-
-  const attackerIds = new Set<string>();
-  for (const report of state.combatReports) {
-    if (
-      report.defenderUserId === state.userId &&
-      new Date(report.createdAt).getTime() >= recentCutoff
-    ) {
-      attackerIds.add(report.attackerUserId);
+  for (const [targetId, plan] of state.raidPlans ?? []) {
+    const target = state.visibleStations.find((station) => station.id === targetId);
+    const source = state.ownStations.find((station) => station.id === plan.sourceId);
+    if (!target || !source || !attackers.has(target.ownerId)) continue;
+    if (state.blockedRaidOwners?.has(target.ownerId)) continue;
+    if (hasCooldown(state, target.ownerId, state.now).onCooldown) continue;
+    if (!isRetaliationBearable(state, plan, profile)) continue;
+    const scored = scorePlan(state, source, target, plan, profile);
+    const candidate: GoalCandidate = {
+      goalType: 'retaliate',
+      category: GOAL_CATEGORY.retaliate,
+      targetRef: `user:${target.ownerId}`,
+      baseNeed: Math.min(Math.max(0, scored.score) + 20, 100),
+      opportunity: scored.breakdown.lootValue,
+      longTermValue: 50,
+      commitment: 0,
+      cost: Math.round(scored.breakdown.defensePenalty / 2),
+      risk: scored.breakdown.defensePenalty,
+      blockers: 0,
+    };
+    const existing = candidates.get(candidate.targetRef);
+    if (!existing || candidate.baseNeed > existing.baseNeed) {
+      candidates.set(candidate.targetRef, candidate);
     }
   }
-
-  for (const station of state.ownStations) {
-    const availableAttack = availableFighterAttack(station);
-    const reserve = calculateReserve(
-      availableAttack,
-      _profile,
-      wasRecentlyAttacked(state, station, now),
-      !hasActiveMining(station)
-    );
-    const offensive = availableOffensivePower(availableAttack, reserve);
-    if (offensive <= 0) continue;
-
-    for (const ownerId of attackerIds) {
-      if (state.blockedRaidOwners?.has(ownerId)) continue;
-      const target = state.visibleStations.find((s) => s.ownerId === ownerId && !s.isOwn);
-      if (!target) continue;
-      if (!isEligibleAttackSource(state, station, target.id, _profile)) continue;
-
-      const cooldown = hasCooldown(state, ownerId, now);
-      if (cooldown.onCooldown) continue;
-
-      const dist = Math.hypot(target.x - station.x, target.y - station.y);
-      const hostility = calculateHostility(state.userId, state.combatReports, now, ownerId);
-      const scored = scoreConflictTarget({
-        distance: dist,
-        visualProfile: target.visualProfile,
-        hostilityScore: hostility,
-        profile: _profile,
-        ownAttackPower: offensive,
-      });
-
-      const candidate: GoalCandidate = {
-        goalType: 'retaliate',
-        category: GOAL_CATEGORY.retaliate,
-        targetRef: `user:${ownerId}`,
-        baseNeed: Math.min(scored.score + 20, 100),
-        opportunity: scored.breakdown.lootValue,
-        longTermValue: 50,
-        commitment: 0,
-        cost: Math.round(scored.breakdown.defensePenalty / 2),
-        risk: Math.round(scored.breakdown.defensePenalty),
-        blockers: 0,
-      };
-      const existing = candidates.get(candidate.targetRef);
-      if (
-        !existing ||
-        candidate.baseNeed + candidate.opportunity - candidate.risk >
-          existing.baseNeed + existing.opportunity - existing.risk
-      ) {
-        candidates.set(candidate.targetRef, candidate);
-      }
-    }
-  }
-
   return [...candidates.values()];
 }
 
@@ -430,7 +446,8 @@ export async function stepRaid(
   _state: GoalBotState,
   station: StationSnapshot,
   targetRef: string,
-  profile: BotProfile
+  profile: BotProfile,
+  retaliation = false
 ): Promise<GoalResult> {
   const [, targetStationId = ''] = targetRef.split(':');
 
@@ -471,41 +488,21 @@ export async function stepRaid(
       : { type: 'waiting', reason: cooldown.reason ?? `Raid on ${targetStationId} delayed` };
   }
 
-  const estimatedDefense = estimateDefenseScore(target.visualProfile);
-  const margin = SAFETY_MARGIN[profile];
-  const requiredAttack = Math.max(1, Math.round(estimatedDefense * margin));
-
-  const reserve = calculateReserve(
-    attackPower,
-    profile,
-    wasRecentlyAttacked(_state, station, _state.now),
-    !hasActiveMining(station)
-  );
-  const offensive = availableOffensivePower(attackPower, reserve);
-  if (offensive <= 0) {
+  // The plan was forecast for this very decision, so the launch rests on current figures.
+  const plan = _state.raidPlans?.get(targetStationId);
+  if (plan?.sourceId !== station.id) {
+    return { type: 'blocked', reason: `No safe attack on ${target.name || targetStationId} now` };
+  }
+  const acceptable = retaliation
+    ? isRetaliationBearable(_state, plan, profile)
+    : isRaidWorthwhile(_state, plan, profile);
+  if (!acceptable) {
     return {
       type: 'blocked',
-      reason: `All ${attackPower} attack power reserved (need ${reserve} reserve)`,
+      reason: `Attack on ${target.name || targetStationId} no longer pays (${plan.winChance} chance, loot ${Math.round(plan.lootValue)}, losses ${Math.round(plan.lossValue)})`,
     };
   }
-
-  const group = smallestSufficientGroup(station, requiredAttack);
-  if (!group || group.totalAttack > offensive) {
-    return {
-      type: 'saving',
-      reason: `Need ${requiredAttack} attack to breach ${estimatedDefense} defense, have ${offensive} offensive power`,
-    };
-  }
-
-  // Docked bombers join the raid; they only add integrity damage if the fighters win.
-  const fleet: Record<string, number> = { [group.spacecraftKey]: group.amount };
-  for (const row of station.fleets) {
-    const available = row.amount - row.lockedAmount;
-    if (getSpacecraft(row.spacecraftKey)?.role === 'bomber' && available > 0) {
-      fleet[row.spacecraftKey] = available;
-    }
-  }
-  const composition = Object.entries(fleet)
+  const composition = Object.entries(plan.fleet)
     .map(([key, amount]) => `${amount}x ${key}`)
     .join(', ');
 
@@ -515,9 +512,9 @@ export async function stepRaid(
       type: 'start_attack',
       stationId: station.id,
       targetStationId,
-      fleet,
+      fleet: plan.fleet,
     },
-    reason: `Attacking ${target.name || targetStationId} with ${composition} (${group.totalAttack} attack vs est. ${estimatedDefense} defense)`,
+    reason: `Attacking ${target.name || targetStationId} with ${composition} (${plan.winChance} chance, loot from ${Math.round(plan.lootValue)}, losses up to ${Math.round(plan.lossValue)})`,
   };
 }
 
@@ -568,5 +565,5 @@ export async function stepRetaliate(
     };
   }
 
-  return stepRaid(_state, station, `station:${target.id}`, profile);
+  return stepRaid(_state, station, `station:${target.id}`, profile, true);
 }

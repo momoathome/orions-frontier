@@ -15,20 +15,24 @@ import type {
   RequirementBlocker,
   ResearchKey,
   ResearchLane,
+  ResourceKey,
 } from '@orions-frontier/shared';
-import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
+import type { GoalBotState, StationSnapshot, GoalResult, ResourceCost } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
-import { unlockedFighters } from './military.js';
+import { unlockedFighters, wasRecentlyAttacked } from './military.js';
 import {
   assignMinerTowardCosts,
   buildingCanUpgrade,
   buildingUpgradeCost,
   canAcquireCosts,
   canAfford,
+  costValue,
   hasActiveMining,
+  incomeValue,
   isUpgrading,
   stationBuildingLevels,
+  stationPace,
   stepTowardBuildingLevel,
 } from './shared.js';
 
@@ -42,6 +46,12 @@ const LANE_WEIGHT: Record<BotProfile, Record<ResearchLane, number>> = {
   industrialist: { extraction: 1.2, sensors: 0.6, engineering: 1.1, military: 0.6 },
   pioneer: { extraction: 0.8, sensors: 1.2, engineering: 0.8, military: 0.6 },
   warlord: { extraction: 0.7, sensors: 0.6, engineering: 0.7, military: 1.3 },
+};
+
+/** Research that makes a resource visible and mineable. */
+const RESOURCE_RESEARCH: Partial<Record<ResourceKey, ResearchKey>> = {
+  kyber_crystal: 'spectral_analysis',
+  astatine: 'deep_spectral_analysis',
 };
 
 /** Gates and level caps use the highest building levels across all own stations. */
@@ -81,8 +91,8 @@ const canFundGate = (state: GoalBotState, gate: ReturnType<typeof gateUpgrade>) 
   (hasActiveMining(gate.target) && canAcquireCosts(state, gate.target, gate.costs));
 
 /**
- * Research that unblocks a goal: the Titan and Collector, a first fighter, and expansion past
- * its limits. Each need is walked back through its research prerequisites.
+ * Research that unblocks a goal: the Titan and Collector, a first fighter, the resources the next
+ * Warehouse or Hangar needs, and expansion past its limits. Each need is walked back through its research prerequisites.
  */
 function unlockNeeds(state: GoalBotState, station: StationSnapshot): Set<ResearchKey> {
   const levels = state.research.levels;
@@ -104,12 +114,38 @@ function unlockNeeds(state: GoalBotState, station: StationSnapshot): Set<Researc
     for (const blocker of blockers) if (blocker.type === 'research') visit(blocker.key);
   }
   const modifiers = researchModifiers(levels);
+  // Storage and crew grow on only with resources the scanners cannot show yet.
+  for (const building of ['warehouse', 'hangar'] as const) {
+    if (!buildingCanUpgrade(station, building)) continue;
+    for (const { resourceKey } of buildingUpgradeCost(station, building)) {
+      const unlock = RESOURCE_RESEARCH[resourceKey];
+      if (unlock && !modifiers.visibleResources.includes(resourceKey)) visit(unlock);
+    }
+  }
   if (!modifiers.canExplore) visit('long_range_survey');
-  else if (state.ownStations.length >= modifiers.stationLimit) {
+  else if (
+    state.ownStations.length >= modifiers.stationLimit &&
+    state.ownStations.length < stationPace(state)
+  ) {
     // Past Colony Logistics only the Frontier Charter raises the limit further.
     visit(levels.colony_logistics ? 'frontier_charter' : 'colony_logistics');
   }
   return needs;
+}
+
+/** Hours until the extra income of one more level has paid its bill; Infinity without any. */
+function researchPaybackHours(
+  state: GoalBotState,
+  key: ResearchKey,
+  costs: readonly ResourceCost[]
+): number {
+  const levels = { ...state.research.levels, [key]: (state.research.levels[key] ?? 0) + 1 };
+  const modifiers = researchModifiers(levels);
+  const gain = state.ownStations.reduce(
+    (sum, own) => sum + incomeValue(state, own, modifiers) - incomeValue(state, own),
+    0
+  );
+  return gain > 0 ? costValue(costs) / gain : Infinity;
 }
 
 export function generateResearchCandidates(
@@ -121,6 +157,7 @@ export function generateResearchCandidates(
   const hasIncome = hasActiveMining(station);
   const buildings = highestBuildingLevels(state);
   const needs = unlockNeeds(state, station);
+  const threatened = state.ownStations.some((own) => wasRecentlyAttacked(state, own, state.now));
   const candidates: GoalCandidate[] = [];
 
   for (const def of researchDefinitions) {
@@ -135,8 +172,17 @@ export function generateResearchCandidates(
     const affordable = canAfford(station, costs);
     if (!affordable && (!hasIncome || !canAcquireCosts(state, station, costs))) continue;
 
-    // Early levels pay off most; unlocking something the bot wants counts extra.
-    const score = Math.round((40 / level + (need ? 30 : 0)) * LANE_WEIGHT[profile][def.lane]);
+    // What raises the income counts by its payback; for the rest early levels pay off most.
+    // Unlocking something the bot wants counts extra.
+    const payback = researchPaybackHours(state, def.key, costs);
+    const value = Number.isFinite(payback) ? 80 / (1 + payback / 12) : 40 / level;
+    const score = Math.min(
+      100,
+      Math.round(
+        (value + (need ? 30 : 0) + (threatened && def.lane === 'military' ? 20 : 0)) *
+          LANE_WEIGHT[profile][def.lane]
+      )
+    );
     if (score <= 0) continue;
     candidates.push({
       goalType: 'research_technology',
@@ -146,8 +192,21 @@ export function generateResearchCandidates(
       opportunity: affordable ? 30 : 10,
       longTermValue: score,
       commitment: 0,
-      // Into the 0-100 cost scale: a Tier 2 step lands near 40, Tier 3 and above saturate.
-      cost: Math.min(100, Math.round(costs.reduce((sum, cost) => sum + cost.amount, 0) / 50)),
+      // Into the 0-100 cost scale: a Tier 2 step lands near 40, but never more than the share of
+      // the stock it takes, or a rich station would find every later tier too expensive.
+      cost: Math.round(
+        Math.min(
+          100,
+          costs.reduce((sum, cost) => sum + cost.amount, 0) / 50,
+          ...(affordable
+            ? [
+                Math.max(
+                  ...costs.map((c) => (100 * c.amount) / (station.resources[c.resourceKey] ?? 1))
+                ),
+              ]
+            : [])
+        )
+      ),
       risk: 5,
       blockers: 0,
     });
@@ -214,13 +273,9 @@ export async function stepResearchTechnology(
     }
     const supply = assignMinerTowardCosts(state, target, costs, `${name} for ${def.name}`);
     if (supply) return supply;
-    const reachable = hasActiveMining(target) && canAcquireCosts(state, target, costs);
-    return {
-      type: reachable ? 'saving' : 'blocked',
-      reason: reachable
-        ? `Saving for ${name} required by ${def.name}`
-        : `${name} resources for ${def.name} are not reachable`,
-    };
+    return hasActiveMining(target) && canAcquireCosts(state, target, costs)
+      ? { type: 'saving', reason: `Saving for ${name} required by ${def.name}`, costs }
+      : { type: 'blocked', reason: `${name} resources for ${def.name} are not reachable` };
   }
 
   const costs = calculateResearchCost(def.key, level);
@@ -235,12 +290,9 @@ export async function stepResearchTechnology(
     const reachable = hasActiveMining(station) && canAcquireCosts(state, station, costs);
     const supply = assignMinerTowardCosts(state, station, costs, def.name);
     if (supply) return supply;
-    return {
-      type: reachable ? 'saving' : 'blocked',
-      reason: reachable
-        ? `Saving resources for ${def.name}`
-        : `Resources for ${def.name} are not reachable`,
-    };
+    return reachable
+      ? { type: 'saving', reason: `Saving resources for ${def.name}`, costs }
+      : { type: 'blocked', reason: `Resources for ${def.name} are not reachable` };
   }
 
   return {

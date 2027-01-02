@@ -44,11 +44,13 @@ function rankAlliances(
   return withRanks(sorted, (a) => a.influence);
 }
 
-/** Every owner of a standing station, or one of them, with the Influence of all they own. */
-export async function listInfluence(db: QueryDb, onlyUserId?: string) {
+/** Every owner of a standing station, or only those asked for, with the Influence of all they own. */
+export async function listInfluence(db: QueryDb, onlyUserIds?: readonly string[]) {
   // known-limit: loads every station's levels and fleet per request; cache or materialize once player counts grow.
   const allOwners = await listActiveStationOwners(db);
-  const owners = onlyUserId ? allOwners.filter((o) => o.userId === onlyUserId) : allOwners;
+  const owners = onlyUserIds
+    ? allOwners.filter((owner) => onlyUserIds.includes(owner.userId))
+    : allOwners;
   const stationIds = owners.map((owner) => owner.stationId);
   const userIds = [...new Set(owners.map((owner) => owner.userId))];
   const [levelRows, researchRows, spacecraftRows] =

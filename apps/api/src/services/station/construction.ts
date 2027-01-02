@@ -317,7 +317,7 @@ const afterCommit = async (
 
 /**
  * Pays the next level of a building or defense and queues it; it starts right away when a slot
- * is free. Without `queue` (bots, direct starts) it must start now or nothing is paid.
+ * is free. Without `queue` (direct starts) it must start now or nothing is paid.
  */
 export async function queueStationUpgrade(
   stationId: string,

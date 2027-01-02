@@ -6,6 +6,11 @@ import {
 import type { WorldTickResult } from '../../services/simulation/index.js';
 import type { PlaytestCompletionEvent } from '../../lib/completion-events.js';
 import type { PlaytestAliasRegistry } from './aliases.js';
+import {
+  addDecisionQuality,
+  DecisionQualityTracker,
+  emptyDecisionQuality,
+} from './decision-quality.js';
 import { milestoneKeys, recordMilestone } from './milestones.js';
 import {
   addResources,
@@ -39,6 +44,7 @@ interface GoalTracking {
 
 interface BotAggregationState {
   metrics: BotMetrics;
+  quality: DecisionQualityTracker;
   goalSlots: Map<string, GoalTracking>;
   colonyFoundedAt: Map<string, number>;
   colonyStableAt: Map<string, number>;
@@ -70,7 +76,9 @@ function createBot(
       expansion: emptyExpansionMetrics(),
       conflict: emptyConflictMetrics(),
       salvage: emptySalvageMetrics(),
+      decisionQuality: emptyDecisionQuality(),
     },
+    quality: new DecisionQualityTracker(),
     goalSlots: new Map(),
     colonyFoundedAt: new Map(),
     colonyStableAt: new Map(),
@@ -131,6 +139,7 @@ function emptyAggregate(): AggregateMetrics {
     expansion: emptyExpansionMetrics(),
     conflict: emptyConflictMetrics(),
     salvage: emptySalvageMetrics(),
+    decisionQuality: emptyDecisionQuality(),
   };
 }
 
@@ -233,6 +242,8 @@ function aggregateBots(bots: readonly BotMetrics[]): AggregateMetrics {
     addResources(aggregate.salvage.salvagedResources, bot.salvage.salvagedResources);
     aggregate.salvage.missions += bot.salvage.missions;
     aggregate.salvage.collectorBuilds += bot.salvage.collectorBuilds;
+
+    addDecisionQuality(aggregate.decisionQuality, bot.decisionQuality);
   }
   aggregate.development.shipyardUtilization = safeRatio(
     aggregate.development.shipyardActiveSamples,
@@ -349,6 +360,7 @@ export class PlaytestAggregator {
 
   consumeDecision(decision: BotDecisionOutcome): void {
     const state = this.bot(decision.botUserId, decision.profile, decision.decidedAt);
+    state.quality.consumeDecision(decision);
     const now = decision.decidedAt.getTime();
     const slotKey = decision.goalStationId ?? '';
     const slot = state.goalSlots.get(slotKey) ?? {
@@ -567,6 +579,7 @@ export class PlaytestAggregator {
       state.metrics.economy.minimumResources[resourceKey] =
         current === undefined ? amount : Math.min(current, amount);
     }
+    state.quality.sampleStation(station.stationAlias, station.quality, capturedAt);
     const previous = this.stationSamples.get(station.stationAlias);
     if (previous?.wasFull) {
       const duration = Math.max(0, capturedAt - previous.capturedAt);
@@ -594,6 +607,10 @@ export class PlaytestAggregator {
     const end = virtualEnd.getTime();
     if (this.finalizedAt === null) {
       for (const state of this.bots.values()) {
+        state.metrics.decisionQuality = state.quality.finalize(
+          state.metrics.botAlias,
+          this.latestSnapshot?.battles ?? []
+        );
         for (const slot of state.goalSlots.values()) {
           if (!slot.currentGoal || slot.lastDecisionAt === null) continue;
           const current = goal(state.metrics, slot.currentGoal);

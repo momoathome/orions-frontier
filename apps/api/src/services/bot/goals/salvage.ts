@@ -1,16 +1,12 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
 import { getSpacecraft, requirementBlockers } from '@orions-frontier/game-config';
-import {
-  entriesOf,
-  resourceKeys,
-  type ResourceKey,
-  type ResourceMap,
-} from '@orions-frontier/shared';
+import { entriesOf, resourceKeys, type ResourceMap } from '@orions-frontier/shared';
 import { calcTravelHours } from '../../../lib/travel.js';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
 import {
+  BOT_RESOURCE_PREFERENCE_WEIGHTS,
   canAfford,
   effectiveCargo,
   hasInBuild,
@@ -29,15 +25,6 @@ const COLLECTOR_COST = getSpacecraft(COLLECTOR_KEY)?.costs ?? [];
 // Only the research part: stepSalvage raises the Shipyard itself.
 const COLLECTOR_RESEARCH = { research: getSpacecraft(COLLECTOR_KEY)?.requirements.research };
 const PAYBACK_THRESHOLD = 1.25;
-
-/** Resource preference weights for valuing salvage cargo. */
-export const BOT_RESOURCE_PREFERENCE_WEIGHTS: Record<ResourceKey, number> = {
-  carbon: 1.0,
-  titanium: 1.2,
-  hydrogenium: 1.5,
-  kyber_crystal: 2.0,
-  astatine: 3.0,
-};
 
 const debrisAmount = (resources: ResourceMap) =>
   entriesOf(resources).reduce((sum, [, amount]) => sum + amount, 0);

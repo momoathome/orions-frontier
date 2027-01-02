@@ -41,6 +41,7 @@ function station(
     activeWorldMissions: 0,
     activeCombatMissions: 0,
     activeSalvageMissions: 0,
+    quality: { miners: 4, idleMiners: 1, solvableBottleneck: false, nearbyResources: 1_000 },
     progressFingerprint: `${stationAlias}-fingerprint`,
     ...overrides,
   };
@@ -74,6 +75,7 @@ function snapshot(
     capturedAt: capturedAt.toISOString(),
     bots: [botSnapshot(botOverrides)],
     stations,
+    battles: [],
     world: {
       sectors: 9,
       populationByKind: { synthetic_player: 1 },
