@@ -44,9 +44,12 @@ export interface StationSnapshot {
     assignedAmount: number;
     recallRequestedAmount: number;
     status: string;
+    /** Warps every round trip it can pay. */
+    warp?: boolean;
   }[];
   trips: {
     id: string;
+    assignmentId?: string | null;
     purpose: string;
     status: string;
     arrivesAt: Date;
@@ -81,6 +84,8 @@ export interface RaidPlan {
   fleetValue: number;
   /** Weighted cost of the ships the win is expected to take. */
   lossValue: number;
+  /** Hydrogenium to warp both ways; undefined if the fleet flies without. */
+  warpFuel?: number | undefined;
 }
 
 /** Account-wide snapshot built from publicly visible data only. */
@@ -118,6 +123,10 @@ export interface GoalBotState {
   blockedRaidOwners?: ReadonlySet<string>;
   /** Forecast attacks by target station, loaded before the goals are scored. */
   raidPlans?: ReadonlyMap<string, RaidPlan>;
+  /** What the goal of each station saves for, by station; warp leaves it alone. */
+  savings?: ReadonlyMap<string, readonly ResourceCost[]>;
+  /** When the bot leaves again; ships that dock later wait for its next visit. */
+  visitEndsAt?: Date;
   /** The current beginner mission, set by the tick after its claim; bots work toward it first. */
   onboarding?: { key: OnboardingMissionKey; done: boolean } | null;
   /** Authoritative diagnostic inputs which never participate in candidate selection. */

@@ -224,9 +224,11 @@ function toStationSnapshot(
       assignedAmount: assignment.assignedAmount,
       recallRequestedAmount: assignment.recallRequestedAmount,
       status: assignment.status,
+      warp: assignment.warp,
     })),
     trips: rows.trips.map((trip) => ({
       id: trip.id,
+      assignmentId: trip.assignmentId,
       purpose: trip.purpose,
       status: trip.status,
       arrivesAt: trip.arrivesAt,

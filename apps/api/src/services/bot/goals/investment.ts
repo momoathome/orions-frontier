@@ -8,9 +8,6 @@ import {
   requireSpacecraft,
   spacecrafts,
 } from '@orions-frontier/game-config';
-import { entriesOf } from '@orions-frontier/shared';
-import { calculateMiningCycle } from '../../../lib/mining-cycle.js';
-import { calcDistance } from '../../../lib/travel.js';
 import type { GoalBotState, StationSnapshot } from '../goal-state.js';
 import { botTrait, PROFILE_PARAMS, STRENGTH_PARAMS } from '../profiles.js';
 import {
@@ -20,8 +17,8 @@ import {
   canAcquireCosts,
   canAfford,
   costValue,
-  effectiveCargo,
   freeCrewCapacity,
+  fuelBudget,
   getHangarLevel,
   hasIdleMiners,
   minerCount,
@@ -29,6 +26,7 @@ import {
   stationModifiers,
   type ResourceCost,
 } from './shared.js';
+import { miningFuel, miningRate, oreValue } from './warp.js';
 
 // ---------------------------------------------------------------------------
 // Investment: what one more miner brings and when it has paid for itself
@@ -48,7 +46,7 @@ export function minerYield(
   spacecraftKey: string
 ): number {
   const ship = requireSpacecraft(spacecraftKey);
-  const modifiers = stationModifiers(station);
+  const budget = fuelBudget(state, station);
   const working = new Map<string, number>();
   for (const assignment of state.ownStations.flatMap((own) => own.miningAssignments)) {
     const capacity =
@@ -62,25 +60,14 @@ export function minerYield(
     ) {
       return best;
     }
-    const perShip = calculateMiningCycle({
-      distance: calcDistance(station, asteroid),
-      speed: ship.speed * modifiers.speed,
-      miningRate: ship.miningRate * modifiers.miningRate,
-      cargoCapacity: effectiveCargo(station, ship.cargo),
-      minerCount: 1,
-      remainingAmount: asteroid.remainingAmount,
-    }).deliveryPerHourPerMiner;
-    const value = entriesOf(asteroid.remainingByResource).reduce(
-      (sum, [key, amount]) =>
-        (station.resources[key] ?? 0) < station.storageCapacity
-          ? sum + (amount / asteroid.remainingAmount) * BOT_RESOURCE_PREFERENCE_WEIGHTS[key]
-          : sum,
-      0
-    );
+    const warp = miningFuel(state, station, asteroid, spacecraftKey, 1, budget) !== undefined;
+    const { delivery, fuel } = miningRate(station, asteroid, spacecraftKey, warp);
+    const value =
+      delivery * oreValue(station, asteroid) - fuel * BOT_RESOURCE_PREFERENCE_WEIGHTS.hydrogenium;
     // Ships already there, counted in ships of this type, use the deposit up together with it.
     const crowd = 1 + (working.get(asteroid.id) ?? 0) / ship.cargo;
-    const life = asteroid.remainingAmount / (perShip * crowd);
-    return Math.max(best, perShip * value * Math.min(1, life / DEPOSIT_LIFE_HOURS));
+    const life = asteroid.remainingAmount / (delivery * crowd);
+    return Math.max(best, value * Math.min(1, life / DEPOSIT_LIFE_HOURS));
   }, 0);
 }
 

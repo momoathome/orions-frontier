@@ -47,6 +47,7 @@ import { generateSalvageCandidates, stepSalvage } from '../../src/services/bot/g
 import { listQueueOfUser } from '../../src/services/station/index.js';
 import { executeBotIntent } from '../../src/services/bot/intent.js';
 import { WORLD_CONFIG } from '../../src/lib/world-config.js';
+import { warpCost } from '@orions-frontier/game-config';
 import { buildingKeys, required } from '@orions-frontier/shared';
 
 const userId = randomUUID();
@@ -289,6 +290,68 @@ test('typed economic intents execute through the authoritative domain services',
   assert.deepEqual(new Set(upgradingKeys), new Set(['warehouse', 'armor_plating']));
 
   await deleteTestData({ userIds: [botUserId] });
+});
+
+test('a bot warps through the same service and pays the same Hydrogenium as a player', async () => {
+  const db = getDb();
+  const botUserId = randomUUID();
+  const homeId = randomUUID();
+  const rockId = randomUUID();
+  await createTestUser({ id: botUserId });
+  const sector = await createTestSector();
+  await createTestStation({ id: homeId, userId: botUserId, sectorId: sector.id });
+  await setTestResources(homeId, 1_000);
+  await db.insert(asteroids).values({
+    id: rockId,
+    x: 1_000,
+    y: 0,
+    chunkX: 1,
+    chunkY: 0,
+    size: 'small',
+    sectorId: sector.id,
+  });
+  await db.insert(asteroidVeins).values({
+    asteroidId: rockId,
+    veinType: 'primary',
+    resourceKey: 'carbon',
+    initialAmount: 9_000,
+    remainingAmount: 9_000,
+  });
+  await db
+    .insert(stationSpacecrafts)
+    .values({ stationId: homeId, spacecraftKey: 'mole', amount: 2 })
+    .onConflictDoUpdate({
+      target: [stationSpacecrafts.stationId, stationSpacecrafts.spacecraftKey],
+      set: { amount: 2, lockedAmount: 0 },
+    });
+  const fuel = warpCost(1_000, 2, 2);
+  const send = () =>
+    executeBotIntent(
+      botUserId,
+      {
+        type: 'assign_miner',
+        stationId: homeId,
+        asteroidId: rockId,
+        spacecraftKey: 'mole',
+        amount: 1,
+        warpFuel: fuel,
+      },
+      new Date()
+    );
+  await assert.rejects(send(), /Warp Drive/);
+  await grantResearch(botUserId, { warp_drive: 1 });
+  await send();
+
+  const home = required(
+    (await loadGoalBotState({ userId: botUserId, strength: 'strong' }))?.ownStations[0],
+    'home'
+  );
+  const [assignment] = home.miningAssignments;
+  assert.equal(home.resources.hydrogenium, 1_000 - fuel);
+  assert.equal(assignment?.warp, true);
+  assert.equal(home.trips[0]?.assignmentId, assignment.id);
+  await db.delete(asteroidAssignments).where(eq(asteroidAssignments.asteroidId, rockId));
+  await deleteTestData({ userIds: [botUserId], sectorIds: [sector.id] });
 });
 
 test('a newly selected saving goal remains persisted', async () => {

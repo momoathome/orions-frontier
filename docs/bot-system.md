@@ -122,6 +122,20 @@ Miners fly in groups: a deposit is rated by what it brings the whole group and t
 than it feeds for six hours. Freshly built miners wait for the rest of their order until a tenth of
 the fleet is ready.
 
+### Warp
+
+With Warp Drive a bot warps every kind of flight a player can warp, through the same services and for the same Hydrogenium
+(`goals/warp.ts`). What the goal of the station saves for stays in stock. Otherwise it depends on the flight:
+
+- **Mining:** if the ore that warp adds per hour is worth more than the Hydrogenium it burns, and stock and mining
+  cover it until the next visit. For a Mole that holds to a distance of about 2,000 to 3,000. A group that left before the
+  research is recalled once to start again at warp, but only if it docks before the bot leaves. The value of a further miner
+  and the payback of Warp Drive itself count warp as well.
+- **Raids:** if the raid still pays with the fuel deducted and brings more per hour of the fleet. A retaliation may cost
+  losses and fuel together up to the limit of its profile.
+- **Settlers, drones, transports, salvage:** from 15 minutes of flight on, where the departure dialogs of the players tick warp
+  too. A transport to a station that is short of the cargo warps at any distance.
+
 ### Strength
 
 Every bot has one of three strengths, stored in `bot_controllers.strength` and independent of its profile.

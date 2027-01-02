@@ -221,6 +221,7 @@ export function listTravelingTripsByStations(db: QueryDb, stationIds: string[]) 
     .select({
       id: spacecraftTrips.id,
       stationId: stationSpacecrafts.stationId,
+      assignmentId: spacecraftTrips.assignmentId,
       purpose: spacecraftTrips.purpose,
       status: spacecraftTrips.status,
       arrivesAt: spacecraftTrips.arrivesAt,

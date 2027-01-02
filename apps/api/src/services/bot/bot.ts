@@ -26,7 +26,7 @@ import type { BotProfile, GoalType, StoredGoalSlot } from '../../lib/db/schema/b
 import { initialStationId } from './goals/shared.js';
 import { loadRaidPlans } from './goals/raid-plan.js';
 import { queueAhead } from './queue-ahead.js';
-import { nextDecisionAt } from './visits.js';
+import { nextDecisionAt, visitEndsAt } from './visits.js';
 import { countMovingWorldMissionsByUser } from '../missions/index.js';
 import { listQueueOfUser } from '../station/index.js';
 import { AppError, ErrorCode, isOneOf, required } from '@orions-frontier/shared';
@@ -378,11 +378,30 @@ async function handleGoalV1(
   userId: string,
   controller: BotControllerRow,
   context: GameExecutionContext,
-  known: Pick<GoalBotState, 'onboarding' | 'lastLookAt'>,
+  known: Pick<GoalBotState, 'onboarding' | 'lastLookAt' | 'visitEndsAt'>,
   observeConflictOpportunity?: (snapshot: ConflictOpportunitySnapshot) => void
 ): Promise<BotRun | null> {
   const { now } = context;
+  const home = homeSlot(controller);
+  let homeId: string | null = null;
   let raidBlockedOwners = controller.raidBlockedOwners;
+  const slotOf = (stationId: string) =>
+    stationId === homeId ? home : fromStoredSlot(controller.stationGoals[stationId]);
+  // What each station's goal saves for; warp leaves it alone. Goals chosen on the way are added.
+  const savings = new Map<string, readonly ResourceCost[]>();
+  const loadSavings = async (loaded: GoalBotState) => {
+    for (const { id } of loaded.ownStations) {
+      const { activeGoalType, activeGoalTarget } = slotOf(id);
+      if (!activeGoalType || !activeGoalTarget) continue;
+      const step = await determineNextStep(
+        loaded,
+        controller.profile,
+        activeGoalType,
+        activeGoalTarget
+      );
+      if (step.type === 'saving') savings.set(id, step.costs);
+    }
+  };
   // An attack sends ships away and starts a cooldown; any other order leaves the raid plans and
   // the surroundings as they were.
   const load = async (earlier?: GoalBotState) => {
@@ -390,11 +409,15 @@ async function handleGoalV1(
     if (loaded) {
       Object.assign(loaded, known);
       loaded.blockedRaidOwners = new Set(Object.keys(activeRaidBlocks(raidBlockedOwners, now)));
+      if (!earlier && homeId === null) {
+        homeId = initialStationId(loaded);
+        await loadSavings(loaded);
+      }
+      loaded.savings = savings;
       loaded.raidPlans = earlier?.raidPlans ?? (await loadRaidPlans(loaded, controller.profile));
     }
     return loaded;
   };
-  const home = homeSlot(controller);
   let state = await load();
   if (!state || state.ownStations.length === 0) return null;
 
@@ -403,7 +426,6 @@ async function handleGoalV1(
   if (profile === 'warlord') {
     observeConflictOpportunity?.(analyzeConflictOpportunities(state, profile));
   }
-  const homeId = initialStationId(state);
 
   // Urgent maintenance uses the regular dispatcher and consumes this interval's action. Miner
   // flights do not: with a large fleet they come up all the time, and the goal would never move.
@@ -442,7 +464,7 @@ async function handleGoalV1(
       stale = false;
       attacked = false;
     }
-    const slot = stationId === homeId ? home : fromStoredSlot(controller.stationGoals[stationId]);
+    const slot = slotOf(stationId);
     const choice = await chooseGoalStep(
       state,
       profile,
@@ -474,6 +496,8 @@ async function handleGoalV1(
       });
       continue;
     }
+    if (choice.step.type === 'saving') savings.set(stationId, choice.step.costs);
+    else savings.delete(stationId);
     const run = await runStep(userId, choice.step, context);
     stale = run.type === 'success';
     // While the goal saves, waits or is blocked, the interval goes to something else useful. It is no
@@ -619,7 +643,7 @@ export async function runBotDecisionTick(
           bot.userId,
           claimed,
           context,
-          { onboarding, lastLookAt: bot.lastDecisionAt },
+          { onboarding, lastLookAt: bot.lastDecisionAt, visitEndsAt: visitEndsAt(bot, now) },
           (snapshot) => {
             conflictOpportunity = snapshot;
           }

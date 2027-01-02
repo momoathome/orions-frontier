@@ -19,25 +19,16 @@ import {
   type ResourceMap,
   type SpacecraftRole,
 } from '@orions-frontier/shared';
-import { calculateMiningCycle } from '../../../lib/mining-cycle.js';
-import { calcDistance } from '../../../lib/travel.js';
 import type { GoalBotState, StationSnapshot, GoalResult, ResourceCost } from '../goal-state.js';
-import { STRENGTH_PARAMS } from '../profiles.js';
+import { BOT_RESOURCE_PREFERENCE_WEIGHTS, STRENGTH_PARAMS } from '../profiles.js';
+import { miningFuel, miningRate, spareFuel, warpPays, type FuelBudget } from './warp.js';
 
 export type { ResourceCost } from '../goal-state.js';
+export { BOT_RESOURCE_PREFERENCE_WEIGHTS } from '../profiles.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** What a unit of each resource is worth to a bot, for comparing costs, yields, loot and losses. */
-export const BOT_RESOURCE_PREFERENCE_WEIGHTS: Record<ResourceKey, number> = {
-  carbon: 1.0,
-  titanium: 1.2,
-  hydrogenium: 1.5,
-  kyber_crystal: 2.0,
-  astatine: 3.0,
-};
 
 export const hasInBuild = (station: StationSnapshot, key: string): boolean =>
   station.builds.some((b) => b.spacecraftKey === key);
@@ -215,35 +206,68 @@ export function waitForCosts(
     : { type: 'blocked', reason: blockedReason };
 }
 
-/** Resources per hour the running mining assignments bring home; what the storage refuses counts 0. */
+/**
+ * Resources per hour the running mining assignments bring home, less the Hydrogenium burnt at
+ * warp; what the storage refuses counts 0. With `modifiers` that add Warp Drive, the groups warp
+ * that it pays for, as far as the mined Hydrogenium goes.
+ */
 export function incomePerHour(
   state: GoalBotState,
   station: StationSnapshot,
   modifiers = stationModifiers(station)
 ): ResourceMap {
   const income: ResourceMap = {};
-  for (const assignment of station.miningAssignments) {
+  const add = (key: ResourceKey, amount: number) => {
+    income[key] = (income[key] ?? 0) + amount;
+  };
+  const groups = station.miningAssignments.flatMap((assignment) => {
     const asteroid = state.visibleAsteroids.find((a) => a.id === assignment.asteroidId);
-    const ship = getSpacecraft(assignment.spacecraftKey);
-    if (!asteroid || !ship || asteroid.remainingAmount <= 0) continue;
-    const delivery =
-      calculateMiningCycle({
-        distance: calcDistance(station, asteroid),
-        speed: ship.speed * modifiers.speed,
-        miningRate: ship.miningRate * modifiers.miningRate,
-        cargoCapacity: ship.cargo * modifiers.cargo,
-        minerCount: 1,
-        remainingAmount: asteroid.remainingAmount,
-      }).deliveryPerHourPerMiner *
-      assignment.assignedAmount *
-      modifiers.yield;
+    if (!asteroid || !getSpacecraft(assignment.spacecraftKey) || asteroid.remainingAmount <= 0) {
+      return [];
+    }
+    const rate = (warp: boolean) => {
+      const { delivery, fuel } = miningRate(
+        station,
+        asteroid,
+        assignment.spacecraftKey,
+        warp,
+        modifiers
+      );
+      return {
+        delivery: delivery * assignment.assignedAmount * modifiers.yield,
+        fuel: fuel * assignment.assignedAmount,
+      };
+    };
+    return [{ assignment, asteroid, rate }];
+  });
+  const mine = (asteroid: (typeof groups)[number]['asteroid'], delivery: number) => {
     for (const [key, amount] of entriesOf(asteroid.remainingByResource)) {
       if ((station.resources[key] ?? 0) >= station.storageCapacity) continue;
-      income[key] = (income[key] ?? 0) + delivery * (amount / asteroid.remainingAmount);
+      add(key, delivery * (amount / asteroid.remainingAmount));
+    }
+  };
+  for (const { assignment, asteroid, rate } of groups) {
+    const { delivery, fuel } = rate(assignment.warp ?? false);
+    mine(asteroid, delivery);
+    if (fuel > 0) add('hydrogenium', -fuel);
+  }
+  if (modifiers.warpDrive && !stationModifiers(station).warpDrive) {
+    for (const { assignment, asteroid, rate } of groups) {
+      const { delivery, fuel } = rate(true);
+      if (fuel > (income.hydrogenium ?? 0)) continue;
+      if (!warpPays(station, asteroid, assignment.spacecraftKey, modifiers)) continue;
+      mine(asteroid, delivery - rate(false).delivery);
+      add('hydrogenium', -fuel);
     }
   }
   return income;
 }
+
+/** What the station may burn for warped mining. */
+export const fuelBudget = (state: GoalBotState, station: StationSnapshot): FuelBudget => {
+  const spare = spareFuel(state, station);
+  return { spare, perHour: spare > 0 ? (incomePerHour(state, station).hydrogenium ?? 0) : 0 };
+};
 
 export const asCosts = (map: ResourceMap): ResourceCost[] =>
   entriesOf(map).map(([resourceKey, amount]) => ({ resourceKey, amount }));
@@ -267,7 +291,9 @@ export function hoursUntilAffordable(
     ...costs.map(({ resourceKey, amount }) => {
       const missing = amount - (station.resources[resourceKey] ?? 0);
       if (missing <= 0) return 0;
-      return amount > station.storageCapacity ? Infinity : missing / (income[resourceKey] ?? 0);
+      // Groups at warp may burn more Hydrogenium than comes in.
+      const perHour = Math.max(0, income[resourceKey] ?? 0);
+      return amount > station.storageCapacity ? Infinity : missing / perHour;
     })
   );
 }
@@ -467,26 +493,18 @@ export function selectBestAsteroid(
   const spacecraft = getSpacecraft(spacecraftKey);
   if (!spacecraft) return null;
 
+  const budget = fuelBudget(state, station);
   const candidates = state.visibleAsteroids
     .filter((a) => a.remainingAmount > 0 && canMineAsteroid(spacecraftKey, a.size, a.kind))
     .map((a) => {
       const storageFit = 1 - discardedYieldShare(station, a);
-      const distance = calcDistance(station, a);
-      const miningRate = spacecraft.miningRate * stationModifiers(station).miningRate;
-      const cargoCapacity = effectiveCargo(station, spacecraft.cargo);
-      const delivery = calculateMiningCycle({
-        distance,
-        speed: spacecraft.speed / travelFactor(station),
-        miningRate,
-        cargoCapacity,
-        minerCount: 1,
-        remainingAmount: a.remainingAmount,
-      }).totalDeliveryPerHour;
+      const warp = miningFuel(state, station, a, spacecraftKey, wanted, budget) !== undefined;
+      const { delivery, fuel } = miningRate(station, a, spacecraftKey, warp);
       const room = depositRoom(state, a, spacecraftKey, delivery);
       const ships = Math.min(wanted, Math.max(MIN_DEPOSIT_ROOM, room));
       return {
         asteroid: a,
-        score: delivery * ships * storageFit * scarcity(station, a),
+        score: (delivery - fuel) * ships * storageFit * scarcity(station, a),
         storageFit,
       };
     })
@@ -542,15 +560,15 @@ export function sendMiners(
   const wanted = Math.min(free, Math.ceil(total / 3));
   const asteroid = selectBestAsteroid(state, station, spacecraftKey, wanted);
   if (!asteroid) return null;
-  const ship = requireSpacecraft(spacecraftKey);
-  const perShip = calculateMiningCycle({
-    distance: calcDistance(station, asteroid),
-    speed: ship.speed / travelFactor(station),
-    miningRate: ship.miningRate * stationModifiers(station).miningRate,
-    cargoCapacity: effectiveCargo(station, ship.cargo),
-    minerCount: 1,
-    remainingAmount: asteroid.remainingAmount,
-  }).deliveryPerHourPerMiner;
+  const budget = fuelBudget(state, station);
+  const fuelFor = (ships: number) =>
+    miningFuel(state, station, asteroid, spacecraftKey, ships, budget);
+  const perShip = miningRate(
+    station,
+    asteroid,
+    spacecraftKey,
+    fuelFor(wanted) !== undefined
+  ).delivery;
   const room = Math.floor(depositRoom(state, asteroid, spacecraftKey, perShip));
   const amount = Math.max(1, Math.min(wanted, room));
   return {
@@ -561,9 +579,46 @@ export function sendMiners(
       asteroidId: asteroid.id,
       spacecraftKey,
       amount,
+      warpFuel: fuelFor(amount),
     },
     reason: `Sending ${amount}x ${spacecraftKey} from ${station.name} to asteroid ${asteroid.id}: ${purpose}`,
   };
+}
+
+/**
+ * A group that mines without warp though it would pay, as warp is chosen at departure: recalled
+ * and sent out again it warps. Only a group that docks before the bot leaves, or it would wait.
+ */
+export function unwarpedGroup(
+  state: GoalBotState,
+  station: StationSnapshot
+): StationSnapshot['miningAssignments'][number] | undefined {
+  const leavesAt = state.visitEndsAt?.getTime() ?? 0;
+  const budget = fuelBudget(state, station);
+  if (budget.spare <= 0) return undefined;
+  return station.miningAssignments.find((assignment) => {
+    if (assignment.warp || assignment.assignedAmount <= 0) return false;
+    const asteroid = state.visibleAsteroids.find((a) => a.id === assignment.asteroidId);
+    const docksInTime = station.trips.some(
+      (trip) =>
+        trip.assignmentId === assignment.id &&
+        trip.purpose === 'mining_return' &&
+        trip.arrivesAt.getTime() < leavesAt
+    );
+    return (
+      docksInTime &&
+      asteroid !== undefined &&
+      asteroid.remainingAmount > 0 &&
+      miningFuel(
+        state,
+        station,
+        asteroid,
+        assignment.spacecraftKey,
+        assignment.assignedAmount,
+        budget
+      ) !== undefined
+    );
+  });
 }
 
 /** The resource an asteroid holds most of, as the beginner missions count it. */

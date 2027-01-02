@@ -5,8 +5,11 @@ import {
   requireSpacecraft,
   researchModifiers,
   SETTLER_KEY,
+  VOYAGER_DRONE,
 } from '@orions-frontier/game-config';
 import { getDb } from '../../../lib/db/index.js';
+import { calcDistance } from '../../../lib/travel.js';
+import { WORLD_CONFIG } from '../../../lib/world-config.js';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
@@ -29,6 +32,7 @@ import {
   stepTowardSpacecraft,
   waitForCosts,
 } from './shared.js';
+import { flightFuel } from './warp.js';
 
 // ---------------------------------------------------------------------------
 // Exploration & Colonization
@@ -58,7 +62,7 @@ export const canAffordColony = (station: StationSnapshot): boolean =>
  */
 async function freeSlotIn(sectorId: string) {
   const [row] = await listFreeSpawnSlots(getDb(), { sectorId, keepFree: SLOTS_KEPT_FREE }).limit(1);
-  return row?.slot.id;
+  return row?.slot;
 }
 
 /**
@@ -309,7 +313,23 @@ export async function stepExploreSector(
 
   return {
     type: 'success',
-    intent: { type: 'start_expedition', stationId: station.id, sectorX, sectorY },
+    intent: {
+      type: 'start_expedition',
+      stationId: station.id,
+      sectorX,
+      sectorY,
+      warpFuel: flightFuel(_state, station, {
+        distance: calcDistance(station, {
+          x: sectorX * WORLD_CONFIG.SECTOR.WIDTH,
+          y: sectorY * WORLD_CONFIG.SECTOR.HEIGHT,
+        }),
+        speed: VOYAGER_DRONE.speed,
+        // The crewless drone warps like one crew place.
+        crew: 1,
+        legs: 1,
+        alsoSpent: droneCost(_state).find((cost) => cost.resourceKey === 'hydrogenium')?.amount,
+      }),
+    },
     reason: `Launching expedition to sector ${sectorX}:${sectorY}`,
   };
 }
@@ -378,20 +398,28 @@ export async function stepEstablishColony(
   const target = (await getKnownSectors(_state.userId, station.id)).find(
     (sector) => sector.sectorX === sectorX && sector.sectorY === sectorY
   );
-  const slotId = target && (await freeSlotIn(target.id));
-  if (!slotId) {
+  const slot = target && (await freeSlotIn(target.id));
+  if (!slot) {
     return { type: 'blocked', reason: `No free slot left in sector ${sectorX}:${sectorY}` };
   }
 
+  const settler = requireSpacecraft(SETTLER_KEY);
   return {
     type: 'success',
     intent: {
       type: 'start_colonization',
       stationId: station.id,
-      slotId,
+      slotId: slot.id,
       // known-limit: bots always load the least cargo; tune once playtests show starving colonies.
       cargo: { ...MIN_COLONY_CARGO },
       name: colonyName(_state.ownStations),
+      warpFuel: flightFuel(_state, station, {
+        distance: calcDistance(station, slot),
+        speed: settler.speed,
+        crew: settler.crew,
+        legs: 1,
+        alsoSpent: MIN_COLONY_CARGO.hydrogenium,
+      }),
     },
     reason: `Founding colony at sector ${sectorX}:${sectorY}`,
   };

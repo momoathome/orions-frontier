@@ -1,8 +1,17 @@
-import { botStrengths, required } from '@orions-frontier/shared';
+import { botStrengths, required, type ResourceKey } from '@orions-frontier/shared';
 import type { BotProfile, BotStrength } from '../../lib/db/schema/bot-controllers.js';
 
 export const GOAL_BOT_STRATEGY = 'goal_v1';
 export const GOAL_BOT_STRATEGY_VERSION = '1';
+
+/** What a unit of each resource is worth to a bot, for comparing costs, yields, loot and losses. */
+export const BOT_RESOURCE_PREFERENCE_WEIGHTS: Record<ResourceKey, number> = {
+  carbon: 1.0,
+  titanium: 1.2,
+  hydrogenium: 1.5,
+  kyber_crystal: 2.0,
+  astatine: 3.0,
+};
 
 /**
  * Profile parameters used by the goal-driven bot strategy (goal-driven-v1).

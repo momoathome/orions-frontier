@@ -11,7 +11,7 @@ import {
   SAFETY_MARGIN,
   scoreConflictTarget,
 } from '../conflict-intel.js';
-import { botTrait, PROFILE_PARAMS } from '../profiles.js';
+import { BOT_RESOURCE_PREFERENCE_WEIGHTS, botTrait, PROFILE_PARAMS } from '../profiles.js';
 import {
   availableFighterAttack,
   incomingAttackAt,
@@ -110,6 +110,12 @@ const sourceIncome = (state: GoalBotState, sourceId: string): number => {
 /** A single fighter on a raid only raises the alarm. */
 const MIN_RAID_SHIPS = 3;
 
+/** What a raid leaves: the loot without the ships it costs and the Hydrogenium it burns. */
+export const raidProfit = (plan: RaidPlan): number =>
+  plan.lootValue -
+  plan.lossValue -
+  (plan.warpFuel ?? 0) * BOT_RESOURCE_PREFERENCE_WEIGHTS.hydrogenium;
+
 /** Whether the loot is worth the flight and the ships it is expected to cost. */
 export function isRaidWorthwhile(
   state: GoalBotState,
@@ -118,7 +124,7 @@ export function isRaidWorthwhile(
 ): boolean {
   const ships = Object.values(plan.fleet).reduce((sum, amount) => sum + amount, 0);
   if (ships < MIN_RAID_SHIPS) return false;
-  const profit = plan.lootValue - plan.lossValue;
+  const profit = raidProfit(plan);
   const wanted =
     (plan.fleetValue / PROFILE_PARAMS[profile].raidPaybackFlights) *
     botTrait(state.userId, 'raidProfit');
@@ -132,17 +138,14 @@ export function isRaidWorthwhile(
 }
 
 /** A retaliation need not pay, but it must be safe and not ruin the bot. */
-const isRetaliationBearable = (state: GoalBotState, plan: RaidPlan, profile: BotProfile) =>
+export const isRetaliationBearable = (state: GoalBotState, plan: RaidPlan, profile: BotProfile) =>
   plan.winChance === 'high' &&
-  plan.lossValue - plan.lootValue <=
+  -raidProfit(plan) <=
     sourceIncome(state, plan.sourceId) * PROFILE_PARAMS[profile].retaliationLossHours;
 
 /** Profit on a 0-100 scale: 100 once a single raid pays for a third of the ships it sends. */
 const lootScore = (plan: RaidPlan): number =>
-  Math.min(
-    100,
-    Math.round((300 * Math.max(0, plan.lootValue - plan.lossValue)) / Math.max(1, plan.fleetValue))
-  );
+  Math.min(100, Math.round((300 * Math.max(0, raidProfit(plan))) / Math.max(1, plan.fleetValue)));
 
 /** Own station with an unresolved attack on one of the given stations, and that attack. */
 function activeAttack(state: GoalBotState, targetStationIds: readonly string[]) {
@@ -513,6 +516,7 @@ export async function stepRaid(
       stationId: station.id,
       targetStationId,
       fleet: plan.fleet,
+      warpFuel: plan.warpFuel,
     },
     reason: `Attacking ${target.name || targetStationId} with ${composition} (${plan.winChance} chance, loot from ${Math.round(plan.lootValue)}, losses up to ${Math.round(plan.lossValue)})`,
   };

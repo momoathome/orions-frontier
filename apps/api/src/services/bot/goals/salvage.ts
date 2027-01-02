@@ -1,7 +1,11 @@
 import type { BotProfile } from '../../../lib/db/schema/bot-controllers.js';
-import { getSpacecraft, requirementBlockers } from '@orions-frontier/game-config';
+import {
+  getSpacecraft,
+  requirementBlockers,
+  requireSpacecraft,
+} from '@orions-frontier/game-config';
 import { entriesOf, resourceKeys, type ResourceMap } from '@orions-frontier/shared';
-import { calcTravelHours } from '../../../lib/travel.js';
+import { calcDistance, calcTravelHours } from '../../../lib/travel.js';
 import type { GoalBotState, StationSnapshot, GoalResult } from '../goal-state.js';
 import type { GoalCandidate } from '../goal-driven-v1.js';
 import { GOAL_CATEGORY } from '../goal-driven-v1.js';
@@ -15,6 +19,7 @@ import {
   stepTowardSpacecraft,
   travelFactor,
 } from './shared.js';
+import { flightFuel } from './warp.js';
 
 // ---------------------------------------------------------------------------
 // Salvage
@@ -255,6 +260,7 @@ export async function stepSalvage(
   const fleet = station.fleets.find((f) => f.spacecraftKey === idleKey);
   const idle = fleet ? fleet.amount - fleet.lockedAmount : 0;
   const cargo = effectiveCargo(station, getSpacecraft(idleKey)?.cargo ?? 1);
+  const salvager = requireSpacecraft(idleKey);
   const minerCount = Math.max(1, Math.min(idle, Math.ceil(debrisAmount(debris.resources) / cargo)));
   return {
     type: 'success',
@@ -264,6 +270,12 @@ export async function stepSalvage(
       asteroidId: debrisId,
       spacecraftKey: idleKey,
       amount: minerCount,
+      warpFuel: flightFuel(_state, station, {
+        distance: calcDistance(station, debris),
+        speed: salvager.speed,
+        crew: salvager.crew * minerCount,
+        legs: 2,
+      }),
     },
     reason: `Starting salvage at debris ${debrisId} with ${minerCount}x ${idleKey}`,
   };

@@ -78,6 +78,7 @@ test('surplus flies to the station short of it, down to half of each storage', (
     spacecraftKey: 'courier',
     amount: 3,
     cargo: { carbon: 1_500 },
+    warpFuel: undefined,
   });
   // One transport on the way is enough until it lands.
   const busy = {

@@ -1,13 +1,16 @@
 import { requireSpacecraft, requirementBlockers, spacecrafts } from '@orions-frontier/game-config';
 import { entriesOf } from '@orions-frontier/shared';
+import { calcDistance } from '../../../lib/travel.js';
 import type { GoalBotState, GoalResult, StationSnapshot } from '../goal-state.js';
 import {
   canAfford,
   freeCrewCapacity,
   hasInBuild,
+  isStarved,
   stationBuildingLevels,
   stationModifiers,
 } from './shared.js';
+import { flightFuel } from './warp.js';
 
 /** A station above this share of its storage gives; one below the low share receives. */
 const SURPLUS_SHARE = 0.7;
@@ -52,6 +55,8 @@ export function balanceStations(state: GoalBotState): GoalResult | null {
           Math.floor(to.storageCapacity / 2) - (to.resources[resourceKey] ?? 0)
         );
         if (load <= 0) continue;
+        const ship = requireSpacecraft(fleet.spacecraftKey);
+        const ships = Math.min(freighters, Math.ceil(load / hold));
         return {
           type: 'success',
           intent: {
@@ -59,8 +64,16 @@ export function balanceStations(state: GoalBotState): GoalResult | null {
             stationId: from.id,
             targetStationId: to.id,
             spacecraftKey: fleet.spacecraftKey,
-            amount: Math.min(freighters, Math.ceil(load / hold)),
+            amount: ships,
             cargo: { [resourceKey]: load },
+            warpFuel: flightFuel(state, from, {
+              distance: calcDistance(from, to),
+              speed: ship.speed,
+              crew: ship.crew * ships,
+              legs: 2,
+              alsoSpent: resourceKey === 'hydrogenium' ? load : 0,
+              urgent: isStarved(to, resourceKey),
+            }),
           },
           reason: `Shipping ${load} ${resourceKey} from ${from.name} to ${to.name}`,
         };

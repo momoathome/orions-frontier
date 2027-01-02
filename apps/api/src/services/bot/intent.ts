@@ -15,14 +15,19 @@ import {
   type GameExecutionContext,
 } from '../../lib/game-execution-context.js';
 
+/** Hydrogenium to warp the flight, paid on top by the service; without it the flight is normal. */
+interface Warpable {
+  warpFuel?: number | undefined;
+}
+
 export type BotIntent =
-  | {
+  | ({
       type: 'assign_miner';
       stationId: string;
       asteroidId: string;
       spacecraftKey: string;
       amount: number;
-    }
+    } & Warpable)
   | {
       type: 'recall_miner';
       stationId: string;
@@ -34,29 +39,29 @@ export type BotIntent =
   | { type: 'build_spacecraft'; stationId: string; spacecraftKey: string; amount: number }
   | { type: 'upgrade_building'; stationId: string; buildingKey: BuildingKey }
   | { type: 'start_research'; stationId: string; technologyKey: string }
-  | { type: 'start_expedition'; stationId: string; sectorX: number; sectorY: number }
-  | {
+  | ({ type: 'start_expedition'; stationId: string; sectorX: number; sectorY: number } & Warpable)
+  | ({
       type: 'start_colonization';
       stationId: string;
       slotId: string;
       cargo: ResourceMap;
       name: string;
-    }
+    } & Warpable)
   | { type: 'upgrade_defense'; stationId: string; upgradeKey: DefenseUpgradeKey }
-  | {
+  | ({
       type: 'start_attack';
       stationId: string;
       targetStationId: string;
       fleet: Record<string, number>;
-    }
-  | {
+    } & Warpable)
+  | ({
       type: 'start_transport';
       stationId: string;
       targetStationId: string;
       spacecraftKey: string;
       amount: number;
       cargo: ResourceMap;
-    };
+    } & Warpable);
 
 export type BotIntentRejectionKind = 'waiting' | 'saving' | 'blocked';
 const PROTECTED_TARGET_RETRY_MS = 60 * 60_000;
@@ -84,7 +89,7 @@ function classifyDomainError(error: AppError): BotIntentRejected {
   ) {
     return new BotIntentRejected('waiting', message);
   }
-  if (/insufficient/i.test(message)) {
+  if (/insufficient|not enough hydrogenium/i.test(message)) {
     return new BotIntentRejected('saving', message);
   }
   return new BotIntentRejected('blocked', message);
@@ -103,7 +108,6 @@ export async function executeBotIntent(
   const context = resolveGameExecutionContext(contextOrNow);
   try {
     switch (intent.type) {
-      // known-limit: bots never warp; lift once the bot strategy weighs Hydrogenium against time.
       case 'assign_miner':
         await createAsteroidAssignment(
           {
@@ -112,6 +116,7 @@ export async function executeBotIntent(
             asteroidId: intent.asteroidId,
             spacecraftKey: intent.spacecraftKey,
             assignedAmount: intent.amount,
+            warp: Boolean(intent.warpFuel),
           },
           context
         );
@@ -150,6 +155,7 @@ export async function executeBotIntent(
             stationId: intent.stationId,
             sectorX: intent.sectorX,
             sectorY: intent.sectorY,
+            warp: Boolean(intent.warpFuel),
           },
           context
         );
@@ -162,6 +168,7 @@ export async function executeBotIntent(
             slotId: intent.slotId,
             cargo: intent.cargo,
             name: intent.name,
+            warp: Boolean(intent.warpFuel),
           },
           context
         );
@@ -175,6 +182,7 @@ export async function executeBotIntent(
           stationId: intent.stationId,
           targetStationId: intent.targetStationId,
           fleet: intent.fleet,
+          warp: Boolean(intent.warpFuel),
           context,
         });
         break;
@@ -186,6 +194,7 @@ export async function executeBotIntent(
           spacecraftKey: intent.spacecraftKey,
           amount: intent.amount,
           cargo: intent.cargo,
+          warp: Boolean(intent.warpFuel),
           context,
         });
         break;

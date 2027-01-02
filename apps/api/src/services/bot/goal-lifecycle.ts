@@ -58,6 +58,7 @@ import {
   selectBestAsteroid,
   sendMiners,
   starvedResource,
+  unwarpedGroup,
 } from './goals/shared.js';
 import { balanceStations } from './goals/logistics.js';
 
@@ -140,6 +141,24 @@ export async function checkUrgentMaintenance(state: GoalBotState): Promise<GoalR
       reason: forStarved
         ? `Urgent: recalling ${amount}x ${assignment.spacecraftKey} at ${station.name} to mine ${starved}`
         : `Urgent: recalling ${amount}x ${assignment.spacecraftKey} at ${station.name} from resources the storage cannot take`,
+    };
+  }
+  for (const station of state.ownStations) {
+    if (station.miningAssignments.some((assignment) => assignment.recallRequestedAmount > 0)) {
+      continue;
+    }
+    const group = unwarpedGroup(state, station);
+    if (!group) continue;
+    return {
+      type: 'success',
+      intent: {
+        type: 'recall_miner',
+        stationId: station.id,
+        assignmentId: group.id,
+        asteroidId: group.asteroidId,
+        amount: group.assignedAmount,
+      },
+      reason: `Recalling ${group.assignedAmount}x ${group.spacecraftKey} at ${station.name} to fly at warp`,
     };
   }
   return balanceStations(state);
@@ -275,8 +294,14 @@ export async function determineNextStep(
 /** A side step looks at this many of the next best goals. */
 const MAX_SIDE_GOALS = 6;
 
-/** What an intent takes from its station's stock. */
+/** What an intent takes from its station's stock, the Hydrogenium for its warp included. */
 export function intentCosts(state: GoalBotState, intent: BotIntent): readonly ResourceCost[] {
+  const costs = ordinaryCosts(state, intent);
+  const fuel = 'warpFuel' in intent ? intent.warpFuel : undefined;
+  return fuel ? [...costs, { resourceKey: 'hydrogenium', amount: fuel }] : costs;
+}
+
+function ordinaryCosts(state: GoalBotState, intent: BotIntent): readonly ResourceCost[] {
   const station = state.ownStations.find((own) => own.id === intent.stationId);
   if (!station) return [];
   switch (intent.type) {
@@ -315,7 +340,10 @@ export function leavesSavings(
   spent: readonly ResourceCost[],
   reserved: readonly ResourceCost[]
 ): boolean {
-  return spent.every(({ resourceKey, amount }) => {
+  return spent.every(({ resourceKey }) => {
+    const amount = spent
+      .filter((cost) => cost.resourceKey === resourceKey)
+      .reduce((sum, cost) => sum + cost.amount, 0);
     const saved = reserved.find((cost) => cost.resourceKey === resourceKey)?.amount ?? 0;
     return saved === 0 || (station.resources[resourceKey] ?? 0) - amount >= saved;
   });
