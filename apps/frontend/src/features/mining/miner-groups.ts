@@ -129,6 +129,19 @@ export const recalledHomecomings = (
     )
     .sort((left, right) => left.arrivesAt - right.arrivesAt);
 
+/** The next flight that lands with cargo; null while nobody is on a trip. */
+export const nextHomecoming = (
+  assignments: readonly Assignment[],
+  now: number
+): Homecoming | null =>
+  assignments
+    .flatMap((assignment) => homecoming(assignment, now) ?? [])
+    // Ships recalled on the way out come back empty.
+    .filter(
+      (home) => home.arrivesAt > now && (home.cargo.length > 0 || activeMiners(home.assignment) > 0)
+    )
+    .sort((left, right) => left.arrivesAt - right.arrivesAt)[0] ?? null;
+
 /** Spreads a recall over a group's assignments; the miners that are home first go first. */
 export function planRecall(
   group: OperationGroup,
@@ -165,6 +178,26 @@ export function phaseLabel(assignment: Assignment, now: number): string {
   const trip = assignment.activeTrip;
   if (!trip) return 'WAITING';
   return getMiningTripPhase(tripTiming(trip), now)?.toUpperCase() ?? 'WAITING';
+}
+
+/** "5 outbound, 3 mining": what the ships that keep working are doing right now. */
+export function phaseSummary(
+  assignments: readonly Assignment[],
+  now: number,
+  salvage: boolean
+): string {
+  const counts: Record<string, number> = { OUTBOUND: 0, MINING: 0, RETURNING: 0, WAITING: 0 };
+  for (const assignment of assignments) {
+    const phase = phaseLabel(assignment, now);
+    counts[phase] = (counts[phase] ?? 0) + activeMiners(assignment);
+  }
+  return Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(
+      ([phase, count]) =>
+        `${count} ${phase === 'MINING' && salvage ? 'salvaging' : phase.toLowerCase()}`
+    )
+    .join(', ');
 }
 
 export function phaseDeadline(assignment: Assignment, now: number): number | null {

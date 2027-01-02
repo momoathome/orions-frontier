@@ -12,12 +12,15 @@ const source = (
   asteroidId,
   asteroidName: asteroidId,
   primaryResourceKey: 'titanium',
+  salvage: false,
   miners: 1,
+  assignments: [],
   perHour,
   byResource: [
     { resourceKey: 'carbon', perHour: perHour * 0.25 },
     { resourceKey: 'titanium', perHour: perHour * 0.75 },
   ],
+  warpFuelPerHour: 0,
   depletionHours,
 });
 const list = [

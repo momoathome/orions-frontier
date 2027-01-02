@@ -39,10 +39,12 @@ import { live } from '../../shared/lib/live.js';
 import { useStationStore } from '../station/index.js';
 import { useResearchStore } from '../research/index.js';
 
-const { asteroidId, scannerBypass, stationId } = defineProps<{
+const { asteroidId, scannerBypass, stationId, startWith } = defineProps<{
   asteroidId: string;
   stationId: string | null;
   scannerBypass?: boolean;
+  /** Opens this window at once; closing it closes the panel too. */
+  startWith?: 'assign' | 'recall' | null;
 }>();
 
 const emit = defineEmits<{ close: []; refresh: [] }>();
@@ -123,10 +125,24 @@ function toggleAction(next: 'assign' | 'recall') {
   action.value = action.value === next ? null : next;
 }
 
-function onActionDone() {
+function closeAction() {
   action.value = null;
-  onChanged();
+  if (startWith) emit('close');
 }
+
+function onActionDone() {
+  onChanged();
+  closeAction();
+}
+
+// The windows need the asteroid's size, veins and groups.
+watch(
+  asteroid,
+  (loaded) => {
+    if (loaded && startWith) action.value = startWith;
+  },
+  { once: true }
+);
 
 function onChanged() {
   emit('refresh');
@@ -676,7 +692,7 @@ const PHASES = [
       :veins="asteroid?.scanned ? asteroid.veins : null"
       :current-extraction-per-hour="totalExtractionPerHour"
       :current-yield-per-hour="totalDeliveryPerHour"
-      @close="action = null"
+      @close="closeAction"
       @done="onActionDone"
       @changed="onChanged"
     />
@@ -689,7 +705,7 @@ const PHASES = [
       :veins="asteroid?.scanned ? asteroid.veins : null"
       :current-extraction-per-hour="totalExtractionPerHour"
       :current-yield-per-hour="totalDeliveryPerHour"
-      @close="action = null"
+      @close="closeAction"
       @done="onActionDone"
       @changed="onChanged"
     />

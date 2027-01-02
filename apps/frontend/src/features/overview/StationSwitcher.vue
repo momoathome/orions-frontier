@@ -60,7 +60,7 @@ function cells(id: string) {
       amount,
       capacity: summary.storageCapacity,
       // Expected mining income, the same figure as the Logistics tab.
-      rate: detail.income?.perHour[key] ?? 0,
+      rate: row?.rate ?? 0,
       fill,
       full: fill >= 0.9,
       /** When mining fills the storage; without a wait it is full already. */

@@ -3,7 +3,9 @@ import {
   groupAssignments,
   homecoming,
   joinedDepletionHours,
+  nextHomecoming,
   phaseLabel,
+  phaseSummary,
   planRecall,
   recalledHomecomings,
   recalledPerHour,
@@ -22,6 +24,7 @@ const assignment = (overrides: Partial<Assignment>): Assignment => ({
   assignedAt: '2026-01-01T00:00:00Z',
   recallRequestedAt: null,
   recallRequestedAmount: 0,
+  warpFuelPerTrip: null,
   activeTrip: null,
   ...overrides,
 });
@@ -171,4 +174,17 @@ test('a recall takes away the rate of exactly the miners it calls home', () => {
   expect(recalledPerHour(planRecall(group, 1, now))).toBeCloseTo(10);
   expect(recalledPerHour(planRecall(group, 4, now))).toBeCloseTo(40);
   expect(recalledPerHour([])).toBe(0);
+});
+
+test('the source row sums up what its ships do and when the next cargo lands', () => {
+  const list = [
+    flight('out', 'mine', 0, 3),
+    flight('working', 'mining_return', 5, 8),
+    flight('gone', 'mine', 0, 2, { recallRequestedAmount: 4 }),
+  ];
+
+  expect(phaseSummary(list, MINUTE, false)).toBe('4 outbound, 4 mining');
+  expect(phaseSummary(list, MINUTE, true)).toBe('4 outbound, 4 salvaging');
+  // The recalled flight is home first but empty.
+  expect(nextHomecoming(list, MINUTE)?.assignment.id).toBe('working');
 });

@@ -10,14 +10,14 @@ const FULL_SOON_HOURS = 6;
 
 /**
  * One row per resource the header shows (researched, stored or earned), in its order, with the
- * hours until mining fills its storage.
+ * hours until mining fills its storage. Warp fuel is taken off the Hydrogenium rate.
  */
 export function forecastStorage(
   summary: UserResourceSummary,
   income: StationIncome,
   visibleResources: readonly ResourceKey[]
 ) {
-  const { perHour, inTransit } = income;
+  const { perHour, inTransit, warpFuelPerHour } = income;
   return resourceKeys
     .filter(
       (key) =>
@@ -27,13 +27,17 @@ export function forecastStorage(
     )
     .map((key) => {
       const stock = summary.resources[key] ?? 0;
-      const rate = perHour[key] ?? 0;
+      const mined = perHour[key] ?? 0;
+      const warpFuel = key === 'hydrogenium' ? warpFuelPerHour : 0;
+      const rate = mined - warpFuel;
       const free = summary.storageCapacity - stock;
       const hoursToFull = rate > 0 && free > 0 ? free / rate : null;
       return {
         key,
         name: resources[key].name,
         image: resources[key].image,
+        mined,
+        warpFuel,
         rate,
         stock,
         capacity: summary.storageCapacity,

@@ -23,6 +23,7 @@ function assignment(
     assignedAt: new Date(0).toISOString(),
     recallRequestedAt: null,
     recallRequestedAmount: 0,
+    warpFuelPerTrip: null,
     activeTrip,
   };
 }
@@ -99,6 +100,19 @@ test('Deep Core Drilling raises own income but not the depletion time', () => {
 
   assert.equal(income.perHour.carbon?.toFixed(2), '65.00');
   assert.equal(income.sources[0]?.depletionHours?.toFixed(2), '7.50');
+});
+
+test('warp fuel spreads over the round trip and leaves the mined amount alone', () => {
+  const [own, rival] = asteroid.assignments;
+  assert.ok(own && rival);
+  const income = summarizeStationIncome('own', [
+    { ...asteroid, assignments: [{ ...own, warpFuelPerTrip: 60 }, rival] },
+  ]);
+
+  // 60 Hydrogenium every 3 h.
+  assert.equal(income.warpFuelPerHour, 20);
+  assert.equal(income.sources[0]?.warpFuelPerHour, 20);
+  assert.equal(income.perHour.carbon?.toFixed(2), '50.00');
 });
 
 test('unknown composition still counts toward income', () => {

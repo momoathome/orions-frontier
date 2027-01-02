@@ -117,6 +117,12 @@ export const AsteroidDetailAssignmentSchema = z
     assignedAt: z.iso.datetime(),
     recallRequestedAt: z.iso.datetime().nullable(),
     recallRequestedAmount: z.number().describe('Ships.'),
+    warpFuelPerTrip: z
+      .number()
+      .nullable()
+      .describe(
+        "Hydrogenium the unrecalled ships pay per round trip. Null without warp and for other players' miners."
+      ),
     activeTrip: z
       .object({
         id: z.string(),

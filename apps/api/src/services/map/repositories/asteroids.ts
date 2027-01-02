@@ -302,7 +302,10 @@ export function listAsteroidAssignmentsWithOwner(db: QueryDb, asteroidId: string
       assignedAt: asteroidAssignments.assignedAt,
       recallRequestedAt: asteroidAssignments.recallRequestedAt,
       recallRequestedAmount: asteroidAssignments.recallRequestedAmount,
+      warp: asteroidAssignments.warp,
       ownerUserId: stations.userId,
+      stationX: stations.x,
+      stationY: stations.y,
     })
     .from(asteroidAssignments)
     .innerJoin(stations, eq(stations.id, asteroidAssignments.stationId))
