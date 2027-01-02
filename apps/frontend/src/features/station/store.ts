@@ -8,6 +8,7 @@ import {
   type BuildingKey,
   type ResourceMap,
   type BuildSlots,
+  type ResourceSearchResponse,
   type Station,
   type StationIncome,
   type StationBuildingWithDefinition,
@@ -44,6 +45,8 @@ export const stationSectionLabels: Record<StationSection, string> = {
 interface StationState {
   stations: Station[];
   details: Record<string, StationDetail>;
+  /** Scanner range holds a wreck or debris field with something left. */
+  salvageInRange: boolean;
   /** The building the Buildings tab scrolls to and marks next; the tab clears it. */
   focusBuilding: BuildingKey | null;
   /** The ship whose card the Fleet tab opens next; the tab clears it. */
@@ -53,6 +56,7 @@ interface StationState {
 const state = reactive<StationState>({
   stations: [],
   details: {},
+  salvageInRange: false,
   focusBuilding: null,
   focusShip: null,
 });
@@ -205,7 +209,37 @@ function stationQueue(id: string): { count: number; nextEndsAt: number | null } 
   return { count: endsAt.length + queued, nextEndsAt: endsAt.length ? Math.min(...endsAt) : null };
 }
 
-function stationFleet(id: string): { total: number; idle: number; idleMiners: number } {
+const dockedSalvagers = (id: string) =>
+  (state.details[id]?.fleet?.spacecrafts ?? []).reduce(
+    (total, s) => (s.definition.role === 'salvager' ? total + s.amount - s.lockedAmount : total),
+    0
+  );
+
+const hasDockedSalvagers = () => state.stations.some((s) => dockedSalvagers(s.id) > 0);
+
+let salvageRequest = 0;
+/** Looks for something to salvage; without a docked salvager nobody needs the answer. */
+const refreshSalvage = () =>
+  guarded(async () => {
+    const origin = state.stations[0];
+    const request = ++salvageRequest;
+    if (!origin || !hasDockedSalvagers()) {
+      state.salvageInRange = false;
+      return;
+    }
+    const { hits } = await apiClient.get<ResourceSearchResponse>('/world/resource-search', {
+      params: { resource: 'wreck', x: origin.x, y: origin.y },
+    });
+    if (request === salvageRequest) state.salvageInRange = hits.length > 0;
+  });
+
+function stationFleet(id: string): {
+  total: number;
+  idle: number;
+  idleMiners: number;
+  /** Only while there is something to salvage: wrecks and debris are not always around. */
+  idleSalvagers: number;
+} {
   const ships = state.details[id]?.fleet?.spacecrafts ?? [];
   const sum = (pick: (s: (typeof ships)[number]) => number) =>
     ships.reduce((total, s) => total + pick(s), 0);
@@ -215,6 +249,7 @@ function stationFleet(id: string): { total: number; idle: number; idleMiners: nu
     idleMiners: sum((s) =>
       s.definition.role === 'miner' && s.definition.miningRate > 0 ? s.amount - s.lockedAmount : 0
     ),
+    idleSalvagers: state.salvageInRange ? dockedSalvagers(id) : 0,
   };
 }
 
@@ -275,6 +310,8 @@ const stationStore = reactive({
   stationsLoaded: () => stationsLoaded,
   refreshStation,
   refreshStations,
+  hasDockedSalvagers,
+  refreshSalvage,
   stationName,
   stationQueue,
   startsNow,

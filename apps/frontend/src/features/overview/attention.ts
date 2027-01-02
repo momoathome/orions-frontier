@@ -8,12 +8,14 @@ export interface StationStatus {
   /** Arrival times of incoming attacks, soonest first. */
   attacks: number[];
   idleMiners: number;
+  /** Zero while nothing in scanner range can be salvaged. */
+  idleSalvagers: number;
   storage: { fill: number; resourceKey: string | null };
   freeBuildSlots: number;
 }
 
 export interface StationTask {
-  key: 'idle' | 'storage' | 'build';
+  key: 'idle' | 'salvage' | 'storage' | 'build';
   title: string;
   /** What a click leads to: "Assign". */
   action: string;
@@ -25,11 +27,18 @@ const STORAGE_FULL = 0.9;
 /** What the player can do at a station now, worst first; attacks are listed on their own. */
 export function stationTasks(station: StationStatus): StationTask[] {
   const tasks: StationTask[] = [];
-  const { idleMiners, storage, freeBuildSlots } = station;
+  const { idleMiners, idleSalvagers, storage, freeBuildSlots } = station;
   if (idleMiners > 0)
     tasks.push({
       key: 'idle',
       title: `${idleMiners} ${idleMiners === 1 ? 'miner' : 'miners'} idle`,
+      action: 'Assign',
+      section: 'logistics',
+    });
+  if (idleSalvagers > 0)
+    tasks.push({
+      key: 'salvage',
+      title: `${idleSalvagers} ${idleSalvagers === 1 ? 'salvager' : 'salvagers'} idle`,
       action: 'Assign',
       section: 'logistics',
     });

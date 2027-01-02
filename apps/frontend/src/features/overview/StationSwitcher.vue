@@ -105,11 +105,18 @@ const rows = computed(() =>
   stationStore.state.stations.map((s) => {
     const alerts = alertsByStation.value.get(s.id) ?? [];
     const kind = (alert: Alert) => alert.key.split(':')[0];
+    const { idleMiners, idleSalvagers } = stationStore.stationFleet(s.id);
+    // Miners and salvagers share one badge, the row has no space for two; the tooltip tells both.
+    const idle = alerts.filter((alert) => ['idle', 'salvage'].includes(kind(alert) ?? ''));
     const badges = alerts.flatMap((alert): Badge[] => {
       if (kind(alert) === 'attack') return [{ ...BADGES.attack, count: null, title: alert.title }];
-      if (kind(alert) === 'idle')
+      if (alert === idle[0])
         return [
-          { ...BADGES.idle, count: stationStore.stationFleet(s.id).idleMiners, title: alert.title },
+          {
+            ...BADGES.idle,
+            count: idleMiners + idleSalvagers,
+            title: idle.map(({ title }) => title).join(', '),
+          },
         ];
       if (kind(alert) === 'upgrade')
         return [
@@ -449,7 +456,7 @@ onUnmounted(() => {
               aria-hidden="true"
             >
               <path :d="BADGES.idle.path" /></svg
-            ><span class="text-ui-muted">Miners idle</span></span
+            ><span class="text-ui-muted">Ships idle</span></span
           >
           <span class="flex items-center gap-1 text-ui-cyan"
             ><svg
