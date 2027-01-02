@@ -24,7 +24,6 @@ import {
   deleteTestData,
   grantResearch,
   setTestResources,
-  strongBotId,
 } from '../helpers/fixtures.js';
 import { runBotDecisionTick } from '../../src/services/bot/bot.js';
 import { loadGoalBotState } from '../../src/services/bot/goal-loader.js';
@@ -84,7 +83,7 @@ before(async () => {
     resourceKey: 'carbon',
     remainingAmount: 50,
   });
-  await db.insert(botControllers).values({ userId, nextDecisionAt: testNow });
+  await db.insert(botControllers).values({ strength: 'strong', userId, nextDecisionAt: testNow });
 });
 
 after(async () => {
@@ -117,7 +116,7 @@ test('bot state excludes asteroids outside its station scanner circle', async ()
     remainingAmount: 1_000_000,
   });
 
-  const state = await loadGoalBotState(userId);
+  const state = await loadGoalBotState({ userId, strength: 'strong' });
 
   assert.equal(
     state?.visibleAsteroids.some((asteroid) => asteroid.id === asteroidIds[2]),
@@ -153,14 +152,14 @@ test('an overdue bot decision survives a database reconnect', async () => {
     .from(spacecraftTrips)
     .where(eq(spacecraftTrips.assignmentId, assignments[0]!.id));
   assert.equal(trips.length, 1, 'the normal mining service must create the outbound trip');
-  const state = await loadGoalBotState(userId, dueAt);
+  const state = await loadGoalBotState({ userId, strength: 'strong' }, dueAt);
   assert.equal(state?.ownStations[0]?.miningAssignments.length, 1);
   assert.equal(state.ownStations[0].trips.length, 1);
 });
 
 test('goal state loader shows two bot stations with local resources and scanner-limited visibility', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
 
   // Station A: origin with scanner (level 1 from seeding)
   const stationAId = (await createTestStation({ userId: botUserId, sectorId })).id;
@@ -207,7 +206,7 @@ test('goal state loader shows two bot stations with local resources and scanner-
     remainingAmount: 2000,
   });
 
-  const state = await loadGoalBotState(botUserId);
+  const state = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(state);
   assert.equal(state.ownStations.length, 2, 'Both stations must be present');
 
@@ -234,7 +233,7 @@ test('goal state loader shows two bot stations with local resources and scanner-
 
 test('typed economic intents execute through the authoritative domain services', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
   const localStationId = (
     await createTestStation({ userId: botUserId, sectorId, x: 30_000, y: 30_000 })
   ).id;
@@ -294,8 +293,7 @@ test('typed economic intents execute through the authoritative domain services',
 
 test('a newly selected saving goal remains persisted', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId(), onboardingHiddenAt: new Date() }))
-    .id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const localStationId = (
     await createTestStation({ userId: botUserId, sectorId, x: 20_000, y: 20_000 })
   ).id;
@@ -346,6 +344,7 @@ test('a newly selected saving goal remains persisted', async () => {
   await setTestResources(localStationId, 0);
   const now = new Date();
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     profile: 'industrialist',
@@ -370,8 +369,7 @@ test('a newly selected saving goal remains persisted', async () => {
 
 test('each station of a bot pursues its own goal in the same decision', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId(), onboardingHiddenAt: new Date() }))
-    .id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const stationIds = [
     (await createTestStation({ userId: botUserId, sectorId, x: 40_000, y: 40_000 })).id,
     (await createTestStation({ userId: botUserId, sectorId, x: 40_500, y: 40_000 })).id,
@@ -381,6 +379,7 @@ test('each station of a bot pursues its own goal in the same decision', async ()
   for (const id of stationIds) await setTestResources(id, 1_000);
   const now = new Date();
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     profile: 'industrialist',
@@ -418,11 +417,11 @@ test('a bot decision limit leaves the remaining due bots for the next tick', asy
   const botUserIds: string[] = [];
   // Due long before every other test bot, so only these three are due at `now`.
   for (const offsetMs of [0, 1, 2]) {
-    const botUserId = (await createTestUser({ id: strongBotId() })).id;
+    const botUserId = (await createTestUser()).id;
     botUserIds.push(botUserId);
     await db
       .insert(botControllers)
-      .values({ userId: botUserId, nextDecisionAt: new Date(offsetMs) });
+      .values({ strength: 'strong', userId: botUserId, nextDecisionAt: new Date(offsetMs) });
   }
   const now = new Date(10);
 
@@ -442,14 +441,12 @@ test('a bot decision limit leaves the remaining due bots for the next tick', asy
 
 test('parallel bot ticks claim one decision and create one domain action', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
   const localStationId = (await createTestStation({ userId: botUserId, sectorId })).id;
   const now = new Date();
-  await db.insert(botControllers).values({
-    userId: botUserId,
-    strategy: 'goal_v1',
-    nextDecisionAt: now,
-  });
+  await db
+    .insert(botControllers)
+    .values({ strength: 'strong', userId: botUserId, strategy: 'goal_v1', nextDecisionAt: now });
 
   await Promise.all([runBotDecisionTick(now), runBotDecisionTick(now)]);
 
@@ -464,7 +461,7 @@ test('parallel bot ticks claim one decision and create one domain action', async
 
 test('goal_v1 lifecycle tracks blocked count and releases goal after 5 intervals', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
 
   // Give the bot a station so loadGoalBotState succeeds
   const stationId = (
@@ -481,6 +478,7 @@ test('goal_v1 lifecycle tracks blocked count and releases goal after 5 intervals
   // Set up bot controller with goal_v1 strategy and an active goal
   const now = new Date();
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -553,7 +551,7 @@ test('goal_v1 lifecycle tracks blocked count and releases goal after 5 intervals
 
 test('bot exploration and colonization goal generation', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
 
   const baseX = uniqueSectorCoordinate(randomUUID(), -240_000);
   const baseY = baseX;
@@ -582,6 +580,7 @@ test('bot exploration and colonization goal generation', async () => {
   // Set up bot controller with goal_v1
   const now = new Date();
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -595,7 +594,7 @@ test('bot exploration and colonization goal generation', async () => {
   });
 
   // Load bot state
-  const state = await loadGoalBotState(botUserId);
+  const state = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(state, 'Should load bot state');
   assert.equal(state.ownStations.length, 2, 'Should have 2 stations');
 
@@ -647,7 +646,7 @@ test('bot exploration and colonization goal generation', async () => {
   assert.ok(colonyCandidates.length > 0, 'generateGoalCandidates should include establish_colony');
 
   // A full nearest sector is skipped for the next one with a free slot.
-  const isolatedUserId = (await createTestUser({ id: strongBotId() })).id;
+  const isolatedUserId = (await createTestUser()).id;
   const fillerUserId = (await createTestUser()).id;
   const base = uniqueSectorCoordinate(randomUUID(), -200_000);
   const { WIDTH } = WORLD_CONFIG.SECTOR;
@@ -680,7 +679,7 @@ test('bot exploration and colonization goal generation', async () => {
     });
     await db.update(spawnSlots).set({ stationId: filler.id }).where(eq(spawnSlots.id, slot.id));
   }
-  const isolatedState = await loadGoalBotState(isolatedUserId);
+  const isolatedState = await loadGoalBotState({ userId: isolatedUserId, strength: 'strong' });
   assert.ok(isolatedState);
   const isolatedStation = isolatedState.ownStations.find((s) => s.id === isolatedStationId);
   assert.ok(isolatedStation);
@@ -702,7 +701,7 @@ test('bot exploration and colonization goal generation', async () => {
 
 test('bot fortify and strike force goal generation', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
   const fortifyOrigin = uniqueSectorCoordinate(randomUUID(), 400_000) * 1000;
   const sectorId4 = (await createTestSector()).id;
   const stationId4 = (
@@ -716,6 +715,7 @@ test('bot fortify and strike force goal generation', async () => {
   await setTestResources(stationId4, { carbon: 2000, titanium: 2000, hydrogenium: 2000 });
 
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -728,7 +728,7 @@ test('bot fortify and strike force goal generation', async () => {
     nextDecisionAt: new Date(),
   });
 
-  const state = await loadGoalBotState(botUserId);
+  const state = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(state, 'Should load bot state');
   assert.equal(state.ownStations.length, 1, 'Should have 1 station');
 
@@ -769,12 +769,13 @@ test('bot fortify and strike force goal generation', async () => {
 
 test('bot raid and retaliate goal generation with visible target', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId(), onboardingHiddenAt: new Date() }))
-    .id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const targetUserId = (await createTestUser()).id;
-  await db
-    .insert(botControllers)
-    .values({ userId: targetUserId, nextDecisionAt: new Date('2100-01-01T00:00:00.000Z') });
+  await db.insert(botControllers).values({
+    strength: 'strong',
+    userId: targetUserId,
+    nextDecisionAt: new Date('2100-01-01T00:00:00.000Z'),
+  });
 
   const stationOrigin5 = uniqueSectorCoordinate(randomUUID(), 600_000);
   const sectorId5 = (await createTestSector()).id;
@@ -830,6 +831,7 @@ test('bot raid and retaliate goal generation with visible target', async () => {
   await setTestResources(targetStationId, { carbon: 10_000, titanium: 10_000 });
 
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -842,7 +844,7 @@ test('bot raid and retaliate goal generation with visible target', async () => {
     nextDecisionAt: new Date(),
   });
 
-  const state = await loadGoalBotState(botUserId);
+  const state = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(state, 'Should load bot state');
   assert.equal(state.ownStations.length, 1, 'Should have 1 own station');
 
@@ -898,7 +900,7 @@ test('bot raid and retaliate goal generation with visible target', async () => {
   assert.deepEqual(protectedController.raidBlockedOwners, {
     [targetUserId]: new Date(protectedAttemptAt.getTime() + 60 * 60_000).toISOString(),
   });
-  const blockedState = await loadGoalBotState(botUserId);
+  const blockedState = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(blockedState);
   blockedState.blockedRaidOwners = new Set([targetUserId]);
   assert.ok(
@@ -916,8 +918,7 @@ test('bot raid and retaliate goal generation with visible target', async () => {
 
 test('a bot with nothing left to start fills its queues for the time it is away', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId(), onboardingHiddenAt: new Date() }))
-    .id;
+  const botUserId = (await createTestUser({ onboardingHiddenAt: new Date() })).id;
   const localSectorId = (await createTestSector()).id;
   const localStationId = (
     await createTestStation({ userId: botUserId, sectorId: localSectorId, x: 60_000, y: 60_000 })
@@ -936,7 +937,9 @@ test('a bot with nothing left to start fills its queues for the time it is away'
     now
   );
   await setTestResources(localStationId, 1_000);
-  await db.insert(botControllers).values({ userId: botUserId, nextDecisionAt: now });
+  await db
+    .insert(botControllers)
+    .values({ strength: 'strong', userId: botUserId, nextDecisionAt: now });
 
   // One visit: a decision every two minutes for a quarter of an hour.
   for (let minute = 0; minute < 15; minute += 2) {
@@ -962,12 +965,13 @@ test('a bot with nothing left to start fills its queues for the time it is away'
 
 test('bot salvage goal generation', async () => {
   const db = getDb();
-  const botUserId = (await createTestUser({ id: strongBotId() })).id;
+  const botUserId = (await createTestUser()).id;
   const sectorId6 = (await createTestSector()).id;
   const stationId6 = (await createTestStation({ userId: botUserId, sectorId: sectorId6 })).id;
   await setTestResources(stationId6, { carbon: 2000, titanium: 2000, hydrogenium: 2000 });
 
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: botUserId,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -980,7 +984,7 @@ test('bot salvage goal generation', async () => {
     nextDecisionAt: new Date(),
   });
 
-  const state = await loadGoalBotState(botUserId);
+  const state = await loadGoalBotState({ userId: botUserId, strength: 'strong' });
   assert.ok(state, 'Should load bot state');
   assert.equal(state.ownStations.length, 1, 'Should have 1 station');
 

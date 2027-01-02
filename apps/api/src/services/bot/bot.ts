@@ -379,7 +379,7 @@ async function handleGoalV1(
   // An attack sends ships away and starts a cooldown; any other order leaves the raid plans and
   // the surroundings as they were.
   const load = async (earlier?: GoalBotState) => {
-    const loaded = await loadGoalBotState(userId, now, earlier);
+    const loaded = await loadGoalBotState(controller, now, earlier);
     if (loaded) {
       Object.assign(loaded, known);
       loaded.blockedRaidOwners = new Set(Object.keys(activeRaidBlocks(raidBlockedOwners, now)));
@@ -579,7 +579,7 @@ export async function runBotDecisionTick(
   const due = await listDueBots(db, now, limit);
 
   for (const bot of due) {
-    const next = nextDecisionAt(bot.userId, bot.joinedAt, now);
+    const next = nextDecisionAt(bot, now);
     const claimed = await claimBotDecision(db, bot.userId, now, next);
     if (!claimed) continue;
 

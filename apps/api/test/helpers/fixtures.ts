@@ -21,15 +21,6 @@ import { seedStationBuildings } from '../../src/services/station/buildings.js';
 import { seedStationDefenseUpgrades } from '../../src/services/station/defense.js';
 import { seedStationResources } from '../../src/services/station/resources.js';
 import { seedStationSpacecrafts } from '../../src/services/station/spacecraft.js';
-import { strengthForUser } from '../../src/services/bot/index.js';
-
-/** An id whose bot grows without limits of its strength, so that tests do not depend on chance. */
-export function strongBotId(): string {
-  for (;;) {
-    const id = randomUUID();
-    if (strengthForUser(id) === 'strong') return id;
-  }
-}
 
 export async function createTestUser(
   overrides: Partial<typeof users.$inferInsert> = {}

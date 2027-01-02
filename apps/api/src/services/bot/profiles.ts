@@ -1,5 +1,5 @@
-import { required } from '@orions-frontier/shared';
-import type { BotProfile } from '../../lib/db/schema/bot-controllers.js';
+import { botStrengths, required } from '@orions-frontier/shared';
+import type { BotProfile, BotStrength } from '../../lib/db/schema/bot-controllers.js';
 
 export const GOAL_BOT_STRATEGY = 'goal_v1';
 export const GOAL_BOT_STRATEGY_VERSION = '1';
@@ -78,15 +78,7 @@ export const PROFILE_PARAMS: Record<BotProfile, ProfileParams> = {
   },
 };
 
-/**
- * How fast a bot grows, whatever its profile. Players need neighbors they can raid and neighbors
- * they have to fear, so the strengths differ; the quality of the decisions does not.
- */
-export type BotStrength = 'weak' | 'even' | 'strong';
-
 export interface StrengthParams {
-  /** Share of all bots, in percent. */
-  share: number;
   /** Caps the payback horizon of the profile, and with it the number of miners. */
   maxPaybackHours: number;
   /** Hours of age each further station takes; 0 leaves only the limit every player has. */
@@ -95,12 +87,26 @@ export interface StrengthParams {
   visitEveryHours: number;
 }
 
-/** An even bot is meant to keep up with an active player. */
+/**
+ * Players need neighbors they can raid and a few they have to fear, so the strengths differ; the
+ * quality of the decisions does not. An even bot is meant to keep up with an active player.
+ */
 export const STRENGTH_PARAMS: Record<BotStrength, StrengthParams> = {
-  weak: { share: 40, maxPaybackHours: 5, hoursPerColony: 168, visitEveryHours: 4 },
-  even: { share: 40, maxPaybackHours: 12, hoursPerColony: 60, visitEveryHours: 2 },
-  strong: { share: 20, maxPaybackHours: Infinity, hoursPerColony: 0, visitEveryHours: 0.5 },
+  weak: { maxPaybackHours: 5, hoursPerColony: 168, visitEveryHours: 4 },
+  even: { maxPaybackHours: 12, hoursPerColony: 60, visitEveryHours: 2 },
+  strong: { maxPaybackHours: Infinity, hoursPerColony: 0, visitEveryHours: 0.5 },
 };
+
+export type StrengthMix = Record<BotStrength, number>;
+
+/** The strength that lags furthest behind its share of `mix`, the weaker one in a tie. */
+export function strengthBehindMix(present: StrengthMix, mix: StrengthMix): BotStrength {
+  const sum = (of: StrengthMix) => botStrengths.reduce((total, key) => total + of[key], 0);
+  const bots = sum(present) + 1;
+  const shares = sum(mix) || 1;
+  const gap = (key: BotStrength) => (mix[key] / shares) * bots - present[key];
+  return botStrengths.reduce((best, key) => (gap(key) > gap(best) ? key : best));
+}
 
 /** FNV-1a: the same text always gives the same number. */
 export function stableHash(text: string): number {
@@ -120,13 +126,6 @@ export const botTrait = (
   trait: 'paybackHorizon' | 'minerCrew' | 'raidProfit'
 ): number =>
   1 - TRAIT_SPREAD + ((stableHash(`${userId}:${trait}`) % 1000) / 999) * 2 * TRAIT_SPREAD;
-
-/** The strength a bot keeps for life, fixed by its user id. */
-export function strengthForUser(userId: string): BotStrength {
-  const roll = stableHash(`${userId}:strength`) % 100;
-  if (roll < STRENGTH_PARAMS.weak.share) return 'weak';
-  return roll < STRENGTH_PARAMS.weak.share + STRENGTH_PARAMS.even.share ? 'even' : 'strong';
-}
 
 /**
  * Deterministically assigns a bot profile from a stable key.

@@ -1,7 +1,11 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { GameExecutionContext } from '../../lib/game-execution-context.js';
 import { getDb } from '../../lib/db/index.js';
-import { botControllers, type BotProfile } from '../../lib/db/schema/bot-controllers.js';
+import {
+  botControllers,
+  type BotProfile,
+  type BotStrength,
+} from '../../lib/db/schema/bot-controllers.js';
 import { sectors } from '../../lib/db/schema/sectors.js';
 import { stations } from '../../lib/db/schema/stations.js';
 import { users } from '../../lib/db/schema/users.js';
@@ -20,6 +24,7 @@ export interface PlaytestPopulationMember {
   userId: string;
   initialStationId: string;
   profile: BotProfile;
+  strength: BotStrength;
   joinedAt: Date;
   populationKind: PopulationKind;
 }
@@ -53,6 +58,7 @@ export class PlaytestPopulationRegistry {
         existingAlias === member.alias &&
         existingByAlias.initialStationId === member.initialStationId &&
         existingByAlias.profile === member.profile &&
+        existingByAlias.strength === member.strength &&
         existingByAlias.joinedAt.getTime() === member.joinedAt.getTime() &&
         existingByAlias.populationKind === member.populationKind
       ) {
@@ -96,6 +102,7 @@ async function registerResidents(
       createdAt: users.createdAt,
       stationId: stations.id,
       profile: botControllers.profile,
+      strength: botControllers.strength,
       sectorX: sectors.sectorX,
       sectorY: sectors.sectorY,
     })
@@ -119,6 +126,7 @@ async function registerResidents(
       userId: resident.userId,
       initialStationId: resident.stationId,
       profile: resident.profile,
+      strength: resident.strength,
       joinedAt: resident.createdAt,
       populationKind: 'resident_bot',
     };
@@ -174,6 +182,8 @@ export async function joinSyntheticPlayer(
     strategy: GOAL_BOT_STRATEGY,
     strategyVersion: GOAL_BOT_STRATEGY_VERSION,
     profile,
+    // Stands in for an active player, whom an even bot is meant to match.
+    strength: 'even',
     nextDecisionAt: context.now,
     updatedAt: context.now,
   });
@@ -183,6 +193,7 @@ export async function joinSyntheticPlayer(
     userId: user.id,
     initialStationId: station.id,
     profile,
+    strength: 'even',
     joinedAt: context.now,
     populationKind: 'synthetic_player',
   };

@@ -4,15 +4,25 @@ import {
 } from '../../lib/game-execution-context.js';
 import { getDb } from '../../lib/db/index.js';
 import { SeededRng } from '../../lib/world-gen/rng.js';
-import { insertBotControllerIfAbsent } from './repositories/bot-controllers.js';
+import {
+  countBotsByStrength,
+  insertBotControllerIfAbsent,
+} from './repositories/bot-controllers.js';
 import { listFreeSpawnSlots } from '../map/index.js';
 import { findUserByEmail, insertUser } from '../auth/index.js';
 import { createStation, listStationIdsByUser } from '../station/index.js';
-import { GOAL_BOT_STRATEGY, GOAL_BOT_STRATEGY_VERSION, profileForKey } from './profiles.js';
+import {
+  GOAL_BOT_STRATEGY,
+  GOAL_BOT_STRATEGY_VERSION,
+  profileForKey,
+  strengthBehindMix,
+} from './profiles.js';
 
 /** 1 or 2 bots, fixed by world seed and player. */
 export const botCountForPlayer = (worldSeed: string, userId: string) =>
   new SeededRng(`${worldSeed}:bots:${userId}`).nextInt(1, 2);
+
+const STRENGTH_MIX = { weak: 60, even: 30, strong: 10 };
 
 const BOT_CALLSIGNS = [
   'Kestrel',
@@ -104,6 +114,7 @@ export async function seedBotsForNewPlayer(
       strategy: GOAL_BOT_STRATEGY,
       strategyVersion: GOAL_BOT_STRATEGY_VERSION,
       profile: profileForKey(botKey),
+      strength: strengthBehindMix(await countBotsByStrength(db), STRENGTH_MIX),
       nextDecisionAt: context.now,
       updatedAt: context.now,
     });

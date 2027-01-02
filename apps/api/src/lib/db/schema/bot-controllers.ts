@@ -1,8 +1,14 @@
-import type { BotProfile, GoalType } from '@orions-frontier/shared';
+import type { BotProfile, BotStrength, GoalType } from '@orions-frontier/shared';
 import { index, integer, jsonb, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.js';
 
-export { botProfiles, goalTypes, type BotProfile, type GoalType } from '@orions-frontier/shared';
+export {
+  botProfiles,
+  goalTypes,
+  type BotProfile,
+  type BotStrength,
+  type GoalType,
+} from '@orions-frontier/shared';
 
 /** The goal of a station other than the home station, which keeps its goal in the columns. */
 export interface StoredGoalSlot {
@@ -25,6 +31,7 @@ export const botControllers = pgTable(
       .$type<BotProfile>()
       .notNull()
       .default('industrialist'),
+    strength: varchar('strength', { length: 8 }).$type<BotStrength>().notNull().default('weak'),
     activeGoalType: varchar('active_goal_type', { length: 32 }).$type<GoalType>(),
     activeGoalTarget: varchar('active_goal_target', { length: 128 }),
     goalStartedAt: timestamp('goal_started_at'),

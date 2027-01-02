@@ -34,7 +34,7 @@ import { getVisibleChunkStations } from '../world/index.js';
 import { getUserCombatReports, listUnresolvedCombatMissionsByUser } from '../combat/index.js';
 import { listInfluence } from '../ranking/index.js';
 import type { GoalBotState, StationSnapshot } from './goal-state.js';
-import { strengthForUser } from './profiles.js';
+import type { BotControllerRow } from './repositories/bot-controllers.js';
 
 type Rows<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
 type StationRow = Rows<typeof listActiveStationsWithSectorByUser>[number];
@@ -56,7 +56,7 @@ interface StationRows {
  * nothing about the deposits, scanned stations and reports around it, only its own stations.
  */
 export async function loadGoalBotState(
-  userId: string,
+  { userId, strength }: Pick<BotControllerRow, 'userId' | 'strength'>,
   now = gameNow(),
   known?: GoalBotState
 ): Promise<GoalBotState | null> {
@@ -83,7 +83,7 @@ export async function loadGoalBotState(
 
   return {
     userId,
-    strength: strengthForUser(userId),
+    strength,
     now,
     completedExpeditions,
     dronePriceBaseAt,

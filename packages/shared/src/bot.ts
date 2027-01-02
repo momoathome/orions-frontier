@@ -4,6 +4,11 @@ export const botProfiles = ['industrialist', 'pioneer', 'technocrat', 'warlord']
 export const BotProfileSchema = z.enum(botProfiles);
 export type BotProfile = z.infer<typeof BotProfileSchema>;
 
+/** How fast a bot grows and how often it looks in, whatever its profile. */
+export const botStrengths = ['weak', 'even', 'strong'] as const;
+export const BotStrengthSchema = z.enum(botStrengths);
+export type BotStrength = z.infer<typeof BotStrengthSchema>;
+
 export const goalTypes = [
   'stabilize_station',
   'increase_income',

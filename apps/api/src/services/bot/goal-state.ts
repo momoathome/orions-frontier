@@ -1,6 +1,7 @@
 import type {
   AsteroidKind,
   AsteroidSize,
+  BotStrength,
   BuildingKey,
   DefenseUpgradeKey,
   OnboardingMissionKey,
@@ -12,7 +13,6 @@ import type {
 } from '@orions-frontier/shared';
 import type { AttackForecast, CombatReport } from '@orions-frontier/shared';
 import type { BotIntent } from './intent.js';
-import type { BotStrength } from './profiles.js';
 
 export interface ResourceCost {
   resourceKey: ResourceKey;

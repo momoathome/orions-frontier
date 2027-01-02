@@ -64,6 +64,7 @@ function aliases(): PlaytestAliasRegistry {
     initialStationId: stationId,
     profile: 'industrialist',
     joinedAt: now,
+    strength: 'even',
     populationKind: 'synthetic_player',
   };
   return new PlaytestAliasRegistry([member]);

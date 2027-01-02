@@ -124,15 +124,15 @@ the fleet is ready.
 
 ### Strength
 
-Every bot has one of three strengths, fixed by its user id and independent of its profile. Players need
-neighbors they can raid and neighbors they have to fear. The quality of the decisions is the same for
+Every bot has one of three strengths, stored in `bot_controllers.strength` and independent of its profile.
+Most are targets, a few are to be feared. A new bot gets the strength that lags furthest behind the mix. The quality of the decisions is the same for
 all; only the growth differs (`STRENGTH_PARAMS` in `profiles.ts`):
 
 | Strength | Share | Looks in every | A miner must pay for itself within | One more station per |
 | -------- | ----- | -------------- | ---------------------------------- | -------------------- |
-| Weak     | 40 %  | 4 h            | 5 h                                | 7 days of age        |
-| Even     | 40 %  | 2 h            | 12 h                               | 60 h of age          |
-| Strong   | 20 %  | 30 min         | the horizon of the profile         | research limit only  |
+| Weak     | 60 %  | 4 h            | 5 h                                | 7 days of age        |
+| Even     | 30 %  | 2 h            | 12 h                               | 60 h of age          |
+| Strong   | 10 %  | 30 min         | the horizon of the profile         | research limit only  |
 
 Fewer visits and fewer miners mean less income, and that slows buildings, research and fleet as well.
 An even bot is meant to keep up with an active player; no playtest has confirmed these values yet. The playtest report names the strength of every bot and

@@ -1,22 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BotStrength } from '../../src/services/bot/profiles.js';
-import { strengthForUser } from '../../src/services/bot/profiles.js';
+import type { BotStrength } from '@orions-frontier/shared';
 import { nextDecisionAt, VISIT_MS } from '../../src/services/bot/visits.js';
 
 const MINUTE = 60_000;
 const joined = new Date('2026-01-01T00:00:00.000Z');
 
-const botOf = (strength: BotStrength): string => {
-  for (let n = 0; ; n++) if (strengthForUser(`bot-${n}`) === strength) return `bot-${n}`;
-};
+const botOf = (strength: BotStrength) => ({ userId: 'bot-1', strength, joinedAt: joined });
 
 /** Every decision of a bot's first two days. */
-function decisions(userId: string): number[] {
+function decisions(bot: ReturnType<typeof botOf>): number[] {
   const times = [joined.getTime()];
   const end = joined.getTime() + 48 * 60 * MINUTE;
   for (let now = joined.getTime(); now < end; times.push(now)) {
-    now = nextDecisionAt(userId, joined, new Date(now)).getTime();
+    now = nextDecisionAt(bot, new Date(now)).getTime();
   }
   return times;
 }
@@ -44,7 +41,6 @@ test('a bot looks in as often as its strength allows and plays about a quarter o
 });
 
 test('a decision delayed past the visit leads to the next one', () => {
-  const userId = botOf('weak');
-  const next = nextDecisionAt(userId, joined, new Date(joined.getTime() + 60 * MINUTE)).getTime();
+  const next = nextDecisionAt(botOf('weak'), new Date(joined.getTime() + 60 * MINUTE)).getTime();
   assert.ok(next >= joined.getTime() + 240 * MINUTE && next < joined.getTime() + 300 * MINUTE);
 });

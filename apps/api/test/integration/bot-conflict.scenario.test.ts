@@ -20,7 +20,6 @@ import {
   deleteTestData,
   grantResearch,
   setTestResources,
-  strongBotId,
 } from '../helpers/fixtures.js';
 
 before(async () => {
@@ -38,7 +37,7 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
   const established = new Date(start.getTime() - 48 * 60 * 60_000);
   // Bots past the beginner missions, which would otherwise come before raids and salvage.
   const [warlord, neighbour, sector] = await Promise.all([
-    createTestUser({ id: strongBotId(), createdAt: established, onboardingHiddenAt: start }),
+    createTestUser({ createdAt: established, onboardingHiddenAt: start }),
     createTestUser({ createdAt: established, onboardingHiddenAt: start }),
     createTestSector(),
   ]);
@@ -55,6 +54,7 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
   await grantResearch(neighbour.id, { extraction_algorithms: 3, cargo_compression: 3 });
   await setTestResources(target.id, { carbon: 6_000, titanium: 6_000 });
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: warlord.id,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -62,9 +62,11 @@ test('scenario: a warlord bot raids a neighbour and a bot salvages the debris', 
     nextDecisionAt: start,
   });
   // Bots raid only each other; this one stays away for the whole scenario.
-  await db
-    .insert(botControllers)
-    .values({ userId: neighbour.id, nextDecisionAt: new Date('2100-01-01T00:00:00.000Z') });
+  await db.insert(botControllers).values({
+    strength: 'strong',
+    userId: neighbour.id,
+    nextDecisionAt: new Date('2100-01-01T00:00:00.000Z'),
+  });
 
   let combatResolved = false;
   let salvaged = false;
@@ -126,6 +128,7 @@ test('a bot under attack prepares without learning who attacks before the battle
     .values({ stationId: source.id, spacecraftKey: 'merlin', amount: 3 });
   await setTestResources(home.id, { carbon: 1_500, titanium: 1_500, hydrogenium: 1_500 });
   await db.insert(botControllers).values({
+    strength: 'strong',
     userId: bot.id,
     strategy: 'goal_v1',
     strategyVersion: '1',
@@ -140,7 +143,7 @@ test('a bot under attack prepares without learning who attacks before the battle
     context: createRealtimeExecutionContext(),
   });
 
-  const state = await loadGoalBotState(bot.id, new Date());
+  const state = await loadGoalBotState({ userId: bot.id, strength: 'strong' }, new Date());
   const [report] = state?.combatReports ?? [];
   assert.equal(report?.side, 'defender');
   assert.equal(report.attackerUserId, '');

@@ -3,6 +3,7 @@ import type { QueryDb } from '../../../lib/db/index.js';
 import {
   botControllers,
   type BotProfile,
+  type BotStrength,
   type GoalType,
 } from '../../../lib/db/schema/bot-controllers.js';
 import { stations } from '../../../lib/db/schema/stations.js';
@@ -40,6 +41,7 @@ export function listDueBots(db: QueryDb, now: Date, limit?: number) {
   const query = db
     .select({
       userId: botControllers.userId,
+      strength: botControllers.strength,
       lastDecisionAt: botControllers.updatedAt,
       joinedAt: users.createdAt,
     })
@@ -129,6 +131,22 @@ function botSummaries(db: QueryDb) {
     .from(own)
     .groupBy(own.userId)
     .as('summaries');
+}
+
+/** Open bots per strength. */
+export async function countBotsByStrength(db: QueryDb): Promise<Record<BotStrength, number>> {
+  const rows = await db
+    .select({ strength: botControllers.strength, bots: count() })
+    .from(botControllers)
+    .innerJoin(users, eq(users.id, botControllers.userId))
+    .where(and(eq(users.role, 'bot'), eq(users.status, 'active')))
+    .groupBy(botControllers.strength);
+  return {
+    weak: 0,
+    even: 0,
+    strong: 0,
+    ...Object.fromEntries(rows.map((r) => [r.strength, r.bots])),
+  };
 }
 
 /** Every open bot account per profile and goal of the home station. */
