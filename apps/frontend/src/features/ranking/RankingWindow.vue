@@ -67,19 +67,21 @@ const rankClass = (rank: number) => MEDALS[rank - 1] ?? 'text-ui-muted';
 <template>
   <UiModal title="Ranking" size="lg" steady flush @close="emit('close')">
     <template #nav>
-      <nav class="flex gap-1 pt-3" aria-label="Ranking">
-        <button
-          v-for="(label, key) in VIEWS"
-          :key="key"
-          type="button"
-          class="ui-tab"
-          :class="{ 'ui-tab-active': view === key }"
-          :aria-pressed="view === key"
-          @click="view = key"
-        >
-          {{ label }}
-        </button>
-        <span class="ml-auto flex gap-1 pr-5" role="group" aria-label="Who is ranked">
+      <nav class="flex flex-wrap justify-between gap-1 pt-3" aria-label="Ranking">
+        <span class="flex gap-1">
+          <button
+            v-for="(label, key) in VIEWS"
+            :key="key"
+            type="button"
+            class="ui-tab"
+            :class="{ 'ui-tab-active': view === key }"
+            :aria-pressed="view === key"
+            @click="view = key"
+          >
+            {{ label }}
+          </button>
+        </span>
+        <span class="flex gap-1" role="group" aria-label="Who is ranked">
           <button
             v-for="(label, key) in OWNERS"
             :key="key"

@@ -28,8 +28,9 @@ const candidates = computed(() =>
 const warOnly = computed(
   () => candidates.value.find((alliance) => alliance.id === target.value)?.bots === true
 );
+// Back to a pact afterwards, so no player alliance is met with a war left over from the bots.
 watch(warOnly, (only) => {
-  if (only) kind.value = 'war';
+  kind.value = only ? 'war' : 'ally';
 });
 
 async function run(call: () => Promise<AllianceRelation[]>) {
@@ -45,13 +46,15 @@ async function run(call: () => Promise<AllianceRelation[]>) {
 }
 
 const base = computed(() => `/alliances/${allianceId}/relations`);
-const propose = () =>
-  run(() =>
+async function propose() {
+  await run(() =>
     apiClient.post<AllianceRelation[]>(base.value, {
       targetAllianceId: target.value,
       kind: kind.value,
     })
   );
+  if (error.value === null) target.value = '';
+}
 const accept = (id: string) =>
   run(() => apiClient.post<AllianceRelation[]>(`${base.value}/${id}/accept`));
 const end = (id: string) => run(() => apiClient.delete<AllianceRelation[]>(`${base.value}/${id}`));
