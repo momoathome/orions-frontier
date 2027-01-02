@@ -281,7 +281,8 @@ its queues before it leaves. The decisions themselves stay equally good.
 
 ### 4.3 Later, each with its own plan
 
-Warp for bots, own bot alliances and bots in the Orion Relay.
+Warp for bots, own bot alliances and how many bots there are:
+[bot-population-plan.md](./bot-population-plan.md). Bots in the Orion Relay have no plan yet.
 
 **Tests:** traits are stable and stay within ±15 %; same seed gives the same run.
 
